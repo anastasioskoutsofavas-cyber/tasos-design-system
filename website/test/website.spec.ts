@@ -21,10 +21,16 @@ test("wears the system's tokens and its font", async ({ page }) => {
 test("dark from the first paint for a visitor who chose dark", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("theme", "dark");
-    document.addEventListener("DOMContentLoaded", () => ((window as unknown as { atLoad?: string }).atLoad = document.documentElement.dataset.theme));
+    // The theme the page has when <body> is first parsed, before anything in it can paint. DOMContentLoaded would be
+    // too late: a deferred or module script also runs before it, after the body may have painted light.
+    new MutationObserver((_, observer) => {
+      if (!document.body) return;
+      (window as unknown as { atBody?: string | null }).atBody = document.documentElement.getAttribute("data-theme");
+      observer.disconnect();
+    }).observe(document, { childList: true, subtree: true });
   });
   await page.goto(HOME);
-  expect(await page.evaluate(() => (window as unknown as { atLoad?: string }).atLoad)).toBe("dark");
+  expect(await page.evaluate(() => (window as unknown as { atBody?: string | null }).atBody)).toBe("dark");
   expect(await cssVar(page, "--color-paper")).toBe("#181818");
   expect(await paper(page)).toBe("rgb(24, 24, 24)");
 });

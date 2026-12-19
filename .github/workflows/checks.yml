@@ -44,6 +44,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The packages reach each other through the workspace, never the registry; the rules' own tests run first.
+      - name: Release rules
+        run: node --test scripts/release-rules.test.mjs && node scripts/release-rules.mjs
+
       # Each package packed and installed as a stranger would get it, then used from Node.
       - name: Release check
         run: node scripts/smoke.mjs
