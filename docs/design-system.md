@@ -52,6 +52,15 @@ organism.
    - **A component's page: a Terminal session.** The system is shown as a folder tree down the side. The middle shows
      the component live, a switch between the five frameworks, and the selected framework's code. A status line runs
      along the foot. It looks like one more room of the portfolio.
+   - **The switch changes the live component, not only the code** (the owner's choice). Picking Vue shows the Vue
+     version itself, rendered on the page.
+     - Astro hosts React, Vue and Svelte with its own integrations, and renders them on the server. A part that
+       doesn't change still sends no JavaScript.
+     - An interactive part loads its framework only when its version is shown.
+     - Angular needs an outside integration, which milestone 0 tries. If it fails, Angular's tab shows that
+       component's Storybook story instead.
+     - A framework without a version of the component, such as the Terminal in Vue, says so in the switch. That
+       framework isn't offered for the component.
    - Light first, the moon, phones, keyboard use, reduced motion. No JavaScript on a page except the interactive
      parts and the map.
 9. **Published by GitHub.** The website and the Storybook build on every merge to main and are served by GitHub
@@ -127,7 +136,9 @@ organism.
 - **Compiled by Mitosis:** Vue, Svelte and Angular, for the simpler parts.
 - **Plain React:** shown only as the components themselves.
 - **Storybook:** one per framework, joined into one front door.
-- **The website:** the atomic map as home, Terminal-session pages for components.
+- **The website:** the atomic map as home, Terminal-session pages for components. Each page's framework switch
+  shows that framework's real component.
+- **The repository's name:** `tasos-design-system`, beside `tasos-portfolio`.
 - **Hosting:** GitHub Pages; releases on GitHub; the portfolio pins versions.
 
 ## How interactive parts are built (my call)
@@ -221,6 +232,7 @@ Each one ends with a release the portfolio takes up and deploys, unchanged to th
    - Mitosis compiles one atom, one molecule with slots and one interactive atom (the theme switch) to Vue, Svelte
      and Angular. They pass the pixel test against React, and the switch passes its interaction test.
    - An Astro component renders in Storybook 11 with its controls.
+   - An Angular component renders inside an Astro page, on the server and interactive.
 
    **If Mitosis fails,** the compiled frameworks are dropped and the owner is told; nothing else changes.
    **If Astro fails in Storybook,** the Astro components are shown on the website, and the Storybook front door
@@ -252,8 +264,3 @@ Each one ends with a release the portfolio takes up and deploys, unchanged to th
 - **Code inside a component:** how the example cases are written, how the map learns what each part is made of, the
   Storybook host's framework, and the test harness.
 - **Versions:** tool versions within the constraints above.
-
-## Open, for the owner
-
-- **The repository's new name.** Proposal: `tasos-design-system`, beside `tasos-portfolio`. GitHub keeps the old
-  address working after a rename.
