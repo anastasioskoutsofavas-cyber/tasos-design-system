@@ -1,7 +1,7 @@
 {
-  "name": "word-portrait-repo",
+  "name": "tasos-design-system",
   "private": true,
-  "description": "The word-portrait package and its examples.",
+  "description": "An atomic design system: tokens, atoms, molecules and organisms, hand-built in React and Astro, the simpler parts compiled to Vue, Svelte and Angular.",
   "license": "MIT",
   "type": "module",
   "workspaces": [

@@ -6,7 +6,7 @@
   "author": "Anastasios Koutsofavas",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anastasioskoutsofavas-cyber/word-portrait.git",
+    "url": "git+https://github.com/anastasioskoutsofavas-cyber/tasos-design-system.git",
     "directory": "packages/word-portrait"
   },
   "type": "module",
