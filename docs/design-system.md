@@ -108,8 +108,10 @@ organism.
   - Astro 7.5, Storybook 11.
   - GitHub Actions, pinned to commit hashes.
 - **Browsers:** Chromium and WebKit.
-- **Mitosis:** no release from this year was found. Whether it still works is unknown until it has been tried (see
-  milestone 0).
+- **Mitosis:** 0.14.4, released 27 November 2026; it has released about monthly this year. Whether it compiles
+  this system's parts well is unknown until it has been tried (see milestone 0).
+- **Astro in Storybook:** through the community framework `@storybook-astro/framework` 2.0, not a Storybook package.
+  Milestone 0 tries it.
 
 ## Approaches considered
 
