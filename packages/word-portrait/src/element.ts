@@ -1,0 +1,131 @@
+/*
+ * <word-portrait>: the portrait on any page, with no framework. Its words come as properties (grid, words) or from a
+ * JSON script inside it, <script type="application/json">{"grid": "…", "words": [["Ada", "name"], …]}</script>.
+ * A child in slot="still", a still picture, shows until the first frame is drawn, and is all there is without
+ * JavaScript. Attributes: light (0 to 1), label (what a screen reader hears), font (a CSS font family list).
+ * Importing this module defines the element in a browser, and does nothing on a server.
+ */
+import { createWordPortrait, type Portrait } from "./engine.js";
+import type { Words } from "./types.js";
+
+const STYLE = `
+:host { display: block; position: relative; }
+canvas { display: block; width: 100%; }
+::slotted([slot="still"]) { position: absolute; inset: 0; width: 100%; height: 100%; }
+:host([data-drawn]) ::slotted([slot="still"]) { display: none; }
+`;
+
+const DEFAULT_LABEL = "A portrait drawn in words";
+
+/** The words from a JSON script inside the element, or nothing where there's none or it doesn't parse. */
+function scriptData(host: HTMLElement): { grid?: string; words?: Words } {
+  const script = host.querySelector(':scope > script[type="application/json"]');
+  if (!script?.textContent) return {};
+  try {
+    const data = JSON.parse(script.textContent) as { grid?: unknown; words?: unknown };
+    return { grid: typeof data.grid === "string" ? data.grid : undefined, words: Array.isArray(data.words) ? (data.words as Words) : undefined };
+  } catch {
+    return {};
+  }
+}
+
+/** A number from an attribute, or nothing where it isn't one. */
+const numberOf = (value: string | null) => {
+  const n = value === null ? NaN : Number(value);
+  return Number.isFinite(n) ? n : undefined;
+};
+
+function define() {
+  class WordPortraitElement extends HTMLElement {
+    static observedAttributes = ["light", "label", "font"];
+    #grid?: string;
+    #words?: Words;
+    #portrait?: Portrait;
+    #canvas: HTMLCanvasElement;
+    #children = new MutationObserver(() => this.#start());
+
+    constructor() {
+      super();
+      const root = this.attachShadow({ mode: "open" });
+      const style = document.createElement("style");
+      style.textContent = STYLE;
+      const slot = document.createElement("slot");
+      slot.name = "still";
+      this.#canvas = document.createElement("canvas");
+      this.#canvas.setAttribute("part", "canvas");
+      this.#canvas.setAttribute("role", "img");
+      root.append(style, slot, this.#canvas);
+    }
+
+    /** The grid: rows of base-36 strengths, "." for empty. Set it, or put it in the JSON script. */
+    get grid() {
+      return this.#grid ?? scriptData(this).grid;
+    }
+    set grid(value: string | undefined) {
+      this.#grid = value;
+      this.#start();
+    }
+
+    /** The words, each with its kind. Set them, or put them in the JSON script. */
+    get words() {
+      return this.#words ?? scriptData(this).words;
+    }
+    set words(value: Words | undefined) {
+      this.#words = value;
+      this.#start();
+    }
+
+    connectedCallback() {
+      this.#children.observe(this, { childList: true, subtree: true, characterData: true });
+      this.#start();
+    }
+
+    disconnectedCallback() {
+      this.#children.disconnect();
+      this.#stop();
+    }
+
+    attributeChangedCallback(name: string) {
+      if (name === "label") this.#label();
+      else this.#start();
+    }
+
+    #label() {
+      this.#canvas.setAttribute("aria-label", this.getAttribute("label") || DEFAULT_LABEL);
+    }
+
+    #stop() {
+      this.#portrait?.destroy();
+      this.#portrait = undefined;
+    }
+
+    /** One engine at most: whatever was drawing stops, and a new one starts if the element has all it needs. */
+    #start() {
+      this.#stop();
+      const grid = this.grid;
+      const words = this.words;
+      if (!this.isConnected || !grid || !words?.length) return;
+      this.#label();
+      this.#portrait = createWordPortrait(this.#canvas, {
+        grid,
+        words,
+        light: numberOf(this.getAttribute("light")),
+        font: this.getAttribute("font") || undefined,
+        pointerTarget: this,
+        onFirstDraw: () => this.setAttribute("data-drawn", ""),
+      });
+    }
+  }
+  if (!customElements.get("word-portrait")) customElements.define("word-portrait", WordPortraitElement);
+  return WordPortraitElement;
+}
+
+/** The element's class, defined as word-portrait; undefined on a server, where there are no elements. */
+export const WordPortraitElement = typeof HTMLElement === "undefined" ? undefined : define();
+export type WordPortraitElement = InstanceType<NonNullable<ReturnType<typeof define>>>;
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "word-portrait": WordPortraitElement;
+  }
+}

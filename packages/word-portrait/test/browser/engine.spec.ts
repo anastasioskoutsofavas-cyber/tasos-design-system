@@ -1,25 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { frames, settled } from "./helpers.js";
 
 const ENGINE = "/test/browser/pages/engine.html";
-
-/** Waits for the first draw, the fonts, and two frames more, so the canvas holds still. */
-export async function settled(page: Page, path: string) {
-  await page.goto(path);
-  await page.locator("body[data-drawn]").waitFor({ state: "attached" });
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-  });
-  return page.evaluate(() => window.pixels());
-}
-
-const nextFrames = (page: Page) =>
-  page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 200)))));
 
 test.describe("the engine", () => {
   test("draws once, then calls onFirstDraw exactly once", async ({ page }) => {
     await settled(page, ENGINE);
-    await nextFrames(page);
+    await frames(page);
     await expect(page.locator("body")).toHaveAttribute("data-drawn", "1");
     // Letters, not an empty page: a good share of the canvas isn't the paper's white.
     const inked = await page.evaluate(() => {
@@ -59,7 +46,7 @@ test.describe("the engine", () => {
       document.documentElement.setAttribute("data-theme", "dark");
     });
     await page.mouse.move(200, 100);
-    await nextFrames(page);
+    await frames(page);
     expect(await page.evaluate(() => window.pixels())).toBe(before);
   });
 

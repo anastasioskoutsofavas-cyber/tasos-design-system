@@ -7,6 +7,10 @@ declare global {
     pixels(): string;
     portrait: Portrait;
     resolveColour(value: string, fallback: string): string;
+    /** The element page: gives the element its words, when the page held them back. */
+    give(): void;
+    /** The element page: how many frames its canvas has drawn. */
+    fills(): number;
   }
 }
 
