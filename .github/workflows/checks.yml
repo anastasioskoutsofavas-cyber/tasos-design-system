@@ -44,6 +44,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Each package packed and installed as a stranger would get it, then used from Node.
+      - name: Release check
+        run: node scripts/smoke.mjs
+
       # The browser tests, in Chromium and WebKit: the portrait drawn each way it can be used, and the website.
       - name: Browsers
         run: npx playwright install --with-deps chromium webkit
