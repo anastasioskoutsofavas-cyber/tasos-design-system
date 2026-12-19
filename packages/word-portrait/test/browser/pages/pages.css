@@ -1,0 +1,58 @@
+/* Every test page: the portrait 400px wide, its colours set four ways, chosen by <html>'s class. */
+body {
+  margin: 0;
+}
+
+canvas,
+word-portrait {
+  display: block;
+  width: 400px;
+}
+
+/* The defaults, as hex. */
+.hex {
+  --ink: #000000;
+  --ink-3: #666666;
+  --blue: #000000;
+  --green: #8a8a8a;
+  --action: #1d7374;
+  --paper: #ffffff;
+  --reveal-statement: #8700ff;
+  --reveal-name: #e20378;
+  --reveal-role: #8b7205;
+  --reveal-skill: #2529d8;
+  --reveal-client: #3d8331;
+}
+
+/* The same colours, written other ways. */
+.rgb {
+  --ink: black;
+  --ink-3: #666;
+  --blue: rgb(0, 0, 0);
+  --green: rgb(138 138 138);
+  --action: rgb(29 115 116);
+  --paper: white;
+  --reveal-statement: rgb(135 0 255);
+  --reveal-name: rgb(226 3 120);
+  --reveal-role: rgb(139 114 5);
+  --reveal-skill: rgb(37 41 216);
+  --reveal-client: rgb(61 131 49);
+}
+
+/* Dark mode, switched by data-theme on <html>. */
+[data-theme="dark"] {
+  --ink: #e8e8e8;
+  --ink-3: #999999;
+  --blue: #e8e8e8;
+  --green: #a0a0a0;
+  --action: #61d4d5;
+  --paper: #1e1e1e;
+  --reveal-statement: #af87ff;
+  --reveal-name: #fd5db1;
+  --reveal-role: #f9d949;
+  --reveal-skill: #8e90ff;
+  --reveal-client: #99d58f;
+  --portrait-weight: 300;
+}
+
+/* .none sets nothing: the portrait takes its defaults. */
