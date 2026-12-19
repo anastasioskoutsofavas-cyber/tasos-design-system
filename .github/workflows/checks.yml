@@ -1,5 +1,5 @@
 # The checks every pull request must pass before it merges, and that main runs again after each merge: lint, types,
-# the unit tests and the build.
+# the unit tests, the build and the browser tests.
 name: checks
 
 on:
@@ -43,3 +43,10 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # The browser tests draw the portrait in Chromium and WebKit and compare what each way of using it draws.
+      - name: Browsers
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Browser tests
+        run: npx playwright test
