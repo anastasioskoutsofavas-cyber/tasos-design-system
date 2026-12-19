@@ -1,0 +1,236 @@
+/**
+ * Design tokens: the one source for colour, type, space and shape. They render as CSS custom properties (css.ts) and
+ * as JSON, so code and docs can't drift. The values were measured for the portfolio this system was drawn from; its
+ * content (the window's title, for one) stays with the portfolio.
+ */
+
+type Step = { minWidth: number };
+type DisplayStep = Step & { size: number; line: number };
+type GutterStep = Step & { start: number; end: number };
+type CardsStep = Step & { columns: number };
+
+export const tokens = {
+  color: {
+    // Terminal, black and white only. The old names stay for now so every page follows; roles come next.
+    blue: "#000000",
+    ink: "#000000",
+    paper: "#ffffff",
+    white: "#ffffff",
+    /**
+     * The one action colour, cyan: the owner picked it from Claude Code's menu, in place of the blue. Highlighting is
+     * the colour of the letters, never a block: links, hovered and focused links, the main action. Its dark shade
+     * (#61d4d5, the one picked) is in `dark`. On light pages it is a darker teal than Claude Code's own (#238182),
+     * which falls to 4.2:1 on the CV's grey cards: this one keeps 5.6:1 on white and 5.1:1 on the cards.
+     */
+    action: "#1d7374",
+    /** Lines: the window's outline, the title bar's floor. */
+    rule: "#000000",
+    lime: "#8a8a8a",
+    /** The desktop around the terminal window. */
+    desk: "#ececec",
+    /**
+     * A Cursor editor pane (Cursor Dark High Contrast): its background, its bars, its text (Cursor Dark's #d6d6dd)
+     * and its line numbers (#e4e4e4 at 55% on it). A drawing of a terminal is set in one.
+     */
+    editor: "#181818",
+    "editor-bar": "#141414",
+    "editor-text": "#d6d6dd",
+    "editor-gutter": "#898989",
+    /** Drawings only: second lines, lines and lane names. 7.6:1 on paper; ink-60 is too light on the grey and blue fills. */
+    muted: "#666666",
+    "white-80": "rgb(255 255 255 / 0.8)",
+    "ink-25": "rgb(0 0 0 / 0.25)",
+    "ink-60": "rgb(0 0 0 / 0.6)",
+    "ink-5": "rgb(0 0 0 / 0.05)",
+    "blue-5": "rgb(0 0 0 / 0.04)",
+  },
+  /** JetBrains Mono's served weights, the three the site draws: the portrait in dark mode, every word, names and headings. */
+  weight: {
+    /** The portrait's letters in dark mode, and nothing else: light letters on a dark ground look heavier than they are. */
+    light: 300,
+    /** Every word, page titles included, and the portrait's letters. */
+    regular: 400,
+    /** Names and headings. */
+    bold: 700,
+  },
+  space: {
+    "1": "0.25rem",
+    "2": "0.5rem",
+    "3": "0.75rem",
+    "4": "1rem",
+    "6": "1.5rem",
+    "8": "2rem",
+    "16": "4rem",
+    "32": "8rem",
+  },
+  radius: {
+    chip: "0.25rem",
+    card: "1rem",
+    pill: "24px",
+    round: "50%",
+  },
+  /**
+   * A terminal's type: one size for every word of the page (the list, the cards, the project pages, the CV, the
+   * footer), the middle ground between the window's 12px and the 16px and more the inner pages had. Hierarchy comes
+   * from colour, the prompt, grey and blank lines, as in a terminal, not from sizes. The hero window keeps its own
+   * 12/18 (terminal.window).
+   */
+  type: {
+    body: { size: 14, line: 22 },
+    /**
+     * A page's title, and a card's symbol: a double-height line, twice the size and the line, as a terminal draws big
+     * letters. "alexandroupolis.com" at 28px fits a 375px phone's line.
+     */
+    display: [{ minWidth: 0, size: 28, line: 44 }] satisfies DisplayStep[],
+  },
+  /**
+   * Page gutters inside the window. From 768px the window sits 16px in from the screen, so the gutter gives those
+   * 16px back: a 1024px screen still has the 960px a diagram needs to draw its board.
+   * The same on both sides at every width, so every page's content sits in the middle of the window (the owner: the
+   * cards weren't centred, when the wide screens' gutter was 120px before the content and 48px after). The wide
+   * screens' 84px either side keeps the room those two gave the content.
+   */
+  gutter: [
+    { minWidth: 0, start: 24, end: 24 },
+    { minWidth: 768, start: 16, end: 16 },
+    { minWidth: 1280, start: 48, end: 48 },
+    { minWidth: 1440, start: 84, end: 84 },
+  ] satisfies GutterStep[],
+  /**
+   * The work as cards, a periodic table of projects: how many to a row at each of the page's own breakpoints, from
+   * two on a phone to eight on the widest screens.
+   */
+  cards: [
+    { minWidth: 0, columns: 2 },
+    { minWidth: 768, columns: 4 },
+    { minWidth: 1280, columns: 6 },
+    { minWidth: 1440, columns: 7 },
+    { minWidth: 1920, columns: 8 },
+  ] satisfies CardsStep[],
+  breakpoint: { sm: 479, md: 767, lg: 991, xl: 1280, xxl: 1440, xxxl: 1920 },
+  // Ink on light backgrounds (16:1 on paper); white on a dark panel, where ink would not show.
+  focus: { width: "2px", offset: "2px", color: "#000000", colorOnBlue: "#ffffff" },
+  /** The site's one font, JetBrains Mono (self-hosted, see globals.css), with system monos behind it. */
+  font: { mono: '"JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace' },
+  /**
+   * The diagram language. A wide diagram is a `width` px board of lanes, their names in a `lane` px column.
+   * A box is `box` px tall, `tags` more with a tag row; a lane is its tallest box with `pad` px above and below.
+   * Lines are `line` px muted ink, dashed `dash` when they record rather than flow, with `arrow` px heads.
+   */
+  diagram: { width: 960, lane: 96, pad: 24, box: 60, tags: 20, line: 1.5, hairline: 1, dash: "5 4", radius: 6, arrow: 8 },
+  /** A drawn app window's close, minimise and zoom lights, so the terminal reads as a real one. Never the site's own UI. */
+  window: { close: "#ff5f57", minimise: "#febc2e", zoom: "#28c840" },
+  /**
+   * The terminal window the site sits in. Phones: the window is the screen (no margin, corners or outline).
+   * From `wideFrom` px: a window `inset` px in from the browser's edges on the desk, `radius` corners, a `border` outline.
+   */
+  terminal: {
+    wideFrom: 768,
+    phone: { inset: 0, radius: 0, border: 0 },
+    wide: { inset: 16, radius: 10, border: 1 },
+    bar: 44,
+    light: 12,
+    lightGap: 8,
+    title: { size: 13, line: 16 },
+    /** The command line's cursor: a thin bar, as Terminal's vertical-bar cursor. */
+    cursor: { width: "2px", height: "1.1em", blink: "1.06s" },
+    /** The command line types its suggestions at `type` ms a letter, waits `hold` ms, then clears them. */
+    typing: { type: 70, hold: 1600 },
+    prompt: "~ %",
+    /**
+     * The hero's own Terminal window, over the portrait: `cols` × `rows` cells of `size`/`line` px in Terminal's
+     * own font (SF Mono in Safari, JetBrains Mono elsewhere), padded `padX`/`padY`. It drags by its title bar
+     * and resizes to whole cells, never below `min`. It is the page's opposite: `dark` on the light page, `light`
+     * (Terminal's Basic white) on the dark one.
+     */
+    window: {
+      cols: 64,
+      // The greeting, the tip and what the question log keeps (a line each), the prompt and the status line.
+      rows: 13,
+      min: { cols: 30, rows: 8 },
+      size: 12,
+      line: 18,
+      padX: 14,
+      padY: 10,
+      bar: 32,
+      radius: 16,
+      inset: 48,
+      /** How long the window takes to fold up under its title bar, in ms; the Dock tab rises as long. */
+      fold: 180,
+      // Terminal's font is SF Mono: only Safari can reach it (ui-monospace), so the rest get the site's JetBrains Mono.
+      font: 'ui-monospace, "SF Mono", "JetBrains Mono", monospace',
+      // macOS sets a window's title in SF Pro bold 13/16 (the "Headline" style), at 85% of black or white.
+      titleFont: '700 13px/16px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif',
+      dark: { bg: "#1e1e1e", rule: "rgb(255 255 255 / 0.14)", title: "rgb(255 255 255 / 0.85)" },
+      light: { bg: "#ffffff", rule: "rgb(0 0 0 / 0.1)", title: "rgb(0 0 0 / 0.85)" },
+    },
+  },
+  /**
+   * Claude Code's colours: `dark` as it draws them in a dark terminal (on the terminal's dark face and in dark mode), `light`
+   * the same hue darkened to pass 4.5:1 on white. Highlighting is the colour of the letters, never a block, and a
+   * colour always comes with words that say the same thing.
+   */
+  ansi: {
+    purple: { light: "#8700ff", dark: "#af87ff" },
+    green: { light: "#3d8331", dark: "#99d58f" },
+    yellow: { light: "#8b7205", dark: "#f9d949" },
+    cyan: { light: "#238182", dark: "#61d4d5" },
+    pink: { light: "#e20378", dark: "#fd5db1" },
+    red: { light: "#ea0021", dark: "#ff6b80" },
+    /** Not Claude Code's: the brand blue the links wore until cyan took its place (Dec 2026). Websites wear it. */
+    blue: { light: "#2529d8", dark: "#8e90ff" },
+  },
+  /**
+   * Project types, each in one of these colours, and always shown with the type's name. Never the action colour,
+   * so a type doesn't read as a link: websites, once cyan, wear the blue.
+   */
+  kind: {
+    "ai-pipeline": "purple",
+    product: "green",
+    "design-system": "yellow",
+    website: "blue",
+    branding: "pink",
+  },
+  /**
+   * The way Claude Code draws itself: ● before a message, ✶ before a status word, ❯ at the prompt, └ before a
+   * result (Claude Code's ⎿, which JetBrains Mono lacks), ✓ and ✗ for done and failed. All six are in the font's
+   * subset. `indent` is the hanging indent under a glyph.
+   */
+  claude: {
+    glyph: { message: "●", status: "✶", prompt: "❯", result: "└", done: "✓", fail: "✗" },
+    indent: "2ch",
+    /**
+     * While the window thinks, its star spins as Claude Code's does, one frame every `interval` ms. Claude Code's own
+     * stars (✢ ✳ ✻ ✽) aren't in JetBrains Mono, so it grows from a dot into the ✶ and back with glyphs that are.
+     */
+    spinner: { frames: ["·", "+", "*", "✶", "*", "+"], interval: 120 },
+    /** How long it thinks before answering, in ms: a random time between the two, two seconds at least (the owner's ask: long enough to read the word). */
+    think: { min: 2000, max: 2600 },
+  },
+  /**
+   * Dark mode (the visitor's own switch, never the system's): the window is Cursor Dark High Contrast's #181818, its bar and a drawn
+   * terminal's ground #141414, text #e4e4e4 and Claude Code's grey #a8a8a8. Each overrides the light colour of the same name.
+   */
+  dark: {
+    paper: "#181818",
+    ink: "#e4e4e4",
+    white: "#181818",
+    blue: "#e4e4e4",
+    muted: "#a8a8a8",
+    desk: "#000000",
+    rule: "rgb(228 228 228 / 0.25)",
+    action: "#61d4d5",
+    editor: "#141414",
+    "editor-bar": "#0f0f0f",
+    "ink-25": "rgb(228 228 228 / 0.25)",
+    "ink-60": "rgb(228 228 228 / 0.6)",
+    "ink-5": "rgb(228 228 228 / 0.06)",
+    "blue-5": "rgb(228 228 228 / 0.04)",
+  },
+  /** The hero is the window's height, up to `max` px; the portrait always fills it. */
+  hero: { max: 840 },
+  /** Reserved: motion comes later. Durations and easings go here, so they can be switched off as one. */
+  motion: {},
+} as const;
+
+export type Tokens = typeof tokens;

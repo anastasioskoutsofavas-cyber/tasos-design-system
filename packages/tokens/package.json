@@ -1,0 +1,27 @@
+{
+  "name": "@tasos/tokens",
+  "version": "0.2.0",
+  "description": "The design tokens of tasos-design-system: colour, type, space and shape, as typed TypeScript, CSS custom properties and JSON.",
+  "license": "MIT",
+  "author": "Anastasios Koutsofavas",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anastasioskoutsofavas-cyber/tasos-design-system.git",
+    "directory": "packages/tokens"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./tokens.css": "./dist/tokens.css",
+    "./tokens.json": "./dist/tokens.json"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/emit.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  }
+}
