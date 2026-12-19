@@ -121,7 +121,9 @@ organism.
 ## Decided
 
 - **Live site:** the Next.js version, rebuilt on the React components.
-- **Hand-built:** Astro and React. The three frameworks share the tokens, the CSS rules and the pixel tests.
+- **Hand-built:** Astro and React. Each is styled in its own idiom: CSS Modules in React, a `<style>` in each Astro
+  component. What every framework shares is the tokens, as CSS custom properties, and the pixel tests that keep the
+  rules equal. (My call; it is what building properly in Astro means.)
 - **Compiled by Mitosis:** Vue, Svelte and Angular, for the simpler parts.
 - **Plain React:** shown only as the components themselves.
 - **Storybook:** one per framework, joined into one front door.
@@ -140,6 +142,33 @@ reading progress and the Terminal.
 The Terminal's behaviour covers the parts every terminal has: the input, its history, the typed suggestions, the
 transcript and the status line. What it answers stays in the portfolio, which passes in a function that takes a
 question and returns the reply's parts.
+
+## The portfolio's tests when code moves out (my call)
+
+What a test checks about the site stays the same: what a visitor sees and can do. How a test finds the code may
+change.
+
+- **Imports and file paths:** a switch pull request may point them at the package.
+- **Tests that guard code that moved:** they move into this repository with their assertions kept. Two examples are
+  the portrait's weight rules and the font faces matching the weights.
+- **Selectors:** a selector that depends on a CSS Module's compiled class name becomes a stable `data-part`
+  attribute.
+- **Unit tests that scan the site's CSS:** they scan the packages' CSS too.
+
+The site-specific parts of today's tokens output stay in the portfolio: the dark panel, the Terminal's own mode and
+the flipped window.
+
+## What Mitosis covers, and when it only partly works (my call)
+
+- **Interactive atoms and molecules:** they are compiled with their behaviour where Mitosis can attach it on mount
+  and remove it on unmount. Examples are the theme switch, the view switch and the question picker. A part it can't
+  do stays React and Astro only.
+- **A framework that fails:** a framework whose output fails the pixel or interaction tests is dropped on its own.
+  The ones that pass stay.
+- **Fix-up steps:** one fix-up step in the build that applies to every component is allowed, and the label says so.
+  A component that needs edits by hand isn't compiled; it is dropped from that framework.
+- **Mitosis stops working:** Mitosis is pinned. If a later Node or a later framework breaks it, the compiled
+  versions stay at their last release and the owner is told. They never block the hand-built work.
 
 ## The first sort of the inventory
 
@@ -189,15 +218,17 @@ endpoint. Otherwise it stays in the portfolio and is built from the system's par
 Each one ends with a release the portfolio takes up and deploys, unchanged to the eye, except milestone 0.
 
 0. **Two throwaway tests, not merged:**
-   - Mitosis compiles one atom and one molecule with slots to Vue, Svelte and Angular, and they pass the pixel test
-     against React.
+   - Mitosis compiles one atom, one molecule with slots and one interactive atom (the theme switch) to Vue, Svelte
+     and Angular. They pass the pixel test against React, and the switch passes its interaction test.
    - An Astro component renders in Storybook 11 with its controls.
 
    **If Mitosis fails,** the compiled frameworks are dropped and the owner is told; nothing else changes.
    **If Astro fails in Storybook,** the Astro components are shown on the website, and the Storybook front door
    links there.
 1. **Foundation:**
-   - The repository is renamed and set up as packages: tokens, React, Astro, Mitosis, the portrait, the website,
+   - The repository is renamed first, before GitHub Pages is set up. A Pages site's address follows the
+     repository's name and isn't redirected after a rename.
+   - It is set up as packages: tokens, React, Astro, Mitosis, the portrait, the website,
      Storybook.
    - The tokens package is in place.
    - The website skeleton is published by GitHub Pages.
