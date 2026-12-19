@@ -5,13 +5,13 @@ import { defineConfig, devices } from "@playwright/test";
 const use = { viewport: { width: 800, height: 600 }, deviceScaleFactor: 1, reducedMotion: "reduce" as const };
 
 export default defineConfig({
-  testDir: "packages/word-portrait/test/browser",
+  testDir: "packages/portrait/test/browser",
   testMatch: "*.spec.ts",
   fullyParallel: true,
   reporter: "line",
   use: { baseURL: "http://localhost:4400" },
   webServer: {
-    command: "npx vite --config packages/word-portrait/test/browser/vite.config.ts",
+    command: "npx vite --config packages/portrait/test/browser/vite.config.ts",
     url: "http://localhost:4400/test/browser/pages/engine.html",
     reuseExistingServer: false,
   },

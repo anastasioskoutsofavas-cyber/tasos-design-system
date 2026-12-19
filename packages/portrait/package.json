@@ -1,13 +1,13 @@
 {
-  "name": "word-portrait",
-  "version": "0.1.0",
-  "description": "A portrait drawn in words: one framework-free engine, with React, Web Component and Astro wrappers.",
+  "name": "@tasos/portrait",
+  "version": "0.2.0",
+  "description": "A picture drawn in words: a framework-free engine and a <word-portrait> element. Part of tasos-design-system.",
   "license": "MIT",
   "author": "Anastasios Koutsofavas",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/anastasioskoutsofavas-cyber/tasos-design-system.git",
-    "directory": "packages/word-portrait"
+    "directory": "packages/portrait"
   },
   "type": "module",
   "exports": {
@@ -21,13 +21,15 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE"
   ],
   "sideEffects": [
     "./dist/element.js"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
   }
 }
