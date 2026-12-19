@@ -1,0 +1,31 @@
+---
+import Page from "../layouts/Page.astro";
+---
+<Page
+  title="Tasos — ~/system"
+  description="A design system: tokens, atoms, molecules and organisms, in Astro and React, the simpler parts compiled to Vue, Svelte and Angular."
+>
+  <main>
+    <h1>~/system</h1>
+    <p>
+      A design system: tokens, atoms, molecules and organisms, in Astro and React, the simpler parts compiled to Vue,
+      Svelte and Angular. Its map is on its way.
+    </p>
+    <p><a href="https://tasos.outboxed.net/">the portfolio built from it</a></p>
+  </main>
+</Page>
+<style>
+  main {
+    max-width: 72ch;
+    padding: var(--space-8) var(--gutter-start);
+  }
+  h1 {
+    margin: 0 0 var(--space-4);
+    font-size: var(--type-display-size);
+    line-height: var(--type-display-line);
+    font-weight: var(--weight-bold);
+  }
+  p {
+    margin: 0 0 var(--space-4);
+  }
+</style>

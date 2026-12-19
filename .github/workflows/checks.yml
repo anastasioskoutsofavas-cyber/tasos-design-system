@@ -44,7 +44,7 @@ jobs:
       - name: Build
         run: npm run build
 
-      # The browser tests draw the portrait in Chromium and WebKit and compare what each way of using it draws.
+      # The browser tests, in Chromium and WebKit: the portrait drawn each way it can be used, and the website.
       - name: Browsers
         run: npx playwright install --with-deps chromium webkit
 
