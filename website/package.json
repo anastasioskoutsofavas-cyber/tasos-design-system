@@ -9,7 +9,7 @@
     "typecheck": "astro check"
   },
   "dependencies": {
-    "@tasos/tokens": "0.2.0",
+    "@tasos/tokens": "*",
     "astro": "7.5.2"
   },
   "devDependencies": {

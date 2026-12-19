@@ -27,6 +27,10 @@ jobs:
       - name: Install
         run: npm ci
 
+      # Every package's version is the tag's, so a tag never publishes tarballs that say another version.
+      - name: Release rules
+        run: node scripts/release-rules.mjs "$GITHUB_REF_NAME"
+
       - name: Build
         run: npm run build
 
