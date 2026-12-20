@@ -5,5 +5,6 @@ export { Lights, type LightsProps } from "./Lights.js";
 export { Link, type LinkProps } from "./Link.js";
 export { Message, type MessageProps } from "./Message.js";
 export { Result, type ResultProps } from "./Result.js";
+export { Status, type StatusProps } from "./Status.js";
 export { ThemeSwitch, type ThemeSwitchProps } from "./ThemeSwitch.js";
 export { TextField, type TextFieldKind, type TextFieldProps } from "./TextField.js";

@@ -1,0 +1,49 @@
+/* A status's own rules, each one :where() so any caller's class beats them: the star and its word in a colour, a
+   note after it in the grey. Spinning, a light sweeps across the word; reduced motion holds it still. */
+:where(.status) {
+  display: flex;
+  gap: 1ch;
+  margin: 0;
+  color: var(--tone, var(--color-action));
+}
+
+:where(.glyph) {
+  flex: none;
+  width: 1ch;
+  text-align: center;
+}
+
+:where(.note) {
+  color: var(--color-muted);
+}
+
+:where(.status[data-spin] > .word) {
+  background: linear-gradient(
+      90deg,
+      var(--tone, var(--color-action)) 40%,
+      var(--color-ink) 50%,
+      var(--tone, var(--color-action)) 60%
+    )
+    0 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: sweep 1.6s linear infinite;
+}
+
+@keyframes sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.status[data-spin] > .word) {
+    animation: none;
+    color: inherit;
+    background: none;
+  }
+}

@@ -1,0 +1,98 @@
+---
+// ✶ A status, as Claude Code draws one: the star and its word in a colour, a note after it in the grey. Spinning, the
+// star turns and a light sweeps across the word; under reduced motion both hold still. The star is drawn, not read.
+// The word comes in the default slot, and the note, if any, in the `note` slot: what to press, how long.
+import { tokens, toneVar, type Tone } from "@tasos/tokens";
+
+interface Props {
+  /** Whether the star spins and a light sweeps across the word, as Claude Code's does while it works. */
+  spin?: boolean;
+  /** The star's and the word's colour; the action colour by default. */
+  tone?: Tone;
+  class?: string;
+}
+
+const { spin = false, tone, class: className } = Astro.props;
+const style = tone === undefined ? undefined : `--tone:${toneVar(tone)}`;
+const noted = Astro.slots.has("note");
+---
+<p class:list={["tds-status", className]} data-part="status" data-spin={spin ? "" : undefined} style={style}
+  ><span class="tds-status-glyph" data-part="status-glyph" aria-hidden="true">{tokens.claude.glyph.status}</span
+  ><span class="tds-status-word" data-part="status-word"><slot /></span
+  >{noted && <span class="tds-status-note" data-part="status-note"> (<slot name="note" />)</span>}</p
+>
+
+<script>
+  import { startSpinner } from "@tasos/behaviour";
+  import { tokens } from "@tasos/tokens";
+
+  const SPINNING = Symbol.for("tasos.status");
+  type Marked = HTMLElement & { [SPINNING]?: () => void };
+
+  // Every spinning status on the page; one spinning already keeps its one spinner.
+  const attachAll = () => {
+    for (const status of document.querySelectorAll<Marked>('[data-part="status"][data-spin]')) {
+      const glyph = status.querySelector<HTMLElement>('[data-part="status-glyph"]');
+      if (status[SPINNING] || !glyph) continue;
+      const { frames, interval } = tokens.claude.spinner;
+      const from = glyph.textContent ?? tokens.claude.glyph.status;
+      status[SPINNING] = startSpinner({ frames, interval, from, onFrame: (frame) => (glyph.textContent = frame) });
+    }
+  };
+  attachAll();
+  // On a site with Astro's client router, the next page is swapped in without loading and this script doesn't run
+  // again: the statuses it brings are attached as it lands.
+  document.addEventListener("astro:page-load", attachAll);
+</script>
+
+<style is:global>
+  /* Each rule one :where() so any caller's class beats it. Spinning, a light sweeps across the word; reduced motion
+     holds it still. */
+  :where(.tds-status) {
+    display: flex;
+    gap: 1ch;
+    margin: 0;
+    color: var(--tone, var(--color-action));
+  }
+
+  :where(.tds-status-glyph) {
+    flex: none;
+    width: 1ch;
+    text-align: center;
+  }
+
+  :where(.tds-status-note) {
+    color: var(--color-muted);
+  }
+
+  :where(.tds-status[data-spin] > .tds-status-word) {
+    background: linear-gradient(
+        90deg,
+        var(--tone, var(--color-action)) 40%,
+        var(--color-ink) 50%,
+        var(--tone, var(--color-action)) 60%
+      )
+      0 0 / 300% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: tds-status-sweep 1.6s linear infinite;
+  }
+
+  @keyframes tds-status-sweep {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: 0 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(.tds-status[data-spin] > .tds-status-word) {
+      animation: none;
+      color: inherit;
+      background: none;
+    }
+  }
+</style>
