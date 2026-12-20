@@ -1,6 +1,6 @@
 {
   "name": "@tasos/astro",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "The components of tasos-design-system in Astro, built by hand: props, slots and a scoped style each, shipped as source.",
   "license": "MIT",
   "author": "Anastasios Koutsofavas",
