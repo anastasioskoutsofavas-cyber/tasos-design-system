@@ -22,14 +22,17 @@ const away = { target: "_blank", rel: "noopener noreferrer" };
 >
 
 <style is:global>
-  /* Each rule one :where() so any caller's class beats it. The colour is the item's, so a link in it (which takes its
+  /* Every rule beneath any caller's class. The colour is the item's, so a link in it (which takes its
      colour from around it) is toned too. */
-  :where(.tds-status-line) {
+  :where(.tds-status-line):not(tds-layout tds-layout) {
     display: flex;
     flex-wrap: wrap;
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  :where(.tds-status-line) {
     color: var(--color-muted);
   }
 
@@ -37,9 +40,12 @@ const away = { target: "_blank", rel: "noopener noreferrer" };
     color: var(--tone, inherit);
   }
 
-  :where(.tds-status-line > li + li)::before {
+  :where(.tds-status-line > li + li):not(tds-layout tds-layout)::before {
     content: " · " / "";
     white-space: pre;
+  }
+
+  :where(.tds-status-line > li + li)::before {
     color: var(--color-muted);
   }
 </style>

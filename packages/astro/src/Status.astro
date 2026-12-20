@@ -47,16 +47,19 @@ const noted = Astro.slots.has("note");
 </script>
 
 <style is:global>
-  /* Each rule one :where() so any caller's class beats it. Spinning, a light sweeps across the word; reduced motion
+  /* Every rule beneath any caller's class. Spinning, a light sweeps across the word; reduced motion
      holds it still. */
-  :where(.tds-status) {
+  :where(.tds-status):not(tds-layout tds-layout) {
     display: flex;
     gap: 1ch;
     margin: 0;
+  }
+
+  :where(.tds-status) {
     color: var(--tone, var(--color-action));
   }
 
-  :where(.tds-status-glyph) {
+  :where(.tds-status-glyph):not(tds-layout tds-layout) {
     flex: none;
     width: 1ch;
     text-align: center;

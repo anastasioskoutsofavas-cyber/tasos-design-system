@@ -1,32 +1,40 @@
 /*
- * An input box's own rules, each one :where() so any caller's class beats them: a grey rule above and below, ❯ at the
+ * An input box's own rules, all beneath any caller's class: a grey rule above and below, ❯ at the
  * start, the field's place filling the rest, a suggestion over the empty field in the grey.
  */
-:where(.box) {
+:where(.box):not(tds-layout tds-layout) {
   display: flex;
   gap: 1ch;
   margin: 0;
   padding-block: calc(var(--field-line, var(--type-body-line)) / 3);
-  border-block: 1px solid var(--color-muted);
+  border-block-width: 1px;
+  border-block-style: solid;
 }
 
-:where(.box)::before {
+:where(.box) {
+  border-block-color: var(--color-muted);
+}
+
+:where(.box):not(tds-layout tds-layout)::before {
   content: var(--glyph-prompt) / "";
   flex: none;
 }
 
-:where(.place) {
+:where(.place):not(tds-layout tds-layout) {
   position: relative;
   flex: 1;
   min-width: 0;
 }
 
 /* Clicks pass through to the field underneath. */
-:where(.suggestion) {
+:where(.suggestion):not(tds-layout tds-layout) {
   position: absolute;
   inset: 0;
-  color: var(--color-muted);
   white-space: pre;
+}
+
+:where(.suggestion) {
+  color: var(--color-muted);
   pointer-events: none;
 }
 
@@ -36,11 +44,11 @@
  * grows); a one-line field holds one, and the set field spills past it unseen.
  */
 @media (pointer: coarse) {
-  :where(.place) {
+  :where(.place):not(tds-layout tds-layout) {
     min-height: calc(2 * var(--field-line, var(--type-body-line)));
   }
 
-  :where(.place:has(> input)) {
+  :where(.place:has(> input)):not(tds-layout tds-layout) {
     min-height: var(--field-line, var(--type-body-line));
     height: var(--field-line, var(--type-body-line));
   }

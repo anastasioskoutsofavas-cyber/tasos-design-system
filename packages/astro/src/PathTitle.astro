@@ -25,21 +25,24 @@ const { path, reading = false, shell = "zsh", pager = "less", class: className }
 >
 
 <style is:global>
-  /* Each rule one :where() so any caller's class beats it: the path and what runs after it in a row that never
+  /* Every rule beneath any caller's class: the path and what runs after it in a row that never
      wraps. On a narrow bar the path gives way, cut with an ellipsis; what runs after it shows whole. */
-  :where(.tds-path-title) {
+  :where(.tds-path-title):not(tds-layout tds-layout) {
     display: flex;
     white-space: nowrap;
   }
 
-  :where(.tds-path-title-path) {
+  :where(.tds-path-title-path):not(tds-layout tds-layout) {
     min-width: 0;
     overflow: hidden;
+  }
+
+  :where(.tds-path-title-path) {
     text-overflow: ellipsis;
   }
 
   /* Its words start with a space, kept as written, and stay whole. */
-  :where(.tds-path-title-status) {
+  :where(.tds-path-title-status):not(tds-layout tds-layout) {
     flex: none;
     white-space: pre;
   }

@@ -18,31 +18,39 @@ const { as: Title = "span", class: className } = Astro.props;
 >
 
 <style is:global>
-  /* Each rule one :where() so any caller's class beats it: a row as tall as the window's bar, its lights at the
+  /* Every rule beneath any caller's class: a row as tall as the window's bar, its lights at the
      start, its title in the middle and a line under it. The title is never wider than the bar less twice its room,
      so it keeps clear of what sits at either end; past that, it gives way with an ellipsis. */
-  :where(.tds-title-bar) {
+  :where(.tds-title-bar):not(tds-layout tds-layout) {
     position: relative;
     display: flex;
     align-items: center;
     gap: var(--space-4);
     height: var(--term-bar);
     padding-inline: var(--space-4);
-    border-bottom: 1px solid var(--color-ink);
+    border-bottom-width: 1px;
+    border-bottom-style: solid;
   }
 
-  :where(.tds-title-bar-title) {
+  :where(.tds-title-bar) {
+    border-bottom-color: var(--color-ink);
+  }
+
+  :where(.tds-title-bar-title):not(tds-layout tds-layout) {
     position: absolute;
     left: 50%;
-    transform: translateX(-50%);
     max-width: calc(100% - 2 * var(--title-room, 5rem));
     overflow: hidden;
     margin: 0;
     font-size: var(--term-title-size);
     line-height: var(--term-title-line);
     font-weight: var(--weight-regular);
-    color: var(--color-muted);
     white-space: nowrap;
+  }
+
+  :where(.tds-title-bar-title) {
+    transform: translateX(-50%);
+    color: var(--color-muted);
     text-overflow: ellipsis;
   }
 </style>

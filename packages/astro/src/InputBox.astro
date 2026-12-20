@@ -21,32 +21,40 @@ const suggested = Astro.slots.has("suggestion");
 >
 
 <style is:global>
-  /* Each rule one :where() so any caller's class beats it. */
-  :where(.tds-input-box) {
+  /* Every rule beneath any caller's class. */
+  :where(.tds-input-box):not(tds-layout tds-layout) {
     display: flex;
     gap: 1ch;
     margin: 0;
     padding-block: calc(var(--field-line, var(--type-body-line)) / 3);
-    border-block: 1px solid var(--color-muted);
+    border-block-width: 1px;
+    border-block-style: solid;
   }
 
-  :where(.tds-input-box)::before {
+  :where(.tds-input-box) {
+    border-block-color: var(--color-muted);
+  }
+
+  :where(.tds-input-box):not(tds-layout tds-layout)::before {
     content: var(--glyph-prompt) / "";
     flex: none;
   }
 
-  :where(.tds-input-box-place) {
+  :where(.tds-input-box-place):not(tds-layout tds-layout) {
     position: relative;
     flex: 1;
     min-width: 0;
   }
 
   /* Clicks pass through to the field underneath. */
-  :where(.tds-input-box-suggestion) {
+  :where(.tds-input-box-suggestion):not(tds-layout tds-layout) {
     position: absolute;
     inset: 0;
-    color: var(--color-muted);
     white-space: pre;
+  }
+
+  :where(.tds-input-box-suggestion) {
+    color: var(--color-muted);
     pointer-events: none;
   }
 
@@ -56,11 +64,11 @@ const suggested = Astro.slots.has("suggestion");
    * grows); a one-line field holds one, and the set field spills past it unseen.
    */
   @media (pointer: coarse) {
-    :where(.tds-input-box-place) {
+    :where(.tds-input-box-place):not(tds-layout tds-layout) {
       min-height: calc(2 * var(--field-line, var(--type-body-line)));
     }
 
-    :where(.tds-input-box-place:has(> input)) {
+    :where(.tds-input-box-place:has(> input)):not(tds-layout tds-layout) {
       min-height: var(--field-line, var(--type-body-line));
       height: var(--field-line, var(--type-body-line));
     }

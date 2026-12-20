@@ -36,31 +36,39 @@ const did = Astro.slots.has("did");
 
 <style is:global>
   /*
-   * A work item's own rules, each one :where() so any caller's class beats it. As a row: a line of output, numbered in
+   * A work item's own rules, all beneath any caller's class. As a row: a line of output, numbered in
    * the gutter as an editor numbers lines, with half a blank line above and below and a dashed rule between items. The
    * card's rules come after the row's and the phone's, so a card's border and padding replace the row's.
    */
-  :where(.tds-work-item) {
+  :where(.tds-work-item):not(tds-layout tds-layout) {
     position: relative;
     padding-inline-start: 6ch;
     padding-block: calc(var(--type-body-line) / 2);
   }
 
+  :where(.tds-work-item + .tds-work-item):not(tds-layout tds-layout) {
+    border-top-width: 1px;
+    border-top-style: dashed;
+  }
+
   :where(.tds-work-item + .tds-work-item) {
-    border-top: 1px dashed var(--color-ink-25);
+    border-top-color: var(--color-ink-25);
   }
 
   /* The number, in the gutter: only to the eye, as a screen reader hears the list's own count. */
-  :where(.tds-work-item-number) {
+  :where(.tds-work-item-number):not(tds-layout tds-layout) {
     position: absolute;
     left: 0;
     width: 3ch;
     text-align: right;
+  }
+
+  :where(.tds-work-item-number) {
     color: var(--color-muted);
   }
 
   /* The symbol: only a card shows it. */
-  :where(.tds-work-item-symbol) {
+  :where(.tds-work-item-symbol):not(tds-layout tds-layout) {
     display: none;
   }
 
@@ -71,8 +79,11 @@ const did = Astro.slots.has("did");
    * name sits on (--work-item-ground, the page's paper unless the caller sets it), so it can't be seen until the name is
    * visited and the line turns grey.
    */
-  :where(.tds-work-item-name) {
+  :where(.tds-work-item-name):not(tds-layout tds-layout) {
     display: inline;
+  }
+
+  :where(.tds-work-item-name) {
     color: var(--color-ink);
     text-decoration-line: underline;
     text-decoration-color: var(--work-item-ground, var(--color-paper));
@@ -107,26 +118,29 @@ const did = Astro.slots.has("did");
 
   /* Its types, each in its colour (from the tokens' stylesheet, by data-type) and written out, a space apart, then two
      before what was done. A type is one word: it never breaks at its hyphen. */
-  :where(.tds-work-item-tags) {
+  :where(.tds-work-item-tags):not(tds-layout tds-layout) {
     margin: 0;
+  }
+
+  :where(.tds-work-item-tags) {
     color: var(--color-muted);
   }
 
-  :where(.tds-work-item-type) {
+  :where(.tds-work-item-type):not(tds-layout tds-layout) {
     white-space: nowrap;
   }
 
-  :where(.tds-work-item-did) {
+  :where(.tds-work-item-did):not(tds-layout tds-layout) {
     margin-inline-start: 1ch;
   }
 
   /* Phones (the tokens' md breakpoint, 767px): a narrower gutter. */
   @media (max-width: 767px) {
-    :where(.tds-work-item) {
+    :where(.tds-work-item):not(tds-layout tds-layout) {
       padding-inline-start: 4ch;
     }
 
-    :where(.tds-work-item-number) {
+    :where(.tds-work-item-number):not(tds-layout tds-layout) {
       width: 2ch;
     }
   }
@@ -137,7 +151,7 @@ const did = Astro.slots.has("did");
    * its first type's colour (--kind, from the tokens' stylesheet), its types at its foot. The whole card is the link.
    */
   /* Square by its border, whatever the page's own box sizing: its padding is wider at the sides than at the top. */
-  :where([data-work-view="cards"] .tds-work-item) {
+  :where([data-work-view="cards"] .tds-work-item):not(tds-layout tds-layout) {
     box-sizing: border-box;
     justify-self: stretch;
     min-width: 0;
@@ -146,34 +160,45 @@ const did = Astro.slots.has("did");
     align-self: stretch;
     aspect-ratio: 1;
     padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--color-ink-25);
-    border-radius: var(--radius-chip);
+    border-width: 1px;
+    border-style: solid;
     overflow-wrap: break-word;
+  }
+
+  :where([data-work-view="cards"] .tds-work-item) {
+    border-color: var(--color-ink-25);
+    border-radius: var(--radius-chip);
   }
 
   :where([data-work-view="cards"] .tds-work-item:hover) {
     border-color: var(--color-action);
   }
 
-  :where([data-work-view="cards"] .tds-work-item-number) {
+  :where([data-work-view="cards"] .tds-work-item-number):not(tds-layout tds-layout) {
     top: var(--space-2);
     right: var(--space-3);
     left: auto;
     width: auto;
   }
 
-  :where([data-work-view="cards"] .tds-work-item-symbol) {
+  :where([data-work-view="cards"] .tds-work-item-symbol):not(tds-layout tds-layout) {
     display: block;
-    color: var(--kind);
     font-size: var(--type-display-size);
     font-weight: var(--weight-regular);
     line-height: var(--type-display-line);
   }
 
-  :where([data-work-view="cards"] .tds-work-item-name)::after {
+  :where([data-work-view="cards"] .tds-work-item-symbol) {
+    color: var(--kind);
+  }
+
+  :where([data-work-view="cards"] .tds-work-item-name):not(tds-layout tds-layout)::after {
     content: "";
     position: absolute;
     inset: 0;
+  }
+
+  :where([data-work-view="cards"] .tds-work-item-name)::after {
     border-radius: var(--radius-chip);
   }
 
@@ -186,19 +211,19 @@ const did = Astro.slots.has("did");
     outline-offset: var(--focus-offset);
   }
 
-  :where([data-work-view="cards"] .tds-work-item-tags) {
+  :where([data-work-view="cards"] .tds-work-item-tags):not(tds-layout tds-layout) {
     display: flex;
     flex-wrap: wrap;
     column-gap: 1ch;
     margin-block-start: auto;
   }
 
-  :where([data-work-view="cards"] .tds-work-item-type) {
+  :where([data-work-view="cards"] .tds-work-item-type):not(tds-layout tds-layout) {
     margin-inline-end: 0;
   }
 
   /* What was done stays in the list: a card has no room for it. */
-  :where([data-work-view="cards"] .tds-work-item-did) {
+  :where([data-work-view="cards"] .tds-work-item-did):not(tds-layout tds-layout) {
     display: none;
   }
 </style>

@@ -1,49 +1,58 @@
 /*
- * A question picker's own rules, each one :where() so any caller's class beats them: the question, then options A,
+ * A question picker's own rules, all beneath any caller's class: the question, then options A,
  * B, C, with ❯ at the one in hand and the hint under them in the grey.
  */
-:where(.picker) {
+:where(.picker):not(tds-layout tds-layout) {
   margin: 0;
   padding: 0;
-  border: 0;
+  border-style: none;
 }
 
-:where(.question) {
+:where(.question):not(tds-layout tds-layout) {
   padding: 0;
   margin-block-end: var(--space-2);
 }
 
-:where(.options) {
+:where(.options):not(tds-layout tds-layout) {
   display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-:where(.option) {
+:where(.option):not(tds-layout tds-layout) {
   position: relative;
   display: flex;
   gap: 1ch;
   align-items: baseline;
   min-height: 44px;
   padding-inline-start: var(--claude-indent);
+}
+
+:where(.option) {
   cursor: pointer;
 }
 
 /* The radio is the real control, kept for keyboards, forms and screen readers, and drawn as ❯ instead. Only the
    radio: the own-words field, further in, is seen and typed in. */
-:where(.option > input) {
+:where(.option > input):not(tds-layout tds-layout) {
   position: absolute;
-  opacity: 0;
   inset: 0;
   margin: 0;
+}
+
+:where(.option > input) {
+  opacity: 0;
   cursor: pointer;
 }
 
-:where(.option:has(> input:checked), .option:has(> input:focus-visible))::before {
+:where(.option:has(> input:checked), .option:has(> input:focus-visible)):not(tds-layout tds-layout)::before {
   content: var(--glyph-prompt) / "";
   position: absolute;
   inset-inline-start: 0;
+}
+
+:where(.option:has(> input:checked), .option:has(> input:focus-visible))::before {
   color: var(--color-action);
 }
 
@@ -66,28 +75,35 @@
 
 /* The own words: a field on the rest of the line, underlined in the grey, above the radio's cover so a click on it
    lands in it. */
-:where(.other) {
+:where(.other):not(tds-layout tds-layout) {
   position: relative;
-  z-index: 1;
   flex: 1;
   box-sizing: border-box;
   min-width: 12ch;
-  border-block-end: 1px solid var(--color-muted);
+  border-block-end-width: 1px;
+  border-block-end-style: solid;
 }
 
-/* Its space above is padding: a page's reset of paragraph margins, which outweighs a :where(), can't take it away. */
-:where(.hint) {
+:where(.other) {
+  z-index: 1;
+  border-block-end-color: var(--color-muted);
+}
+
+/* Its space above is padding, which a page's reset of paragraph margins can't take away. */
+:where(.hint):not(tds-layout tds-layout) {
   margin: 0;
   padding-block-start: var(--space-2);
+}
+
+:where(.hint) {
   color: var(--color-muted);
 }
 
 /* On a touch screen the text field is set at 16px and drawn at the page's size (--field-scale): its place is one
-   line high inside its underline, so the set field spills past it unseen. The place is sized by its border, as a
-   page's border-box reset would size it anyway (a :where() can't outweigh one), so the line and the underline are
-   counted alike on every page. */
+   line high inside its underline, so the set field spills past it unseen. The place is sized by its border, so the
+   line and the underline are counted alike on every page. */
 @media (pointer: coarse) {
-  :where(.other) {
+  :where(.other):not(tds-layout tds-layout) {
     height: calc(var(--field-line, var(--type-body-line)) + 1px);
   }
 }

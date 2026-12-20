@@ -1,13 +1,16 @@
 /*
- * A status line's own rules, each one :where() so any caller's class beats them: items in a row in their colours,
+ * A status line's own rules, all beneath any caller's class: items in a row in their colours,
  * apart by a grey dot. The colour is the item's, so a link in it (which takes its colour from around it) is toned too.
  */
-:where(.line) {
+:where(.line):not(tds-layout tds-layout) {
   display: flex;
   flex-wrap: wrap;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+:where(.line) {
   color: var(--color-muted);
 }
 
@@ -15,8 +18,11 @@
   color: var(--tone, inherit);
 }
 
-:where(.line > li + li)::before {
+:where(.line > li + li):not(tds-layout tds-layout)::before {
   content: " · " / "";
   white-space: pre;
+}
+
+:where(.line > li + li)::before {
   color: var(--color-muted);
 }

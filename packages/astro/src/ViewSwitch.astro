@@ -30,21 +30,24 @@ const { views, value, label = "View", class: className } = Astro.props;
 >
 
 <style is:global>
-  /* Each rule one :where() so any caller's class beats it: its views in a row, 2ch apart, each a plain word as tall
+  /* Every rule beneath any caller's class: its views in a row, 2ch apart, each a plain word as tall
      as a tap needs. The view shown is in the ink and underlined, the others in the grey; under the pointer, a view
      takes the action colour, the view shown too. */
-  :where(.tds-view-switch) {
+  :where(.tds-view-switch):not(tds-layout tds-layout) {
     display: flex;
     gap: 2ch;
   }
 
-  :where(.tds-view-switch-view) {
+  :where(.tds-view-switch-view):not(tds-layout tds-layout) {
     min-height: var(--space-8);
     padding: 0;
-    border: 0;
+    border-style: none;
+    font: inherit;
+  }
+
+  :where(.tds-view-switch-view) {
     background: none;
     color: var(--color-muted);
-    font: inherit;
     text-decoration-thickness: 2px;
     text-underline-offset: 4px;
     cursor: pointer;
