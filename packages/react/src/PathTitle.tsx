@@ -1,3 +1,5 @@
+"use client";
+
 import { watchReading } from "@tasos/behaviour";
 import { useEffect, useRef, useState } from "react";
 import { cx } from "./cx.js";

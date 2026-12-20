@@ -15,42 +15,42 @@ Each release attaches its packages as tarballs. Nothing is published to the npm 
 **`@tasos/tokens`**: the design tokens (colour, type, space and shape), as typed TypeScript, CSS custom properties (`@tasos/tokens/tokens.css`) and JSON (`@tasos/tokens/tokens.json`). The atoms are drawn with these custom properties, so a page that uses them loads `tokens.css` once.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-tokens-0.4.2.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-tokens-0.5.0.tgz
 ```
 
 **`@tasos/behaviour`**: what the interactive parts do, framework-free: light and dark (the theme switch's state, and `THEME_SCRIPT`, which sets the theme before the first paint), Claude Code's spinner (`startSpinner`), and how a question takes its keys and clicks (`letter`, `optionForKey` and `attachChoice`).
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-behaviour-0.4.2.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-behaviour-0.5.0.tgz
 ```
 
 **`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules (below). `ThemeSwitch`, `Status` and `QuestionPicker` are client components; the others draw on a server. The parts import `@tasos/tokens` and `@tasos/behaviour`, which npm doesn't install by itself, so the line installs all three.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-tokens-0.4.2.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-behaviour-0.4.2.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-react-0.4.2.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-tokens-0.5.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-behaviour-0.5.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-react-0.5.0.tgz
 ```
 
 **`@tasos/astro`**: the same atoms and molecules in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React parts, they import `@tasos/tokens` and `@tasos/behaviour`, so the line installs all three.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-tokens-0.4.2.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-behaviour-0.4.2.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-astro-0.4.2.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-tokens-0.5.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-behaviour-0.5.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-astro-0.5.0.tgz
 ```
 
 **`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-portrait-0.4.2.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-portrait-0.5.0.tgz
 ```
 
 ## Molecules
 
-The parts of Claude Code's window, each built from the atoms and the tokens, in React and in Astro, drawing the same pixels. What a part holds comes in slots: in React the default slot is `children` and a named slot is the prop of that name; in Astro both are slots. The rest is data, the same props in both.
+The parts of Claude Code's window and of the page round it, each built from the atoms and the tokens, in React and in Astro, drawing the same pixels. What a part holds comes in slots: in React the default slot is `children` and a named slot is the prop of that name; in Astro both are slots. The rest is data, the same props in both.
 
 - **`Message`**: ● and the words after it, every wrapped line starting where the first word did. Slot: the words. Data: `tone`, the dot's colour (the words' own by default), and `as`, `div` or `li`.
 - **`Result`**: └ under a message's words, then the result in the grey. Slot: the words.
@@ -58,8 +58,13 @@ The parts of Claude Code's window, each built from the atoms and the tokens, in 
 - **`InputBox`**: a grey rule above and below, ❯, and the field. Slots: the field (the `TextField` atom, usually), and `suggestion`, drawn over the empty field in the grey and hidden from screen readers. The field's lines and size come from `--field-line`, `--field-size` and `--field-scale`, set on the box. It is a `<form>`, and every other prop goes to it.
 - **`StatusLine`**: items in their colours, apart by a grey dot. Data: `items` (`{ text, tone?, href?, external? }`) and `label`, what screen readers call the list. An item with an `href` is the `Link` atom; an `external` one opens in a new tab, safely.
 - **`QuestionPicker`**: a question, then options A, B, C with ❯ at the one in hand, and a hint. Slots: `question`, and `hint` (`hint={false}` draws none). Data: `name`, `options` (`{ value, label }`), `other` for the visitor's own words (`{ label, name, field?, words? }`), the option picked (`defaultValue` or `value` in React, `value` in Astro), `required` and `describedBy`. The options are real radios, so arrows choose and a form sends the answer without JavaScript; with it, a letter or a number picks. React tells `onChange`, `onPick` and `onEnter`. Astro tells a pick as a bubbling `tds:pick` event and Enter as a cancelable `tds:enter`: when no listener cancels it, the picker's form is sent.
+- **`TitleBar`**: a window's bar: the lights, then a title in its middle, which gives way with an ellipsis when it has no room, then what follows it. Slots: the title, and `end`, drawn as it is after the title (a menu, say). Data: `as`, the title's element: a `span`, or `h2`, `h3` or `h4` where the title names what the window holds. The title keeps clear of the bar's ends by `--title-room`, 5rem unless you set it.
+- **`PathTitle`**: a bar's title as a shell names its folder: the path, then "— zsh", or while you read a page through, the pager and how far you've read: "— less — 42%". Data: `path`, `reading`, `shell` and `pager`. A long path gives way first; what follows it shows whole. It follows the page only while it is drawn. In React it is a client component; in Astro its script follows the reading on pages Astro's client router swaps in too, and lets go of the page it leaves.
+- **`ViewSwitch`**: ways to see the same things (a list, cards) as buttons in a group: the view shown is pressed, in the ink and underlined, the others in the grey. Data: `views` (`{ value, label }`), `value`, the view shown, and `label`, what screen readers call the group. It keeps no choice of its own: React tells `onChange`, and Astro tells a click as a bubbling `tds:view` event whose detail is `{ value }`. The page decides what a view changes.
+- **`WorkItem`**: one piece of work in a list, as a line of output: its number, its name, which links to it, then its types, each in its colour and written out, and what was done. Inside an element with `data-work-view="cards"`, the same item is a square card, as an element on the periodic table: its number in the corner, its two letters in its first type's colour, its name and its types, and the whole card opens it. Set that attribute before the page is drawn, and the cards are right from the first paint. A name already visited is drawn in the grey. Slots: the name, and `did`, what was done (a row shows it; a card has no room). Data: `number`, `symbol`, `href` and `types`; in React, `link`, so a router's link can draw the name. Its root is an `<li>`: the list round it is yours.
+- **`Chip`**, **`Flow`**, **`Tags`** and **`Legend`**: a diagram's small parts. A chip is a name in a small box whose `fill` says who acts (`step`, `person`, `focus` or `outcome`); its `kind` ("Agent", "Check") is read with its name and not drawn. Slot: the name. A flow is chips in a row that wraps, an arrow leading each later step, dashed for a record. Data: `steps` (`{ name, kind, fill? }`) and `join`, `flow` or `logged`. Tags say where a step happens, in small capitals. Data: `items`. A key names a diagram's marks, each with its words. Data: `items` (a fill, a line, `flow`, `logged` or `both`, or a `tag` and its word) and `label`, "Key" by default. Screen readers hear the words, not the marks.
 
-What the moving parts do is framework-free, in `@tasos/behaviour`: `startSpinner` turns a status's star, and `attachChoice` gives a question its keys.
+What the moving parts do is framework-free, in `@tasos/behaviour`: `startSpinner` turns a status's star, `attachChoice` gives a question its keys, `watchReading` follows how far a page is read (`lessStatus` writes it as a pager does), and `attachViewSwitch` presses a view.
 
 ## Styling a part from outside
 

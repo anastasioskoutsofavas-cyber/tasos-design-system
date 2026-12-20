@@ -1,3 +1,5 @@
+"use client";
+
 import { cx } from "./cx.js";
 import s from "./ViewSwitch.module.css";
 

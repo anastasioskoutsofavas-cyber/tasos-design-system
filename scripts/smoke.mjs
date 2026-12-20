@@ -53,10 +53,19 @@ try {
     if (!String(entry.resolved).startsWith("file:")) failures.push(`installed from the tarballs: ${path} came from ${entry.resolved}`);
   }
 
-  // The React package keeps its client directive: a Next server page can draw the theme switch only through it.
-  const themeSwitch = join(app, "node_modules/@tasos/react/dist/ThemeSwitch.js");
-  if (!existsSync(themeSwitch) || !/^["']use client["']/.test(readFileSync(themeSwitch, "utf8"))) {
-    failures.push(`the React package keeps its client directive: dist/ThemeSwitch.js doesn't start with "use client"`);
+  // The React package keeps its client directives: a Next server page can draw a part that keeps state, runs an
+  // effect or hands an element a handler only through one. Which parts need it is read from their source.
+  const sources = join(root, "packages/react/src");
+  const clientParts = readdirSync(sources)
+    .filter((f) => f.endsWith(".tsx"))
+    .filter((f) => /\buse[A-Z]\w*\(|\son[A-Z]\w*=\{/.test(readFileSync(join(sources, f), "utf8")))
+    .map((f) => f.replace(/\.tsx$/, ".js"));
+  if (!clientParts.includes("ThemeSwitch.js")) failures.push("the client parts are read from the source: ThemeSwitch isn't among them");
+  for (const file of clientParts) {
+    const built = join(app, "node_modules/@tasos/react/dist", file);
+    if (!existsSync(built) || !/^["']use client["']/.test(readFileSync(built, "utf8"))) {
+      failures.push(`the React package keeps its client directives: dist/${file} doesn't start with "use client"`);
+    }
   }
 
   // Every export target exists, for the packages Node can't import (their components carry CSS or are .astro).
