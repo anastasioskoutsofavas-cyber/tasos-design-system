@@ -11,6 +11,7 @@ import Key from "@tasos/astro/Key.astro";
 import Lights from "@tasos/astro/Lights.astro";
 import Link from "@tasos/astro/Link.astro";
 import Message from "@tasos/astro/Message.astro";
+import QuestionPicker from "@tasos/astro/QuestionPicker.astro";
 import Result from "@tasos/astro/Result.astro";
 import Status from "@tasos/astro/Status.astro";
 import StatusLine from "@tasos/astro/StatusLine.astro";
@@ -39,6 +40,7 @@ const parts = {
   status: Status,
   "input-box": InputBox,
   "status-line": StatusLine,
+  "question-picker": QuestionPicker,
 } satisfies Record<Part, unknown>;
 
 const { part, name } = Astro.props;

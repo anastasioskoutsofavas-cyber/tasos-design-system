@@ -1,0 +1,169 @@
+---
+// A question as Claude Code asks one: the question (the `question` slot), then options A, B, C, with ❯ at the one in
+// hand. The options are real radios, so arrows move between them and a form sends the answer, all without
+// JavaScript; with it, a letter or a number picks an option too. `other` adds a last option that takes the visitor's
+// own words (`words`, if some are there already): choosing it, or going into its field, is the same thing.
+//
+// The `hint` slot says how to answer, under the options (a default one when it is empty); `hint={false}` draws none,
+// as in a form without JavaScript. A pick is told as a bubbling `tds:pick` event (`detail.value`), and Enter as a
+// bubbling, cancelable `tds:enter`: a listener that answers Enter cancels it, and when none does, the picker's form
+// is sent, as the hint says.
+import { letter } from "@tasos/behaviour";
+import TextField from "./TextField.astro";
+
+interface Props {
+  /** The radios' name: what a form sends the answer as. */
+  name: string;
+  options: readonly { value: string; label: string }[];
+  /**
+   * A last option for the visitor's own words: `name` is their field's, `field` its label (`label` by default), and
+   * `words` any already there.
+   */
+  other?: { label: string; name: string; field?: string; words?: string };
+  /** The option picked when the page is drawn. */
+  value?: string;
+  required?: boolean;
+  /** The id of anything else that describes the question, such as its error. */
+  describedBy?: string;
+  hint?: false;
+  class?: string;
+}
+
+const { name, options, other, value, required, describedBy, hint, class: className } = Astro.props;
+const all = other ? [...options, { value: "other", label: other.label }] : options;
+const hinted = hint !== false;
+// Unique on the page, for every picker on it.
+const hintId = hinted ? `tds-hint-${Math.random().toString(36).slice(2, 10)}` : "";
+const described = [hintId, describedBy].filter(Boolean).join(" ") || undefined;
+const ownHint = Astro.slots.has("hint");
+---
+<fieldset class:list={["tds-question-picker", className]} data-part="question-picker" aria-describedby={described}
+  ><legend class="tds-question-picker-question" data-part="question-picker-question"><slot name="question" /></legend
+  ><ul class="tds-question-picker-options" data-part="question-picker-options"
+    >{all.map((o, i) => <li
+      ><label class="tds-question-picker-option" data-part="question-picker-option"
+        ><input type="radio" name={name} value={o.value} required={required} checked={value === o.value}
+        /><span class="tds-question-picker-key" data-part="question-picker-key" aria-hidden="true">{letter(i)}.</span
+        ><span>{o.label}</span
+        >{other && o.value === "other" && <span class="tds-question-picker-other" data-part="question-picker-other"
+          ><TextField name={other.name} aria-label={other.field ?? other.label} autocomplete="off" value={other.words}
+        /></span>}</label
+      ></li
+    >)}</ul
+  >{hinted && <p class="tds-question-picker-hint" id={hintId} data-part="question-picker-hint"
+    >{ownHint ? <slot name="hint" /> : "Pick with ↑ ↓ or a letter, then Enter."}</p
+  >}</fieldset
+>
+
+<script>
+  import { attachChoice } from "@tasos/behaviour";
+
+  // Every picker on the page; one attached already keeps its one attachment.
+  const attachAll = () => {
+    for (const root of document.querySelectorAll<HTMLFieldSetElement>('[data-part="question-picker"]')) {
+      attachChoice(root, {
+        pick: (value) => root.dispatchEvent(new CustomEvent("tds:pick", { bubbles: true, detail: { value } })),
+        enter: () => {
+          const unanswered = root.dispatchEvent(new CustomEvent("tds:enter", { bubbles: true, cancelable: true }));
+          if (unanswered) root.form?.requestSubmit();
+        },
+      });
+    }
+  };
+  attachAll();
+  // On a site with Astro's client router, the next page is swapped in without loading and this script doesn't run
+  // again: the pickers it brings are attached as it lands.
+  document.addEventListener("astro:page-load", attachAll);
+</script>
+
+<style is:global>
+  /* Each rule one :where() so any caller's class beats it. */
+  :where(.tds-question-picker) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  :where(.tds-question-picker-question) {
+    padding: 0;
+    margin-block-end: var(--space-2);
+  }
+
+  :where(.tds-question-picker-options) {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  :where(.tds-question-picker-option) {
+    position: relative;
+    display: flex;
+    gap: 1ch;
+    align-items: baseline;
+    min-height: 44px;
+    padding-inline-start: var(--claude-indent);
+    cursor: pointer;
+  }
+
+  /* The radio is the real control, kept for keyboards, forms and screen readers, and drawn as ❯ instead. Only the
+     radio: the own-words field, further in, is seen and typed in. */
+  :where(.tds-question-picker-option > input) {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  :where(
+      .tds-question-picker-option:has(> input:checked),
+      .tds-question-picker-option:has(> input:focus-visible)
+    )::before {
+    content: var(--glyph-prompt) / "";
+    position: absolute;
+    inset-inline-start: 0;
+    color: var(--color-action);
+  }
+
+  :where(.tds-question-picker-option:has(> input:checked)) {
+    color: var(--color-action);
+  }
+
+  :where(.tds-question-picker-option:has(> input:focus-visible)) {
+    outline: var(--focus-width) solid var(--focus-color);
+    outline-offset: var(--focus-offset);
+  }
+
+  :where(.tds-question-picker-key) {
+    color: var(--color-muted);
+  }
+
+  :where(.tds-question-picker-option:has(> input:checked) .tds-question-picker-key) {
+    color: inherit;
+  }
+
+  /* The own words: a field on the rest of the line, underlined in the grey, above the radio's cover so a click on
+     it lands in it. */
+  :where(.tds-question-picker-other) {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    box-sizing: content-box;
+    min-width: 12ch;
+    border-block-end: 1px solid var(--color-muted);
+  }
+
+  :where(.tds-question-picker-hint) {
+    margin-block: var(--space-2) 0;
+    color: var(--color-muted);
+  }
+
+  /* On a touch screen the text field is set at 16px and drawn at the page's size (--field-scale): its place is one
+     line high, so the set field spills past it unseen. */
+  @media (pointer: coarse) {
+    :where(.tds-question-picker-other) {
+      height: var(--field-line, var(--type-body-line));
+    }
+  }
+</style>

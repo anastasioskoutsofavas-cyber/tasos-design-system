@@ -1,0 +1,89 @@
+/*
+ * A question picker's own rules, each one :where() so any caller's class beats them: the question, then options A,
+ * B, C, with ❯ at the one in hand and the hint under them in the grey.
+ */
+:where(.picker) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+:where(.question) {
+  padding: 0;
+  margin-block-end: var(--space-2);
+}
+
+:where(.options) {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.option) {
+  position: relative;
+  display: flex;
+  gap: 1ch;
+  align-items: baseline;
+  min-height: 44px;
+  padding-inline-start: var(--claude-indent);
+  cursor: pointer;
+}
+
+/* The radio is the real control, kept for keyboards, forms and screen readers, and drawn as ❯ instead. Only the
+   radio: the own-words field, further in, is seen and typed in. */
+:where(.option > input) {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+:where(.option:has(> input:checked), .option:has(> input:focus-visible))::before {
+  content: var(--glyph-prompt) / "";
+  position: absolute;
+  inset-inline-start: 0;
+  color: var(--color-action);
+}
+
+:where(.option:has(> input:checked)) {
+  color: var(--color-action);
+}
+
+:where(.option:has(> input:focus-visible)) {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+:where(.key) {
+  color: var(--color-muted);
+}
+
+:where(.option:has(> input:checked) .key) {
+  color: inherit;
+}
+
+/* The own words: a field on the rest of the line, underlined in the grey, above the radio's cover so a click on it
+   lands in it. */
+:where(.other) {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  box-sizing: content-box;
+  min-width: 12ch;
+  border-block-end: 1px solid var(--color-muted);
+}
+
+:where(.hint) {
+  margin-block: var(--space-2) 0;
+  color: var(--color-muted);
+}
+
+/* On a touch screen the text field is set at 16px and drawn at the page's size (--field-scale): its place is one
+   line high, so the set field spills past it unseen. */
+@media (pointer: coarse) {
+  :where(.other) {
+    height: var(--field-line, var(--type-body-line));
+  }
+}

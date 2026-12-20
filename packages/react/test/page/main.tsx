@@ -2,8 +2,22 @@
 // ?probe=, which checks what a component does with its props.
 import "@tasos/cases/frame.css";
 import { cases, runs, type Case, type Content, type Part } from "@tasos/cases";
-import { Cursor, Glyph, InputBox, Key, Lights, Link, Message, Result, Status, StatusLine, TextField, ThemeSwitch } from "@tasos/react";
-import { Fragment, type ComponentProps, type ComponentType, type ReactNode } from "react";
+import {
+  Cursor,
+  Glyph,
+  InputBox,
+  Key,
+  Lights,
+  Link,
+  Message,
+  QuestionPicker,
+  Result,
+  Status,
+  StatusLine,
+  TextField,
+  ThemeSwitch,
+} from "@tasos/react";
+import { Fragment, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
 // Each component, by the name its cases are listed under. A case's props are its component's, handed over as they are.
@@ -20,6 +34,7 @@ const parts: Record<Part, unknown> = {
   status: Status,
   "input-box": InputBox,
   "status-line": StatusLine,
+  "question-picker": QuestionPicker,
 };
 
 /** Whether a case's content holds a field: its value is then the field's, not the part's. */
@@ -51,6 +66,45 @@ function Fake({ prefetch, ...rest }: ComponentProps<"a"> & { prefetch?: boolean 
   return <a data-fake data-prefetch={String(prefetch)} {...rest} />;
 }
 
+// Two question pickers, the second in a form: the page writes what it hears into [data-heard], a line each.
+function Pickers() {
+  const [heard, setHeard] = useState<readonly string[]>([]);
+  const hear = (line: string) => setHeard((h) => [...h, line]);
+  const options = [
+    { value: "a", label: "Apples" },
+    { value: "b", label: "Bread" },
+    { value: "c", label: "Cheese" },
+  ];
+  return (
+    <>
+      <QuestionPicker
+        name="first"
+        question="First?"
+        options={options}
+        other={{ label: "Something else", name: "first-own" }}
+        onChange={(v) => hear(`first change ${v}`)}
+        onPick={(v) => hear(`first pick ${v}`)}
+        onEnter={() => hear("first enter")}
+      />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          hear("second sent");
+        }}
+      >
+        <QuestionPicker
+          name="second"
+          question="Second?"
+          options={options}
+          onChange={(v) => hear(`second change ${v}`)}
+          onPick={(v) => hear(`second pick ${v}`)}
+        />
+      </form>
+      <pre data-heard>{heard.join("\n")}</pre>
+    </>
+  );
+}
+
 const probes: Record<string, () => ReactNode> = {
   "link-component": () => (
     <Link component={Fake} href="/x" aria-current="page" prefetch={false}>
@@ -68,6 +122,7 @@ const probes: Record<string, () => ReactNode> = {
   ),
   // A one-line field takes the kind of text it holds: an email field brings a phone's email keyboard.
   "text-field-email": () => <TextField type="email" name="email" />,
+  "question-picker": () => <Pickers />,
 };
 
 function page(): ReactNode {

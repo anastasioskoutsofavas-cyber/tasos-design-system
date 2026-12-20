@@ -1,9 +1,11 @@
 ---
 // The dark mode switch on a site that moves between its pages with Astro's client router, which swaps each page in
-// without loading it: the moon on the page it brings in must work too, and a spinning status must spin.
+// without loading it: the moon on the page it brings in must work too, a spinning status must spin, and a
+// question picker must pick.
 import "@tasos/cases/frame.css";
 import { ClientRouter } from "astro:transitions";
 import { THEME_SCRIPT } from "@tasos/behaviour";
+import QuestionPicker from "@tasos/astro/QuestionPicker.astro";
 import Status from "@tasos/astro/Status.astro";
 import ThemeSwitch from "@tasos/astro/ThemeSwitch.astro";
 ---
@@ -19,6 +21,9 @@ import ThemeSwitch from "@tasos/astro/ThemeSwitch.astro";
   <body>
     <ThemeSwitch />
     <Status>Ready</Status>
+    <QuestionPicker name="one" options={[{ value: "a", label: "Apples" }, { value: "b", label: "Bread" }]}>
+      <Fragment slot="question">Page one?</Fragment>
+    </QuestionPicker>
     <a href="/router/two/">The second page</a>
   </body>
 </html>

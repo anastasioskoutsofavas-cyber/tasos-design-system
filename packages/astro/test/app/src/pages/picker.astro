@@ -1,0 +1,54 @@
+---
+// Two question pickers, the second in a form: the page writes what it hears into [data-heard], a line each. The first
+// picker's Enter is answered here; the second's is not, so its form is sent.
+import QuestionPicker from "@tasos/astro/QuestionPicker.astro";
+import "@tasos/cases/frame.css";
+
+const options = [
+  { value: "a", label: "Apples" },
+  { value: "b", label: "Bread" },
+  { value: "c", label: "Cheese" },
+];
+---
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Two question pickers</title></head>
+  <body>
+    <QuestionPicker name="first" options={options} other={{ label: "Something else", name: "first-own" }}>
+      <Fragment slot="question">First?</Fragment>
+    </QuestionPicker>
+    <form>
+      <QuestionPicker name="second" options={options}><Fragment slot="question">Second?</Fragment></QuestionPicker>
+    </form>
+    <pre data-heard></pre>
+    <script>
+      import { attachChoice } from "@tasos/behaviour";
+
+      const heard = document.querySelector("[data-heard]")!;
+      const hear = (line: string) => (heard.textContent = heard.textContent ? `${heard.textContent}\n${line}` : line);
+      const pickerOf = (e: Event) =>
+        (e.target as Element).closest("fieldset")!.querySelector<HTMLInputElement>("input[type=radio]")!.name;
+      document.addEventListener("tds:pick", (e) => hear(`${pickerOf(e)} pick ${(e as CustomEvent).detail.value}`));
+      document.addEventListener("change", (e) => {
+        const radio = e.target;
+        if (radio instanceof HTMLInputElement && radio.type === "radio") hear(`${radio.name} change ${radio.value}`);
+      });
+      document.addEventListener("tds:enter", (e) => {
+        if (pickerOf(e) !== "first") return;
+        e.preventDefault();
+        hear("first enter");
+      });
+      document.querySelector("form")!.addEventListener("submit", (e) => {
+        e.preventDefault();
+        hear("second sent");
+      });
+      // A second attach, as a page that attached its own would: the first is kept, so nothing is heard twice.
+      Object.assign(window, {
+        attachAgain: () => {
+          for (const picker of document.querySelectorAll("fieldset")) {
+            attachChoice(picker, { pick: (v) => hear(`again pick ${v}`) });
+          }
+        },
+      });
+    </script>
+  </body>
+</html>
