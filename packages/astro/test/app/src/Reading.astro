@@ -1,0 +1,32 @@
+---
+// A path title reading through a page as tall as a long read, or one that fits the window; its holder can hide it.
+// On the pages Astro's client router moves between, a link leads to the next. The React twin page draws the same
+// pages (its Reading probes).
+import "@tasos/cases/frame.css";
+import { ClientRouter } from "astro:transitions";
+import PathTitle from "@tasos/astro/PathTitle.astro";
+
+interface Props {
+  title: string;
+  tall?: boolean;
+  hidden?: boolean;
+  /** The page the router moves to next, on the router's pages. */
+  next?: string;
+}
+
+const { title, tall = false, hidden = false, next } = Astro.props;
+---
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    {next && <ClientRouter />}
+  </head>
+  <body>
+    <div data-holder style={hidden ? "display:none" : undefined}><PathTitle path="~/notes/reading" reading /></div>
+    {next && <a href={next}>The next page</a>}
+    <div style={`height:${tall ? 4000 : 100}px`}></div>
+  </body>
+</html>

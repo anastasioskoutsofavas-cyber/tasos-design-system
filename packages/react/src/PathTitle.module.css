@@ -1,0 +1,20 @@
+/*
+ * A path title's own rules, each one :where() so any caller's class beats it: the path and what runs after it in a
+ * row that never wraps. On a narrow bar the path gives way, cut with an ellipsis; what runs after it shows whole.
+ */
+:where(.title) {
+  display: flex;
+  white-space: nowrap;
+}
+
+:where(.path) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Its words start with a space, kept as written, and stay whole. */
+:where(.status) {
+  flex: none;
+  white-space: pre;
+}
