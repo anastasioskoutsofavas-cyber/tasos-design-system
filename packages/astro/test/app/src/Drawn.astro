@@ -6,6 +6,7 @@
 import { cases, runs, type Case, type Part } from "@tasos/cases";
 import Cursor from "@tasos/astro/Cursor.astro";
 import Glyph from "@tasos/astro/Glyph.astro";
+import InputBox from "@tasos/astro/InputBox.astro";
 import Key from "@tasos/astro/Key.astro";
 import Lights from "@tasos/astro/Lights.astro";
 import Link from "@tasos/astro/Link.astro";
@@ -35,6 +36,7 @@ const parts = {
   message: Message,
   result: Result,
   status: Status,
+  "input-box": InputBox,
 } satisfies Record<Part, unknown>;
 
 const { part, name } = Astro.props;

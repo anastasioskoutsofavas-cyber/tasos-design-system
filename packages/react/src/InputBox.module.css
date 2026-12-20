@@ -1,0 +1,47 @@
+/*
+ * An input box's own rules, each one :where() so any caller's class beats them: a grey rule above and below, ❯ at the
+ * start, the field's place filling the rest, a suggestion over the empty field in the grey.
+ */
+:where(.box) {
+  display: flex;
+  gap: 1ch;
+  margin: 0;
+  padding-block: calc(var(--field-line, var(--type-body-line)) / 3);
+  border-block: 1px solid var(--color-muted);
+}
+
+:where(.box)::before {
+  content: var(--glyph-prompt) / "";
+  flex: none;
+}
+
+:where(.place) {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Clicks pass through to the field underneath. */
+:where(.suggestion) {
+  position: absolute;
+  inset: 0;
+  color: var(--color-muted);
+  white-space: pre;
+  pointer-events: none;
+}
+
+/*
+ * On a touch screen the text field is drawn smaller than it is set, at --field-scale: its place in the box is the
+ * drawn size. A field of lines holds two drawn lines at least (a caller growing it sets the place's height as it
+ * grows); a one-line field holds one, and the set field spills past it unseen.
+ */
+@media (pointer: coarse) {
+  :where(.place) {
+    min-height: calc(2 * var(--field-line, var(--type-body-line)));
+  }
+
+  :where(.place:has(> input)) {
+    min-height: var(--field-line, var(--type-body-line));
+    height: var(--field-line, var(--type-body-line));
+  }
+}

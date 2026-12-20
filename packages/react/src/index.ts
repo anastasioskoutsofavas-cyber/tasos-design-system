@@ -1,5 +1,6 @@
 export { Cursor, type CursorProps } from "./Cursor.js";
 export { Glyph, type GlyphKind, type GlyphProps } from "./Glyph.js";
+export { InputBox, type InputBoxProps } from "./InputBox.js";
 export { Key, type KeyProps } from "./Key.js";
 export { Lights, type LightsProps } from "./Lights.js";
 export { Link, type LinkProps } from "./Link.js";
