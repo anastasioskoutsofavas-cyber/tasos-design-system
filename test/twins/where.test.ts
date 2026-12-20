@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { astroStyles, selectors, weightless } from "./css.js";
+import { astroStyles, onlyItsVisit, selectors, visitedInside, weightless } from "./css.js";
 
 const root = join(import.meta.dirname, "..", "..");
 const files = (dir: string, ext: string) =>
@@ -31,6 +31,38 @@ describe("reading a stylesheet", () => {
   });
 });
 
+describe("a visited link's rule", () => {
+  it("is one :where() with :visited after it, the one state that may weigh a class", () => {
+    expect(onlyItsVisit(":where(a.name:not(:hover, :focus-visible)):visited")).toBe(true);
+    expect(onlyItsVisit(":where(a.name):visited")).toBe(true);
+    expect(onlyItsVisit(":where(a.name):hover")).toBe(false);
+    expect(onlyItsVisit(":where(a.name):visited:hover")).toBe(false);
+    expect(onlyItsVisit(".name:visited")).toBe(false);
+    expect(onlyItsVisit(":where(a.name) :where(b):visited")).toBe(false);
+  });
+
+  it("finds :visited inside a functional pseudo-class, and only there", () => {
+    expect(visitedInside(":where(a.name:visited)")).toBe(true);
+    expect(visitedInside(":where(a.name):is(:visited)")).toBe(true);
+    expect(visitedInside(":where(a.name):visited")).toBe(false);
+    expect(visitedInside(":where(a.name:not(:hover)):visited")).toBe(false);
+  });
+});
+
+// WebKit never matches :visited inside a functional pseudo-class but :not (Source/WebCore/css/SelectorChecker.cpp, the
+// Visited case: "Inside functional pseudo class except for :not, :visited never matches"), :where() and :is()
+// included. Written there, a visited link keeps its unvisited look in Safari and every iOS browser.
+describe("every component keeps :visited where Safari sees it", () => {
+  const sheets = [
+    ...files("packages/react/src", ".module.css").map((f) => [f, readFileSync(join(root, f), "utf8")]),
+    ...files("packages/astro/src", ".astro").map((f) => [f, astroStyles(readFileSync(join(root, f), "utf8"))]),
+  ];
+
+  it.each(sheets)("%s", (_, css) => {
+    expect(selectors(css).filter(visitedInside)).toEqual([]);
+  });
+});
+
 describe("every component's own rule weighs nothing", () => {
   const sheets = [
     ...files("packages/react/src", ".module.css").map((f) => [f, readFileSync(join(root, f), "utf8")]),
@@ -43,7 +75,8 @@ describe("every component's own rule weighs nothing", () => {
 
   it.each(sheets)("%s", (_, css) => {
     expect(selectors(css).length).toBeGreaterThan(0);
-    expect(selectors(css).filter((s) => !weightless(s))).toEqual([]);
+    // But a visited link's: :visited can't sit inside the :where() (above), so that rule weighs a class.
+    expect(selectors(css).filter((s) => !weightless(s) && !onlyItsVisit(s))).toEqual([]);
   });
 });
 

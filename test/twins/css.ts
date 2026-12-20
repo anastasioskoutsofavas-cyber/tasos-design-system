@@ -56,6 +56,25 @@ export function weightless(selector: string): boolean {
   return false;
 }
 
+/**
+ * Whether the selector is one :where(…) with :visited after it and nothing else: a visited link's own rule, which
+ * weighs a class, as :visited can't go inside the :where() for Safari to match it.
+ */
+export function onlyItsVisit(selector: string): boolean {
+  return selector.endsWith(":visited") && weightless(selector.slice(0, -":visited".length));
+}
+
+/** Whether :visited sits inside a functional pseudo-class's brackets (:where(), :is(), :not(), :has()…). */
+export function visitedInside(selector: string): boolean {
+  let depth = 0;
+  for (let i = 0; i < selector.length; i++) {
+    if (selector[i] === "(") depth++;
+    else if (selector[i] === ")") depth--;
+    else if (depth > 0 && selector.startsWith(":visited", i)) return true;
+  }
+  return false;
+}
+
 /** The CSS in an Astro component's <style> elements. */
 export function astroStyles(source: string): string {
   return [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");

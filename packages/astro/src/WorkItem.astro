@@ -64,26 +64,37 @@ const did = Astro.slots.has("did");
     display: none;
   }
 
-  /* A visited name is struck through in the grey: browsers let :visited change colours only, so the line is always
-     there, in no colour until then. */
+  /*
+   * A visited name is struck through in the grey. Browsers let :visited change colours only, and take a colour's
+   * transparency from the unvisited link's, so the line is always there and opaque: an underline raised to the middle of
+   * the small letters, painted under them (a line-through would be painted over them), in the colour of the ground the
+   * name sits on (--work-item-ground, the page's paper unless the caller sets it), so it can't be seen until the name is
+   * visited and the line turns grey.
+   */
   :where(.tds-work-item-name) {
     display: inline;
     color: var(--color-ink);
-    text-decoration-line: line-through;
-    text-decoration-color: transparent;
+    text-decoration-line: underline;
+    text-decoration-color: var(--work-item-ground, var(--color-paper));
     text-decoration-thickness: 2px;
+    text-decoration-skip-ink: none;
+    text-underline-offset: -0.35em;
   }
 
-  :where(a.tds-work-item-name:visited) {
+  /* :visited is the one state kept outside the :where(), as WebKit never matches it inside one: so this rule weighs a
+     class. It stands aside under the pointer and from the keyboard, so the weightless rule below still wins there. */
+  :where(a.tds-work-item-name:not(:hover, :focus-visible)):visited {
     color: var(--color-muted);
     text-decoration-color: var(--color-muted);
   }
 
-  /* Under the pointer or tabbed to: the action colour, underlined. */
+  /* Under the pointer or tabbed to: the action colour, underlined below the letters as any link is. */
   :where(a.tds-work-item-name:hover, a.tds-work-item-name:focus-visible) {
     color: var(--color-action);
     text-decoration-line: underline;
     text-decoration-color: currentColor;
+    text-decoration-skip-ink: auto;
+    text-underline-offset: auto;
   }
 
   /* Its types, each in its colour (from the tokens' stylesheet, by data-type) and written out, a space apart, then two

@@ -1,11 +1,64 @@
-// A visited work item is drawn in the grey, the same in React and Astro. Only Chromium's full browser keeps the visits
-// it draws, and only in a profile of its own: Chromium's headless shell and Playwright's WebKit draw every link as
-// unvisited, so this test opens its own browser, and runs once.
-import { chromium, expect, test } from "@playwright/test";
+// A visited work item is drawn in the grey and struck through, the same in React and Astro. Only Chromium's full
+// browser keeps the visits it draws, and only in a profile of its own: Chromium's headless shell and Playwright's WebKit
+// draw every link as unvisited, so this test opens its own browser, and runs once. (Safari is checked by hand.)
+import { chromium, expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { astroPage, reactPage } from "./helpers.js";
+
+type Mark = { from: number; to: number; colour: number[] };
+
+/**
+ * The marks down the one-pixel column through the middle of the name's "." (empty but for its dot, so a line across
+ * the letters shows there as a mark of its own above it): each run of pixels not the ground's, top to bottom.
+ */
+async function marks(page: Page, name: Locator): Promise<Mark[]> {
+  const at = await name.evaluate((a) => {
+    const text = a.firstChild as Text;
+    const range = document.createRange();
+    range.setStart(text, text.data.indexOf("."));
+    range.setEnd(text, text.data.indexOf(".") + 1);
+    const dot = range.getBoundingClientRect();
+    const box = a.getBoundingClientRect();
+    return { x: Math.floor(dot.left + dot.width / 2), y: Math.floor(box.top), height: Math.ceil(box.height) };
+  });
+  const png = await page.screenshot({ clip: { x: at.x, y: at.y, width: 1, height: at.height }, animations: "disabled" });
+  const column: number[][] = await page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(img, 0, 0);
+    const data = context.getImageData(0, 0, 1, img.height).data;
+    return Array.from({ length: img.height }, (_, y) => [data[y * 4]!, data[y * 4 + 1]!, data[y * 4 + 2]!]);
+  }, png.toString("base64"));
+  const ground = column[0]!;
+  const runs: Mark[] = [];
+  column.forEach((p, y) => {
+    if (p.reduce((sum, v, i) => sum + Math.abs(v - ground[i]!), 0) <= 30) return;
+    const last = runs.at(-1);
+    if (last && last.to === y - 1) last.to = y;
+    else runs.push({ from: y, to: y, colour: p });
+  });
+  return runs;
+}
+
+/** A token's colour on the page, as [r, g, b]. */
+const tokenColour = (page: Page, token: string) =>
+  page.evaluate((token) => {
+    const probe = document.createElement("i");
+    probe.style.color = `var(${token})`;
+    document.body.append(probe);
+    const rgb = getComputedStyle(probe).color.match(/\d+/g)!.slice(0, 3).map(Number);
+    probe.remove();
+    return rgb;
+  }, token);
+
+const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]!) <= 40);
 
 test("a visited work item is drawn in the grey", async ({ browserName }) => {
   test.skip(browserName !== "chromium", "Only Chromium's full browser draws visited links in a test");
@@ -13,7 +66,8 @@ test("a visited work item is drawn in the grey", async ({ browserName }) => {
   const browser = await chromium.launchPersistentContext(profile, {
     channel: "chromium",
     viewport: { width: 800, height: 600 },
-    deviceScaleFactor: 1,
+    // Twice the pixels: at one a pixel apart, the line and the dot under it would read as one mark.
+    deviceScaleFactor: 2,
     reducedMotion: "reduce",
   });
   try {
@@ -31,6 +85,21 @@ test("a visited work item is drawn in the grey", async ({ browserName }) => {
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await expect.poll(async () => (await name.screenshot({ animations: "disabled" })).equals(before)).toBe(false);
       visited.push(await name.screenshot({ animations: "disabled" }));
+
+      // Struck through in the grey: a mark of its own above the dot, across the middle of the small letters.
+      const muted = await tokenColour(page, "--color-muted");
+      const struck = await marks(page, name);
+      expect(struck.length, `${url}: ${JSON.stringify(struck)}`).toBe(2);
+      expect(near(struck[0]!.colour, muted), `${url}: ${struck[0]!.colour}`).toBe(true);
+      expect(struck[1]!.from - struck[0]!.to, url).toBeGreaterThan(1);
+
+      // Under the pointer it is a link like any other: the action colour, underlined below the letters, no strike.
+      await name.hover();
+      const action = await tokenColour(page, "--color-action");
+      await expect.poll(async () => near((await marks(page, name)).at(-1)!.colour, action), url).toBe(true);
+      const hovered = await marks(page, name);
+      expect(hovered.some((m) => m.from <= struck[0]!.to && m.to >= struck[0]!.from), url).toBe(false);
+      await page.mouse.move(0, 0);
     }
     expect(visited[0]!.equals(visited[1]!)).toBe(true);
   } finally {
