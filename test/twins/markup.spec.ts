@@ -107,4 +107,21 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     await page.addStyleTag({ content: "p, ul { margin: 0; }" });
     expect(await below()).toBeCloseTo(own, 1);
   });
+
+  test.describe(`${framework} on a touch screen`, () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    const title = "a question's own words hold one line inside their underline, whatever a page's box sizing";
+    test(`${framework}: ${title}`, async ({ page }) => {
+      await page.goto(url("question-picker/other"));
+      expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+      // The most common reset on the web: every box sized by its border.
+      await page.addStyleTag({ content: "*, *::before, *::after { box-sizing: border-box; }" });
+      const inside = await page.locator("[data-part='question-picker-other']").evaluate((e) => e.clientHeight);
+      const line = await page.evaluate(() =>
+        parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--type-body-line")),
+      );
+      expect(inside).toBe(line);
+    });
+  });
 }

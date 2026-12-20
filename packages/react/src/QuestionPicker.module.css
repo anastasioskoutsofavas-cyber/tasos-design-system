@@ -70,7 +70,7 @@
   position: relative;
   z-index: 1;
   flex: 1;
-  box-sizing: content-box;
+  box-sizing: border-box;
   min-width: 12ch;
   border-block-end: 1px solid var(--color-muted);
 }
@@ -83,9 +83,11 @@
 }
 
 /* On a touch screen the text field is set at 16px and drawn at the page's size (--field-scale): its place is one
-   line high, so the set field spills past it unseen. */
+   line high inside its underline, so the set field spills past it unseen. The place is sized by its border, as a
+   page's border-box reset would size it anyway (a :where() can't outweigh one), so the line and the underline are
+   counted alike on every page. */
 @media (pointer: coarse) {
   :where(.other) {
-    height: var(--field-line, var(--type-body-line));
+    height: calc(var(--field-line, var(--type-body-line)) + 1px);
   }
 }
