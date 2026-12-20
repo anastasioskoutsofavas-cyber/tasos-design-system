@@ -1,0 +1,79 @@
+---
+// A bare text field, an <input type="text"> or with `multiline` a <textarea>, with no wrapper: it fills its place, in
+// the type around it. On a touch screen it is set at 16px or more, so a phone doesn't zoom in, and drawn at its
+// place's size (--field-size, --field-line, --field-scale).
+import type { HTMLAttributes } from "astro/types";
+
+type Own = {
+  /** n lines tall, or [a, b]: at least a lines and at most b, growing with what is typed. Unset, the content decides. */
+  lines?: number | readonly [number, number];
+  /** What the field holds to begin with. */
+  value?: string;
+};
+
+type Props =
+  | (Own & { multiline: true } & Omit<HTMLAttributes<"textarea">, "value">)
+  | (Own & { multiline?: false } & Omit<HTMLAttributes<"input">, "type" | "value">);
+
+const { multiline, lines, value, class: className, style, ...rest } = Astro.props;
+
+// The `lines` prop as the field's own custom properties, after the caller's style.
+const [min, max] = lines === undefined ? [] : typeof lines === "number" ? [lines, lines] : lines;
+const own = min === undefined ? "" : `--field-min-lines:${min};--field-max-lines:${max}`;
+const merged =
+  typeof style === "object" && style !== null
+    ? { ...style, ...(min === undefined ? {} : { "--field-min-lines": min, "--field-max-lines": max }) }
+    : [style, own].filter(Boolean).join(";") || undefined;
+---
+{
+  multiline ? (
+    <textarea {...rest} class:list={["field", className]} data-part="text-field" style={merged}>{value}</textarea>
+  ) : (
+    <input type="text" {...rest} value={value} class:list={["field", className]} data-part="text-field" style={merged} />
+  )
+}
+
+<style>
+  /* Each rule one :where() so any caller's class beats it. */
+  :where(.field) {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: calc(var(--field-min-lines) * var(--field-line, var(--type-body-line)));
+    max-height: calc(var(--field-max-lines) * var(--field-line, var(--type-body-line)));
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font: inherit;
+    line-height: var(--field-line, var(--type-body-line));
+    color: var(--color-ink);
+    caret-color: var(--color-ink);
+    field-sizing: content;
+  }
+
+  :where(textarea.field) {
+    resize: none;
+    overflow-y: auto;
+  }
+
+  :where(.field:focus-visible) {
+    outline: var(--focus-width) solid var(--focus-color);
+    outline-offset: var(--focus-offset);
+  }
+
+  /* A phone zooms the page into any field set under 16px: on a touch screen the field is set at its place's size over
+     --field-scale, with lines and heights to match, and drawn at --field-scale. */
+  @media (pointer: coarse) {
+    :where(.field) {
+      width: calc(100% / var(--field-scale, 1));
+      min-height: calc(var(--field-min-lines) * var(--field-line, var(--type-body-line)) / var(--field-scale, 1));
+      max-height: calc(var(--field-max-lines) * var(--field-line, var(--type-body-line)) / var(--field-scale, 1));
+      font-size: calc(var(--field-size, var(--type-body-size)) / var(--field-scale, 1));
+      line-height: calc(var(--field-line, var(--type-body-line)) / var(--field-scale, 1));
+      transform: scale(var(--field-scale, 1));
+      transform-origin: 0 0;
+    }
+  }
+</style>

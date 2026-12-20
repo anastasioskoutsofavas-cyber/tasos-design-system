@@ -4,3 +4,4 @@ export { Key, type KeyProps } from "./Key.js";
 export { Lights, type LightsProps } from "./Lights.js";
 export { Link, type LinkProps } from "./Link.js";
 export { ThemeSwitch, type ThemeSwitchProps } from "./ThemeSwitch.js";
+export { TextField, type TextFieldProps } from "./TextField.js";
