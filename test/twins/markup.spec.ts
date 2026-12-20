@@ -95,6 +95,8 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
 
   test(`${framework}: a question's hint keeps its space on a page that resets paragraph margins`, async ({ page }) => {
     await page.goto(url("question-picker/plain"));
+    // Measured in the page's own font: a fallback font sets the words a pixel higher or lower.
+    await page.evaluate(() => document.fonts.ready);
     // How far the hint's words sit under the options: a page's reset of paragraph margins must not move them.
     const below = () =>
       page.locator("[data-part='question-picker']").evaluate((picker) => {
