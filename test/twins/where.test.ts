@@ -17,12 +17,17 @@ describe("reading a stylesheet", () => {
     expect(selectors(css)).toEqual([":where(.a)", ":where(.b:is(x, y))", ":where(.c)"]);
   });
 
-  it("calls a selector weightless only when all of it is one :where()", () => {
+  it("calls a selector weightless only when all of it is one :where(), and at most one pseudo-element after it", () => {
     expect(weightless(":where(.a:hover svg)")).toBe(true);
     expect(weightless(":where(.a):hover")).toBe(false);
     expect(weightless(':where(.a) :where([data-theme="dark"])')).toBe(false);
     expect(weightless(":global(:root) :where(.a)")).toBe(false);
     expect(weightless(".a")).toBe(false);
+    // A pseudo-element after it adds nothing a caller's own ::before rule doesn't add too; one only, straight after.
+    expect(weightless(":where(.a)::before")).toBe(true);
+    expect(weightless(":where(.a) ::before")).toBe(false);
+    expect(weightless(".a::before")).toBe(false);
+    expect(weightless(":where(.a)::before::after")).toBe(false);
   });
 });
 

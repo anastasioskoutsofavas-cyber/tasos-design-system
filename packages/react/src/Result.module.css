@@ -1,0 +1,13 @@
+/* A result's own rules, each one :where() so any caller's class beats them: the hook under the message's words, then
+   the result's words, in the grey. The hook is drawn, not read: the empty alt after the slash. */
+:where(.result) {
+  position: relative;
+  padding-inline-start: calc(var(--claude-indent) * 2);
+  color: var(--color-muted);
+}
+
+:where(.result)::before {
+  content: var(--glyph-result) / "";
+  position: absolute;
+  inset-inline-start: var(--claude-indent);
+}

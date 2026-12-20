@@ -1,0 +1,14 @@
+---
+// Content drawn with the package's own parts: words, links, and a field holding the case's value.
+import { runs, type Content } from "@tasos/cases";
+import Link from "@tasos/astro/Link.astro";
+import TextField from "@tasos/astro/TextField.astro";
+
+interface Props {
+  content: Content;
+  value?: string | undefined;
+}
+
+const { content, value } = Astro.props;
+---
+{runs(content).map((run) => (typeof run === "string" ? run : "href" in run ? <Link href={run.href}>{run.text}</Link> : run.field === "lines" ? <TextField multiline lines={[2, 4]} value={value} /> : <TextField lines={1} value={value} />))}

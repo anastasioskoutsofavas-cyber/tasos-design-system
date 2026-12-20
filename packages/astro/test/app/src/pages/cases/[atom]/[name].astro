@@ -1,25 +1,15 @@
 ---
 // The Astro twin page: one page per case, drawn with the package's component.
 import "@tasos/cases/frame.css";
-import { cases, type Atom, type Case } from "@tasos/cases";
-import Cursor from "@tasos/astro/Cursor.astro";
-import Glyph from "@tasos/astro/Glyph.astro";
-import Key from "@tasos/astro/Key.astro";
-import Lights from "@tasos/astro/Lights.astro";
-import Link from "@tasos/astro/Link.astro";
-import TextField from "@tasos/astro/TextField.astro";
-import ThemeSwitch from "@tasos/astro/ThemeSwitch.astro";
+import { cases, type Case, type Part } from "@tasos/cases";
+import Drawn from "../../../Drawn.astro";
 
 export function getStaticPaths() {
   return Object.entries(cases).flatMap(([atom, list]) => list.map((c: Case) => ({ params: { atom, name: c.name }, props: { c } })));
 }
 
-// Each component, by the name its cases are listed under.
-const parts = { glyph: Glyph, lights: Lights, cursor: Cursor, key: Key, link: Link, "theme-switch": ThemeSwitch, "text-field": TextField } satisfies Record<Atom, unknown>;
-
-const atom = Astro.params.atom as Atom;
+const atom = Astro.params.atom as Part;
 const { c } = Astro.props as { c: Case };
-const Part = parts[atom];
 ---
 <!doctype html>
 <html lang="en" data-theme={c.theme ?? "light"}>
@@ -29,6 +19,6 @@ const Part = parts[atom];
     <title>A case, in Astro</title>
   </head>
   <body>
-    <div data-case={`${atom}/${c.name}`}><Part {...(c.props as any)} {...(c.value === undefined ? {} : { value: c.value })}>{c.text}</Part></div>
+    <div data-case={`${atom}/${c.name}`}><Drawn part={atom} name={c.name} /></div>
   </body>
 </html>
