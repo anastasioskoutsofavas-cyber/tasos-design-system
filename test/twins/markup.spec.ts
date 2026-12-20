@@ -86,4 +86,10 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
+
+  test(`${framework}: a result keeps no margin of its own, as a line of the Terminal`, async ({ page }) => {
+    await page.goto(url("result/plain"));
+    const margins = await page.locator("p[data-part='result']").evaluate((e) => getComputedStyle(e).margin);
+    expect(margins).toBe("0px");
+  });
 }
