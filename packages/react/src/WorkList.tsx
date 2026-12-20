@@ -23,7 +23,7 @@ export type WorkListProps<C extends ElementType = "a"> = {
   items: readonly WorkListItem[];
   /** The first item's number, for a list that goes on from another. */
   start?: number;
-  /** Draws each name's link: an <a>, or a router's link, handed to every work item. */
+  /** Draws each name's link: an <a>, or a router's link that draws a plain anchor, handed to every work item. */
   link?: C;
   className?: string;
 } & Omit<ComponentProps<"ul">, "children" | "className" | "role">;

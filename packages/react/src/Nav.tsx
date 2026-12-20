@@ -22,8 +22,8 @@ export type NavProps<C extends ElementType = "a"> = {
   /** What screen readers call the sections. */
   label?: string;
   /**
-   * Draws each section's link: an <a>, or a router's link, which gets the href, the class, the data-part, aria-current
-   * and the label.
+   * Draws each section's link: an <a>, or a router's link that draws a plain anchor, which gets the href, the class,
+   * the data-part, aria-current and the label. Not the system's Link, whose looks would tie with the nav's.
    */
   link?: C;
   className?: string;

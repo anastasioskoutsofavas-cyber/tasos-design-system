@@ -256,6 +256,15 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     await expect(page.locator("header[data-part='nav']").getByRole("switch", { name: "Dark mode" })).toBeVisible();
   });
 
+  test(`${framework}: the nav's dark mode switch turns the page dark`, async ({ page }) => {
+    await page.goto(url("nav/home"));
+    const moon = page.locator("header[data-part='nav']").getByRole("switch", { name: "Dark mode" });
+    await expect(moon).toHaveAttribute("aria-checked", "false");
+    await moon.click();
+    await expect(moon).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  });
+
   test(`${framework}: a page inside a section marks it true`, async ({ page }) => {
     await page.goto(url("nav/inside"));
     const nav = page.getByRole("navigation", { name: "Main" });
@@ -288,10 +297,18 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
   });
 }
 
+test("React: a command given as null, false or an empty string draws no prompt line", async ({ page }) => {
+  await page.goto("http://localhost:4402/?probe=footer-no-command");
+  const footers = page.locator("footer[data-part='footer']");
+  await expect(footers).toHaveCount(3);
+  await expect(page.locator("[data-part='footer-command']")).toHaveCount(0);
+  for (const footer of await footers.all()) await expect(footer.locator("p")).toHaveCount(1);
+});
+
 test("React: a router's link is given each section's address and state", async ({ page }) => {
   await page.goto("http://localhost:4402/?probe=nav-link");
   const links = page.getByRole("navigation", { name: "Main" }).getByRole("link");
-  await expect(links).toHaveCount(2);
+  await expect(links).toHaveText(["notes:", "Work"]);
   const given = await links.evaluateAll((all) => all.map((a) => JSON.parse((a as HTMLElement).dataset.given ?? "{}")));
   expect(given).toEqual([
     { href: "#home", part: "nav-link", current: null, classed: true },

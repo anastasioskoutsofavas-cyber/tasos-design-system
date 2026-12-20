@@ -220,6 +220,18 @@ const probes: Record<string, () => ReactNode> = {
       link={Given}
     />
   ),
+  // A command given as null, false or "", as `command={repo && <>…</>}` gives one when a site has no public code.
+  "footer-no-command": () => (
+    <>
+      <Footer command={null} comment={false}>
+        © 2026 A. Writer
+      </Footer>
+      <Footer command={false}>© 2026 A. Writer</Footer>
+      <Footer command="" comment="">
+        © 2026 A. Writer
+      </Footer>
+    </>
+  ),
   "reading-tall": () => <Reading tall />,
   "reading-short": () => <Reading tall={false} />,
   "reading-hidden": () => <Reading tall hidden />,

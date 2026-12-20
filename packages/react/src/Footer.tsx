@@ -12,6 +12,9 @@ export type FooterProps = {
   children: ReactNode;
 } & Omit<ComponentProps<"footer">, "children" | "className">;
 
+/** Whether a slot holds something: null, a boolean or "" is nothing, as `repo && <>…</>` gives when there is none. */
+const holds = (slot: ReactNode) => slot !== undefined && slot !== null && typeof slot !== "boolean" && slot !== "";
+
 /**
  * A page's last lines, as a Terminal's: the command, after Claude Code's prompt (drawn and not read), with its comment
  * in the grey, then the status line. With no command, the footer is its status line. Its links keep their own look. It
@@ -21,10 +24,10 @@ export type FooterProps = {
 export function Footer({ command, comment, className, children, ...rest }: FooterProps) {
   return (
     <footer {...rest} className={cx(s.footer, className)} data-part="footer">
-      {command === undefined ? null : (
+      {holds(command) && (
         <p className={s.command} data-part="footer-command">
           {command}
-          {comment === undefined ? null : (
+          {holds(comment) && (
             <span className={s.comment} data-part="footer-comment">
               {comment}
             </span>

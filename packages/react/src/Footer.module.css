@@ -1,7 +1,7 @@
 /*
  * A footer's own rules, its layout beneath any caller's class and its looks beneath anything: its lines in the page's
  * one size, a line apart, the command's prompt in the grey with a letter after it, the comment and the status line
- * in the grey. Under its last line it keeps the room a caller asks for (--footer-room) and a line more, never less
+ * in the grey. Under its last line it keeps the room a caller asks for (--footer-room) and 16px more, never less
  * than 64px.
  */
 :where(.footer):not(tds-layout tds-layout) {
