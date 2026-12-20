@@ -107,3 +107,31 @@ test("a visited work item is drawn in the grey", async ({ browserName }) => {
     rmSync(profile, { recursive: true, force: true });
   }
 });
+
+// With forced colours on (Windows High Contrast), the browser paints every line in the link's own colour, the one in
+// the paper's colour too: so there no line is drawn across a name, and under the pointer it is underlined as any link.
+// Chromium alone emulates forced colours.
+test.describe("with forced colours on", () => {
+  // Twice the pixels: at one, a line across the letters and the dot under it would read as one mark.
+  test.use({ deviceScaleFactor: 2 });
+
+  test("a work item is not struck through, and is underlined under the pointer", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Only Chromium emulates forced colours");
+    await page.emulateMedia({ forcedColors: "active" });
+    for (const id of ["work-item/row", "work-item/card"]) {
+      for (const url of [reactPage(id), astroPage(id)]) {
+        await page.goto(url);
+        const name = page.locator("[data-part='work-item-name']");
+        await page.evaluate(() => document.fonts.ready);
+        // The dot alone: nothing across the letters.
+        expect(await marks(page, name), url).toHaveLength(1);
+        // Under the pointer: a line of its own below the dot.
+        await name.hover();
+        await expect.poll(async () => (await marks(page, name)).length, url).toBe(2);
+        const [dot, line] = await marks(page, name);
+        expect(line!.from - dot!.to, url).toBeGreaterThan(1);
+        await page.mouse.move(0, 0);
+      }
+    }
+  });
+});
