@@ -1,4 +1,4 @@
-import type { Tokens } from "./tokens.js";
+import type { TokensShape } from "./tokens.js";
 import { tokens as defaults } from "./tokens.js";
 
 const px = (n: number) => `${n}px`;
@@ -7,7 +7,7 @@ const px = (n: number) => `${n}px`;
  * Renders tokens as CSS custom properties: base values on :root, wider steps in min-width media queries, the dark
  * theme's colours under `:root[data-theme="dark"]`, and the light face again in print.
  */
-export function tokensToCss(t: Tokens = defaults): string {
+export function tokensToCss(t: TokensShape = defaults): string {
   const base: string[] = [];
   for (const [k, v] of Object.entries(t.color)) base.push(`--color-${k}:${v};`);
   for (const [k, v] of Object.entries(t.weight)) base.push(`--weight-${k}:${v};`);
@@ -88,7 +88,7 @@ export function tokensToCss(t: Tokens = defaults): string {
  * carries a project (its first type). A custom property is worked out where it is set, so a surface with its own
  * dark shades, nested inside one, has to work --kind out again: `nested` lists the selectors of such surfaces.
  */
-export function kindRules(t: Tokens = defaults, nested: readonly string[] = []): string {
+export function kindRules(t: TokensShape = defaults, nested: readonly string[] = []): string {
   return Object.keys(t.kind)
     .map((k) => {
       const carriers = [`[data-kind="${k}"]`, ...nested.map((s) => `[data-kind="${k}"] ${s}`)].join(",");
@@ -98,11 +98,11 @@ export function kindRules(t: Tokens = defaults, nested: readonly string[] = []):
 }
 
 /** The stylesheet the package ships as tokens.css: the custom properties, then the project-type rules. */
-export function cssFile(t: Tokens = defaults): string {
+export function cssFile(t: TokensShape = defaults): string {
   return tokensToCss(t) + kindRules(t);
 }
 
 /** The tokens as the package ships them in tokens.json. */
-export function jsonFile(t: Tokens = defaults): string {
+export function jsonFile(t: TokensShape = defaults): string {
   return JSON.stringify(t, null, 2) + "\n";
 }

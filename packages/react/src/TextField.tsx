@@ -8,9 +8,12 @@ type Own = {
   className?: string;
 };
 
+/** The kinds of text a one-line field can hold: each brings its own keyboard on a phone. */
+export type TextFieldKind = "text" | "email" | "search" | "tel" | "url";
+
 export type TextFieldProps =
   | (Own & { multiline: true } & Omit<ComponentProps<"textarea">, "className">)
-  | (Own & { multiline?: false } & Omit<ComponentProps<"input">, "className" | "type">);
+  | (Own & { multiline?: false; type?: TextFieldKind } & Omit<ComponentProps<"input">, "className" | "type">);
 
 /** The `lines` prop as the field's own custom properties, after the caller's style. */
 function linesStyle(lines: Own["lines"], style: CSSProperties | undefined): CSSProperties | undefined {

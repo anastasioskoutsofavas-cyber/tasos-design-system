@@ -49,3 +49,10 @@ test("React: a ref given to the field reaches the field itself", async ({ page }
   await page.goto("http://localhost:4402/?probe=text-field-ref");
   await expect(page.locator(`textarea${field}`)).toHaveAttribute("data-ref", "textarea");
 });
+
+test("a one-line field takes the kind of text it holds, in both frameworks", async ({ page }) => {
+  for (const url of ["http://localhost:4402/?probe=text-field-email", "http://localhost:4403/email/"]) {
+    await page.goto(url);
+    await expect(page.locator("input[data-part='text-field']")).toHaveAttribute("type", "email");
+  }
+});
