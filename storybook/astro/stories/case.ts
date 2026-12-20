@@ -3,7 +3,7 @@
 // cases hold more than words (links, fields, named slots) is drawn by the drawer the Astro twin pages use, from its
 // case, and its story is the twin page's drawing.
 // Its controls are off: a published Storybook draws an Astro story once, when it is built.
-import { cases, type Case, type Part } from "@tasos/cases";
+import { cases, framed, type Case, type Part } from "@tasos/cases";
 
 const WEBSITE = "https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/";
 
@@ -39,7 +39,9 @@ export function story(part: Part, name: string) {
     ...(c.value === undefined ? {} : { value: c.value }),
   };
   return {
-    args: drawn(part) ? { part, name } : own,
+    // A case that needs its own element (a list round a list item, the page's attributes round a part that follows
+    // them) is drawn in it, as the twin page draws it.
+    args: drawn(part) ? { part, name, frame: framed(part, c) } : own,
     parameters: { theme: c.theme ?? "light", controls: { disable: true }, docs: { description: { story: described(c) } } },
     ...(c.state === "focus-visible" ? { play: tabbedTo } : {}),
   };

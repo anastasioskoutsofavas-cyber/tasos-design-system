@@ -10,14 +10,15 @@ export type Content = string | readonly Run[];
 type Plain = string | number | boolean;
 /** A plain record: one of a part's items, options or settings, handed over as it is. */
 export type Item = Readonly<Record<string, Plain>>;
-/** A prop's value: plain, a list of numbers, a plain record, or a list of plain records. */
-export type Prop = Plain | readonly number[] | Item | readonly Item[];
+/** A prop's value: plain, a list of numbers or of words, a plain record, or a list of plain records. */
+export type Prop = Plain | readonly number[] | readonly string[] | Item | readonly Item[];
 
 /**
  * One way a component is drawn: its props, the content it holds (`text`: React's children, Astro's default slot;
  * `slots`: React's props of the same names, Astro's named slots), a field's starting value (React's defaultValue,
- * Astro's value), the state it is shown in (under the pointer, or tabbed to) and the theme. Every framework's version
- * draws every case, and the screenshots must match.
+ * Astro's value), the state it is shown in (under the pointer, or tabbed to), the theme, and the attributes of the
+ * element it is drawn in (`around`), for a part whose look follows the page round it. Every framework's version draws
+ * every case, and the screenshots must match.
  */
 export type Case = {
   /** Unique within its component, in kebab-case: it names the case's page and its story. */
@@ -28,6 +29,7 @@ export type Case = {
   value?: string;
   state?: "hover" | "focus-visible";
   theme?: "light" | "dark";
+  around?: Readonly<Record<string, string>>;
 };
 
 /** A content's runs: words alone are one run. */

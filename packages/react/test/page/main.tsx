@@ -1,7 +1,7 @@
 // The React twin page: draws the case named in ?case=<component>/<case> with the package's component, or a probe named in
 // ?probe=, which checks what a component does with its props.
 import "@tasos/cases/frame.css";
-import { cases, runs, type Case, type Content, type Part } from "@tasos/cases";
+import { cases, frameOf, runs, type Case, type Content, type Part } from "@tasos/cases";
 import {
   Cursor,
   Glyph,
@@ -19,6 +19,7 @@ import {
   TextField,
   ThemeSwitch,
   ViewSwitch,
+  WorkItem,
 } from "@tasos/react";
 import { Fragment, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -40,6 +41,7 @@ const parts: Record<Part, unknown> = {
   "title-bar": TitleBar,
   "path-title": PathTitle,
   "view-switch": ViewSwitch,
+  "work-item": WorkItem,
   "question-picker": QuestionPicker,
 };
 
@@ -209,12 +211,14 @@ function page(): ReactNode {
   // Named slots are props of the same names; the value goes to the part, or to the field its content holds.
   const value = fielded(c) ? undefined : c.value;
   const named = Object.fromEntries(Object.entries(c.slots ?? {}).map(([slot, x]) => [slot, content(x, c.value)]));
+  // The case's own element: a list for a list part, with the case's attributes round the part.
+  const { tag: Frame, attributes } = frameOf(part, c);
   return (
-    <div data-case={id}>
+    <Frame {...attributes}>
       <Drawn {...c.props} {...named} {...(value === undefined ? {} : { defaultValue: value })}>
         {c.text === undefined ? undefined : content(c.text, c.value)}
       </Drawn>
-    </div>
+    </Frame>
   );
 }
 

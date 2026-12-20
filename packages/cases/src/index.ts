@@ -15,6 +15,7 @@ import { textField } from "./text-field.js";
 import { themeSwitch } from "./theme-switch.js";
 import { titleBar } from "./title-bar.js";
 import { viewSwitch } from "./view-switch.js";
+import { workItem } from "./work-item.js";
 
 export { runs, type Case, type Content, type Item, type Prop, type Run } from "./case.js";
 
@@ -36,7 +37,23 @@ export const cases = {
   "title-bar": titleBar,
   "path-title": pathTitle,
   "view-switch": viewSwitch,
+  "work-item": workItem,
 } satisfies Record<string, Case[]>;
 
 /** A component that has cases: an atom or a molecule. */
 export type Part = keyof typeof cases;
+
+/** The parts whose root is a list item: each of their cases is drawn in a list (`<ul role="list">`), not a `<div>`. */
+export const listParts: readonly Part[] = ["work-item"];
+
+/** The element a case is drawn in: a list for a list part, else a `<div>`, named by the case, with its `around`. */
+export function frameOf(part: Part, c: Case): { tag: "ul" | "div"; attributes: Readonly<Record<string, string>> } {
+  const list = listParts.includes(part);
+  return {
+    tag: list ? "ul" : "div",
+    attributes: { "data-case": `${part}/${c.name}`, ...(list ? { role: "list" } : {}), ...c.around },
+  };
+}
+
+/** Whether a case needs its frame to be drawn at all: a list part's case, or one whose look follows the page round it. */
+export const framed = (part: Part, c: Case): boolean => listParts.includes(part) || c.around !== undefined;

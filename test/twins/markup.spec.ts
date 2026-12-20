@@ -104,6 +104,36 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     await expect(page.getByRole("heading", { level: 3, name: "How a draft is kept" })).toBeVisible();
   });
 
+  test(`${framework}: a work item's number and symbol are for the eye; its name links; its types are written out`, async ({ page }) => {
+    await page.goto(url("work-item/row"));
+    const item = page.locator("ul[role='list'] > li[data-part='work-item']");
+    await expect(item).toHaveAttribute("data-kind", "product");
+    await expect(item).toMatchAriaSnapshot(`
+      - listitem:
+        - link "notes.example":
+          - /url: "#notes"
+        - paragraph: product website Notes, drafts and a reading list
+    `);
+  });
+
+  test(`${framework}: a work card is square, and the whole card opens the item`, async ({ page }) => {
+    await page.goto(url("work-item/card"));
+    const card = page.locator("[data-work-view='cards'] > li[data-part='work-item']");
+    const box = (await card.boundingBox())!;
+    expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1);
+    // Near the card's foot, far from its name.
+    await page.mouse.click(box.x + 4, box.y + box.height - 4);
+    await expect(page).toHaveURL(/#notes$/);
+    // A long unbroken name, at a phone's column width, breaks inside the card, and the card stays square.
+    await page.goto(url("work-item/card-long-name"));
+    const long = (await card.boundingBox())!;
+    expect(Math.abs(long.width - long.height)).toBeLessThanOrEqual(1);
+    const name = page.locator("[data-part='work-item-name']");
+    // In a card the name is a block (the card lays its parts out in a column): its lines are its height over its line's.
+    const lines = await name.evaluate((e) => e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight));
+    expect(Math.round(lines)).toBe(2);
+  });
+
   test(`${framework}: a result keeps no margin of its own, as a line of the Terminal`, async ({ page }) => {
     await page.goto(url("result/plain"));
     const margins = await page.locator("p[data-part='result']").evaluate((e) => getComputedStyle(e).margin);

@@ -50,3 +50,22 @@ body {
 [data-case="path-title/long"] {
   width: 24ch;
 }
+
+/* A list part's case is drawn in a list of its own, with no marker and no margin. A work item's row is drawn as wide
+   as a list's column of 64 letters; a card 168px wide, and the card with a long name 160px, a 375px phone's column. */
+ul[data-case] {
+  margin: 0;
+  list-style: none;
+}
+
+ul[data-case]:has(> [data-part="work-item"]) {
+  width: 64ch;
+}
+
+ul[data-case][data-work-view="cards"] {
+  width: 168px;
+}
+
+ul[data-case="work-item/card-long-name"][data-work-view] {
+  width: 160px;
+}
