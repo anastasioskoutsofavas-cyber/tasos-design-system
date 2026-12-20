@@ -6,6 +6,7 @@ import { lights } from "./lights.js";
 import { link } from "./link.js";
 import { message } from "./message.js";
 import { result } from "./result.js";
+import { status } from "./status.js";
 import { textField } from "./text-field.js";
 import { themeSwitch } from "./theme-switch.js";
 
@@ -22,6 +23,7 @@ export const cases = {
   "text-field": textField,
   message,
   result,
+  status,
 } satisfies Record<string, Case[]>;
 
 /** A component that has cases: an atom or a molecule. */

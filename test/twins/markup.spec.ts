@@ -1,6 +1,6 @@
 // The markup sites find the parts by, the same in both frameworks: the lights as three <i> in a span screen readers
-// skip, the cursor skipped too, a key as a <kbd>, a link as an <a>, and a message's dot and a result's hook drawn
-// but not read.
+// skip, the cursor skipped too, a key as a <kbd>, a link as an <a>, and a message's dot, a result's hook and a
+// status's star drawn but not read.
 import { expect, test } from "@playwright/test";
 import { astroPage, reactPage } from "./helpers.js";
 
@@ -35,5 +35,12 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     const result = page.locator("p[data-part='result']");
     expect(await result.evaluate((e) => getComputedStyle(e, "::before").content)).toContain("└");
     await expect(result).toMatchAriaSnapshot("- paragraph: Three pages printed below.");
+  });
+
+  test(`${framework}: a status's star is drawn and not read, its word and its note are`, async ({ page }) => {
+    await page.goto(url("status/noted"));
+    const status = page.locator("p[data-part='status']");
+    await expect(status.locator("[data-part='status-glyph']")).toHaveAttribute("aria-hidden", "true");
+    await expect(status).toMatchAriaSnapshot("- paragraph: Building… (esc to stop)");
   });
 }
