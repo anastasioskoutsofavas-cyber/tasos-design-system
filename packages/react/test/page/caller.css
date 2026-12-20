@@ -1,0 +1,5 @@
+/* A caller's own class for the cursor, as plain as a site writes it, loaded before the package's styles. */
+.caller {
+  width: 40px;
+  background: rgb(255 0 0);
+}

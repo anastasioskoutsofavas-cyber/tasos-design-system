@@ -1,0 +1,14 @@
+/* A window's three lights, each one :where() so any caller's class beats it. */
+:where(.lights) {
+  display: inline-flex;
+  gap: var(--term-light-gap);
+  color: var(--color-muted);
+}
+
+:where(.lights > i) {
+  box-sizing: border-box;
+  width: var(--term-light);
+  height: var(--term-light);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-round);
+}

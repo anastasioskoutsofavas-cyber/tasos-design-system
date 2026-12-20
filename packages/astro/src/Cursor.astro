@@ -1,0 +1,41 @@
+---
+// The command line's cursor: a block a character wide and a line tall, in the muted grey. A place can size and
+// colour it with --cursor-width, --cursor-height, --cursor-color and --cursor-align.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"span">, "children"> {
+  /** Blinks, unless the visitor has asked for less motion. */
+  blink?: boolean;
+}
+
+const { blink = true, class: className, ...rest } = Astro.props;
+---
+<span aria-hidden="true" {...rest} class:list={["cursor", className]} data-part="cursor" data-blink={blink ? "" : undefined}></span>
+
+<style>
+  /* Each rule one :where() so any caller's class beats it. */
+  :where(.cursor) {
+    display: inline-block;
+    width: var(--cursor-width, var(--term-cursor-width));
+    height: var(--cursor-height, var(--term-cursor-height));
+    vertical-align: var(--cursor-align, top);
+    background: var(--cursor-color, var(--color-muted));
+  }
+
+  :where(.cursor[data-blink]) {
+    animation: tds-cursor-blink var(--term-blink) step-end infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(.cursor[data-blink]) {
+      animation: none;
+    }
+  }
+
+  /* Astro keeps keyframes' names as written, so this one names the system. */
+  @keyframes tds-cursor-blink {
+    50% {
+      opacity: 0;
+    }
+  }
+</style>

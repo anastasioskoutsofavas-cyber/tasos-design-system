@@ -1,12 +1,12 @@
 // The React twin page: draws the case named in ?case=<component>/<case> with the package's component.
 import "@tasos/cases/frame.css";
 import { cases, type Atom } from "@tasos/cases";
-import { Glyph } from "@tasos/react";
+import { Cursor, Glyph, Key, Lights } from "@tasos/react";
 import type { ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 
 // Each component, by the name its cases are listed under. A case's props are its component's, handed over as they are.
-const parts: Record<Atom, unknown> = { glyph: Glyph };
+const parts: Record<Atom, unknown> = { glyph: Glyph, lights: Lights, cursor: Cursor, key: Key };
 
 const id = new URLSearchParams(location.search).get("case") ?? "";
 const [atom, name] = id.split("/") as [Atom, string];

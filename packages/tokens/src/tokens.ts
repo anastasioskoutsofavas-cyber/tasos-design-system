@@ -132,8 +132,8 @@ export const tokens = {
     light: 12,
     lightGap: 8,
     title: { size: 13, line: 16 },
-    /** The command line's cursor: a thin bar, as Terminal's vertical-bar cursor. */
-    cursor: { width: "2px", height: "1.1em", blink: "1.06s" },
+    /** The command line's cursor: a block a character wide and a line tall, as Terminal's block cursor. */
+    cursor: { width: "1ch", height: "1lh", blink: "1.06s" },
     /** The command line types its suggestions at `type` ms a letter, waits `hold` ms, then clears them. */
     typing: { type: 70, hold: 1600 },
     prompt: "~ %",
