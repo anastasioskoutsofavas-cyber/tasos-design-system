@@ -12,6 +12,7 @@ import { status } from "./status.js";
 import { statusLine } from "./status-line.js";
 import { textField } from "./text-field.js";
 import { themeSwitch } from "./theme-switch.js";
+import { titleBar } from "./title-bar.js";
 
 export { runs, type Case, type Content, type Item, type Prop, type Run } from "./case.js";
 
@@ -30,6 +31,7 @@ export const cases = {
   "input-box": inputBox,
   "status-line": statusLine,
   "question-picker": questionPicker,
+  "title-bar": titleBar,
 } satisfies Record<string, Case[]>;
 
 /** A component that has cases: an atom or a molecule. */

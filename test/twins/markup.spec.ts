@@ -87,6 +87,23 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
+  test(`${framework}: a title bar's title sits in its middle, and a long one gives way`, async ({ page }) => {
+    await page.goto(url("title-bar/plain"));
+    const bar = page.locator("div[data-part='title-bar']");
+    const title = bar.locator("[data-part='title-bar-title']");
+    const [b, t] = [(await bar.boundingBox())!, (await title.boundingBox())!];
+    expect(Math.abs(b.x + b.width / 2 - (t.x + t.width / 2))).toBeLessThanOrEqual(1);
+    await expect(page.getByRole("heading")).toHaveCount(0);
+    // A long title stops its room (5rem, 80px) short of the bar's end, and its words run on under an ellipsis.
+    await page.goto(url("title-bar/long"));
+    const long = (await title.boundingBox())!;
+    const bar2 = (await bar.boundingBox())!;
+    expect(await title.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+    expect(Math.abs(long.x + long.width - (bar2.x + bar2.width - 80))).toBeLessThanOrEqual(1);
+    await page.goto(url("title-bar/heading"));
+    await expect(page.getByRole("heading", { level: 3, name: "How a draft is kept" })).toBeVisible();
+  });
+
   test(`${framework}: a result keeps no margin of its own, as a line of the Terminal`, async ({ page }) => {
     await page.goto(url("result/plain"));
     const margins = await page.locator("p[data-part='result']").evaluate((e) => getComputedStyle(e).margin);

@@ -11,3 +11,4 @@ export { Status, type StatusProps } from "./Status.js";
 export { StatusLine, type StatusItem, type StatusLineProps } from "./StatusLine.js";
 export { ThemeSwitch, type ThemeSwitchProps } from "./ThemeSwitch.js";
 export { TextField, type TextFieldKind, type TextFieldProps } from "./TextField.js";
+export { TitleBar, type TitleBarProps } from "./TitleBar.js";
