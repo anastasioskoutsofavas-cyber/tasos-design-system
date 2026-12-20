@@ -5,6 +5,7 @@ export { Key, type KeyProps } from "./Key.js";
 export { Lights, type LightsProps } from "./Lights.js";
 export { Link, type LinkProps } from "./Link.js";
 export { Message, type MessageProps } from "./Message.js";
+export { PathTitle, type PathTitleProps } from "./PathTitle.js";
 export { QuestionPicker, type QuestionOption, type QuestionPickerProps } from "./QuestionPicker.js";
 export { Result, type ResultProps } from "./Result.js";
 export { Status, type StatusProps } from "./Status.js";

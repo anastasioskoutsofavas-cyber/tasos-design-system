@@ -45,3 +45,8 @@ body {
 [data-case]:has(> :is([data-part="input-box"], [data-part="title-bar"])) {
   display: block;
 }
+
+/* A path title too long for its place is drawn as narrow as a small bar's title: 24 letters. */
+[data-case="path-title/long"] {
+  width: 24ch;
+}

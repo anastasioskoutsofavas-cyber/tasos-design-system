@@ -1,0 +1,76 @@
+---
+// A window's title as a terminal gives it: the path, then what runs there. That is the shell ("~/notes — zsh"), or on
+// a page read through (`reading`), once you scroll, the pager and how far you've read, as less says it: "~/notes —
+// less — 42%", and "(END)" at the end. On a narrow bar the path gives way, cut short; what runs after it shows whole.
+// It is a title, so it is never read aloud: the changing number would only be noise.
+
+interface Props {
+  /** Where you are, as a shell names its folder: "~/notes". */
+  path: string;
+  /** A page read through: once you scroll, the title says the pager and how far you've read. */
+  reading?: boolean;
+  /** What runs in the folder when you aren't reading. */
+  shell?: string;
+  /** What you read with. */
+  pager?: string;
+  class?: string;
+}
+
+const { path, reading = false, shell = "zsh", pager = "less", class: className } = Astro.props;
+---
+<span class:list={["tds-path-title", className]} aria-hidden="true" data-part="path-title" data-reading={reading ? pager : undefined}
+  ><span class="tds-path-title-path" data-part="path-title-path">{path}</span><span
+    class="tds-path-title-status"
+    data-part="path-title-status">{` — ${shell}`}</span></span
+>
+
+<style is:global>
+  /* Each rule one :where() so any caller's class beats it: the path and what runs after it in a row that never
+     wraps. On a narrow bar the path gives way, cut with an ellipsis; what runs after it shows whole. */
+  :where(.tds-path-title) {
+    display: flex;
+    white-space: nowrap;
+  }
+
+  :where(.tds-path-title-path) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Its words start with a space, kept as written, and stay whole. */
+  :where(.tds-path-title-status) {
+    flex: none;
+    white-space: pre;
+  }
+</style>
+
+<script>
+  import { watchReading } from "@tasos/behaviour";
+
+  // Every reading title on the page, and how to let go of it.
+  const attached = new Map<HTMLElement, () => void>();
+
+  const attachAll = () => {
+    for (const title of document.querySelectorAll<HTMLElement>(".tds-path-title[data-reading]")) {
+      const status = title.querySelector<HTMLElement>('[data-part="path-title-status"]');
+      if (attached.has(title) || !status) continue;
+      // The shell's words, as the page drew them, for when you're back at the top.
+      const shell = status.textContent ?? "";
+      const pager = title.dataset.reading;
+      attached.set(
+        title,
+        watchReading(title, (now) => (status.textContent = now ? ` — ${pager} — ${now}` : shell)),
+      );
+    }
+  };
+  attachAll();
+  // On a site with Astro's client router, the next page is swapped in without loading and this script doesn't run
+  // again: the titles it brings are attached as it lands. The window stays, so the readers of the page leaving let
+  // go of it first.
+  document.addEventListener("astro:page-load", attachAll);
+  document.addEventListener("astro:before-swap", () => {
+    for (const stop of attached.values()) stop();
+    attached.clear();
+  });
+</script>

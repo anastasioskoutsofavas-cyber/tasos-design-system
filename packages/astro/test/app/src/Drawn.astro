@@ -16,6 +16,7 @@ import Result from "@tasos/astro/Result.astro";
 import Status from "@tasos/astro/Status.astro";
 import StatusLine from "@tasos/astro/StatusLine.astro";
 import TextField from "@tasos/astro/TextField.astro";
+import PathTitle from "@tasos/astro/PathTitle.astro";
 import ThemeSwitch from "@tasos/astro/ThemeSwitch.astro";
 import TitleBar from "@tasos/astro/TitleBar.astro";
 import Content from "./Content.astro";
@@ -43,6 +44,7 @@ const parts = {
   "status-line": StatusLine,
   "question-picker": QuestionPicker,
   "title-bar": TitleBar,
+  "path-title": PathTitle,
 } satisfies Record<Part, unknown>;
 
 const { part, name } = Astro.props;

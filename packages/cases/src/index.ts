@@ -6,6 +6,7 @@ import { key } from "./key.js";
 import { lights } from "./lights.js";
 import { link } from "./link.js";
 import { message } from "./message.js";
+import { pathTitle } from "./path-title.js";
 import { questionPicker } from "./question-picker.js";
 import { result } from "./result.js";
 import { status } from "./status.js";
@@ -32,6 +33,7 @@ export const cases = {
   "status-line": statusLine,
   "question-picker": questionPicker,
   "title-bar": titleBar,
+  "path-title": pathTitle,
 } satisfies Record<string, Case[]>;
 
 /** A component that has cases: an atom or a molecule. */

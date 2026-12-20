@@ -10,6 +10,7 @@ import {
   Lights,
   Link,
   Message,
+  PathTitle,
   QuestionPicker,
   Result,
   Status,
@@ -36,6 +37,7 @@ const parts: Record<Part, unknown> = {
   "input-box": InputBox,
   "status-line": StatusLine,
   "title-bar": TitleBar,
+  "path-title": PathTitle,
   "question-picker": QuestionPicker,
 };
 
@@ -107,6 +109,21 @@ function Pickers() {
   );
 }
 
+/**
+ * A path title reading through a page as tall as a long read, or one that fits the window; its holder can hide it.
+ * The Astro twin app draws the same pages (src/Reading.astro).
+ */
+function Reading({ tall, hidden = false }: { tall: boolean; hidden?: boolean }) {
+  return (
+    <>
+      <div data-holder style={hidden ? { display: "none" } : undefined}>
+        <PathTitle path="~/notes/reading" reading />
+      </div>
+      <div style={{ height: tall ? 4000 : 100 }} />
+    </>
+  );
+}
+
 const probes: Record<string, () => ReactNode> = {
   "link-component": () => (
     <Link component={Fake} href="/x" aria-current="page" prefetch={false}>
@@ -125,6 +142,9 @@ const probes: Record<string, () => ReactNode> = {
   // A one-line field takes the kind of text it holds: an email field brings a phone's email keyboard.
   "text-field-email": () => <TextField type="email" name="email" />,
   "question-picker": () => <Pickers />,
+  "reading-tall": () => <Reading tall />,
+  "reading-short": () => <Reading tall={false} />,
+  "reading-hidden": () => <Reading tall hidden />,
   // A note given as false or null, as `note={busy && "…"}` gives one when there is nothing to say.
   "status-no-note": () => (
     <>
