@@ -1,0 +1,36 @@
+{
+  "name": "@tasos/astro",
+  "version": "0.3.0",
+  "description": "The components of tasos-design-system in Astro, built by hand: props, slots and a scoped style each, shipped as source.",
+  "license": "MIT",
+  "author": "Anastasios Koutsofavas",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anastasioskoutsofavas-cyber/tasos-design-system.git",
+    "directory": "packages/astro"
+  },
+  "keywords": [
+    "astro-component"
+  ],
+  "type": "module",
+  "exports": {
+    "./*": "./dist/*"
+  },
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/copy-assets.mjs src dist .astro",
+    "typecheck": "astro check --root test/app"
+  },
+  "peerDependencies": {
+    "@tasos/tokens": "*",
+    "astro": "^7"
+  },
+  "peerDependenciesMeta": {
+    "@tasos/tokens": {
+      "optional": true
+    }
+  }
+}

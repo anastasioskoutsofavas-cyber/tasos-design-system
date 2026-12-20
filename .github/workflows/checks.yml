@@ -1,5 +1,5 @@
-# The checks every pull request must pass before it merges, and that main runs again after each merge: lint, types,
-# the unit tests, the build and the browser tests.
+# The checks every pull request must pass before it merges, and that main runs again after each merge: lint, the
+# build, types, the unit tests and the browser tests.
 name: checks
 
 on:
@@ -35,14 +35,15 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # The packages read each other's built types, so the build comes before the type check.
+      - name: Build
+        run: npm run build
+
       - name: Types
         run: npm run typecheck
 
       - name: Unit tests
         run: npm test
-
-      - name: Build
-        run: npm run build
 
       # The packages reach each other through the workspace, never the registry; the rules' own tests run first.
       - name: Release rules

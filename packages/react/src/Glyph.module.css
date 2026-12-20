@@ -1,0 +1,6 @@
+/* A glyph's own rules, each one :where() so any caller's class beats them. Drawn, not read: copied text leaves it
+   out, as it leaves out the glyphs the system draws with ::before. */
+:where(.glyph) {
+  -webkit-user-select: none;
+  user-select: none;
+}

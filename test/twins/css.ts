@@ -1,0 +1,59 @@
+// Reading the components' own stylesheets: the selectors of their style rules, and whether each weighs nothing.
+
+/** The selectors of every style rule in a stylesheet: not @-rules' own lines, not the steps of a @keyframes. */
+export function selectors(css: string): string[] {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const found: string[] = [];
+  const open: ("keyframes" | "group" | "rule")[] = [];
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "{") {
+      const prelude = text.slice(start, i).trim();
+      if (/^@(-\w+-)?keyframes\b/.test(prelude)) open.push("keyframes");
+      else if (prelude.startsWith("@")) open.push("group");
+      else {
+        if (!open.includes("keyframes")) found.push(...splitList(prelude));
+        open.push("rule");
+      }
+      start = i + 1;
+    } else if (ch === "}") {
+      open.pop();
+      start = i + 1;
+    } else if (ch === ";") start = i + 1;
+  }
+  return found;
+}
+
+/** A selector list's selectors, split at its own commas (not those inside a function's brackets). */
+function splitList(list: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] === "(") depth++;
+    else if (list[i] === ")") depth--;
+    else if (list[i] === "," && depth === 0) {
+      parts.push(list.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  parts.push(list.slice(start).trim());
+  return parts;
+}
+
+/** Whether the whole selector is one :where(…), so it weighs nothing and any caller's class beats it. */
+export function weightless(selector: string): boolean {
+  if (!selector.startsWith(":where(")) return false;
+  let depth = 0;
+  for (let i = ":where".length; i < selector.length; i++) {
+    if (selector[i] === "(") depth++;
+    else if (selector[i] === ")" && --depth === 0) return i === selector.length - 1;
+  }
+  return false;
+}
+
+/** The CSS in an Astro component's <style> elements. */
+export function astroStyles(source: string): string {
+  return [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
+}
