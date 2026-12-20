@@ -123,6 +123,13 @@ const probes: Record<string, () => ReactNode> = {
   // A one-line field takes the kind of text it holds: an email field brings a phone's email keyboard.
   "text-field-email": () => <TextField type="email" name="email" />,
   "question-picker": () => <Pickers />,
+  // A note given as false or null, as `note={busy && "…"}` gives one when there is nothing to say.
+  "status-no-note": () => (
+    <>
+      <Status note={false}>Thinking…</Status>
+      <Status note={null}>Thinking…</Status>
+    </>
+  ),
 };
 
 function page(): ReactNode {

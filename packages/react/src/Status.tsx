@@ -44,7 +44,7 @@ export function Status({ spin = false, tone, note, className, children }: Status
       <span className={s.word} data-part="status-word">
         {children}
       </span>
-      {note === undefined ? null : (
+      {note === undefined || note === null || typeof note === "boolean" ? null : (
         <span className={s.note} data-part="status-note">
           {" "}({note})
         </span>

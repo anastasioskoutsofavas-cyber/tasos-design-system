@@ -25,11 +25,14 @@ const OWN = '[data-part="question-picker-other"]';
  * - A letter or a number picks its option, unless a modifier is held or it is typed in the own words: it clicks the
  *   option's radio (so every framework hears the radio's own change), moves the focus there or into the own words
  *   when the option holds them, and calls `pick`.
- * - Enter, when `on.enter` is there and no input method is composing, is taken from the browser and calls it.
+ * - Enter on an option or in the own words, when `on.enter` is there and no input method is composing or has just
+ *   ended, is taken from the browser and calls it. Enter anywhere else in the fieldset, as on a link in the hint, is
+ *   left to the browser.
  * - A click on an option from the pointer, not in the own words, calls `pick` once the browser is done with the click,
  *   so whatever the pick moves the focus to keeps it. Arrows and the space bar click a radio too, with no count of
  *   clicks: those only choose.
- * - Typing in the own words, or going into them, chooses their option.
+ * - Typing in the own words, or clicking or tapping into them, chooses their option. Tabbing through them leaves
+ *   the answer as it is.
  *
  * A fieldset is attached once; attaching it again returns the first detach. The function returned takes it all off.
  */
@@ -40,12 +43,16 @@ export function attachChoice(root: HTMLFieldSetElement, on: ChoiceListeners = {}
 
   const radios = () => [...root.querySelectorAll<HTMLInputElement>("input[type=radio]")];
   const inOwnWords = (target: EventTarget | null) => target instanceof Element && target.closest(OWN) !== null;
+  /** An option's radio or the own words: where Enter answers the question. */
+  const answering = (target: EventTarget | null) =>
+    target instanceof HTMLInputElement && (target.type === "radio" || inOwnWords(target));
   const radioOf = (inside: Element) =>
     inside.closest('[data-part="question-picker-option"]')?.querySelector<HTMLInputElement>("input[type=radio]");
 
   const keydown = (e: KeyboardEvent) => {
     if (e.key === "Enter" && on.enter) {
-      if (e.isComposing) return;
+      // WebKit sends the Enter that commits an input method's words after the composition has ended, with key code 229.
+      if (e.isComposing || e.keyCode === 229 || !answering(e.target)) return;
       e.preventDefault();
       on.enter();
       return;
@@ -69,7 +76,7 @@ export function attachChoice(root: HTMLFieldSetElement, on: ChoiceListeners = {}
     setTimeout(() => on.pick?.(radio.value), 0);
   };
 
-  /** The own words' option is chosen where the focus is: typing in them, or going into them. */
+  /** The own words' option is chosen by typing in them or clicking into them; the focus passing through doesn't. */
   const choose = (e: Event) => {
     if (!inOwnWords(e.target) || !(e.target instanceof Element)) return;
     const radio = radioOf(e.target);
@@ -79,12 +86,12 @@ export function attachChoice(root: HTMLFieldSetElement, on: ChoiceListeners = {}
   root.addEventListener("keydown", keydown);
   root.addEventListener("click", click);
   root.addEventListener("input", choose);
-  root.addEventListener("focusin", choose);
+  root.addEventListener("click", choose);
   const detach = () => {
     root.removeEventListener("keydown", keydown);
     root.removeEventListener("click", click);
     root.removeEventListener("input", choose);
-    root.removeEventListener("focusin", choose);
+    root.removeEventListener("click", choose);
     if (marked[ATTACHED] === detach) delete marked[ATTACHED];
   };
   marked[ATTACHED] = detach;

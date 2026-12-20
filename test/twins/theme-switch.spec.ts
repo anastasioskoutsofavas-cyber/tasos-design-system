@@ -92,3 +92,20 @@ test("Astro: on a site with the client router, the moon on a page it swaps in tu
   await expect(moon).toHaveAttribute("aria-checked", "false");
   expect(await theme(page)).toBe("light");
 });
+
+test("Astro: a moon the Astro script didn't draw is left alone", async ({ page }) => {
+  // A React moon on an Astro page carries the same data-part: only Astro's own markup is the Astro script's.
+  await page.goto("http://localhost:4403/theme/");
+  await page.evaluate(() => {
+    const other = document.createElement("button");
+    other.type = "button";
+    other.dataset.part = "theme-switch";
+    other.setAttribute("role", "switch");
+    other.setAttribute("aria-checked", "false");
+    other.setAttribute("aria-label", "Elsewhere");
+    document.body.append(other);
+    document.dispatchEvent(new Event("astro:page-load"));
+  });
+  await page.getByRole("switch", { name: "Elsewhere" }).click();
+  expect(await theme(page)).toBe("light");
+});

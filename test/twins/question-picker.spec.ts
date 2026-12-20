@@ -97,10 +97,47 @@ for (const [framework, url] of pages) {
       await heard(page, []);
     });
 
-    test("going into the own words checks its option", async ({ page }) => {
-      await own(page).focus();
+    test("Enter that ends a composition is not heard", async ({ page }) => {
+      // WebKit sends the Enter that commits an input method's words after the composition ends: not composing any
+      // more, but with the key code 229 of a key the input method took.
+      await first(page)
+        .getByRole("radio", { name: "Apples" })
+        .evaluate((e) => {
+          const ending = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+          Object.defineProperty(ending, "keyCode", { get: () => 229 });
+          e.dispatchEvent(ending);
+        });
+      await heard(page, []);
+    });
+
+    test("Enter on a link in the hint is the link's", async ({ page }) => {
+      await first(page)
+        .locator("[data-part='question-picker-hint']")
+        .evaluate((hint) => {
+          const link = document.createElement("a");
+          link.href = "#followed";
+          link.textContent = "the notes";
+          hint.append(" ", link);
+        });
+      await first(page).getByRole("link", { name: "the notes" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/#followed$/);
+      await heard(page, []);
+    });
+
+    test("clicking into the own words checks its option", async ({ page }) => {
+      await own(page).click();
       await expect(first(page).getByRole("radio", { name: "Something else" })).toBeChecked();
       await heard(page, ["first change other"]);
+    });
+
+    test("tabbing through the own words keeps the answer", async ({ page }) => {
+      await first(page).getByRole("radio", { name: "Apples" }).focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(first(page).getByRole("radio", { name: "Bread" })).toBeChecked();
+      await page.keyboard.press("Tab");
+      await expect(own(page)).toBeFocused();
+      await expect(first(page).getByRole("radio", { name: "Bread" })).toBeChecked();
     });
 
     test("two pickers keep to themselves", async ({ page }) => {
@@ -139,6 +176,26 @@ test("Astro: attaching twice keeps one", async ({ page }) => {
   await first(page).getByRole("radio", { name: "Apples" }).focus();
   await page.keyboard.press("b");
   await heard(page, ["first change b", "first pick b"]);
+});
+
+test("Astro: a picker the Astro script didn't draw is left alone", async ({ page }) => {
+  // A React picker on an Astro page carries the same data-part: only Astro's own markup is the Astro script's.
+  await page.goto("http://localhost:4403/picker/");
+  await first(page).waitFor();
+  await page.evaluate(() => {
+    const other = document.createElement("fieldset");
+    other.dataset.part = "question-picker";
+    other.innerHTML = ["Apples", "Bread"]
+      .map((label, i) => `<label data-part="question-picker-option"><input type="radio" name="elsewhere" value="${i}"> ${label}</label>`)
+      .join("");
+    other.insertAdjacentHTML("afterbegin", "<legend>Elsewhere?</legend>");
+    document.body.append(other);
+    document.dispatchEvent(new Event("astro:page-load"));
+  });
+  const elsewhere = page.getByRole("group", { name: "Elsewhere?" });
+  await elsewhere.getByRole("radio", { name: "Apples" }).focus();
+  await page.keyboard.press("b");
+  await expect(elsewhere.getByRole("radio", { name: "Bread" })).not.toBeChecked();
 });
 
 test("Astro: Enter that no listener answers sends the picker's form", async ({ page }) => {

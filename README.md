@@ -63,6 +63,8 @@ What the moving parts do is framework-free, in `@tasos/behaviour`: `startSpinner
 
 ## Styling a part from outside
 
-Every atom and molecule puts its own rules in `:where()`, so they weigh nothing, in React and in Astro alike. Whatever order the stylesheets load in, the class you pass (`className` in React, `class` in Astro) wins, and so does your site's own rule for an element, such as `a { … }`.
+Every atom and molecule puts its own rules in `:where()`, so they weigh nothing, in React and in Astro alike. The class you pass (`className` in React, `class` in Astro) wins whatever order the stylesheets load in, and so does your site's own rule for an element, such as `a { … }`.
+
+That holds for every property, so a reset's rule for an element reaches a part's layout as well as its colour: a `fieldset { padding }` pads a question, a `label { display: block }` stacks its options. Give such a part your class to put it back. A rule for every element (`* { … }`) weighs nothing too, so between it and a part the stylesheet loaded last wins: load the parts' styles after a reset that takes every margin and padding away.
 
 The Astro parts keep their styles global, as a scoped style would get Astro's attribute on every rule and weigh as much as a class. Their class names start with `tds-`, so they meet none of your own.

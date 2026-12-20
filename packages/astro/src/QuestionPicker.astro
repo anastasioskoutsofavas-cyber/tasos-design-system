@@ -2,7 +2,8 @@
 // A question as Claude Code asks one: the question (the `question` slot), then options A, B, C, with ❯ at the one in
 // hand. The options are real radios, so arrows move between them and a form sends the answer, all without
 // JavaScript; with it, a letter or a number picks an option too. `other` adds a last option that takes the visitor's
-// own words (`words`, if some are there already): choosing it, or going into its field, is the same thing.
+// own words (`words`, if some are there already): choosing it, and clicking or typing into its field, are the same
+// thing; tabbing through the field leaves the answer as it is.
 //
 // The `hint` slot says how to answer, under the options (a default one when it is empty); `hint={false}` draws none,
 // as in a form without JavaScript. A pick is told as a bubbling `tds:pick` event (`detail.value`), and Enter as a
@@ -58,9 +59,10 @@ const ownHint = Astro.slots.has("hint");
 <script>
   import { attachChoice } from "@tasos/behaviour";
 
-  // Every picker on the page; one attached already keeps its one attachment.
+  // Every picker this component drew on the page (a React one beside it carries the same data-part, and its own
+  // behaviour); one attached already keeps its one attachment.
   const attachAll = () => {
-    for (const root of document.querySelectorAll<HTMLFieldSetElement>('[data-part="question-picker"]')) {
+    for (const root of document.querySelectorAll<HTMLFieldSetElement>("fieldset.tds-question-picker")) {
       attachChoice(root, {
         pick: (value) => root.dispatchEvent(new CustomEvent("tds:pick", { bubbles: true, detail: { value } })),
         enter: () => {
