@@ -1,0 +1,26 @@
+---
+// └ A result under a message, as Claude Code hangs one: the hook, then the words, in the grey. The hook is drawn, not
+// read. Its words, and the links among them, come in the default slot.
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+<p class:list={["tds-result", className]} data-part="result"><slot /></p>
+
+<style is:global>
+  /* Each rule one :where() so any caller's class beats it. The hook is drawn, not read: the empty alt after the
+     slash. */
+  :where(.tds-result) {
+    position: relative;
+    padding-inline-start: calc(var(--claude-indent) * 2);
+    color: var(--color-muted);
+  }
+
+  :where(.tds-result)::before {
+    content: var(--glyph-result) / "";
+    position: absolute;
+    inset-inline-start: var(--claude-indent);
+  }
+</style>

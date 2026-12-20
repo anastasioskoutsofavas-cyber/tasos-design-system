@@ -1,0 +1,47 @@
+---
+// One case, drawn with the package's own component: its props, its content in the default slot, each named slot's
+// content in the slot of that name, and its value in the field its content holds, or else in the part itself. The
+// twin pages draw every case with it, and the Astro Storybook draws the molecules' stories with it, so a story is
+// the twin page's drawing.
+import { cases, runs, type Case, type Part } from "@tasos/cases";
+import Cursor from "@tasos/astro/Cursor.astro";
+import Glyph from "@tasos/astro/Glyph.astro";
+import Key from "@tasos/astro/Key.astro";
+import Lights from "@tasos/astro/Lights.astro";
+import Link from "@tasos/astro/Link.astro";
+import Message from "@tasos/astro/Message.astro";
+import Result from "@tasos/astro/Result.astro";
+import TextField from "@tasos/astro/TextField.astro";
+import ThemeSwitch from "@tasos/astro/ThemeSwitch.astro";
+import Content from "./Content.astro";
+
+interface Props {
+  /** The component, by the name its cases are listed under. */
+  part: Part;
+  /** The case's name. */
+  name: string;
+}
+
+// Each component, by the name its cases are listed under.
+const parts = {
+  glyph: Glyph,
+  lights: Lights,
+  cursor: Cursor,
+  key: Key,
+  link: Link,
+  "theme-switch": ThemeSwitch,
+  "text-field": TextField,
+  message: Message,
+  result: Result,
+} satisfies Record<Part, unknown>;
+
+const { part, name } = Astro.props;
+const c: Case | undefined = cases[part].find((x) => x.name === name);
+if (!c) throw new Error(`No case ${part}/${name}`);
+const Part = parts[part];
+const fielded = [c.text, ...Object.values(c.slots ?? {})].some(
+  (x) => x !== undefined && runs(x).some((r) => typeof r !== "string" && "field" in r),
+);
+const value = fielded ? undefined : c.value;
+---
+<Part {...(c.props as any)} {...(value === undefined ? {} : { value })}>{c.text !== undefined && <Content content={c.text} value={c.value} />}{Object.entries(c.slots ?? {}).map(([slot, x]) => <Fragment slot={slot}><Content content={x} value={c.value} /></Fragment>)}</Part>

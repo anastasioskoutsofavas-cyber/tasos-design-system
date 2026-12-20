@@ -1,7 +1,9 @@
 // A story from a case: its props as args, its text in the default slot, its starting value as value, its theme, and
-// the focus when it is shown tabbed to.
+// the focus when it is shown tabbed to. A published Storybook takes a slot's content only as text, so a part whose
+// cases hold more than words (links, fields, named slots) is drawn by the drawer the Astro twin pages use, from its
+// case, and its story is the twin page's drawing.
 // Its controls are off: a published Storybook draws an Astro story once, when it is built.
-import { cases, type Atom, type Case } from "@tasos/cases";
+import { cases, type Case, type Part } from "@tasos/cases";
 
 const WEBSITE = "https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/";
 
@@ -24,11 +26,20 @@ export async function tabbedTo({ canvasElement }: { canvasElement: HTMLElement }
   part?.focus({ focusVisible: true } as FocusOptions);
 }
 
-export function story(atom: Atom, name: string) {
-  const c = cases[atom].find((x) => x.name === name);
-  if (!c) throw new Error(`No case ${atom}/${name}`);
+/** Whether a part's cases hold more than words: links, fields, or named slots. */
+export const drawn = (part: Part) =>
+  (cases[part] as Case[]).some((c) => c.slots !== undefined || (c.text !== undefined && typeof c.text !== "string"));
+
+export function story(part: Part, name: string) {
+  const c = cases[part].find((x) => x.name === name);
+  if (!c) throw new Error(`No case ${part}/${name}`);
+  const own = {
+    ...c.props,
+    ...(c.text === undefined ? {} : { slots: { default: c.text } }),
+    ...(c.value === undefined ? {} : { value: c.value }),
+  };
   return {
-    args: { ...c.props, ...(c.text === undefined ? {} : { slots: { default: c.text } }), ...(c.value === undefined ? {} : { value: c.value }) },
+    args: drawn(part) ? { part, name } : own,
     parameters: { theme: c.theme ?? "light", controls: { disable: true }, docs: { description: { story: described(c) } } },
     ...(c.state === "focus-visible" ? { play: tabbedTo } : {}),
   };

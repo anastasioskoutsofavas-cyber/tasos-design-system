@@ -1,13 +1,47 @@
 // The React twin page: draws the case named in ?case=<component>/<case> with the package's component, or a probe named in
 // ?probe=, which checks what a component does with its props.
 import "@tasos/cases/frame.css";
-import { cases, type Atom } from "@tasos/cases";
-import { Cursor, Glyph, Key, Lights, Link, TextField, ThemeSwitch } from "@tasos/react";
-import type { ComponentProps, ComponentType, ReactNode } from "react";
+import { cases, runs, type Case, type Content, type Part } from "@tasos/cases";
+import { Cursor, Glyph, Key, Lights, Link, Message, Result, TextField, ThemeSwitch } from "@tasos/react";
+import { Fragment, type ComponentProps, type ComponentType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
 // Each component, by the name its cases are listed under. A case's props are its component's, handed over as they are.
-const parts: Record<Atom, unknown> = { glyph: Glyph, lights: Lights, cursor: Cursor, key: Key, link: Link, "theme-switch": ThemeSwitch, "text-field": TextField };
+const parts: Record<Part, unknown> = {
+  glyph: Glyph,
+  lights: Lights,
+  cursor: Cursor,
+  key: Key,
+  link: Link,
+  "theme-switch": ThemeSwitch,
+  "text-field": TextField,
+  message: Message,
+  result: Result,
+};
+
+/** Whether a case's content holds a field: its value is then the field's, not the part's. */
+const fielded = (c: Case) =>
+  [c.text, ...Object.values(c.slots ?? {})].some(
+    (x) => x !== undefined && runs(x).some((r) => typeof r !== "string" && "field" in r),
+  );
+
+/** Content drawn with the package's own parts: words, links, and a field holding the case's value. */
+function content(c: Content, value: string | undefined): ReactNode {
+  return runs(c).map((run, i) => (
+    <Fragment key={i}>
+      {typeof run === "string" ? (
+        run
+      ) : "href" in run ? (
+        <Link href={run.href}>{run.text}</Link>
+      ) : (
+        <TextField
+          {...(run.field === "lines" ? { multiline: true as const, lines: [2, 4] as const } : { lines: 1 })}
+          {...(value === undefined ? {} : { defaultValue: value })}
+        />
+      )}
+    </Fragment>
+  ));
+}
 
 // A stand-in for a router's link (Next's <Link>): an anchor that shows the one prop it keeps for itself.
 function Fake({ prefetch, ...rest }: ComponentProps<"a"> & { prefetch?: boolean }) {
@@ -42,16 +76,19 @@ function page(): ReactNode {
     return <div data-probe={probe}>{draw()}</div>;
   }
   const id = query.get("case") ?? "";
-  const [atom, name] = id.split("/") as [Atom, string];
-  const c = cases[atom]?.find((x) => x.name === name);
+  const [part, name] = id.split("/") as [Part, string];
+  const c = cases[part]?.find((x) => x.name === name);
   if (!c) throw new Error(`No case ${id}`);
   document.documentElement.dataset.theme = c.theme ?? "light";
-  const Part = parts[atom] as ComponentType<Record<string, unknown>>;
+  const Drawn = parts[part] as ComponentType<Record<string, unknown>>;
+  // Named slots are props of the same names; the value goes to the part, or to the field its content holds.
+  const value = fielded(c) ? undefined : c.value;
+  const named = Object.fromEntries(Object.entries(c.slots ?? {}).map(([slot, x]) => [slot, content(x, c.value)]));
   return (
     <div data-case={id}>
-      <Part {...c.props} {...(c.value === undefined ? {} : { defaultValue: c.value })}>
-        {c.text}
-      </Part>
+      <Drawn {...c.props} {...named} {...(value === undefined ? {} : { defaultValue: value })}>
+        {c.text === undefined ? undefined : content(c.text, c.value)}
+      </Drawn>
     </div>
   );
 }

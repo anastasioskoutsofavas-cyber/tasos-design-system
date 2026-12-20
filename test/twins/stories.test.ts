@@ -3,8 +3,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { cases, type Atom } from "@tasos/cases";
-import { story as astroStory } from "../../storybook/astro/stories/case.js";
+import { cases, type Part } from "@tasos/cases";
+import { drawn, story as astroStory } from "../../storybook/astro/stories/case.js";
 import { story as reactStory } from "../../storybook/react/stories/case.js";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -17,12 +17,15 @@ const storybooks = [
 
 describe("every case has a story in both Storybooks", () => {
   for (const { framework, file, story } of storybooks) {
-    for (const [atom, list] of Object.entries(cases) as [Atom, (typeof cases)[Atom]][]) {
+    for (const [atom, list] of Object.entries(cases) as [Part, (typeof cases)[Part]][]) {
       it(`${framework}: ${atom}`, () => {
         const source = readFileSync(root + file(atom), "utf8");
         const exported = [...source.matchAll(/^export const (\w+) = story\("([a-z-]+)", "([a-z0-9-]+)"\);$/gm)];
         expect(exported.map((m) => m[1])).toEqual(list.map((c) => pascal(c.name)));
         expect(exported.map((m) => [m[2], m[3]])).toEqual(list.map((c) => [atom, c.name]));
+        // A part whose cases hold more than words is drawn as the Astro twin page draws it, from its case.
+        const meta = /^export default \{ title: "[^"]+", component: Drawn \};$/m;
+        if (framework === "Astro" && drawn(atom)) expect(source).toMatch(meta);
         for (const c of list) {
           const { parameters } = story(atom, c.name);
           expect(parameters.docs.description.story).toMatch(new RegExp(`^Hand-built in ${framework}\\.`));

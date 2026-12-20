@@ -1,0 +1,41 @@
+---
+// ● A message, as Claude Code draws one: the dot, then its words, wrapped lines hanging under the first word. The dot
+// is drawn, not read. Its words come in the default slot: text, or paragraphs and the parts inside them.
+import { toneVar, type Tone } from "@tasos/tokens";
+
+interface Props {
+  /** The dot's colour. Unset, the dot takes the tone set around it, or the ink. */
+  tone?: Tone;
+  /** A <div>, or an <li> in a list of messages. */
+  as?: "div" | "li";
+  class?: string;
+}
+
+const { tone, as: Tag = "div", class: className } = Astro.props;
+const style = tone === undefined ? undefined : `--tone:${toneVar(tone)}`;
+---
+<Tag class:list={["tds-message", className]} data-part="message" style={style}><slot /></Tag>
+
+<style is:global>
+  /* Each rule one :where() so any caller's class beats it. The dot is drawn, not read: the empty alt after the
+     slash. */
+  :where(.tds-message) {
+    position: relative;
+    padding-inline-start: var(--claude-indent);
+  }
+
+  :where(.tds-message)::before {
+    content: var(--glyph-message) / "";
+    position: absolute;
+    inset-inline-start: 0;
+    color: var(--tone, var(--color-ink));
+  }
+
+  :where(.tds-message > :first-child) {
+    margin-block-start: 0;
+  }
+
+  :where(.tds-message > :last-child) {
+    margin-block-end: 0;
+  }
+</style>

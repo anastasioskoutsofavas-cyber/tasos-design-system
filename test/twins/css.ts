@@ -42,13 +42,16 @@ function splitList(list: string): string[] {
   return parts;
 }
 
-/** Whether the whole selector is one :where(…), so it weighs nothing and any caller's class beats it. */
+/**
+ * Whether the whole selector is one :where(…), so it weighs nothing and any caller's class beats it. One
+ * pseudo-element may follow straight after (:where(.a)::before): it adds no more than a caller's own ::before rule.
+ */
 export function weightless(selector: string): boolean {
   if (!selector.startsWith(":where(")) return false;
   let depth = 0;
   for (let i = ":where".length; i < selector.length; i++) {
     if (selector[i] === "(") depth++;
-    else if (selector[i] === ")" && --depth === 0) return i === selector.length - 1;
+    else if (selector[i] === ")" && --depth === 0) return /^(::[a-z-]+)?$/.test(selector.slice(i + 1));
   }
   return false;
 }

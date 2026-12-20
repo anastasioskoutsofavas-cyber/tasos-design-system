@@ -1,5 +1,6 @@
-// The markup sites find the atoms by, the same in both frameworks: the lights as three <i> in a span screen readers
-// skip, the cursor skipped too, a key as a <kbd>, and a link as an <a>.
+// The markup sites find the parts by, the same in both frameworks: the lights as three <i> in a span screen readers
+// skip, the cursor skipped too, a key as a <kbd>, a link as an <a>, and a message's dot and a result's hook drawn
+// but not read.
 import { expect, test } from "@playwright/test";
 import { astroPage, reactPage } from "./helpers.js";
 
@@ -23,5 +24,16 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     await page.goto(url("link/plain"));
     await expect(page.locator("a[data-part='link']")).toHaveAttribute("href", "#notes");
     await expect(page.locator("a[data-part='link']")).toHaveText("Read the notes");
+  });
+
+  test(`${framework}: a message's dot and a result's hook are drawn, and not read`, async ({ page }) => {
+    await page.goto(url("message/plain"));
+    const message = page.locator("div[data-part='message']");
+    expect(await message.evaluate((e) => getComputedStyle(e, "::before").content)).toContain("●");
+    await expect(message).toMatchAriaSnapshot("- text: Built the booking engine, then its tests.");
+    await page.goto(url("result/plain"));
+    const result = page.locator("p[data-part='result']");
+    expect(await result.evaluate((e) => getComputedStyle(e, "::before").content)).toContain("└");
+    await expect(result).toMatchAriaSnapshot("- paragraph: Three pages printed below.");
   });
 }
