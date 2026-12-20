@@ -1,0 +1,74 @@
+// The dark mode switch, in both frameworks, on a page that keeps the visitor's choice as a site does.
+import { expect, test, type Page } from "@playwright/test";
+
+const pages = [
+  ["React", "http://localhost:4402/theme.html"],
+  ["Astro", "http://localhost:4403/theme/"],
+] as const;
+
+const theme = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme ?? "light");
+const stored = (page: Page) => page.evaluate(() => localStorage.getItem("theme"));
+
+for (const [framework, url] of pages) {
+  test.describe(framework, () => {
+    test("a click turns the page dark, checks the switch and keeps the choice", async ({ page }) => {
+      await page.goto(url);
+      const moon = page.getByRole("switch", { name: "Dark mode" });
+      await expect(moon).toHaveAttribute("aria-checked", "false");
+      await moon.click();
+      await expect(moon).toHaveAttribute("aria-checked", "true");
+      expect(await theme(page)).toBe("dark");
+      expect(await stored(page)).toBe("dark");
+      await page.reload();
+      await expect(moon).toHaveAttribute("aria-checked", "true");
+      expect(await theme(page)).toBe("dark");
+      await moon.click();
+      await expect(moon).toHaveAttribute("aria-checked", "false");
+      expect(await theme(page)).toBe("light");
+      expect(await stored(page)).toBe("light");
+    });
+
+    test("Space and Enter turn it", async ({ page }) => {
+      await page.goto(url);
+      const moon = page.getByRole("switch", { name: "Dark mode" });
+      await expect(moon).toHaveAttribute("aria-checked", "false");
+      await moon.focus();
+      await page.keyboard.press("Space");
+      await expect(moon).toHaveAttribute("aria-checked", "true");
+      await page.keyboard.press("Enter");
+      await expect(moon).toHaveAttribute("aria-checked", "false");
+      expect(await theme(page)).toBe("light");
+    });
+
+    test("a stored dark page loads checked", async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("theme", "dark"));
+      await page.goto(url);
+      await expect(page.getByRole("switch", { name: "Dark mode" })).toHaveAttribute("aria-checked", "true");
+      expect(await theme(page)).toBe("dark");
+    });
+
+    test("the switch works with storage blocked", async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.addInitScript(() => {
+        Storage.prototype.setItem = () => {
+          throw new DOMException("The operation is insecure.", "SecurityError");
+        };
+      });
+      await page.goto(url);
+      const moon = page.getByRole("switch", { name: "Dark mode" });
+      await expect(moon).toHaveAttribute("aria-checked", "false");
+      await moon.click();
+      await expect(moon).toHaveAttribute("aria-checked", "true");
+      expect(await theme(page)).toBe("dark");
+      expect(errors).toEqual([]);
+    });
+
+    test("it is at least 24 by 24", async ({ page }) => {
+      await page.goto(url);
+      const box = await page.getByRole("switch", { name: "Dark mode" }).boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(24);
+      expect(box!.height).toBeGreaterThanOrEqual(24);
+    });
+  });
+}

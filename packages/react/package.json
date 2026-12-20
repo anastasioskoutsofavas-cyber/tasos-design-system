@@ -28,10 +28,14 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "peerDependencies": {
+    "@tasos/behaviour": "*",
     "@tasos/tokens": "*",
     "react": "^19"
   },
   "peerDependenciesMeta": {
+    "@tasos/behaviour": {
+      "optional": true
+    },
     "@tasos/tokens": {
       "optional": true
     }
