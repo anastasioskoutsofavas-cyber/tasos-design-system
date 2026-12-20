@@ -14,3 +14,9 @@ input {
 button {
   background-color: rgb(255 165 0);
 }
+
+/* A rule for its own elements' layout, as a reset writes one: the parts' layout outweighs it. */
+kbd {
+  margin: 9px;
+  padding: 9px;
+}

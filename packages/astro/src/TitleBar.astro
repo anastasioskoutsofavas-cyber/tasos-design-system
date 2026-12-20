@@ -21,7 +21,9 @@ const { as: Title = "span", class: className } = Astro.props;
   /* Every rule beneath any caller's class: a row as tall as the window's bar, its lights at the
      start, its title in the middle and a line under it. The title is never wider than the bar less twice its room,
      so it keeps clear of what sits at either end; past that, it gives way with an ellipsis. */
+  /* As tall as the window's bar with its line inside, whatever the page's own box sizing. */
   :where(.tds-title-bar):not(tds-layout tds-layout) {
+    box-sizing: border-box;
     position: relative;
     display: flex;
     align-items: center;

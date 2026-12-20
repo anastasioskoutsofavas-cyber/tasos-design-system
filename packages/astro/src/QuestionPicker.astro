@@ -86,9 +86,14 @@ const ownHint = Astro.slots.has("hint");
     border-style: none;
   }
 
+  /* A legend as the browser draws it, whatever a page's reset makes of one: on the fieldset's edge, in the type around
+     it. */
   :where(.tds-question-picker-question):not(tds-layout tds-layout) {
+    float: none;
+    width: auto;
     padding: 0;
     margin-block-end: var(--space-2);
+    font: inherit;
   }
 
   :where(.tds-question-picker-options):not(tds-layout tds-layout) {

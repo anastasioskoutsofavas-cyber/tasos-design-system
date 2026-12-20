@@ -124,6 +124,7 @@ const LAYOUT = new Set([
   "flex",
   "flex-direction",
   "flex-wrap",
+  "float",
   "font",
   "font-family",
   "font-size",
