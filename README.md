@@ -1,6 +1,6 @@
 # tasos-design-system
 
-An atomic design system (tokens, atoms, molecules and organisms) hand-built in React and Astro, with the simpler parts compiled to Vue, Svelte and Angular. It is built in the open: the design is in [docs/design-system.md](docs/design-system.md), the plans in [docs/plans](docs/plans/), and what the first trials found in [docs/findings](docs/findings/).
+An atomic design system (tokens, atoms, molecules and organisms) hand-built in React and Astro. The simpler parts will also be compiled to Vue, Svelte and Angular. It is built in the open: the design is in [docs/design-system.md](docs/design-system.md), the plans in [docs/plans](docs/plans/), and what the first trials found in [docs/findings](docs/findings/).
 
 ## See it
 
