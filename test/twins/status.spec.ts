@@ -5,13 +5,27 @@ import { astroPage, reactPage } from "./helpers.js";
 
 const glyph = (page: Page) => page.locator("[data-part='status-glyph']");
 
+/**
+ * Settles once the star shows a frame other than ✶. A spinning star leaves ✶ within 120 ms of starting; the wait
+ * looks at every frame drawn, for a while, so a busy machine that starts the timer late still settles it.
+ */
+const turns = (page: Page) =>
+  page.waitForFunction(
+    () => {
+      const star = document.querySelector("[data-part='status-glyph']");
+      return star !== null && star.textContent !== "✶";
+    },
+    null,
+    { polling: "raf", timeout: 5000 },
+  );
+
 for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as const) {
   test.describe(`${framework}: a spinning status`, () => {
     test.use({ reducedMotion: "no-preference" });
 
     test("turns its frames", async ({ page }) => {
       await page.goto(url("status/spin"));
-      await expect(glyph(page)).not.toHaveText("✶", { timeout: 500 });
+      await turns(page);
     });
   });
 
@@ -38,5 +52,5 @@ test("Astro: a status swapped in by the client router spins", async ({ page }) =
   await page.getByRole("link", { name: "The second page" }).click();
   await landed;
   await expect(page).toHaveTitle(/Page two/);
-  await expect(glyph(page)).not.toHaveText("✶", { timeout: 500 });
+  await turns(page);
 });
