@@ -19,6 +19,6 @@ const { c } = Astro.props as { c: Case };
     <title>A case, in Astro</title>
   </head>
   <body>
-    <div data-case={`${atom}/${c.name}`}><Drawn part={atom} name={c.name} /></div>
+    <Drawn part={atom} name={c.name} frame />
   </body>
 </html>

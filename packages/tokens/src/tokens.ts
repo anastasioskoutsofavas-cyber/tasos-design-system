@@ -235,6 +235,9 @@ export const tokens = {
 
 export type Tokens = typeof tokens;
 
+/** A kind of work, by the name the colour code gives it: "ai-pipeline", "product", "design-system", "website", "branding". */
+export type WorkType = keyof Tokens["kind"];
+
 /** The same shape with every value widened to its kind: a string for each string, a number for each number. */
 type Widen<T> = T extends string
   ? string

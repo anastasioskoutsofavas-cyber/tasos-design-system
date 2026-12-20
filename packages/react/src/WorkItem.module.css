@@ -1,0 +1,147 @@
+/*
+ * A work item's own rules, each one :where() so any caller's class beats it. As a row: a line of output, numbered in
+ * the gutter as an editor numbers lines, with half a blank line above and below and a dashed rule between items. The
+ * card's rules come after the row's and the phone's, so a card's border and padding replace the row's.
+ */
+:where(.item) {
+  position: relative;
+  padding-inline-start: 6ch;
+  padding-block: calc(var(--type-body-line) / 2);
+}
+
+:where(.item + .item) {
+  border-top: 1px dashed var(--color-ink-25);
+}
+
+/* The number, in the gutter: only to the eye, as a screen reader hears the list's own count. */
+:where(.number) {
+  position: absolute;
+  left: 0;
+  width: 3ch;
+  text-align: right;
+  color: var(--color-muted);
+}
+
+/* The symbol: only a card shows it. */
+:where(.symbol) {
+  display: none;
+}
+
+/* A visited name is struck through in the grey: browsers let :visited change colours only, so the line is always
+   there, in no colour until then. */
+:where(.name) {
+  display: inline;
+  color: var(--color-ink);
+  text-decoration-line: line-through;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 2px;
+}
+
+:where(a.name:visited) {
+  color: var(--color-muted);
+  text-decoration-color: var(--color-muted);
+}
+
+/* Under the pointer or tabbed to: the action colour, underlined. */
+:where(a.name:hover, a.name:focus-visible) {
+  color: var(--color-action);
+  text-decoration-line: underline;
+  text-decoration-color: currentColor;
+}
+
+/* Its types, each in its colour (from the tokens' stylesheet, by data-type) and written out, a space apart, then two
+   before what was done. A type is one word: it never breaks at its hyphen. */
+:where(.tags) {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+:where(.type) {
+  white-space: nowrap;
+}
+
+:where(.did) {
+  margin-inline-start: 1ch;
+}
+
+/* Phones (the tokens' md breakpoint, 767px): a narrower gutter. */
+@media (max-width: 767px) {
+  :where(.item) {
+    padding-inline-start: 4ch;
+  }
+
+  :where(.number) {
+    width: 2ch;
+  }
+}
+
+/*
+ * As a card, inside a page showing cards: a square as wide as its column (said outright: Safari sizes a square by its
+ * words), its name breaking rather than widening it, its number in the top corner, its symbol a double-height line in
+ * its first type's colour (--kind, from the tokens' stylesheet), its types at its foot. The whole card is the link.
+ */
+/* Square by its border, whatever the page's own box sizing: its padding is wider at the sides than at the top. */
+:where([data-work-view="cards"] .item) {
+  box-sizing: border-box;
+  justify-self: stretch;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  aspect-ratio: 1;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-ink-25);
+  border-radius: var(--radius-chip);
+  overflow-wrap: break-word;
+}
+
+:where([data-work-view="cards"] .item:hover) {
+  border-color: var(--color-action);
+}
+
+:where([data-work-view="cards"] .number) {
+  top: var(--space-2);
+  right: var(--space-3);
+  left: auto;
+  width: auto;
+}
+
+:where([data-work-view="cards"] .symbol) {
+  display: block;
+  color: var(--kind);
+  font-size: var(--type-display-size);
+  font-weight: var(--weight-regular);
+  line-height: var(--type-display-line);
+}
+
+:where([data-work-view="cards"] .name)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-chip);
+}
+
+:where([data-work-view="cards"] .name:focus-visible) {
+  outline: none;
+}
+
+:where([data-work-view="cards"] .name:focus-visible)::after {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+:where([data-work-view="cards"] .tags) {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1ch;
+  margin-block-start: auto;
+}
+
+:where([data-work-view="cards"] .type) {
+  margin-inline-end: 0;
+}
+
+/* What was done stays in the list: a card has no room for it. */
+:where([data-work-view="cards"] .did) {
+  display: none;
+}

@@ -1,9 +1,9 @@
 // A story from a case: its props as args, its content as children and its named slots as the props of the same
 // names (words, the package's own links, and fields), its starting value as defaultValue, its theme, and the focus
 // when it is shown tabbed to.
-import { cases, runs, type Case, type Content, type Part } from "@tasos/cases";
+import { cases, frameOf, framed, runs, type Case, type Content, type Part } from "@tasos/cases";
 import { Link, TextField } from "@tasos/react";
-import { createElement, Fragment, type ReactNode } from "react";
+import { createElement, Fragment, type ComponentType, type ReactNode } from "react";
 
 /** What a case shows, after the hand that built it. */
 export function described(c: Case, hand: string): string {
@@ -58,5 +58,14 @@ export function story(part: Part, name: string) {
     },
     parameters: { theme: c.theme ?? "light", docs: { description: { story: described(c, "React") } } },
     ...(c.state === "focus-visible" ? { play: tabbedTo } : {}),
+    // A case that needs its own element (a list round a list item, the page's attributes round a part that follows
+    // them) is drawn in it, as the twin page draws it.
+    ...(framed(part, c) ? { decorators: [inFrame(part, c)] } : {}),
   };
+}
+
+/** Draws a story in its case's own element. */
+function inFrame(part: Part, c: Case) {
+  const { tag, attributes } = frameOf(part, c);
+  return (Story: ComponentType) => createElement(tag, attributes, createElement(Story));
 }
