@@ -85,3 +85,16 @@ ul[data-case="work-item/card-long-name"][data-work-view] {
 [data-footer-room] {
   --footer-room: 120px;
 }
+
+/* A work list is drawn as rows as wide as a list's column of 64 letters; as cards 720px wide, as a tablet's column,
+   and never wider than the page. */
+[data-case]:has(> [data-part="work-list"]) {
+  display: block;
+  width: 64ch;
+}
+
+[data-case][data-work-view="cards"]:has(> [data-part="work-list"]) {
+  box-sizing: border-box;
+  width: 720px;
+  max-width: 100%;
+}

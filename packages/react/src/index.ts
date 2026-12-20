@@ -21,3 +21,4 @@ export { TextField, type TextFieldKind, type TextFieldProps } from "./TextField.
 export { TitleBar, type TitleBarProps } from "./TitleBar.js";
 export { ViewSwitch, type View, type ViewSwitchProps } from "./ViewSwitch.js";
 export { WorkItem, type WorkItemProps } from "./WorkItem.js";
+export { WorkList, type WorkListItem, type WorkListProps } from "./WorkList.js";

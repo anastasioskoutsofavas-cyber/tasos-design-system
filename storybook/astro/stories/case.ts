@@ -1,7 +1,7 @@
 // A story from a case: its props as args, its text in the default slot, its starting value as value, its theme, and
 // the focus when it is shown tabbed to. A published Storybook takes a slot's content only as text, so a part whose
-// cases hold more than words (links, fields, named slots) is drawn by the drawer the Astro twin pages use, from its
-// case, and its story is the twin page's drawing.
+// cases hold more than words (links, fields, named slots) or need an element round the part is drawn by the drawer
+// the Astro twin pages use, from its case, and its story is the twin page's drawing.
 // Its controls are off: a published Storybook draws an Astro story once, when it is built.
 import { cases, framed, type Case, type Part } from "@tasos/cases";
 
@@ -26,9 +26,14 @@ export async function tabbedTo({ canvasElement }: { canvasElement: HTMLElement }
   part?.focus({ focusVisible: true } as FocusOptions);
 }
 
-/** Whether a part's cases hold more than words: links, fields, or named slots. */
+/**
+ * Whether a part's cases hold more than words (links, fields, or named slots), or need an element of their own round
+ * the part (a page showing cards round a work list).
+ */
 export const drawn = (part: Part) =>
-  (cases[part] as Case[]).some((c) => c.slots !== undefined || (c.text !== undefined && typeof c.text !== "string"));
+  (cases[part] as Case[]).some(
+    (c) => c.slots !== undefined || (c.text !== undefined && typeof c.text !== "string") || c.around !== undefined,
+  );
 
 export function story(part: Part, name: string) {
   const c = cases[part].find((x) => x.name === name);

@@ -1,0 +1,17 @@
+/*
+ * A work list's own rules, all beneath any caller's class: the items one under another, with no marker and no room of
+ * the list's own; as cards, as many to a row as the page gives (--cards-columns), a small gap apart. The items draw
+ * the rest: the rule between rows, and each card's square.
+ */
+:where(.list):not(tds-layout tds-layout) {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where([data-work-view="cards"] .list):not(tds-layout tds-layout) {
+  grid-template-columns: repeat(var(--cards-columns), minmax(0, 1fr));
+  gap: var(--space-2);
+}

@@ -26,6 +26,7 @@ import {
   ThemeSwitch,
   ViewSwitch,
   WorkItem,
+  WorkList,
 } from "@tasos/react";
 import { Fragment, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -55,6 +56,7 @@ const parts: Record<Part, unknown> = {
   legend: Legend,
   footer: Footer,
   nav: Nav,
+  "work-list": WorkList,
 };
 
 /** Whether a case's content holds a field: its value is then the field's, not the part's. */

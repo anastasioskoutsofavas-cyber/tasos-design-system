@@ -10,8 +10,11 @@ export type Content = string | readonly Run[];
 type Plain = string | number | boolean;
 /** A plain record: one of a part's items, options or settings, handed over as it is. */
 export type Item = Readonly<Record<string, Plain>>;
-/** A prop's value: plain, a list of numbers or of words, a plain record, or a list of plain records. */
-export type Prop = Plain | readonly number[] | readonly string[] | Item | readonly Item[];
+/**
+ * A prop's value: plain, or a list or a record of such values, nested as deep as a part's data goes (an organism's items,
+ * each with a list of its own).
+ */
+export type Prop = Plain | readonly Prop[] | { readonly [key: string]: Prop };
 
 /**
  * One way a component is drawn: its props, the content it holds (`text`: React's children, Astro's default slot;

@@ -22,6 +22,7 @@ import { themeSwitch } from "./theme-switch.js";
 import { titleBar } from "./title-bar.js";
 import { viewSwitch } from "./view-switch.js";
 import { workItem } from "./work-item.js";
+import { workList } from "./work-list.js";
 
 export { runs, type Case, type Content, type Item, type Prop, type Run } from "./case.js";
 
@@ -50,6 +51,7 @@ export const cases = {
   legend,
   footer,
   nav,
+  "work-list": workList,
 } satisfies Record<string, Case[]>;
 
 /** A component that has cases: an atom, a molecule or an organism. */

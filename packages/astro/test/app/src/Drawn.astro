@@ -27,6 +27,7 @@ import PathTitle from "@tasos/astro/PathTitle.astro";
 import ThemeSwitch from "@tasos/astro/ThemeSwitch.astro";
 import ViewSwitch from "@tasos/astro/ViewSwitch.astro";
 import WorkItem from "@tasos/astro/WorkItem.astro";
+import WorkList from "@tasos/astro/WorkList.astro";
 import TitleBar from "@tasos/astro/TitleBar.astro";
 import Content from "./Content.astro";
 
@@ -64,6 +65,7 @@ const parts = {
   legend: Legend,
   footer: Footer,
   nav: Nav,
+  "work-list": WorkList,
 } satisfies Record<Part, unknown>;
 
 const { part, name, frame = false } = Astro.props;

@@ -53,6 +53,7 @@ describe("reading a stylesheet", () => {
     expect(kind("padding-inline-start")).toBe("layout");
     expect(kind("border-top-width")).toBe("layout");
     expect(kind("font-family")).toBe("layout");
+    expect(kind("grid-template-columns")).toBe("layout");
     expect(kind("border-color")).toBe("look");
     expect(kind("border-radius")).toBe("look");
     expect(kind("z-index")).toBe("look");
