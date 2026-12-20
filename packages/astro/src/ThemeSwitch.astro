@@ -18,7 +18,14 @@ const { label = "Dark mode", class: className, ...rest } = Astro.props;
 <script>
   import { attachThemeSwitch } from "@tasos/behaviour";
 
-  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-part="theme-switch"]')) attachThemeSwitch(button);
+  // Every moon on the page; a moon attached already keeps its one switch.
+  const attachAll = () => {
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-part="theme-switch"]')) attachThemeSwitch(button);
+  };
+  attachAll();
+  // On a site with Astro's client router, the next page is swapped in without loading and this script doesn't run
+  // again: the moons it brings are attached as it lands.
+  document.addEventListener("astro:page-load", attachAll);
 </script>
 
 <style>

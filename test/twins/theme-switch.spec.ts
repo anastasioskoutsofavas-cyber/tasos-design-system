@@ -72,3 +72,23 @@ for (const [framework, url] of pages) {
     });
   });
 }
+
+test("Astro: on a site with the client router, the moon on a page it swaps in turns the page, once a click", async ({ page }) => {
+  await page.goto("http://localhost:4403/router/one/");
+  // Kept on the window: it stays only if the router swaps the next page in, and it settles once that page has landed.
+  await page.evaluate(() => {
+    const landed = new Promise((done) => document.addEventListener("astro:page-load", done, { once: true }));
+    Object.assign(window, { landed });
+  });
+  await page.getByRole("link", { name: "The second page" }).click();
+  await expect(page).toHaveTitle(/Page two/);
+  expect(await page.evaluate(() => "landed" in window)).toBe(true);
+  await page.evaluate(() => (window as unknown as { landed: Promise<unknown> }).landed);
+  const moon = page.getByRole("switch", { name: "Dark mode" });
+  await moon.click();
+  await expect(moon).toHaveAttribute("aria-checked", "true");
+  expect(await theme(page)).toBe("dark");
+  await moon.click();
+  await expect(moon).toHaveAttribute("aria-checked", "false");
+  expect(await theme(page)).toBe("light");
+});
