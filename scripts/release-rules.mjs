@@ -3,9 +3,10 @@
 // - a workspace package that depends on another asks for it by "*", and the lockfile links it to the workspace, so a
 //   version bump can never send npm to the public registry for a name it should find here.
 // Usage: node scripts/release-rules.mjs [tag]. Exits non-zero, naming each problem, if a rule is broken.
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { workspaceDirs } from "./packages.mjs";
 
 /** The problems with releasing these packages under this tag: none if every version is the tag's. */
 export function versionProblems(tag, manifests) {
@@ -38,15 +39,7 @@ export function workspaceProblems(manifests, lock) {
 
 /** Every workspace package's manifest, read from the root manifest's workspaces. */
 function workspaceManifests(root) {
-  const read = (path) => JSON.parse(readFileSync(path, "utf8"));
-  const dirs = read(join(root, "package.json")).workspaces.flatMap((pattern) =>
-    pattern.endsWith("/*")
-      ? readdirSync(join(root, pattern.slice(0, -2)), { withFileTypes: true })
-          .filter((d) => d.isDirectory())
-          .map((d) => join(pattern.slice(0, -2), d.name))
-      : [pattern],
-  );
-  return dirs.map((dir) => read(join(root, dir, "package.json")));
+  return workspaceDirs(root).map((dir) => JSON.parse(readFileSync(join(root, dir, "package.json"), "utf8")));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

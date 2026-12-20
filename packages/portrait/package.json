@@ -1,6 +1,6 @@
 {
   "name": "@tasos/portrait",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A picture drawn in words: a framework-free engine and a <word-portrait> element. Part of tasos-design-system.",
   "license": "MIT",
   "author": "Anastasios Koutsofavas",

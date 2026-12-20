@@ -12,7 +12,7 @@ export const REVEAL: Readonly<Record<WordKind, string>> = {
   client: "--reveal-client",
 };
 
-/** Where the page sets none, the portrait takes these: the portfolio's light mode. */
+/** Where the page sets none, the portrait takes these: the light mode of the system's tokens. */
 export const DEFAULT_COLOURS: Readonly<Record<string, string>> = {
   "--ink": "#000000",
   "--ink-3": "#666666",

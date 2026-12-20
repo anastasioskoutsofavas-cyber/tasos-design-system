@@ -1,7 +1,7 @@
 /**
  * Design tokens: the one source for colour, type, space and shape. They render as CSS custom properties (css.ts) and
- * as JSON, so code and docs can't drift. The values were measured for the portfolio this system was drawn from; its
- * content (the window's title, for one) stays with the portfolio.
+ * as JSON, so code and docs can't drift. Content is never a token: a window's title, for one, belongs to the site that
+ * draws the window.
  */
 
 type Step = { minWidth: number };
@@ -17,10 +17,10 @@ export const tokens = {
     paper: "#ffffff",
     white: "#ffffff",
     /**
-     * The one action colour, cyan: the owner picked it from Claude Code's menu, in place of the blue. Highlighting is
-     * the colour of the letters, never a block: links, hovered and focused links, the main action. Its dark shade
-     * (#61d4d5, the one picked) is in `dark`. On light pages it is a darker teal than Claude Code's own (#238182),
-     * which falls to 4.2:1 on the CV's grey cards: this one keeps 5.6:1 on white and 5.1:1 on the cards.
+     * The one action colour, cyan, picked from Claude Code's menu. Highlighting is the colour of the letters, never a
+     * block: links, hovered and focused links, the main action. Its dark shade (#61d4d5, the shade picked) is in
+     * `dark`. On light pages it is a darker teal than Claude Code's own (#238182), which falls to 4.2:1 on grey cards:
+     * this one keeps 5.6:1 on white and 5.1:1 on the cards.
      */
     action: "#1d7374",
     /** Lines: the window's outline, the title bar's floor. */
@@ -70,8 +70,8 @@ export const tokens = {
     round: "50%",
   },
   /**
-   * A terminal's type: one size for every word of the page (the list, the cards, the project pages, the CV, the
-   * footer), the middle ground between the window's 12px and the 16px and more the inner pages had. Hierarchy comes
+   * A terminal's type: one size for every word of the page (lists, cards, inner pages, footers), the middle ground
+   * between the window's 12px and the 16px and more that inner pages often take. Hierarchy comes
    * from colour, the prompt, grey and blank lines, as in a terminal, not from sizes. The hero window keeps its own
    * 12/18 (terminal.window).
    */
@@ -86,9 +86,9 @@ export const tokens = {
   /**
    * Page gutters inside the window. From 768px the window sits 16px in from the screen, so the gutter gives those
    * 16px back: a 1024px screen still has the 960px a diagram needs to draw its board.
-   * The same on both sides at every width, so every page's content sits in the middle of the window (the owner: the
-   * cards weren't centred, when the wide screens' gutter was 120px before the content and 48px after). The wide
-   * screens' 84px either side keeps the room those two gave the content.
+   * The same on both sides at every width, so every page's content sits in the middle of the window: a gutter of
+   * 120px before the content and 48px after it leaves cards off centre. The wide screens' 84px either side gives the
+   * content the same room as those two.
    */
   gutter: [
     { minWidth: 0, start: 24, end: 24 },
@@ -204,7 +204,7 @@ export const tokens = {
      * stars (✢ ✳ ✻ ✽) aren't in JetBrains Mono, so it grows from a dot into the ✶ and back with glyphs that are.
      */
     spinner: { frames: ["·", "+", "*", "✶", "*", "+"], interval: 120 },
-    /** How long it thinks before answering, in ms: a random time between the two, two seconds at least (the owner's ask: long enough to read the word). */
+    /** How long it thinks before answering, in ms: a random time between the two, two seconds at least (long enough to read the word). */
     think: { min: 2000, max: 2600 },
   },
   /**
@@ -234,3 +234,20 @@ export const tokens = {
 } as const;
 
 export type Tokens = typeof tokens;
+
+/** The same shape with every value widened to its kind: a string for each string, a number for each number. */
+type Widen<T> = T extends string
+  ? string
+  : T extends number
+    ? number
+    : T extends readonly (infer U)[]
+      ? readonly Widen<U>[]
+      : { readonly [K in keyof T]: Widen<T[K]> };
+
+/**
+ * Tokens of the right shape, whatever their values: what the functions that write tokens take, so a site can write
+ * its own colours. A project type still names one of the ANSI colours.
+ */
+export type TokensShape = Omit<Widen<Tokens>, "kind"> & {
+  readonly kind: { readonly [K in keyof Tokens["kind"]]: keyof Tokens["ansi"] };
+};

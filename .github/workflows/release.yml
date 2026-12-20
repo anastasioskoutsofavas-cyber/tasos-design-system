@@ -40,7 +40,7 @@ jobs:
       - name: Pack
         run: |
           mkdir -p release
-          for p in tokens portrait; do (cd "packages/$p" && npm pack --pack-destination ../../release); done
+          for dir in $(node scripts/packages.mjs); do (cd "$dir" && npm pack --pack-destination "$GITHUB_WORKSPACE/release"); done
           ls release
 
       - name: Publish the release

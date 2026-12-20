@@ -19,6 +19,15 @@ describe("the CSS the tokens make", () => {
     for (const s of [".on-dark{", ".on-dark,", " .on-dark", ".flip{", "data-terminal"]) expect(cssFile(tokens)).not.toContain(s);
   });
 
+  it("takes any tokens of the right shape, not only these values", () => {
+    const other = { ...tokens, color: { ...tokens.color, action: "#123456" } };
+    expect(tokensToCss(other)).toContain("--color-action:#123456;");
+    expect(cssFile(other)).toContain("--color-action:#123456;");
+    // A project type still names one of the ANSI colours.
+    // @ts-expect-error "teal" is no ANSI colour
+    expect(() => tokensToCss({ ...tokens, kind: { ...tokens.kind, product: "teal" } })).toThrow();
+  });
+
   it("makes the CSS file from the generic CSS, then the project-type rules", () => {
     expect(cssFile(tokens)).toBe(tokensToCss(tokens) + kindRules(tokens));
   });
