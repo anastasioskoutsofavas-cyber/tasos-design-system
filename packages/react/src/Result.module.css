@@ -1,13 +1,16 @@
-/* A result's own rules, each one :where() so any caller's class beats them: the hook under the message's words, then
+/* A result's own rules, all beneath any caller's class: the hook under the message's words, then
    the result's words, in the grey. The hook is drawn, not read: the empty alt after the slash. */
-:where(.result) {
+:where(.result):not(tds-layout tds-layout) {
   position: relative;
   margin: 0;
   padding-inline-start: calc(var(--claude-indent) * 2);
+}
+
+:where(.result) {
   color: var(--color-muted);
 }
 
-:where(.result)::before {
+:where(.result):not(tds-layout tds-layout)::before {
   content: var(--glyph-result) / "";
   position: absolute;
   inset-inline-start: var(--claude-indent);

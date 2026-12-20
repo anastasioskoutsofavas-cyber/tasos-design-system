@@ -46,9 +46,9 @@ const isLine = (mark: LegendItem["mark"]) => mark === "flow" || mark === "logged
 >
 
 <style is:global>
-  /* Each rule one :where() so any caller's class beats it: its items in a row that wraps, in the grey, each a mark and
+  /* Every rule beneath any caller's class: its items in a row that wraps, in the grey, each a mark and
      its words. A fill's tint is a flat shadow over the paper, as the chip's. */
-  :where(.tds-legend) {
+  :where(.tds-legend):not(tds-layout tds-layout) {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-6);
@@ -57,21 +57,29 @@ const isLine = (mark: LegendItem["mark"]) => mark === "flow" || mark === "logged
     list-style: none;
     font-size: var(--type-body-size);
     line-height: var(--type-body-line);
+  }
+
+  :where(.tds-legend) {
     color: var(--color-muted);
   }
 
-  :where(.tds-legend-item) {
+  :where(.tds-legend-item):not(tds-layout tds-layout) {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
   }
 
-  :where(.tds-legend-swatch) {
+  :where(.tds-legend-swatch):not(tds-layout tds-layout) {
     box-sizing: border-box;
     display: inline-block;
     width: 18px;
     height: 12px;
-    border: var(--diagram-hairline) solid var(--color-ink);
+    border-width: var(--diagram-hairline);
+    border-style: solid;
+  }
+
+  :where(.tds-legend-swatch) {
+    border-color: var(--color-ink);
     border-radius: 3px;
     background: var(--color-white);
   }
@@ -82,17 +90,27 @@ const isLine = (mark: LegendItem["mark"]) => mark === "flow" || mark === "logged
     box-shadow: inset 0 0 0 100vmax var(--color-ink-5);
   }
 
+  :where(.tds-legend-swatch[data-fill="focus"]):not(tds-layout tds-layout) {
+    border-width: 1.5px;
+    border-style: solid;
+  }
+
   :where(.tds-legend-swatch[data-fill="focus"]) {
-    border: 1.5px solid var(--color-blue);
+    border-color: var(--color-blue);
     background: var(--color-paper);
     box-shadow: inset 0 0 0 100vmax var(--color-blue-5);
   }
 
-  :where(.tds-legend-swatch[data-fill="outcome"]) {
-    border: 1.5px solid var(--color-action);
+  :where(.tds-legend-swatch[data-fill="outcome"]):not(tds-layout tds-layout) {
+    border-width: 1.5px;
+    border-style: solid;
   }
 
-  :where(.tds-legend-line) {
+  :where(.tds-legend-swatch[data-fill="outcome"]) {
+    border-color: var(--color-action);
+  }
+
+  :where(.tds-legend-line):not(tds-layout tds-layout) {
     width: 28px;
     height: 8px;
     overflow: visible;
@@ -114,7 +132,7 @@ const isLine = (mark: LegendItem["mark"]) => mark === "flow" || mark === "logged
     stroke: none;
   }
 
-  :where(.tds-legend-tag) {
+  :where(.tds-legend-tag):not(tds-layout tds-layout) {
     position: relative;
     padding: 0 0 0 30px;
     font-family: var(--font-mono);
@@ -122,11 +140,14 @@ const isLine = (mark: LegendItem["mark"]) => mark === "flow" || mark === "logged
     line-height: var(--diagram-label-line);
     font-weight: var(--weight-regular);
     letter-spacing: 0.02em;
-    color: var(--color-muted);
     white-space: nowrap;
   }
 
-  :where(.tds-legend-tag)::before {
+  :where(.tds-legend-tag) {
+    color: var(--color-muted);
+  }
+
+  :where(.tds-legend-tag):not(tds-layout tds-layout)::before {
     content: "";
     position: absolute;
     top: 50%;
@@ -134,6 +155,9 @@ const isLine = (mark: LegendItem["mark"]) => mark === "flow" || mark === "logged
     width: 6px;
     height: 6px;
     margin-top: -3px;
+  }
+
+  :where(.tds-legend-tag)::before {
     border-radius: 50%;
     background: var(--color-ink-25);
     box-shadow:

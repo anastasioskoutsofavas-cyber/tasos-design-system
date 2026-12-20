@@ -1,9 +1,12 @@
-/* The command line's cursor, each rule one :where() so any caller's class beats it. */
-:where(.cursor) {
+/* The command line's cursor, every rule beneath any caller's class. */
+:where(.cursor):not(tds-layout tds-layout) {
   display: inline-block;
   width: var(--cursor-width, var(--term-cursor-width));
   height: var(--cursor-height, var(--term-cursor-height));
   vertical-align: var(--cursor-align, top);
+}
+
+:where(.cursor) {
   background: var(--cursor-color, var(--color-muted));
 }
 

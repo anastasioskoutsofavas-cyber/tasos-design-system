@@ -1,10 +1,13 @@
-// Reading the components' own stylesheets: the selectors of their style rules, and whether each weighs nothing.
+// Reading the components' own stylesheets: their style rules, what each sets, and what each selector weighs.
 
-/** The selectors of every style rule in a stylesheet: not @-rules' own lines, not the steps of a @keyframes. */
-export function selectors(css: string): string[] {
+/** A style rule: its selectors, and the names of the properties it sets. */
+export type Rule = { selectors: string[]; properties: string[] };
+
+/** Every style rule in a stylesheet, @media's too: not @-rules' own lines, not the steps of a @keyframes. */
+export function rules(css: string): Rule[] {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
-  const found: string[] = [];
-  const open: ("keyframes" | "group" | "rule")[] = [];
+  const found: Rule[] = [];
+  const open: ("keyframes" | "group" | "step" | Rule)[] = [];
   let start = 0;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
@@ -12,18 +15,28 @@ export function selectors(css: string): string[] {
       const prelude = text.slice(start, i).trim();
       if (/^@(-\w+-)?keyframes\b/.test(prelude)) open.push("keyframes");
       else if (prelude.startsWith("@")) open.push("group");
+      else if (open.includes("keyframes")) open.push("step");
       else {
-        if (!open.includes("keyframes")) found.push(...splitList(prelude));
-        open.push("rule");
+        const rule: Rule = { selectors: splitList(prelude), properties: [] };
+        found.push(rule);
+        open.push(rule);
       }
       start = i + 1;
-    } else if (ch === "}") {
-      open.pop();
+    } else if (ch === ";" || ch === "}") {
+      const rule = open.at(-1);
+      const declaration = text.slice(start, i);
+      if (typeof rule === "object" && declaration.includes(":")) {
+        rule.properties.push(declaration.slice(0, declaration.indexOf(":")).trim().toLowerCase());
+      }
+      if (ch === "}") open.pop();
       start = i + 1;
-    } else if (ch === ";") start = i + 1;
+    }
   }
   return found;
 }
+
+/** The selectors of every style rule in a stylesheet. */
+export const selectors = (css: string): string[] => rules(css).flatMap((r) => r.selectors);
 
 /** A selector list's selectors, split at its own commas (not those inside a function's brackets). */
 function splitList(list: string): string[] {
@@ -78,4 +91,130 @@ export function visitedInside(selector: string): boolean {
 /** The CSS in an Astro component's <style> elements. */
 export function astroStyles(source: string): string {
   return [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
+}
+
+/** What makes a layout rule weigh two element names: a negation holding two, which matches every element. */
+export const LAYOUT_WEIGHT = ":not(tds-layout tds-layout)";
+
+/**
+ * Whether the selector weighs two element names: a weightless one (one :where(…), nothing after it) followed by
+ * LAYOUT_WEIGHT, then at most one pseudo-element.
+ */
+export function weighsTwoElements(selector: string): boolean {
+  const pseudo = /::[a-z-]+$/.exec(selector);
+  const head = pseudo ? selector.slice(0, pseudo.index) : selector;
+  if (!head.endsWith(LAYOUT_WEIGHT)) return false;
+  const rest = head.slice(0, -LAYOUT_WEIGHT.length);
+  return weightless(rest) && rest.endsWith(")");
+}
+
+/**
+ * Layout: whatever can move a box or change its size, the text's face and size included. Each property the parts set
+ * is named here or in LOOKS; the borders are read by their names (see kind).
+ */
+const LAYOUT = new Set([
+  "align-items",
+  "align-self",
+  "aspect-ratio",
+  "box-sizing",
+  "column-gap",
+  "content",
+  "display",
+  "field-sizing",
+  "flex",
+  "flex-direction",
+  "flex-wrap",
+  "float",
+  "font",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "gap",
+  "height",
+  "inset",
+  "inset-inline-start",
+  "justify-content",
+  "justify-self",
+  "left",
+  "letter-spacing",
+  "line-height",
+  "list-style",
+  "margin",
+  "margin-block-end",
+  "margin-block-start",
+  "margin-inline-end",
+  "margin-inline-start",
+  "margin-top",
+  "max-height",
+  "max-width",
+  "min-height",
+  "min-width",
+  "overflow",
+  "overflow-wrap",
+  "overflow-y",
+  "padding",
+  "padding-block",
+  "padding-block-start",
+  "padding-inline",
+  "padding-inline-start",
+  "position",
+  "resize",
+  "right",
+  "text-align",
+  "text-transform",
+  "top",
+  "vertical-align",
+  "white-space",
+  "width",
+]);
+
+/** Looks: whatever is only painted, and how the pointer and keyboard meet a part. */
+const LOOKS = new Set([
+  "animation",
+  "background",
+  "background-clip",
+  "background-position",
+  "box-shadow",
+  "caret-color",
+  "clip-path",
+  "color",
+  "cursor",
+  "fill",
+  "opacity",
+  "outline",
+  "outline-offset",
+  "pointer-events",
+  "stroke",
+  "stroke-dasharray",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-width",
+  "text-decoration-color",
+  "text-decoration-line",
+  "text-decoration-skip-ink",
+  "text-decoration-thickness",
+  "text-overflow",
+  "text-underline-offset",
+  "transform",
+  "transform-origin",
+  "user-select",
+  "-webkit-background-clip",
+  "-webkit-user-select",
+  "z-index",
+]);
+
+/** A border property by its name: the shorthand of a side (or none) and, after it, which of the three it sets. */
+const BORDER = /^border(-(top|right|bottom|left|block|inline)(-(start|end))?)?(-(width|style|color))?$/;
+
+/**
+ * Whether a property is layout or a look; "mixed" for a border shorthand, which sets a width and a colour and is
+ * written as its longhands; undefined for one not yet named in either list. Custom properties are looks.
+ */
+export function kind(property: string): "layout" | "look" | "mixed" | undefined {
+  if (property.startsWith("--") || property.endsWith("-radius")) return "look";
+  const border = BORDER.exec(property);
+  if (border) return border[6] === undefined ? "mixed" : border[6] === "color" ? "look" : "layout";
+  if (LAYOUT.has(property)) return "layout";
+  if (LOOKS.has(property)) return "look";
+  return undefined;
 }

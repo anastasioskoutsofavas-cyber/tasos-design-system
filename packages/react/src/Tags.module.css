@@ -1,8 +1,8 @@
 /*
- * Tags' own rules, each one :where() so any caller's class beats it: a row that wraps, 4px apart, each tag the
+ * Tags' own rules, all beneath any caller's class: a row that wraps, 4px apart, each tag the
  * diagram's small type in capitals, in a light outline.
  */
-:where(.tags) {
+:where(.tags):not(tds-layout tds-layout) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
@@ -11,16 +11,21 @@
   list-style: none;
 }
 
-:where(.tag) {
+:where(.tag):not(tds-layout tds-layout) {
   padding: 0 5px;
-  border: var(--diagram-hairline) solid var(--color-ink-25);
-  border-radius: 2px;
+  border-width: var(--diagram-hairline);
+  border-style: solid;
   font-family: var(--font-mono);
   font-size: var(--diagram-label-size);
   line-height: var(--diagram-label-line);
   font-weight: var(--weight-regular);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--color-ink);
   white-space: nowrap;
+}
+
+:where(.tag) {
+  border-color: var(--color-ink-25);
+  border-radius: 2px;
+  color: var(--color-ink);
 }

@@ -14,7 +14,7 @@ const { kind, class: className, ...rest } = Astro.props;
 <span aria-hidden="true" {...rest} class:list={["tds-glyph", className]} data-part="glyph" data-kind={kind}>{tokens.claude.glyph[kind]}</span>
 
 <style is:global>
-  /* Each rule one :where() so any caller's class beats it. Drawn, not read: copied text leaves it out, as it leaves
+  /* Every rule is beneath any caller's class. Drawn, not read: copied text leaves it out, as it leaves
      out the glyphs the system draws with ::before. */
   :where(.tds-glyph) {
     -webkit-user-select: none;

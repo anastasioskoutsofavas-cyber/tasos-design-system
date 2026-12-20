@@ -10,16 +10,19 @@ const { class: className } = Astro.props;
 <p class:list={["tds-result", className]} data-part="result"><slot /></p>
 
 <style is:global>
-  /* Each rule one :where() so any caller's class beats it. The hook is drawn, not read: the empty alt after the
+  /* Every rule beneath any caller's class. The hook is drawn, not read: the empty alt after the
      slash. */
-  :where(.tds-result) {
+  :where(.tds-result):not(tds-layout tds-layout) {
     position: relative;
     margin: 0;
     padding-inline-start: calc(var(--claude-indent) * 2);
+  }
+
+  :where(.tds-result) {
     color: var(--color-muted);
   }
 
-  :where(.tds-result)::before {
+  :where(.tds-result):not(tds-layout tds-layout)::before {
     content: var(--glyph-result) / "";
     position: absolute;
     inset-inline-start: var(--claude-indent);

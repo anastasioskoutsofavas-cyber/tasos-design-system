@@ -10,7 +10,7 @@ const { class: className, ...rest } = Astro.props;
 <a {...rest} class:list={["tds-link", className]} data-part="link"><slot /></a>
 
 <style is:global>
-  /* Each rule one :where() so any caller's class beats it. */
+  /* Every rule is beneath any caller's class. */
   :where(.tds-link) {
     color: inherit;
   }

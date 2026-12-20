@@ -1,4 +1,4 @@
-/* A link's own rules, each one :where() so any caller's class beats it. */
+/* A link's own rules, all beneath any caller's class. */
 :where(.link) {
   color: inherit;
 }

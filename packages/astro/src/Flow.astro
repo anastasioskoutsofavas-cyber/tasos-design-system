@@ -23,9 +23,9 @@ const { steps, join = "flow", class: className } = Astro.props;
 >
 
 <style is:global>
-  /* Each rule one :where() so any caller's class beats it: its steps in a row that wraps, 8px apart. A short line with
+  /* Every rule beneath any caller's class: its steps in a row that wraps, 8px apart. A short line with
      an arrowhead leads each later step, so a wrapped row starts with it: solid for the flow, dashed for a record. */
-  :where(.tds-flow) {
+  :where(.tds-flow):not(tds-layout tds-layout) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -35,18 +35,21 @@ const { steps, join = "flow", class: className } = Astro.props;
     list-style: none;
   }
 
-  :where(.tds-flow-step) {
+  :where(.tds-flow-step):not(tds-layout tds-layout) {
     position: relative;
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
   }
 
-  :where(.tds-flow-step + .tds-flow-step)::before {
+  :where(.tds-flow-step + .tds-flow-step):not(tds-layout tds-layout)::before {
     content: "";
     flex: none;
     width: 28px;
     height: 8px;
+  }
+
+  :where(.tds-flow-step + .tds-flow-step)::before {
     background: var(--color-muted);
     clip-path: polygon(0 3.25px, 20px 3.25px, 20px 0.5px, 28px 4px, 20px 7.5px, 20px 4.75px, 0 4.75px);
   }

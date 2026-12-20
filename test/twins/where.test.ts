@@ -1,9 +1,19 @@
-// Every component's own rules weigh nothing, so a caller's class wins whatever order the stylesheets load in: Next
-// can put a package's CSS after the page's own, and a later rule of equal weight would win.
+// Every component's layout rules weigh two element names, and its looks nothing. A caller's class wins over both
+// whatever order the stylesheets load in (Next can put a package's CSS after the page's own, and a later rule of equal
+// weight would win), while a page's reset for an element, which weighs one, no longer moves a part.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { astroStyles, onlyItsVisit, selectors, visitedInside, weightless } from "./css.js";
+import {
+  astroStyles,
+  kind,
+  onlyItsVisit,
+  rules,
+  selectors,
+  visitedInside,
+  weighsTwoElements,
+  weightless,
+} from "./css.js";
 
 const root = join(import.meta.dirname, "..", "..");
 const files = (dir: string, ext: string) =>
@@ -28,6 +38,37 @@ describe("reading a stylesheet", () => {
     expect(weightless(":where(.a) ::before")).toBe(false);
     expect(weightless(".a::before")).toBe(false);
     expect(weightless(":where(.a)::before::after")).toBe(false);
+  });
+
+  it("finds every style rule's selectors and the properties it sets, in @media too, not a @keyframes' steps", () => {
+    const css =
+      ":where(.a) { color: red; margin: 0 } @media (x) { :where(.b) { gap: 1ch } } @keyframes k { 50% { opacity: 0 } }";
+    expect(rules(css)).toEqual([
+      { selectors: [":where(.a)"], properties: ["color", "margin"] },
+      { selectors: [":where(.b)"], properties: ["gap"] },
+    ]);
+  });
+
+  it("tells layout from looks: what can move a box or change its size, from what is only painted", () => {
+    expect(kind("padding-inline-start")).toBe("layout");
+    expect(kind("border-top-width")).toBe("layout");
+    expect(kind("font-family")).toBe("layout");
+    expect(kind("border-color")).toBe("look");
+    expect(kind("border-radius")).toBe("look");
+    expect(kind("z-index")).toBe("look");
+    expect(kind("--kind")).toBe("look");
+    // A shorthand that sets both, a border's width and its colour, is written as its longhands.
+    expect(kind("border-top")).toBe("mixed");
+    expect(kind("made-up")).toBeUndefined();
+  });
+
+  it("calls a selector two elements' weight when a weightless one is followed by :not(tds-layout tds-layout)", () => {
+    expect(weighsTwoElements(":where(.a):not(tds-layout tds-layout)")).toBe(true);
+    expect(weighsTwoElements(":where(.a):not(tds-layout tds-layout)::before")).toBe(true);
+    expect(weighsTwoElements(":where(.a)")).toBe(false);
+    expect(weighsTwoElements(":where(.a):not(tds-layout)")).toBe(false);
+    expect(weighsTwoElements(".a:not(tds-layout tds-layout)")).toBe(false);
+    expect(weighsTwoElements(":where(.a)::before:not(tds-layout tds-layout)")).toBe(false);
   });
 });
 
@@ -63,27 +104,42 @@ describe("every component keeps :visited where Safari sees it", () => {
   });
 });
 
-describe("every component's own rule weighs nothing", () => {
+describe("every component's own rules", () => {
   const sheets = [
     ...files("packages/react/src", ".module.css").map((f) => [f, readFileSync(join(root, f), "utf8")]),
     ...files("packages/astro/src", ".astro").map((f) => [f, astroStyles(readFileSync(join(root, f), "utf8"))]),
   ];
+  const layout = (properties: string[]) => properties.some((p) => kind(p) === "layout");
+  const looks = (properties: string[]) => properties.some((p) => kind(p) === "look");
 
   it("has components to check", () => {
     expect(sheets.length).toBeGreaterThan(0);
   });
 
-  it.each(sheets)("%s", (_, css) => {
-    expect(selectors(css).length).toBeGreaterThan(0);
+  it.each(sheets)("%s names every property it sets as layout or a look", (_, css) => {
+    const properties = rules(css).flatMap((r) => r.properties);
+    expect(properties.length).toBeGreaterThan(0);
+    expect(properties.filter((p) => kind(p) === undefined)).toEqual([]);
+    expect(properties.filter((p) => kind(p) === "mixed")).toEqual([]);
+  });
+
+  it.each(sheets)("%s never sets layout and looks in one rule", (_, css) => {
+    expect(rules(css).filter((r) => layout(r.properties) && looks(r.properties))).toEqual([]);
+  });
+
+  it.each(sheets)("%s weighs two element names where it sets layout, and nothing where it sets looks", (_, css) => {
+    const layoutRules = rules(css).filter((r) => layout(r.properties));
+    const lookRules = rules(css).filter((r) => !layout(r.properties));
+    expect(layoutRules.flatMap((r) => r.selectors).filter((s) => !weighsTwoElements(s))).toEqual([]);
     // But a visited link's: :visited can't sit inside the :where() (above), so that rule weighs a class.
-    expect(selectors(css).filter((s) => !weightless(s) && !onlyItsVisit(s))).toEqual([]);
+    expect(lookRules.flatMap((r) => r.selectors).filter((s) => !weightless(s) && !onlyItsVisit(s))).toEqual([]);
   });
 });
 
 describe("Astro adds nothing to an atom's rules", () => {
   // A scoped style would get Astro's attribute on every rule, which weighs as much as a class: a site's rule for an
-  // element would lose to the Astro atom and win over the React one. Global, the rules weigh nothing, as in React, and
-  // their class names are the system's own, so they meet no site's.
+  // element would lose to the Astro atom and win over the React one. Global, the rules weigh what React's do, and their
+  // class names are the system's own, so they meet no site's.
   const astro = files("packages/astro/src", ".astro").map((f) => [f, readFileSync(join(root, f), "utf8")]);
 
   it.each(astro)("%s keeps its style global, under class names the system's own", (_, source) => {

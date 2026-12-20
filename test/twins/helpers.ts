@@ -5,17 +5,26 @@ import type { Case } from "@tasos/cases";
 export const reactPage = (id: string) => `http://localhost:4402/?case=${id}`;
 export const astroPage = (id: string) => `http://localhost:4403/cases/${id}/`;
 
-/** Opens a case's page, puts its part in the case's state, and returns the screenshot of the case. */
-export async function shoot(page: Page, url: string, id: string, c: Case) {
+/**
+ * Opens a case's page and puts its part in the case's state; returns the case's frame. `drawn`, if given, runs once the
+ * page is drawn and its fonts loaded, before the state is set.
+ */
+export async function prepare(page: Page, url: string, id: string, c: Case, drawn?: () => Promise<void>) {
   await page.goto(url);
   const frame = page.locator(`[data-case="${id}"]`);
   const part = frame.locator("[data-part]").first();
   await part.waitFor();
   // Every face of the font loaded, not only those the page has asked for yet.
-  await page.evaluate(async () => {
-    await Promise.all([...document.fonts].map((f) => f.load()));
-    await document.fonts.ready;
-  });
+  const fonts = () =>
+    page.evaluate(async () => {
+      await Promise.all([...document.fonts].map((f) => f.load()));
+      await document.fonts.ready;
+    });
+  await fonts();
+  if (drawn) {
+    await drawn();
+    await fonts();
+  }
   if (c.state === "hover") await part.hover();
   if (c.state === "focus-visible") {
     // One Tab first, so the browser takes the visitor for a keyboard user and draws the focus ring.
@@ -23,5 +32,11 @@ export async function shoot(page: Page, url: string, id: string, c: Case) {
     await part.focus();
   }
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  return frame;
+}
+
+/** Opens a case's page, puts its part in the case's state, and returns the screenshot of the case. */
+export async function shoot(page: Page, url: string, id: string, c: Case) {
+  const frame = await prepare(page, url, id, c);
   return frame.screenshot({ animations: "disabled", caret: "hide" });
 }

@@ -42,8 +42,8 @@ const merged =
 }
 
 <style is:global>
-  /* Each rule one :where() so any caller's class beats it. */
-  :where(.tds-field) {
+  /* Every rule is beneath any caller's class. */
+  :where(.tds-field):not(tds-layout tds-layout) {
     display: block;
     box-sizing: border-box;
     width: 100%;
@@ -51,19 +51,23 @@ const merged =
     max-height: calc(var(--field-max-lines) * var(--field-line, var(--type-body-line)));
     margin: 0;
     padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    border-width: 0;
+    border-style: none;
     font: inherit;
     line-height: var(--field-line, var(--type-body-line));
-    color: var(--color-ink);
-    caret-color: var(--color-ink);
     field-sizing: content;
   }
 
-  :where(textarea.tds-field) {
-    resize: none;
+  :where(.tds-field) {
+    border-radius: 0;
+    background: transparent;
+    color: var(--color-ink);
+    caret-color: var(--color-ink);
+  }
+
+  :where(textarea.tds-field):not(tds-layout tds-layout) {
     overflow-y: auto;
+    resize: none;
   }
 
   :where(.tds-field:focus-visible) {
@@ -74,12 +78,15 @@ const merged =
   /* A phone zooms the page into any field set under 16px: on a touch screen the field is set at its place's size over
      --field-scale, with lines and heights to match, and drawn at --field-scale. */
   @media (pointer: coarse) {
-    :where(.tds-field) {
+    :where(.tds-field):not(tds-layout tds-layout) {
       width: calc(100% / var(--field-scale, 1));
       min-height: calc(var(--field-min-lines) * var(--field-line, var(--type-body-line)) / var(--field-scale, 1));
       max-height: calc(var(--field-max-lines) * var(--field-line, var(--type-body-line)) / var(--field-scale, 1));
       font-size: calc(var(--field-size, var(--type-body-size)) / var(--field-scale, 1));
       line-height: calc(var(--field-line, var(--type-body-line)) / var(--field-scale, 1));
+    }
+
+    :where(.tds-field) {
       transform: scale(var(--field-scale, 1));
       transform-origin: 0 0;
     }

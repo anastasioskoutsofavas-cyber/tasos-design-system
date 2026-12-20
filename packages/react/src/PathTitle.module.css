@@ -1,20 +1,23 @@
 /*
- * A path title's own rules, each one :where() so any caller's class beats it: the path and what runs after it in a
+ * A path title's own rules, all beneath any caller's class: the path and what runs after it in a
  * row that never wraps. On a narrow bar the path gives way, cut with an ellipsis; what runs after it shows whole.
  */
-:where(.title) {
+:where(.title):not(tds-layout tds-layout) {
   display: flex;
   white-space: nowrap;
 }
 
-:where(.path) {
+:where(.path):not(tds-layout tds-layout) {
   min-width: 0;
   overflow: hidden;
+}
+
+:where(.path) {
   text-overflow: ellipsis;
 }
 
 /* Its words start with a space, kept as written, and stay whole. */
-:where(.status) {
+:where(.status):not(tds-layout tds-layout) {
   flex: none;
   white-space: pre;
 }

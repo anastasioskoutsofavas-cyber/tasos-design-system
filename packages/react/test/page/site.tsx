@@ -1,5 +1,5 @@
-// The atoms on a site whose base stylesheet styles its own elements: the site's rules win, as every rule an atom
-// writes weighs nothing.
+// The atoms on a site whose base stylesheet styles its own elements: the site's looks win, as an atom's looks weigh
+// nothing, and the atom's layout wins, as it weighs two element names.
 import "@tasos/cases/frame.css";
 import "./site.css";
 import { Key, Link, TextField, ThemeSwitch } from "@tasos/react";

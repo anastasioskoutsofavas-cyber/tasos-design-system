@@ -1,13 +1,16 @@
-/* A status's own rules, each one :where() so any caller's class beats them: the star and its word in a colour, a
+/* A status's own rules, all beneath any caller's class: the star and its word in a colour, a
    note after it in the grey. Spinning, a light sweeps across the word; reduced motion holds it still. */
-:where(.status) {
+:where(.status):not(tds-layout tds-layout) {
   display: flex;
   gap: 1ch;
   margin: 0;
+}
+
+:where(.status) {
   color: var(--tone, var(--color-action));
 }
 
-:where(.glyph) {
+:where(.glyph):not(tds-layout tds-layout) {
   flex: none;
   width: 1ch;
   text-align: center;

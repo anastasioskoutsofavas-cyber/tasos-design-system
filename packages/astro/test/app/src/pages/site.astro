@@ -1,6 +1,6 @@
 ---
-// The atoms on a site whose base stylesheet styles its own elements: the site's rules win, as every rule an atom
-// writes weighs nothing.
+// The atoms on a site whose base stylesheet styles its own elements: the site's looks win, as an atom's looks weigh
+// nothing, and the atom's layout wins, as it weighs two element names.
 import "@tasos/cases/frame.css";
 import Key from "@tasos/astro/Key.astro";
 import Link from "@tasos/astro/Link.astro";
@@ -38,5 +38,11 @@ import ThemeSwitch from "@tasos/astro/ThemeSwitch.astro";
 
   button {
     background-color: rgb(255 165 0);
+  }
+
+  /* A rule for its own elements' layout, as a reset writes one: the parts' layout outweighs it. */
+  kbd {
+    margin: 9px;
+    padding: 9px;
   }
 </style>
