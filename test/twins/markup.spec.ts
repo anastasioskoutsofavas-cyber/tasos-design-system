@@ -1,5 +1,5 @@
 // The markup sites find the atoms by, the same in both frameworks: the lights as three <i> in a span screen readers
-// skip, the cursor skipped too, and a key as a <kbd>.
+// skip, the cursor skipped too, a key as a <kbd>, and a link as an <a>.
 import { expect, test } from "@playwright/test";
 import { astroPage, reactPage } from "./helpers.js";
 
@@ -17,5 +17,11 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
   test(`${framework}: a key is a <kbd> holding its name`, async ({ page }) => {
     await page.goto(url("key/esc"));
     await expect(page.locator("kbd[data-part='key']")).toHaveText("Esc");
+  });
+
+  test(`${framework}: a link is an <a> going where it says`, async ({ page }) => {
+    await page.goto(url("link/plain"));
+    await expect(page.locator("a[data-part='link']")).toHaveAttribute("href", "#notes");
+    await expect(page.locator("a[data-part='link']")).toHaveText("Read the notes");
   });
 }
