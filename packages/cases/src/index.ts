@@ -14,6 +14,7 @@ import { statusLine } from "./status-line.js";
 import { textField } from "./text-field.js";
 import { themeSwitch } from "./theme-switch.js";
 import { titleBar } from "./title-bar.js";
+import { viewSwitch } from "./view-switch.js";
 
 export { runs, type Case, type Content, type Item, type Prop, type Run } from "./case.js";
 
@@ -34,6 +35,7 @@ export const cases = {
   "question-picker": questionPicker,
   "title-bar": titleBar,
   "path-title": pathTitle,
+  "view-switch": viewSwitch,
 } satisfies Record<string, Case[]>;
 
 /** A component that has cases: an atom or a molecule. */
