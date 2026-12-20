@@ -67,7 +67,7 @@ stories and tests. The portfolio switches its atoms."
   - A selector may move to `data-part`.
   - The counts are recorded on both sides.
 - **The live site must not change to the eye.** The only exception is the style guide's cursor sentence (Task 9).
-- **One build or browser run at a time on the local machine.** It is short of memory.
+- **One build or browser run at a time.**
 
 ## Review Focus
 
@@ -485,8 +485,8 @@ parts.
   - the diff images show only the cursor sentence changed.
 - [ ] **Step 4: Prove a fresh install.** On a fresh clone, `npm ci && npm run build`. Expected: the packages resolve
   from their release addresses, and the build passes.
-- [ ] **Step 5: Commit, then issue, pull request and merge.** Deploy the merged commit as the portfolio's deploy rule
-  says. Check every page live in Chromium and WebKit, light and dark. Tag `deploy-56`.
+- [ ] **Step 5: Commit, then issue, pull request and merge.** Put the merged commit live, then check every page live
+  in Chromium and WebKit, light and dark.
 
 ---
 
@@ -494,5 +494,5 @@ parts.
 
 - **The final whole-branch review** reads this repository from plan 2's first commit and the portfolio's two pull
   requests.
-- **The report** gets deploy 56's row, and milestone 2 marked done.
+- **The progress report** marks milestone 2 done.
 - **Plan 3, the molecules,** is written next.
