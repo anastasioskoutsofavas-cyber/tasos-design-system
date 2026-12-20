@@ -2,7 +2,7 @@
 // ?probe=, which checks what a component does with its props.
 import "@tasos/cases/frame.css";
 import { cases, runs, type Case, type Content, type Part } from "@tasos/cases";
-import { Cursor, Glyph, Key, Lights, Link, Message, Result, Status, TextField, ThemeSwitch } from "@tasos/react";
+import { Cursor, Glyph, InputBox, Key, Lights, Link, Message, Result, Status, TextField, ThemeSwitch } from "@tasos/react";
 import { Fragment, type ComponentProps, type ComponentType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -18,6 +18,7 @@ const parts: Record<Part, unknown> = {
   message: Message,
   result: Result,
   status: Status,
+  "input-box": InputBox,
 };
 
 /** Whether a case's content holds a field: its value is then the field's, not the part's. */

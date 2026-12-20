@@ -1,6 +1,7 @@
 import type { Case } from "./case.js";
 import { cursor } from "./cursor.js";
 import { glyph } from "./glyph.js";
+import { inputBox } from "./input-box.js";
 import { key } from "./key.js";
 import { lights } from "./lights.js";
 import { link } from "./link.js";
@@ -24,6 +25,7 @@ export const cases = {
   message,
   result,
   status,
+  "input-box": inputBox,
 } satisfies Record<string, Case[]>;
 
 /** A component that has cases: an atom or a molecule. */

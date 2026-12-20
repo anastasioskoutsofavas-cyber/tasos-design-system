@@ -39,3 +39,8 @@ body {
   display: inline-block;
   padding: 8px;
 }
+
+/* A part that fills its place, as the input box fills the Terminal's width, is drawn the page's width. */
+[data-case]:has(> [data-part="input-box"]) {
+  display: block;
+}

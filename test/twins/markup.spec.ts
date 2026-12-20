@@ -1,6 +1,6 @@
 // The markup sites find the parts by, the same in both frameworks: the lights as three <i> in a span screen readers
-// skip, the cursor skipped too, a key as a <kbd>, a link as an <a>, and a message's dot, a result's hook and a
-// status's star drawn but not read.
+// skip, the cursor skipped too, a key as a <kbd>, a link as an <a>, and a message's dot, a result's hook, a
+// status's star and an input box's ❯ drawn but not read.
 import { expect, test } from "@playwright/test";
 import { astroPage, reactPage } from "./helpers.js";
 
@@ -42,5 +42,26 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     const status = page.locator("p[data-part='status']");
     await expect(status.locator("[data-part='status-glyph']")).toHaveAttribute("aria-hidden", "true");
     await expect(status).toMatchAriaSnapshot("- paragraph: Building… (esc to stop)");
+  });
+
+  const inputBox =
+    `${framework}: an input box draws ❯, which screen readers skip, and its suggestion is hidden from them`;
+  test(inputBox, async ({ page }) => {
+    await page.goto(url("input-box/suggestion"));
+    const box = page.locator("form[data-part='input-box']");
+    expect(await box.evaluate((e) => getComputedStyle(e, "::before").content)).toContain("❯");
+    const place = box.locator("> span[data-part='input-box-place']");
+    await expect(place.locator("> [data-part='text-field']")).toHaveCount(1);
+    await expect(place.locator("> span[data-part='input-box-suggestion']")).toHaveAttribute("aria-hidden", "true");
+    await expect(box).toMatchAriaSnapshot("- textbox");
+  });
+
+  test(`${framework}: an input box fills the width it is given, as in the Terminal`, async ({ page }) => {
+    await page.goto(url("input-box/suggestion"));
+    // The frame's width, less its 8px of room on either side.
+    const frame = (await page.locator("[data-case]").boundingBox())!.width - 16;
+    const box = (await page.locator("form[data-part='input-box']").boundingBox())!.width;
+    expect(box).toBeCloseTo(frame, 1);
+    expect(box).toBeGreaterThan(400);
   });
 }
