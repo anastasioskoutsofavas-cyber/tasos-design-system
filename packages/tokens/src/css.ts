@@ -18,8 +18,10 @@ export function tokensToCss(t: TokensShape = defaults): string {
   // at this scale, the page's own size.
   base.push(`--field-scale:${Math.min(1, t.type.body.size / 16)};`);
   base.push(`--font-mono:${t.font.mono};`);
+  // A two-word name is written in kebab-case: labelSize is --diagram-label-size.
   for (const [k, v] of Object.entries(t.diagram)) {
-    base.push(`--diagram-${k}:${typeof v === "number" ? px(v) : v};`);
+    const name = k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+    base.push(`--diagram-${name}:${typeof v === "number" ? px(v) : v};`);
   }
   base.push(`--window-close:${t.window.close};--window-minimise:${t.window.minimise};--window-zoom:${t.window.zoom};`);
   for (const [k, c] of Object.entries(t.ansi)) base.push(`--ansi-${k}:${c.light};--ansi-${k}-on-dark:${c.dark};`);

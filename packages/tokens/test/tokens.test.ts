@@ -48,7 +48,21 @@ describe("tokens", () => {
     // The light is the portrait's in dark mode, and nothing else's.
     // The portrait's letters in dark mode, every word, names and headings: no page sets a word in 500 or 800.
     expect(tokens.weight).toEqual({ light: 300, regular: 400, bold: 700 });
-    expect(tokens.diagram).toEqual({ width: 960, lane: 96, pad: 24, box: 60, tags: 20, line: 1.5, hairline: 1, dash: "5 4", radius: 6, arrow: 8 });
+    expect(tokens.diagram).toEqual({
+      width: 960,
+      lane: 96,
+      pad: 24,
+      box: 60,
+      tags: 20,
+      line: 1.5,
+      hairline: 1,
+      dash: "5 4",
+      radius: 6,
+      arrow: 8,
+      labelSize: 11,
+      labelLine: 16,
+      chipLine: 20,
+    });
   });
 
   it("has a grey for second lines that passes on white", () => {
@@ -119,6 +133,12 @@ describe("tokensToCss", () => {
     for (const decl of ["--diagram-width:960px;", "--diagram-lane:96px;", "--diagram-pad:24px;", "--diagram-box:60px;", "--diagram-tags:20px;", "--diagram-line:1.5px;", "--diagram-hairline:1px;", "--diagram-dash:5 4;", "--diagram-radius:6px;", "--diagram-arrow:8px;"]) {
       expect(css).toContain(decl);
     }
+  });
+
+  it("writes the diagram's small type as tokens: tags, kinds, labels and lane names, and a chip's line", () => {
+    expect(css).toContain("--diagram-label-size:11px;");
+    expect(css).toContain("--diagram-label-line:16px;");
+    expect(css).toContain("--diagram-chip-line:20px;");
   });
 
   it("writes the window colours", () => {

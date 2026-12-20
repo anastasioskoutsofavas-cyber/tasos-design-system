@@ -1,8 +1,11 @@
 import type { Case } from "./case.js";
+import { chip } from "./chip.js";
 import { cursor } from "./cursor.js";
+import { flow } from "./flow.js";
 import { glyph } from "./glyph.js";
 import { inputBox } from "./input-box.js";
 import { key } from "./key.js";
+import { legend } from "./legend.js";
 import { lights } from "./lights.js";
 import { link } from "./link.js";
 import { message } from "./message.js";
@@ -11,6 +14,7 @@ import { questionPicker } from "./question-picker.js";
 import { result } from "./result.js";
 import { status } from "./status.js";
 import { statusLine } from "./status-line.js";
+import { tags } from "./tags.js";
 import { textField } from "./text-field.js";
 import { themeSwitch } from "./theme-switch.js";
 import { titleBar } from "./title-bar.js";
@@ -38,6 +42,10 @@ export const cases = {
   "path-title": pathTitle,
   "view-switch": viewSwitch,
   "work-item": workItem,
+  chip,
+  flow,
+  tags,
+  legend,
 } satisfies Record<string, Case[]>;
 
 /** A component that has cases: an atom or a molecule. */

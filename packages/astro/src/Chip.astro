@@ -1,0 +1,66 @@
+---
+// A small box in a diagram with a name only (the default slot): a step in a short flow, or a skill in a list. Its fill
+// says who acts: a step in white, a person in grey, the focus in the blue's line, what it makes in the main colour's
+// letters and line. Its kind ("Agent", "Check") is read with its name, not drawn.
+import type { DiagramFill } from "@tasos/tokens";
+
+interface Props {
+  /** What it is: read with its name, not drawn. */
+  kind: string;
+  /** Who acts, drawn as its fill. */
+  fill?: DiagramFill;
+  class?: string;
+}
+
+const { kind, fill = "step", class: className } = Astro.props;
+---
+<span class:list={["tds-chip", className]} data-part="chip" data-fill={fill}
+  ><span class="tds-chip-kind" data-part="chip-kind">{kind}</span> <slot /></span
+>
+
+<style is:global>
+  /* Each rule one :where() so any caller's class beats it: a small box on one line, its name in the bold, its fill
+     saying who acts. Its kind is read with its name and not drawn. A person's grey and the focus's tint are a flat
+     shadow over the paper, not a gradient: a browser dithers a gradient, differently from one drawing to the next. */
+  :where(.tds-chip) {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    padding: 3px var(--space-3);
+    border: var(--diagram-hairline) solid var(--color-ink);
+    border-radius: var(--diagram-radius);
+    background: var(--color-white);
+    color: var(--color-ink);
+    font-size: var(--type-body-size);
+    line-height: var(--diagram-chip-line);
+    font-weight: var(--weight-bold);
+    white-space: nowrap;
+  }
+
+  :where(.tds-chip[data-fill="person"]) {
+    border-color: var(--color-ink-60);
+    background: var(--color-paper);
+    box-shadow: inset 0 0 0 100vmax var(--color-ink-5);
+  }
+
+  :where(.tds-chip[data-fill="focus"]) {
+    border: 1.5px solid var(--color-blue);
+    background: var(--color-paper);
+    box-shadow: inset 0 0 0 100vmax var(--color-blue-5);
+  }
+
+  /* What it makes: the main colour, in its letters and its line, never a fill. */
+  :where(.tds-chip[data-fill="outcome"]) {
+    border: 1.5px solid var(--color-action);
+    color: var(--color-action);
+  }
+
+  :where(.tds-chip-kind) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

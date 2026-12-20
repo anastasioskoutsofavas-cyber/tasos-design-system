@@ -1,0 +1,26 @@
+/*
+ * Tags' own rules, each one :where() so any caller's class beats it: a row that wraps, 4px apart, each tag the
+ * diagram's small type in capitals, in a light outline.
+ */
+:where(.tags) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.tag) {
+  padding: 0 5px;
+  border: var(--diagram-hairline) solid var(--color-ink-25);
+  border-radius: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--diagram-label-size);
+  line-height: var(--diagram-label-line);
+  font-weight: var(--weight-regular);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink);
+  white-space: nowrap;
+}

@@ -1,0 +1,143 @@
+---
+// The key under a diagram: each mark the diagram draws, then its words. A fill's mark is a small box in that fill; a
+// line's, a short line with its head, dashed for a record, or headed both ways; a tag's, a title bar's three grey
+// lights, then the tag's word. Screen readers hear the words only, a tag's word with them. Where the diagram isn't
+// drawn, hiding the key is the caller's.
+import type { DiagramFill } from "@tasos/tokens";
+
+/** One mark of a key and its words. */
+export type LegendItem =
+  | { mark: DiagramFill | "flow" | "logged" | "both"; text: string }
+  | { mark: "tag"; tag: string; text: string };
+
+interface Props {
+  items: readonly LegendItem[];
+  /** The list's name, as screen readers hear it. */
+  label?: string;
+  class?: string;
+}
+
+const { items, label = "Key", class: className } = Astro.props;
+const isLine = (mark: LegendItem["mark"]) => mark === "flow" || mark === "logged" || mark === "both";
+---
+<ul role="list" aria-label={label} class:list={["tds-legend", className]} data-part="legend"
+  >{items.map((item) => (
+    <li class="tds-legend-item" data-part="legend-item"
+      >{item.mark === "tag" ? (
+        <span class="tds-legend-tag" data-part="legend-tag">{"tag" in item ? item.tag : ""}</span>
+      ) : isLine(item.mark) ? (
+        <svg
+          viewBox="0 0 28 8"
+          class="tds-legend-line"
+          data-part="legend-line"
+          data-join={item.mark === "logged" ? "logged" : "flow"}
+          aria-hidden="true"
+          focusable="false"
+          ><path class="tds-legend-shaft" d={item.mark === "both" ? "M8 4H20" : "M0 4H20"} /><path
+            class="tds-legend-head"
+            d="M28 4L20 0.5L20 7.5Z"
+          />{item.mark === "both" && <path class="tds-legend-head" d="M0 4L8 0.5L8 7.5Z" />}</svg
+        >
+      ) : (
+        <span class="tds-legend-swatch" data-part="legend-swatch" data-fill={item.mark} aria-hidden="true"></span>
+      )}<span>{item.text}</span></li
+    >
+  ))}</ul
+>
+
+<style is:global>
+  /* Each rule one :where() so any caller's class beats it: its items in a row that wraps, in the grey, each a mark and
+     its words. A fill's tint is a flat shadow over the paper, as the chip's. */
+  :where(.tds-legend) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--type-body-size);
+    line-height: var(--type-body-line);
+    color: var(--color-muted);
+  }
+
+  :where(.tds-legend-item) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  :where(.tds-legend-swatch) {
+    box-sizing: border-box;
+    display: inline-block;
+    width: 18px;
+    height: 12px;
+    border: var(--diagram-hairline) solid var(--color-ink);
+    border-radius: 3px;
+    background: var(--color-white);
+  }
+
+  :where(.tds-legend-swatch[data-fill="person"]) {
+    border-color: var(--color-ink-60);
+    background: var(--color-paper);
+    box-shadow: inset 0 0 0 100vmax var(--color-ink-5);
+  }
+
+  :where(.tds-legend-swatch[data-fill="focus"]) {
+    border: 1.5px solid var(--color-blue);
+    background: var(--color-paper);
+    box-shadow: inset 0 0 0 100vmax var(--color-blue-5);
+  }
+
+  :where(.tds-legend-swatch[data-fill="outcome"]) {
+    border: 1.5px solid var(--color-action);
+  }
+
+  :where(.tds-legend-line) {
+    width: 28px;
+    height: 8px;
+    overflow: visible;
+  }
+
+  :where(.tds-legend-shaft) {
+    fill: none;
+    stroke: var(--color-muted);
+    stroke-width: var(--diagram-line);
+    stroke-linecap: butt;
+  }
+
+  :where(.tds-legend-line[data-join="logged"] > .tds-legend-shaft) {
+    stroke-dasharray: var(--diagram-dash);
+  }
+
+  :where(.tds-legend-head) {
+    fill: var(--color-muted);
+    stroke: none;
+  }
+
+  :where(.tds-legend-tag) {
+    position: relative;
+    padding: 0 0 0 30px;
+    font-family: var(--font-mono);
+    font-size: var(--diagram-label-size);
+    line-height: var(--diagram-label-line);
+    font-weight: var(--weight-regular);
+    letter-spacing: 0.02em;
+    color: var(--color-muted);
+    white-space: nowrap;
+  }
+
+  :where(.tds-legend-tag)::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 6px;
+    height: 6px;
+    margin-top: -3px;
+    border-radius: 50%;
+    background: var(--color-ink-25);
+    box-shadow:
+      9px 0 0 var(--color-ink-25),
+      18px 0 0 var(--color-ink-25);
+  }
+</style>

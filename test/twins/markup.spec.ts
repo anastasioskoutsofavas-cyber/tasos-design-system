@@ -134,6 +134,53 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     expect(Math.round(lines)).toBe(2);
   });
 
+  test(`${framework}: a chip's kind is read with its name, and isn't drawn`, async ({ page }) => {
+    await page.goto(url("chip/step"));
+    await expect(page.locator("span[data-part='chip'][data-fill='step']")).toHaveText("Agent Drafts the reply");
+    const kind = await page.locator("[data-part='chip-kind']").boundingBox();
+    expect([kind?.width, kind?.height]).toEqual([1, 1]);
+  });
+
+  test(`${framework}: a flow is a list of chips, its arrows drawn and not read`, async ({ page }) => {
+    await page.goto(url("flow/flow"));
+    await expect(page.locator("ol[data-part='flow'][data-join='flow']")).toMatchAriaSnapshot(`
+      - list:
+        - listitem: Agent Reads the note
+        - listitem: Check Checks the facts
+        - listitem: Tool Files it
+    `);
+    await expect(page.locator("[data-part='flow'] > li > [data-part='chip']")).toHaveCount(3);
+  });
+
+  test(`${framework}: tags are a list, one item a tag`, async ({ page }) => {
+    await page.goto(url("tags/plain"));
+    await expect(page.locator("ul[data-part='tags']")).toMatchAriaSnapshot(`
+      - list:
+        - listitem: Editor
+        - listitem: Mail
+        - listitem: Sheet
+    `);
+  });
+
+  test(`${framework}: the key names each mark, and screen readers skip the marks`, async ({ page }) => {
+    await page.goto(url("legend/all"));
+    await expect(page.locator("ul[data-part='legend']")).toMatchAriaSnapshot(`
+      - list "Key":
+        - listitem: A step
+        - listitem: A person
+        - listitem: The check
+        - listitem: What it makes
+        - listitem: Tool Where it happens
+        - listitem: The flow
+        - listitem: Logged
+        - listitem: Both ways
+    `);
+    const marks = page.locator("[data-part='legend-swatch'], [data-part='legend-line']");
+    await expect(marks).toHaveCount(7);
+    await expect(page.locator("[data-part='legend-swatch'][aria-hidden='true'], [data-part='legend-line'][aria-hidden='true']")).toHaveCount(7);
+    await expect(page.locator("[data-part='legend-tag']")).toHaveText("Tool");
+  });
+
   test(`${framework}: a result keeps no margin of its own, as a line of the Terminal`, async ({ page }) => {
     await page.goto(url("result/plain"));
     const margins = await page.locator("p[data-part='result']").evaluate((e) => getComputedStyle(e).margin);

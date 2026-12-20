@@ -1,0 +1,59 @@
+---
+// A short flow: its steps as chips in a row, an arrow before each step after the first, so a wrapped row starts with
+// one: solid for the flow, dashed for a record (`join="logged"`).
+import type { DiagramFill } from "@tasos/tokens";
+import Chip from "./Chip.astro";
+
+/** One step of a flow: its name, its kind, read and not drawn, and who acts. */
+export type FlowStep = { name: string; kind: string; fill?: DiagramFill };
+
+interface Props {
+  steps: readonly FlowStep[];
+  /** The line between steps: the flow's arrow, or the dashed line of a record. */
+  join?: "flow" | "logged";
+  class?: string;
+}
+
+const { steps, join = "flow", class: className } = Astro.props;
+---
+<ol class:list={["tds-flow", className]} data-part="flow" data-join={join}
+  >{steps.map((step) => (
+    <li class="tds-flow-step" data-part="flow-step"><Chip kind={step.kind} fill={step.fill}>{step.name}</Chip></li>
+  ))}</ol
+>
+
+<style is:global>
+  /* Each rule one :where() so any caller's class beats it: its steps in a row that wraps, 8px apart. A short line with
+     an arrowhead leads each later step, so a wrapped row starts with it: solid for the flow, dashed for a record. */
+  :where(.tds-flow) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  :where(.tds-flow-step) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  :where(.tds-flow-step + .tds-flow-step)::before {
+    content: "";
+    flex: none;
+    width: 28px;
+    height: 8px;
+    background: var(--color-muted);
+    clip-path: polygon(0 3.25px, 20px 3.25px, 20px 0.5px, 28px 4px, 20px 7.5px, 20px 4.75px, 0 4.75px);
+  }
+
+  :where(.tds-flow[data-join="logged"] > .tds-flow-step + .tds-flow-step)::before {
+    background:
+      repeating-linear-gradient(to right, var(--color-muted) 0 5px, transparent 5px 9px) left / 20px 100% no-repeat,
+      linear-gradient(var(--color-muted), var(--color-muted)) right / 8px 100% no-repeat;
+  }
+</style>

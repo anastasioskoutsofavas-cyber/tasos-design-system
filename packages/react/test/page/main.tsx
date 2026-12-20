@@ -3,10 +3,13 @@
 import "@tasos/cases/frame.css";
 import { cases, frameOf, runs, type Case, type Content, type Part } from "@tasos/cases";
 import {
+  Chip,
   Cursor,
   Glyph,
   InputBox,
+  Flow,
   Key,
+  Legend,
   Lights,
   Link,
   Message,
@@ -15,6 +18,7 @@ import {
   Result,
   Status,
   StatusLine,
+  Tags,
   TitleBar,
   TextField,
   ThemeSwitch,
@@ -43,6 +47,10 @@ const parts: Record<Part, unknown> = {
   "view-switch": ViewSwitch,
   "work-item": WorkItem,
   "question-picker": QuestionPicker,
+  chip: Chip,
+  flow: Flow,
+  tags: Tags,
+  legend: Legend,
 };
 
 /** Whether a case's content holds a field: its value is then the field's, not the part's. */

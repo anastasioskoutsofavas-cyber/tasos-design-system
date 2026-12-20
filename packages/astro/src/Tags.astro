@@ -1,0 +1,39 @@
+---
+// Where a step happens, as tags in a row: a tool's name per tag, in small capitals in a light outline.
+interface Props {
+  items: readonly string[];
+  class?: string;
+}
+
+const { items, class: className } = Astro.props;
+---
+<ul role="list" class:list={["tds-tags", className]} data-part="tags"
+  >{items.map((item) => <li class="tds-tags-item" data-part="tags-item">{item}</li>)}</ul
+>
+
+<style is:global>
+  /* Each rule one :where() so any caller's class beats it: a row that wraps, 4px apart, each tag the diagram's small
+     type in capitals, in a light outline. */
+  :where(.tds-tags) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  :where(.tds-tags-item) {
+    padding: 0 5px;
+    border: var(--diagram-hairline) solid var(--color-ink-25);
+    border-radius: 2px;
+    font-family: var(--font-mono);
+    font-size: var(--diagram-label-size);
+    line-height: var(--diagram-label-line);
+    font-weight: var(--weight-regular);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-ink);
+    white-space: nowrap;
+  }
+</style>
