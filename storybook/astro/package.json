@@ -1,0 +1,24 @@
+{
+  "name": "@tasos/storybook-astro",
+  "private": true,
+  "description": "The Astro Storybook: every atom's cases, hand-built in Astro, each drawn once when it is built.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "storybook build --quiet --disable-telemetry -o ../../website/public/storybook/astro",
+    "dev": "storybook dev --port 4405 --disable-telemetry --no-open"
+  },
+  "dependencies": {
+    "@tasos/astro": "*",
+    "@tasos/behaviour": "*",
+    "@tasos/cases": "*",
+    "@tasos/tokens": "*",
+    "astro": "7.5.2"
+  },
+  "devDependencies": {
+    "@storybook-astro/framework": "2.0.0",
+    "@storybook/addon-docs": "11.0.7",
+    "@storybook/builder-vite": "11.0.7",
+    "storybook": "11.0.7"
+  }
+}

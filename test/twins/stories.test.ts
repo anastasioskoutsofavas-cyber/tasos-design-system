@@ -1,0 +1,37 @@
+// Every case is a story in both Storybooks, named as the case is (in PascalCase), and every story says by whose hand
+// its version is built; the Astro stories say why their controls are off.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { cases, type Atom } from "@tasos/cases";
+import { story as astroStory } from "../../storybook/astro/stories/case.js";
+import { story as reactStory } from "../../storybook/react/stories/case.js";
+
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const pascal = (kebab: string) => kebab.replace(/(^|-)([a-z0-9])/g, (_, __, c: string) => c.toUpperCase());
+
+const storybooks = [
+  { framework: "React", file: (atom: string) => `storybook/react/stories/${pascal(atom)}.stories.tsx`, story: reactStory },
+  { framework: "Astro", file: (atom: string) => `storybook/astro/stories/${pascal(atom)}.stories.ts`, story: astroStory },
+] as const;
+
+describe("every case has a story in both Storybooks", () => {
+  for (const { framework, file, story } of storybooks) {
+    for (const [atom, list] of Object.entries(cases) as [Atom, (typeof cases)[Atom]][]) {
+      it(`${framework}: ${atom}`, () => {
+        const source = readFileSync(root + file(atom), "utf8");
+        const exported = [...source.matchAll(/^export const (\w+) = story\("([a-z-]+)", "([a-z0-9-]+)"\);$/gm)];
+        expect(exported.map((m) => m[1])).toEqual(list.map((c) => pascal(c.name)));
+        expect(exported.map((m) => [m[2], m[3]])).toEqual(list.map((c) => [atom, c.name]));
+        for (const c of list) {
+          const { parameters } = story(atom, c.name);
+          expect(parameters.docs.description.story).toMatch(new RegExp(`^Hand-built in ${framework}\\.`));
+          if (framework === "Astro") {
+            expect(parameters).toMatchObject({ controls: { disable: true } });
+            expect(parameters.docs.description.story).toContain("controls are off");
+          }
+        }
+      });
+    }
+  }
+});

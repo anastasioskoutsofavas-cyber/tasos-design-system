@@ -11,6 +11,8 @@
     "packages/portrait",
     "packages/react",
     "packages/astro",
+    "storybook/react",
+    "storybook/astro",
     "website"
   ],
   "scripts": {

@@ -67,3 +67,22 @@ test("nothing axe can fault in dark mode either", async ({ page }) => {
   await page.goto(HOME);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
+
+test("the home links both Storybooks, and each draws the glyph", async ({ page }) => {
+  await page.goto(HOME);
+  for (const name of ["React", "Astro"]) {
+    const link = page.getByRole("link", { name: new RegExp(`${name} Storybook`) });
+    await expect(link).toHaveAttribute("href", `${HOME}storybook/${name.toLowerCase()}/`);
+  }
+  for (const framework of ["react", "astro"]) {
+    const errors: string[] = [];
+    const story = await page.context().newPage();
+    story.on("pageerror", (e) => errors.push(e.message));
+    story.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    await story.goto(`${HOME}storybook/${framework}/iframe.html?id=atoms-glyph--done&viewMode=story`);
+    await expect(story.locator("[data-part='glyph']")).toHaveText("✓");
+    expect(errors, framework).toEqual([]);
+    await story.close();
+  }
+});
+
