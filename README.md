@@ -5,8 +5,8 @@ An atomic design system (tokens, atoms, molecules and organisms) hand-built in R
 ## See it
 
 - The website: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/>
-- The React Storybook, every atom and molecule, case by case: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/react/>
-- The Astro Storybook, the same cases drawn by the Astro atoms: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/astro/>. A published Storybook draws an Astro story once, when it is built, so its controls are off.
+- The React Storybook, every atom, molecule and organism, case by case: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/react/>
+- The Astro Storybook, the same cases drawn by the Astro parts: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/astro/>. A published Storybook draws an Astro story once, when it is built, so its controls are off.
 
 ## The packages
 
@@ -15,37 +15,37 @@ Each release attaches its packages as tarballs. Nothing is published to the npm 
 **`@tasos/tokens`**: the design tokens (colour, type, space and shape), as typed TypeScript, CSS custom properties (`@tasos/tokens/tokens.css`) and JSON (`@tasos/tokens/tokens.json`). The atoms are drawn with these custom properties, so a page that uses them loads `tokens.css` once.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.6.0/tasos-tokens-0.6.0.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.0/tasos-tokens-0.7.0.tgz
 ```
 
 **`@tasos/behaviour`**: what the interactive parts do, framework-free: light and dark (the theme switch's state, and `THEME_SCRIPT`, which sets the theme before the first paint), Claude Code's spinner (`startSpinner`), and how a question takes its keys and clicks (`letter`, `optionForKey` and `attachChoice`).
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.6.0/tasos-behaviour-0.6.0.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.0/tasos-behaviour-0.7.0.tgz
 ```
 
-**`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules (below). `ThemeSwitch`, `Status` and `QuestionPicker` are client components; the others draw on a server. The parts import `@tasos/tokens` and `@tasos/behaviour`, which npm doesn't install by itself, so the line installs all three.
+**`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules and organisms (below). `ThemeSwitch`, `Status` and `QuestionPicker` are client components; the others draw on a server. The parts import `@tasos/tokens` and `@tasos/behaviour`, which npm doesn't install by itself, so the line installs all three.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.6.0/tasos-tokens-0.6.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.6.0/tasos-behaviour-0.6.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.6.0/tasos-react-0.6.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.0/tasos-tokens-0.7.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.0/tasos-behaviour-0.7.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.0/tasos-react-0.7.0.tgz
 ```
 
-**`@tasos/astro`**: the same atoms and molecules in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React parts, they import `@tasos/tokens` and `@tasos/behaviour`, so the line installs all three.
+**`@tasos/astro`**: the same atoms, molecules and organisms in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React parts, they import `@tasos/tokens` and `@tasos/behaviour`, so the line installs all three.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.6.0/tasos-tokens-0.6.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.6.0/tasos-behaviour-0.6.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.6.0/tasos-astro-0.6.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.0/tasos-tokens-0.7.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.0/tasos-behaviour-0.7.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.0/tasos-astro-0.7.0.tgz
 ```
 
 **`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.6.0/tasos-portrait-0.6.0.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.0/tasos-portrait-0.7.0.tgz
 ```
 
 ## Molecules
@@ -66,9 +66,17 @@ The parts of Claude Code's window and of the page round it, each built from the 
 
 What the moving parts do is framework-free, in `@tasos/behaviour`: `startSpinner` turns a status's star, `attachChoice` gives a question its keys, `watchReading` follows how far a page is read (`lessStatus` writes it as a pager does), and `attachViewSwitch` presses a view.
 
+## Organisms
+
+The page's own parts, each put together from the molecules and atoms, in React and in Astro, drawing the same pixels. Slots and data work as the molecules' do. An organism draws the parts it holds as they are and never restyles them: for a part it holds to look otherwise, write a rule of yours with a class in it that finds the part by its `data-part`, such as `.my-bar [data-part="theme-switch"]`.
+
+- **`Footer`**: a page's last lines, as a Terminal's: a command after Claude Code's ❯ (drawn and not read), its comment in the grey, then the status line in the grey. Slots: `command`, `comment` and the status line; with no command, the footer is its status line. Its links keep their own look: give them your class for another colour. Under its last line it keeps 64px, or the room you set in `--footer-room` and a line more, for anything resting over the page's end. Its root is a `<footer>`, and every other prop goes to it.
+- **`Nav`**: a site's top bar, drawn as a Terminal window's: the title bar and its lights, where you are as the path title, then the sections and the dark mode switch. Data: `items` (`{ key, href, label }`); `current`, the key of the section you are in; `inside`, when you are inside that section rather than on its own page (a project inside Work), so its link says `aria-current="true"`, not `"page"`; `path` and `reading`, for the path title; and `label`, what screen readers call the sections, "Main" by default. In React, `link`, so a router's link can draw each section. Where the bar sits, the room its title keeps (`--title-room`) and how it fits a phone are yours. Its root is a `<header>`, and every other prop goes to it.
+- **`WorkList`**: a list of work, each piece a `WorkItem`: as rows, or inside an element with `data-work-view="cards"`, as cards, as many to a row as `--cards-columns` gives (from `tokens.css`: two on a phone, up to eight on the widest screens). Data: `items` (`{ key, name, href, symbol, types, did? }`) and `start`, the first item's number. In React, `link`, handed to every item. It keeps no view: the page says which shows, before it is drawn. Its root is a `<ul>`, and every other prop goes to it.
+
 ## Styling a part from outside
 
-Every atom and molecule writes two kinds of rule, in React and in Astro alike. Its layout, whatever moves a box or sizes it (display, spacing, alignment, width and height, the text's face and size), weighs two element names: `:where(…):not(tds-layout tds-layout)`, a negation that matches every element. A reset's rule for an element, such as `ul { padding-left }` or `legend { float }`, weighs one, so it no longer moves a part, whichever stylesheet loads last; nor does a rule for every element (`* { … }`). The class you pass (`className` in React, `class` in Astro) still wins whatever order the stylesheets load in, and so does any rule of yours with a class, an attribute or a state such as `:hover` in it, or with three element names or more, such as `nav ul a`. A rule with two element names, such as `nav a`, ties with a part's layout, and the one loaded last wins. A rule of yours for an element alone, such as `kbd { padding }`, no longer reaches a part's layout or type, as it did before 0.6.0: give the part your class instead.
+Every part writes two kinds of rule, in React and in Astro alike. Its layout, whatever moves a box or sizes it (display, spacing, alignment, width and height, the text's face and size), weighs two element names: `:where(…):not(tds-layout tds-layout)`, a negation that matches every element. A reset's rule for an element, such as `ul { padding-left }` or `legend { float }`, weighs one, so it no longer moves a part, whichever stylesheet loads last; nor does a rule for every element (`* { … }`). The class you pass (`className` in React, `class` in Astro) still wins whatever order the stylesheets load in, and so does any rule of yours with a class, an attribute or a state such as `:hover` in it, or with three element names or more, such as `nav ul a`. A rule with two element names, such as `nav a`, ties with a part's layout, and the one loaded last wins. A rule of yours for an element alone, such as `kbd { padding }`, no longer reaches a part's layout or type, as it did before 0.6.0: give the part your class instead.
 
 Its looks, whatever is only painted (colours, a border's colour and corners, shadows, lines under text) and how the pointer meets it, weigh nothing, as before: a reset's link colour or square buttons still reach a part, and so does your site's own rule for an element, such as `a { color }`: under Bootstrap, a key keeps its size but takes Reboot's dark `kbd` colours and corners. A rule for every element (`* { … }`) ties with a part's looks, so for those the stylesheet loaded last wins: load the parts after a reset. Give the part your class to set them. One rule weighs a class: a visited work item's, as Safari never matches `:visited` inside `:where()`. It stands aside under the pointer and from the keyboard, and a rule of yours for `:visited` with your class in it wins over it.
 
