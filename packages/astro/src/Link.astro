@@ -1,0 +1,28 @@
+---
+// A link in the colour of the text around it, its text in the default slot. Under the pointer or from the keyboard it
+// takes the action colour and drops its underline; from the keyboard it also shows the ring.
+import type { HTMLAttributes } from "astro/types";
+
+type Props = HTMLAttributes<"a">;
+
+const { class: className, ...rest } = Astro.props;
+---
+<a {...rest} class:list={["link", className]} data-part="link"><slot /></a>
+
+<style>
+  /* Each rule one :where() so any caller's class beats it. */
+  :where(.link) {
+    color: inherit;
+  }
+
+  :where(.link:hover),
+  :where(.link:focus-visible) {
+    color: var(--color-action);
+    text-decoration-line: none;
+  }
+
+  :where(.link:focus-visible) {
+    outline: var(--focus-width) solid var(--focus-color);
+    outline-offset: var(--focus-offset);
+  }
+</style>

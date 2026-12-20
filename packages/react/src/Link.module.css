@@ -1,0 +1,15 @@
+/* A link's own rules, each one :where() so any caller's class beats it. */
+:where(.link) {
+  color: inherit;
+}
+
+:where(.link:hover),
+:where(.link:focus-visible) {
+  color: var(--color-action);
+  text-decoration-line: none;
+}
+
+:where(.link:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
