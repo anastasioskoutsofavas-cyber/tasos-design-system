@@ -1,0 +1,45 @@
+---
+// The status line under Claude Code's input: items in their colours, apart by a grey dot that screen readers skip.
+// An item that links is the Link atom; an external one opens in a new tab, safely. `label` is what screen readers
+// call the list.
+import { toneVar, type Tone } from "@tasos/tokens";
+import Link from "./Link.astro";
+
+interface Props {
+  items: readonly { text: string; tone?: Tone; href?: string; external?: boolean }[];
+  label: string;
+  class?: string;
+}
+
+const { items, label, class: className } = Astro.props;
+const away = { target: "_blank", rel: "noopener noreferrer" };
+---
+<ul class:list={["tds-status-line", className]} data-part="status-line" aria-label={label}
+  >{items.map((item) => <li style={item.tone === undefined ? undefined : `--tone:${toneVar(item.tone)}`}
+    >{item.href === undefined ? item.text : <Link href={item.href} {...(item.external ? away : {})}
+      >{item.text}</Link>}</li
+  >)}</ul
+>
+
+<style is:global>
+  /* Each rule one :where() so any caller's class beats it. The colour is the item's, so a link in it (which takes its
+     colour from around it) is toned too. */
+  :where(.tds-status-line) {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--color-muted);
+  }
+
+  :where(.tds-status-line > li) {
+    color: var(--tone, inherit);
+  }
+
+  :where(.tds-status-line > li + li)::before {
+    content: " · " / "";
+    white-space: pre;
+    color: var(--color-muted);
+  }
+</style>

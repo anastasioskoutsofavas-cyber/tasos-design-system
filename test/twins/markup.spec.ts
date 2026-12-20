@@ -1,6 +1,6 @@
 // The markup sites find the parts by, the same in both frameworks: the lights as three <i> in a span screen readers
 // skip, the cursor skipped too, a key as a <kbd>, a link as an <a>, and a message's dot, a result's hook, a
-// status's star and an input box's ❯ drawn but not read.
+// status's star, an input box's ❯ and the dots of a status line drawn but not read.
 import { expect, test } from "@playwright/test";
 import { astroPage, reactPage } from "./helpers.js";
 
@@ -63,5 +63,27 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     const box = (await page.locator("form[data-part='input-box']").boundingBox())!.width;
     expect(box).toBeCloseTo(frame, 1);
     expect(box).toBeGreaterThan(400);
+  });
+
+  const statusLine = `${framework}: a status line is a list its label names, and the dots between items are skipped`;
+  test(statusLine, async ({ page }) => {
+    await page.goto(url("status-line/plain"));
+    const line = page.locator("ul[data-part='status-line']");
+    expect(await line.locator("li").nth(1).evaluate((e) => getComputedStyle(e, "::before").content)).toContain("·");
+    await expect(line).toMatchAriaSnapshot(`
+      - list "Status":
+        - listitem: "drafts kept"
+        - listitem: "~/notes"
+        - listitem: "all checks passed"
+        - listitem: "? for help"
+    `);
+  });
+
+  test(`${framework}: an external item opens in a new tab, safely`, async ({ page }) => {
+    await page.goto(url("status-line/link"));
+    const link = page.locator("ul[data-part='status-line'] > li > a[data-part='link']");
+    await expect(link).toHaveAttribute("href", "https://example.com/source");
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 }

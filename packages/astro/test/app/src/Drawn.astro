@@ -13,6 +13,7 @@ import Link from "@tasos/astro/Link.astro";
 import Message from "@tasos/astro/Message.astro";
 import Result from "@tasos/astro/Result.astro";
 import Status from "@tasos/astro/Status.astro";
+import StatusLine from "@tasos/astro/StatusLine.astro";
 import TextField from "@tasos/astro/TextField.astro";
 import ThemeSwitch from "@tasos/astro/ThemeSwitch.astro";
 import Content from "./Content.astro";
@@ -37,6 +38,7 @@ const parts = {
   result: Result,
   status: Status,
   "input-box": InputBox,
+  "status-line": StatusLine,
 } satisfies Record<Part, unknown>;
 
 const { part, name } = Astro.props;

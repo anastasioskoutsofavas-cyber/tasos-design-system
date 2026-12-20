@@ -1,0 +1,22 @@
+/*
+ * A status line's own rules, each one :where() so any caller's class beats them: items in a row in their colours,
+ * apart by a grey dot. The colour is the item's, so a link in it (which takes its colour from around it) is toned too.
+ */
+:where(.line) {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-muted);
+}
+
+:where(.line > li) {
+  color: var(--tone, inherit);
+}
+
+:where(.line > li + li)::before {
+  content: " · " / "";
+  white-space: pre;
+  color: var(--color-muted);
+}
