@@ -54,3 +54,36 @@ test("Astro: a status swapped in by the client router spins", async ({ page }) =
   await expect(page).toHaveTitle(/Page two/);
   await turns(page);
 });
+
+test("Astro: a status the Astro script didn't draw keeps its own star", async ({ page }) => {
+  // A React status on an Astro page carries the same data-part: only Astro's own markup is the Astro script's to turn.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("http://localhost:4403/router/one/");
+  await expect(glyph(page)).toHaveText("✶");
+  const changes = await page.evaluate(
+    () =>
+      new Promise<number>((done) => {
+        const other = document.createElement("p");
+        other.dataset.part = "status";
+        other.dataset.spin = "";
+        other.innerHTML = '<span data-part="status-glyph">✶</span><span data-part="status-word">Elsewhere…</span>';
+        document.body.append(other);
+        let seen = 0;
+        new MutationObserver((m) => (seen += m.length)).observe(other.firstElementChild!, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        });
+        document.dispatchEvent(new Event("astro:page-load"));
+        setTimeout(() => done(seen), 600);
+      }),
+  );
+  expect(changes).toBe(0);
+});
+
+test("React: a note given as false or null draws no brackets", async ({ page }) => {
+  // As `note={busy && "esc to interrupt"}` gives it when there is nothing to say.
+  await page.goto("http://localhost:4402/?probe=status-no-note");
+  await expect(page.locator("[data-part='status']")).toHaveCount(2);
+  await expect(page.locator("[data-part='status-note']")).toHaveCount(0);
+});

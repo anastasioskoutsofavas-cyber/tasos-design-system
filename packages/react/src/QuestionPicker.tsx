@@ -40,7 +40,8 @@ export type QuestionPickerProps = {
  * A question as Claude Code asks one: the question, then options A, B, C, with ❯ at the one in hand. The options are
  * real radios, so arrows move between them and a form sends the answer, all without JavaScript; a letter or a number
  * picks an option too (attachChoice, from @tasos/behaviour). `other` adds a last option that takes the visitor's own
- * words: choosing it, or going into its field, is the same thing.
+ * words: choosing it, and clicking or typing into its field, are the same thing; tabbing through the field leaves the
+ * answer as it is.
  */
 export function QuestionPicker({
   name,

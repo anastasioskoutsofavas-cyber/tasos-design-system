@@ -29,9 +29,10 @@ const noted = Astro.slots.has("note");
   const SPINNING = Symbol.for("tasos.status");
   type Marked = HTMLElement & { [SPINNING]?: () => void };
 
-  // Every spinning status on the page; one spinning already keeps its one spinner.
+  // Every spinning status this component drew on the page (a React one beside it carries the same data-part, and
+  // its own spinner); one spinning already keeps its one spinner.
   const attachAll = () => {
-    for (const status of document.querySelectorAll<Marked>('[data-part="status"][data-spin]')) {
+    for (const status of document.querySelectorAll<Marked>(".tds-status[data-spin]")) {
       const glyph = status.querySelector<HTMLElement>('[data-part="status-glyph"]');
       if (status[SPINNING] || !glyph) continue;
       const { frames, interval } = tokens.claude.spinner;

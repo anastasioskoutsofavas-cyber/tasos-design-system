@@ -15,37 +15,37 @@ Each release attaches its packages as tarballs. Nothing is published to the npm 
 **`@tasos/tokens`**: the design tokens (colour, type, space and shape), as typed TypeScript, CSS custom properties (`@tasos/tokens/tokens.css`) and JSON (`@tasos/tokens/tokens.json`). The atoms are drawn with these custom properties, so a page that uses them loads `tokens.css` once.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.1/tasos-tokens-0.4.1.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-tokens-0.4.2.tgz
 ```
 
 **`@tasos/behaviour`**: what the interactive parts do, framework-free: light and dark (the theme switch's state, and `THEME_SCRIPT`, which sets the theme before the first paint), Claude Code's spinner (`startSpinner`), and how a question takes its keys and clicks (`letter`, `optionForKey` and `attachChoice`).
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.1/tasos-behaviour-0.4.1.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-behaviour-0.4.2.tgz
 ```
 
 **`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules (below). `ThemeSwitch`, `Status` and `QuestionPicker` are client components; the others draw on a server. The parts import `@tasos/tokens` and `@tasos/behaviour`, which npm doesn't install by itself, so the line installs all three.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.1/tasos-tokens-0.4.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.1/tasos-behaviour-0.4.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.1/tasos-react-0.4.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-tokens-0.4.2.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-behaviour-0.4.2.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-react-0.4.2.tgz
 ```
 
 **`@tasos/astro`**: the same atoms and molecules in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React parts, they import `@tasos/tokens` and `@tasos/behaviour`, so the line installs all three.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.1/tasos-tokens-0.4.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.1/tasos-behaviour-0.4.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.1/tasos-astro-0.4.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-tokens-0.4.2.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-behaviour-0.4.2.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-astro-0.4.2.tgz
 ```
 
 **`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.1/tasos-portrait-0.4.1.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.2/tasos-portrait-0.4.2.tgz
 ```
 
 ## Molecules
@@ -63,6 +63,8 @@ What the moving parts do is framework-free, in `@tasos/behaviour`: `startSpinner
 
 ## Styling a part from outside
 
-Every atom and molecule puts its own rules in `:where()`, so they weigh nothing, in React and in Astro alike. Whatever order the stylesheets load in, the class you pass (`className` in React, `class` in Astro) wins, and so does your site's own rule for an element, such as `a { … }`.
+Every atom and molecule puts its own rules in `:where()`, so they weigh nothing, in React and in Astro alike. The class you pass (`className` in React, `class` in Astro) wins whatever order the stylesheets load in, and so does your site's own rule for an element, such as `a { … }`.
+
+That holds for every property, so a reset's rule for an element reaches a part's layout as well as its colour: a `fieldset { padding }` pads a question, a `label { display: block }` stacks its options. Give such a part your class to put it back. A rule for every element (`* { … }`) weighs nothing too, so between it and a part the stylesheet loaded last wins: load the parts' styles after a reset that takes every margin and padding away.
 
 The Astro parts keep their styles global, as a scoped style would get Astro's attribute on every rule and weigh as much as a class. Their class names start with `tds-`, so they meet none of your own.
