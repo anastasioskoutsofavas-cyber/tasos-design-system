@@ -1,0 +1,24 @@
+{
+  "name": "@tasos/storybook-react",
+  "private": true,
+  "description": "The React Storybook: every atom's cases, hand-built in React, published on the website.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "storybook build --quiet --disable-telemetry -o ../../website/public/storybook/react",
+    "dev": "storybook dev --port 4404 --disable-telemetry --no-open"
+  },
+  "dependencies": {
+    "@tasos/behaviour": "*",
+    "@tasos/cases": "*",
+    "@tasos/react": "*",
+    "@tasos/tokens": "*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@storybook/addon-docs": "11.0.7",
+    "@storybook/react-vite": "11.0.7",
+    "storybook": "11.0.7"
+  }
+}

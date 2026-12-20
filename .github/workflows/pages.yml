@@ -1,4 +1,5 @@
-# Publishes the website to GitHub Pages after every merge to main: the packages build first, then the website on them.
+# Publishes the website to GitHub Pages after every merge to main: the root build builds the packages, then the two
+# Storybooks into the website's public folder, then the website on them.
 name: pages
 
 on:

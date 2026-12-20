@@ -1,5 +1,7 @@
 ---
 import Page from "../layouts/Page.astro";
+
+const base = import.meta.env.BASE_URL;
 ---
 <Page
   title="Tasos — ~/system"
@@ -10,6 +12,10 @@ import Page from "../layouts/Page.astro";
     <p>
       A design system: tokens, atoms, molecules and organisms, in Astro and React, the simpler parts compiled to Vue,
       Svelte and Angular. Its map is on its way.
+    </p>
+    <p>
+      Its atoms, case by case, each hand-built in its own framework: <a href={`${base}storybook/react/`}>the React
+      Storybook</a> and <a href={`${base}storybook/astro/`}>the Astro Storybook</a>.
     </p>
     <p><a href="https://tasos.outboxed.net/">the portfolio built from it</a></p>
   </main>
