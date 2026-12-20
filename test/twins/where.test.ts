@@ -138,8 +138,8 @@ describe("every component's own rules", () => {
 
 describe("Astro adds nothing to an atom's rules", () => {
   // A scoped style would get Astro's attribute on every rule, which weighs as much as a class: a site's rule for an
-  // element would lose to the Astro atom and win over the React one. Global, the rules weigh nothing, as in React, and
-  // their class names are the system's own, so they meet no site's.
+  // element would lose to the Astro atom and win over the React one. Global, the rules weigh what React's do, and their
+  // class names are the system's own, so they meet no site's.
   const astro = files("packages/astro/src", ".astro").map((f) => [f, readFileSync(join(root, f), "utf8")]);
 
   it.each(astro)("%s keeps its style global, under class names the system's own", (_, source) => {

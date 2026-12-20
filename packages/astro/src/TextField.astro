@@ -51,6 +51,7 @@ const merged =
     max-height: calc(var(--field-max-lines) * var(--field-line, var(--type-body-line)));
     margin: 0;
     padding: 0;
+    border-width: 0;
     border-style: none;
     font: inherit;
     line-height: var(--field-line, var(--type-body-line));
@@ -66,9 +67,6 @@ const merged =
 
   :where(textarea.tds-field):not(tds-layout tds-layout) {
     overflow-y: auto;
-  }
-
-  :where(textarea.tds-field) {
     resize: none;
   }
 

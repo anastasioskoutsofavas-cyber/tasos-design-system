@@ -33,7 +33,15 @@ async function boxes(page: Page, id: string): Promise<string[]> {
 }
 
 /** Opens the case with a reset loaded first (straight after <head>) or last (once the page is drawn). */
-async function withReset(page: Page, url: string, id: string, c: Case, css: string, first: boolean, type: object) {
+async function withReset(
+  page: Page,
+  url: string,
+  id: string,
+  c: Case,
+  css: string,
+  first: boolean,
+  type: Record<string, string>,
+) {
   if (first) {
     await page.route(
       (u) => u.href === url,
@@ -46,31 +54,69 @@ async function withReset(page: Page, url: string, id: string, c: Case, css: stri
   }
   await prepare(page, url, id, c, async () => {
     if (!first) await page.addStyleTag({ content: css });
-    await page.locator(`[data-case="${id}"]`).evaluate((frame: HTMLElement, type) => {
-      for (const [name, value] of Object.entries(type)) frame.style.setProperty(name, value);
-    }, type);
+    await frameStyle(page, id, type);
   });
   await page.unrouteAll();
 }
 
-for (const [part, list] of Object.entries(cases)) {
-  for (const c of list) {
-    const id = `${part}/${c.name}`;
-    test(`${id}: neither reset moves anything`, async ({ page }) => {
-      for (const url of [reactPage(id), astroPage(id)]) {
-        const frame = await prepare(page, url, id, c);
-        const drawn = await boxes(page, id);
-        const type = await frame.evaluate((frame, kept) => {
-          const style = getComputedStyle(frame);
-          return Object.fromEntries(kept.map((name) => [name, style.getPropertyValue(name)]));
-        }, kept);
-        for (const [name, css] of Object.entries(resets)) {
-          for (const first of [true, false]) {
-            await withReset(page, url, id, c, css, first, type);
-            expect.soft(await boxes(page, id), `${url}: ${name} loaded ${first ? "first" : "last"}`).toEqual(drawn);
+/** Sets properties inline on a case's frame. */
+async function frameStyle(page: Page, id: string, style: Record<string, string>) {
+  await page.locator(`[data-case="${id}"]`).evaluate((frame: HTMLElement, style) => {
+    for (const [name, value] of Object.entries(style)) frame.style.setProperty(name, value);
+  }, style);
+}
+
+/**
+ * One test per case of the parts named (every part if none is): no reset, loaded first or last, moves a box. `own` is
+ * set on the frame with and without a reset, as a page would set it round the part.
+ */
+function eachCase(parts?: string[], own: Record<string, string> = {}) {
+  for (const [part, list] of Object.entries(cases)) {
+    if (parts && !parts.includes(part)) continue;
+    for (const c of list) {
+      const id = `${part}/${c.name}`;
+      test(`${id}: neither reset moves anything`, async ({ page }) => {
+        for (const url of [reactPage(id), astroPage(id)]) {
+          const frame = await prepare(page, url, id, c, () => frameStyle(page, id, own));
+          const drawn = await boxes(page, id);
+          const type = await frame.evaluate((frame, kept) => {
+            const style = getComputedStyle(frame);
+            return Object.fromEntries(kept.map((name) => [name, style.getPropertyValue(name)]));
+          }, kept);
+          Object.assign(type, own);
+          for (const [name, css] of Object.entries(resets)) {
+            for (const first of [true, false]) {
+              await withReset(page, url, id, c, css, first, type);
+              expect.soft(await boxes(page, id), `${url}: ${name} loaded ${first ? "first" : "last"}`).toEqual(drawn);
+            }
           }
         }
-      }
-    });
+      });
+    }
   }
 }
+
+eachCase();
+
+test.describe("on a phone's touch screen", () => {
+  test.use({ viewport: { width: 375, height: 800 }, hasTouch: true });
+  // The parts with rules of their own for a narrow screen or a coarse pointer, the field set larger than it is drawn,
+  // as a page sets it: its rules then draw sizes of their own, not the type around it.
+  const field = { "--field-size": "12px", "--field-line": "18px", "--field-scale": "0.75" };
+  eachCase(["text-field", "input-box", "question-picker", "work-item"], field);
+});
+
+// A drag handle would let a visitor resize what the part sizes: Reboot asks for one on every text area.
+test("text-field/three-lines: no reset makes the field resizable", async ({ page }) => {
+  const id = "text-field/three-lines";
+  const c = cases["text-field"].find((c) => c.name === "three-lines");
+  if (!c) throw new Error(`no case ${id}`);
+  for (const url of [reactPage(id), astroPage(id)]) {
+    for (const [name, css] of Object.entries(resets)) {
+      await prepare(page, url, id, c, async () => {
+        await page.addStyleTag({ content: css });
+      });
+      await expect(page.locator(`[data-case="${id}"] textarea`), `${url}: ${name}`).toHaveCSS("resize", "none");
+    }
+  }
+});
