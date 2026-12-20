@@ -15,37 +15,37 @@ Each release attaches its packages as tarballs. Nothing is published to the npm 
 **`@tasos/tokens`**: the design tokens (colour, type, space and shape), as typed TypeScript, CSS custom properties (`@tasos/tokens/tokens.css`) and JSON (`@tasos/tokens/tokens.json`). The atoms are drawn with these custom properties, so a page that uses them loads `tokens.css` once.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-tokens-0.5.0.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.1/tasos-tokens-0.5.1.tgz
 ```
 
 **`@tasos/behaviour`**: what the interactive parts do, framework-free: light and dark (the theme switch's state, and `THEME_SCRIPT`, which sets the theme before the first paint), Claude Code's spinner (`startSpinner`), and how a question takes its keys and clicks (`letter`, `optionForKey` and `attachChoice`).
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-behaviour-0.5.0.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.1/tasos-behaviour-0.5.1.tgz
 ```
 
 **`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules (below). `ThemeSwitch`, `Status` and `QuestionPicker` are client components; the others draw on a server. The parts import `@tasos/tokens` and `@tasos/behaviour`, which npm doesn't install by itself, so the line installs all three.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-tokens-0.5.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-behaviour-0.5.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-react-0.5.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.1/tasos-tokens-0.5.1.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.1/tasos-behaviour-0.5.1.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.1/tasos-react-0.5.1.tgz
 ```
 
 **`@tasos/astro`**: the same atoms and molecules in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React parts, they import `@tasos/tokens` and `@tasos/behaviour`, so the line installs all three.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-tokens-0.5.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-behaviour-0.5.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-astro-0.5.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.1/tasos-tokens-0.5.1.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.1/tasos-behaviour-0.5.1.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.1/tasos-astro-0.5.1.tgz
 ```
 
 **`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.0/tasos-portrait-0.5.0.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.5.1/tasos-portrait-0.5.1.tgz
 ```
 
 ## Molecules
