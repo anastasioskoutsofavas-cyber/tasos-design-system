@@ -1,6 +1,6 @@
 // Light and dark, with no browser: a stub page and a stub localStorage stand in for the real ones.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { setDark, THEME_KEY, THEME_SCRIPT } from "../src/index.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { attachThemeSwitch, setDark, THEME_KEY, THEME_SCRIPT } from "../src/index.js";
 
 type Page = { dataset: Record<string, string>; setAttribute(name: string, value: string): void };
 
@@ -37,7 +37,21 @@ beforeEach(() => {
 afterEach(() => {
   Reflect.deleteProperty(globalThis, "document");
   Reflect.deleteProperty(globalThis, "localStorage");
+  Reflect.deleteProperty(globalThis, "MutationObserver");
 });
+
+/** A stub button that keeps its click listeners, as a page's would. */
+function stubButton() {
+  const clicks: (() => void)[] = [];
+  const button = {
+    setAttribute() {},
+    addEventListener: (_type: string, f: () => void) => clicks.push(f),
+    removeEventListener: (_type: string, f: () => void) => {
+      if (clicks.includes(f)) clicks.splice(clicks.indexOf(f), 1);
+    },
+  };
+  return { button: button as unknown as HTMLButtonElement, click: () => [...clicks].forEach((f) => f()), clicks };
+}
 
 describe("light and dark", () => {
   it("THEME_SCRIPT is today's text", () => {
@@ -73,6 +87,45 @@ describe("light and dark", () => {
   it("setDark still turns the page when storage throws", () => {
     stubStorage(true);
     expect(() => setDark(true)).not.toThrow();
+    expect(root.dataset.theme).toBe("dark");
+  });
+
+  it("attaching a switch twice keeps one: a click turns the page once, and one detach lets it go", () => {
+    Object.assign(globalThis, { MutationObserver: class { observe() {} disconnect() {} } });
+    const { button, click, clicks } = stubButton();
+    const detach = attachThemeSwitch(button);
+    expect(attachThemeSwitch(button)).toBe(detach);
+    click();
+    expect(root.dataset.theme).toBe("dark");
+    detach();
+    expect(clicks).toHaveLength(0);
+    // Let go, it can be the switch again.
+    attachThemeSwitch(button)();
+    expect(clicks).toHaveLength(0);
+  });
+
+  it("a stale detach doesn't let go of the switch attached after it", () => {
+    Object.assign(globalThis, { MutationObserver: class { observe() {} disconnect() {} } });
+    const { button, clicks } = stubButton();
+    const first = attachThemeSwitch(button);
+    first();
+    attachThemeSwitch(button);
+    first();
+    attachThemeSwitch(button);
+    expect(clicks).toHaveLength(1);
+  });
+
+  it("two copies of the package on one page still attach a switch once", async () => {
+    Object.assign(globalThis, { MutationObserver: class { observe() {} disconnect() {} } });
+    const { button, click } = stubButton();
+    vi.resetModules();
+    const one = await import("../src/index.js");
+    vi.resetModules();
+    const two = await import("../src/index.js");
+    expect(one.attachThemeSwitch).not.toBe(two.attachThemeSwitch);
+    one.attachThemeSwitch(button);
+    two.attachThemeSwitch(button);
+    click();
     expect(root.dataset.theme).toBe("dark");
   });
 });

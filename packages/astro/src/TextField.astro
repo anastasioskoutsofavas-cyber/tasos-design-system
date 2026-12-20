@@ -35,15 +35,15 @@ const merged =
 ---
 {
   multiline ? (
-    <textarea {...rest} class:list={["field", className]} data-part="text-field" style={merged}>{value}</textarea>
+    <textarea {...rest} class:list={["tds-field", className]} data-part="text-field" style={merged}>{value}</textarea>
   ) : (
-    <input type={type} {...rest} value={value} class:list={["field", className]} data-part="text-field" style={merged} />
+    <input type={type} {...rest} value={value} class:list={["tds-field", className]} data-part="text-field" style={merged} />
   )
 }
 
-<style>
+<style is:global>
   /* Each rule one :where() so any caller's class beats it. */
-  :where(.field) {
+  :where(.tds-field) {
     display: block;
     box-sizing: border-box;
     width: 100%;
@@ -61,12 +61,12 @@ const merged =
     field-sizing: content;
   }
 
-  :where(textarea.field) {
+  :where(textarea.tds-field) {
     resize: none;
     overflow-y: auto;
   }
 
-  :where(.field:focus-visible) {
+  :where(.tds-field:focus-visible) {
     outline: var(--focus-width) solid var(--focus-color);
     outline-offset: var(--focus-offset);
   }
@@ -74,7 +74,7 @@ const merged =
   /* A phone zooms the page into any field set under 16px: on a touch screen the field is set at its place's size over
      --field-scale, with lines and heights to match, and drawn at --field-scale. */
   @media (pointer: coarse) {
-    :where(.field) {
+    :where(.tds-field) {
       width: calc(100% / var(--field-scale, 1));
       min-height: calc(var(--field-min-lines) * var(--field-line, var(--type-body-line)) / var(--field-scale, 1));
       max-height: calc(var(--field-max-lines) * var(--field-line, var(--type-body-line)) / var(--field-scale, 1));

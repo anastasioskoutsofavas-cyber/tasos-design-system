@@ -7,21 +7,21 @@ type Props = HTMLAttributes<"a">;
 
 const { class: className, ...rest } = Astro.props;
 ---
-<a {...rest} class:list={["link", className]} data-part="link"><slot /></a>
+<a {...rest} class:list={["tds-link", className]} data-part="link"><slot /></a>
 
-<style>
+<style is:global>
   /* Each rule one :where() so any caller's class beats it. */
-  :where(.link) {
+  :where(.tds-link) {
     color: inherit;
   }
 
-  :where(.link:hover),
-  :where(.link:focus-visible) {
+  :where(.tds-link:hover),
+  :where(.tds-link:focus-visible) {
     color: var(--color-action);
     text-decoration-line: none;
   }
 
-  :where(.link:focus-visible) {
+  :where(.tds-link:focus-visible) {
     outline: var(--focus-width) solid var(--focus-color);
     outline-offset: var(--focus-offset);
   }

@@ -32,17 +32,32 @@ export function setDark(dark: boolean): void {
 }
 
 /**
+ * Where a switch keeps its detach: on the button itself, under a symbol from the global registry, so every copy of this
+ * package on a page (two bundles can each carry one) sees the same mark.
+ */
+const ATTACHED = Symbol.for("tasos.theme-switch");
+type Marked = HTMLButtonElement & { [ATTACHED]?: () => void };
+
+/**
  * Makes a button the page's dark mode switch: its aria-checked follows the page, light or dark, and a click (or Space,
- * or Enter) turns the page. Returns the detach function.
+ * or Enter) turns the page. Returns the detach function. A button already attached keeps its one switch, and gets the
+ * same detach back: two clicks' worth of handlers would turn the page and turn it back.
  */
 export function attachThemeSwitch(button: HTMLButtonElement): () => void {
+  const marked = button as Marked;
+  const already = marked[ATTACHED];
+  if (already) return already;
   const show = () => button.setAttribute("aria-checked", String(isDark()));
   const turn = () => setDark(!isDark());
   show();
   const stop = onTheme(show);
   button.addEventListener("click", turn);
-  return () => {
+  const detach = () => {
     stop();
     button.removeEventListener("click", turn);
+    // Only this switch's own mark: a detach kept from before must not let go of a switch attached since.
+    if (marked[ATTACHED] === detach) delete marked[ATTACHED];
   };
+  marked[ATTACHED] = detach;
+  return detach;
 }

@@ -11,19 +11,26 @@ interface Props extends Omit<HTMLAttributes<"button">, "children" | "type" | "ro
 
 const { label = "Dark mode", class: className, ...rest } = Astro.props;
 ---
-<button {...rest} type="button" role="switch" aria-checked="false" aria-label={label} class:list={["switch", className]} data-part="theme-switch">
+<button {...rest} type="button" role="switch" aria-checked="false" aria-label={label} class:list={["tds-switch", className]} data-part="theme-switch">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.1A8.5 8.5 0 1 1 9.9 3.5a6.6 6.6 0 0 0 10.6 10.6Z"></path></svg>
 </button>
 
 <script>
   import { attachThemeSwitch } from "@tasos/behaviour";
 
-  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-part="theme-switch"]')) attachThemeSwitch(button);
+  // Every moon on the page; a moon attached already keeps its one switch.
+  const attachAll = () => {
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-part="theme-switch"]')) attachThemeSwitch(button);
+  };
+  attachAll();
+  // On a site with Astro's client router, the next page is swapped in without loading and this script doesn't run
+  // again: the moons it brings are attached as it lands.
+  document.addEventListener("astro:page-load", attachAll);
 </script>
 
-<style>
+<style is:global>
   /* At least 24px each way to hit. Each rule one :where() so any caller's class beats it. */
-  :where(.switch) {
+  :where(.tds-switch) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -36,7 +43,7 @@ const { label = "Dark mode", class: className, ...rest } = Astro.props;
     cursor: pointer;
   }
 
-  :where(.switch > svg) {
+  :where(.tds-switch > svg) {
     width: 15px;
     height: 15px;
     fill: none;
@@ -45,21 +52,21 @@ const { label = "Dark mode", class: className, ...rest } = Astro.props;
     stroke-linejoin: round;
   }
 
-  :where(.switch:hover) {
+  :where(.tds-switch:hover) {
     color: var(--color-ink);
   }
 
-  :where(.switch:focus-visible) {
+  :where(.tds-switch:focus-visible) {
     outline: var(--focus-width) solid var(--focus-color);
     outline-offset: var(--focus-offset);
   }
 
   /* On, the moon is filled, in the ink's own colour. Read from the page's theme, so it is right from the first paint. */
-  :where(:root[data-theme="dark"] .switch) {
+  :where(:root[data-theme="dark"] .tds-switch) {
     color: var(--color-ink);
   }
 
-  :where(:root[data-theme="dark"] .switch > svg) {
+  :where(:root[data-theme="dark"] .tds-switch > svg) {
     fill: currentColor;
   }
 </style>

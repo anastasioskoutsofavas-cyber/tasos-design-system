@@ -37,6 +37,21 @@ describe("every component's own rule weighs nothing", () => {
   });
 
   it.each(sheets)("%s", (_, css) => {
+    expect(selectors(css).length).toBeGreaterThan(0);
     expect(selectors(css).filter((s) => !weightless(s))).toEqual([]);
+  });
+});
+
+describe("Astro adds nothing to an atom's rules", () => {
+  // A scoped style would get Astro's attribute on every rule, which weighs as much as a class: a site's rule for an
+  // element would lose to the Astro atom and win over the React one. Global, the rules weigh nothing, as in React, and
+  // their class names are the system's own, so they meet no site's.
+  const astro = files("packages/astro/src", ".astro").map((f) => [f, readFileSync(join(root, f), "utf8")]);
+
+  it.each(astro)("%s keeps its style global, under class names the system's own", (_, source) => {
+    expect([...source.matchAll(/<style([^>]*)>/g)].map((m) => m[1].trim())).toEqual(["is:global"]);
+    const classes = selectors(astroStyles(source)).flatMap((s) => [...s.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map((m) => m[1]));
+    expect(classes.length).toBeGreaterThan(0);
+    expect(classes.filter((c) => !c.startsWith("tds-"))).toEqual([]);
   });
 });
