@@ -18,6 +18,7 @@ import {
   TitleBar,
   TextField,
   ThemeSwitch,
+  ViewSwitch,
 } from "@tasos/react";
 import { Fragment, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -38,6 +39,7 @@ const parts: Record<Part, unknown> = {
   "status-line": StatusLine,
   "title-bar": TitleBar,
   "path-title": PathTitle,
+  "view-switch": ViewSwitch,
   "question-picker": QuestionPicker,
 };
 
@@ -124,6 +126,41 @@ function Reading({ tall, hidden = false }: { tall: boolean; hidden?: boolean }) 
   );
 }
 
+/** Two view switches, each keeping the view it shows: the page writes what each tells it into [data-heard]. */
+function Switches() {
+  const [heard, setHeard] = useState<readonly string[]>([]);
+  const [view, setView] = useState("list");
+  const [range, setRange] = useState("day");
+  return (
+    <>
+      <ViewSwitch
+        views={[
+          { value: "list", label: "List" },
+          { value: "grid", label: "Grid" },
+        ]}
+        value={view}
+        onChange={(v) => {
+          setView(v);
+          setHeard((h) => [...h, `View ${v}`]);
+        }}
+      />
+      <ViewSwitch
+        views={[
+          { value: "day", label: "Day" },
+          { value: "week", label: "Week" },
+        ]}
+        value={range}
+        label="Range"
+        onChange={(v) => {
+          setRange(v);
+          setHeard((h) => [...h, `Range ${v}`]);
+        }}
+      />
+      <pre data-heard>{heard.join("\n")}</pre>
+    </>
+  );
+}
+
 const probes: Record<string, () => ReactNode> = {
   "link-component": () => (
     <Link component={Fake} href="/x" aria-current="page" prefetch={false}>
@@ -142,6 +179,7 @@ const probes: Record<string, () => ReactNode> = {
   // A one-line field takes the kind of text it holds: an email field brings a phone's email keyboard.
   "text-field-email": () => <TextField type="email" name="email" />,
   "question-picker": () => <Pickers />,
+  "view-switch": () => <Switches />,
   "reading-tall": () => <Reading tall />,
   "reading-short": () => <Reading tall={false} />,
   "reading-hidden": () => <Reading tall hidden />,

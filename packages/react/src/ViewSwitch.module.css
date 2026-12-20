@@ -1,0 +1,30 @@
+/*
+ * A view switch's own rules, each one :where() so any caller's class beats it: its views in a row, 2ch apart, each a
+ * plain word as tall as a tap needs. The view shown is in the ink and underlined, the others in the grey; under the
+ * pointer, a view takes the action colour, the view shown too.
+ */
+:where(.views) {
+  display: flex;
+  gap: 2ch;
+}
+
+:where(.view) {
+  min-height: var(--space-8);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+:where(.view[aria-pressed="true"]) {
+  color: var(--color-ink);
+  text-decoration-line: underline;
+}
+
+:where(.view:hover) {
+  color: var(--color-action);
+}

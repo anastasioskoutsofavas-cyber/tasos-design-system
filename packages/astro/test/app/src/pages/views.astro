@@ -1,0 +1,28 @@
+---
+// Two view switches: the page writes what each tells it into [data-heard], a line each.
+import ViewSwitch from "@tasos/astro/ViewSwitch.astro";
+import "@tasos/cases/frame.css";
+---
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Two view switches</title></head>
+  <body>
+    <ViewSwitch views={[{ value: "list", label: "List" }, { value: "grid", label: "Grid" }]} value="list" />
+    <ViewSwitch views={[{ value: "day", label: "Day" }, { value: "week", label: "Week" }]} value="day" label="Range" />
+    <pre data-heard></pre>
+    <script>
+      import { attachViewSwitch } from "@tasos/behaviour";
+
+      const heard = document.querySelector("[data-heard]")!;
+      const hear = (line: string) => (heard.textContent = heard.textContent ? `${heard.textContent}\n${line}` : line);
+      document.addEventListener("tds:view", (e) => {
+        hear(`${(e.target as Element).getAttribute("aria-label")} ${(e as CustomEvent<{ value: string }>).detail.value}`);
+      });
+      // A second attach, as a page that attached its own would: the first is kept, so nothing is heard twice.
+      Object.assign(window, {
+        attachAgain: () => {
+          for (const group of document.querySelectorAll<HTMLElement>("[data-part='view-switch']")) attachViewSwitch(group);
+        },
+      });
+    </script>
+  </body>
+</html>

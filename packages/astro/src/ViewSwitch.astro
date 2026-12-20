@@ -1,0 +1,74 @@
+---
+// Ways to see the same things (a list, cards), as buttons in a group: the view shown is pressed, in the ink and
+// underlined; the others are in the grey. Under the pointer, a view takes the action colour. Where it sits is the
+// caller's. A click (or Space, or Enter) presses a view and lifts the others, and the group tells the page with
+// `tds:view`, a bubbling event whose detail is `{ value }`: the page decides what the view changes.
+
+/** One of a switch's views: its value, told to the page, and its label, shown. */
+export type View = { value: string; label: string };
+
+interface Props {
+  views: readonly View[];
+  /** The view shown first. */
+  value: string;
+  /** The group's name, as screen readers hear it. */
+  label?: string;
+  class?: string;
+}
+
+const { views, value, label = "View", class: className } = Astro.props;
+---
+<div role="group" aria-label={label} class:list={["tds-view-switch", className]} data-part="view-switch"
+  >{views.map((view) => (
+    <button
+      type="button"
+      aria-pressed={view.value === value ? "true" : "false"}
+      data-view={view.value}
+      class="tds-view-switch-view"
+      data-part="view-switch-view">{view.label}</button>
+  ))}</div
+>
+
+<style is:global>
+  /* Each rule one :where() so any caller's class beats it: its views in a row, 2ch apart, each a plain word as tall
+     as a tap needs. The view shown is in the ink and underlined, the others in the grey; under the pointer, a view
+     takes the action colour, the view shown too. */
+  :where(.tds-view-switch) {
+    display: flex;
+    gap: 2ch;
+  }
+
+  :where(.tds-view-switch-view) {
+    min-height: var(--space-8);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-muted);
+    font: inherit;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+
+  :where(.tds-view-switch-view[aria-pressed="true"]) {
+    color: var(--color-ink);
+    text-decoration-line: underline;
+  }
+
+  :where(.tds-view-switch-view:hover) {
+    color: var(--color-action);
+  }
+</style>
+
+<script>
+  import { attachViewSwitch } from "@tasos/behaviour";
+
+  // Every switch this component drew on the page; one attached already keeps its one set of handlers.
+  const attachAll = () => {
+    for (const group of document.querySelectorAll<HTMLElement>("div.tds-view-switch")) attachViewSwitch(group);
+  };
+  attachAll();
+  // On a site with Astro's client router, the next page is swapped in without loading and this script doesn't run
+  // again: the switches it brings are attached as it lands.
+  document.addEventListener("astro:page-load", attachAll);
+</script>
