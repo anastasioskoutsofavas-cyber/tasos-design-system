@@ -92,4 +92,38 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     const margins = await page.locator("p[data-part='result']").evaluate((e) => getComputedStyle(e).margin);
     expect(margins).toBe("0px");
   });
+
+  test(`${framework}: a question's hint keeps its space on a page that resets paragraph margins`, async ({ page }) => {
+    await page.goto(url("question-picker/plain"));
+    // Measured in the page's own font: a fallback font sets the words a pixel higher or lower.
+    await page.evaluate(() => document.fonts.ready);
+    // How far the hint's words sit under the options: a page's reset of paragraph margins must not move them.
+    const below = () =>
+      page.locator("[data-part='question-picker']").evaluate((picker) => {
+        const options = picker.querySelector("[data-part='question-picker-options']")!.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(picker.querySelector("[data-part='question-picker-hint']")!);
+        return range.getBoundingClientRect().top - options.bottom;
+      });
+    const own = await below();
+    await page.addStyleTag({ content: "p, ul { margin: 0; }" });
+    expect(await below()).toBeCloseTo(own, 1);
+  });
+
+  test.describe(`${framework} on a touch screen`, () => {
+    test.use({ hasTouch: true, isMobile: true });
+
+    const title = "a question's own words hold one line inside their underline, whatever a page's box sizing";
+    test(`${framework}: ${title}`, async ({ page }) => {
+      await page.goto(url("question-picker/other"));
+      expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+      // The most common reset on the web: every box sized by its border.
+      await page.addStyleTag({ content: "*, *::before, *::after { box-sizing: border-box; }" });
+      const inside = await page.locator("[data-part='question-picker-other']").evaluate((e) => e.clientHeight);
+      const line = await page.evaluate(() =>
+        parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--type-body-line")),
+      );
+      expect(inside).toBe(line);
+    });
+  });
 }
