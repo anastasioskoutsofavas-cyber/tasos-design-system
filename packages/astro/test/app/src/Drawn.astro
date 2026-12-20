@@ -5,10 +5,13 @@
 // the twin page's drawing. With `frame`, the case is drawn in its own element: a list for a list part, with the case's
 // attributes round the part.
 import { cases, frameOf, runs, type Case, type Part } from "@tasos/cases";
+import Chip from "@tasos/astro/Chip.astro";
 import Cursor from "@tasos/astro/Cursor.astro";
+import Flow from "@tasos/astro/Flow.astro";
 import Glyph from "@tasos/astro/Glyph.astro";
 import InputBox from "@tasos/astro/InputBox.astro";
 import Key from "@tasos/astro/Key.astro";
+import Legend from "@tasos/astro/Legend.astro";
 import Lights from "@tasos/astro/Lights.astro";
 import Link from "@tasos/astro/Link.astro";
 import Message from "@tasos/astro/Message.astro";
@@ -16,6 +19,7 @@ import QuestionPicker from "@tasos/astro/QuestionPicker.astro";
 import Result from "@tasos/astro/Result.astro";
 import Status from "@tasos/astro/Status.astro";
 import StatusLine from "@tasos/astro/StatusLine.astro";
+import Tags from "@tasos/astro/Tags.astro";
 import TextField from "@tasos/astro/TextField.astro";
 import PathTitle from "@tasos/astro/PathTitle.astro";
 import ThemeSwitch from "@tasos/astro/ThemeSwitch.astro";
@@ -52,6 +56,10 @@ const parts = {
   "path-title": PathTitle,
   "view-switch": ViewSwitch,
   "work-item": WorkItem,
+  chip: Chip,
+  flow: Flow,
+  tags: Tags,
+  legend: Legend,
 } satisfies Record<Part, unknown>;
 
 const { part, name, frame = false } = Astro.props;

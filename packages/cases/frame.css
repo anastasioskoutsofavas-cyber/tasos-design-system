@@ -51,6 +51,11 @@ body {
   width: 24ch;
 }
 
+/* A flow that wraps is drawn as narrow as a phone's column: 320px. */
+[data-case="flow/wraps"] {
+  width: 320px;
+}
+
 /* A list part's case is drawn in a list of its own, with no marker and no margin. A work item's row is drawn as wide
    as a list's column of 64 letters; a card 168px wide, and the card with a long name 160px, a 375px phone's column. */
 ul[data-case] {

@@ -1,7 +1,10 @@
+export { Chip, type ChipProps } from "./Chip.js";
 export { Cursor, type CursorProps } from "./Cursor.js";
+export { Flow, type FlowProps, type FlowStep } from "./Flow.js";
 export { Glyph, type GlyphKind, type GlyphProps } from "./Glyph.js";
 export { InputBox, type InputBoxProps } from "./InputBox.js";
 export { Key, type KeyProps } from "./Key.js";
+export { Legend, type LegendItem, type LegendProps } from "./Legend.js";
 export { Lights, type LightsProps } from "./Lights.js";
 export { Link, type LinkProps } from "./Link.js";
 export { Message, type MessageProps } from "./Message.js";
@@ -10,6 +13,7 @@ export { QuestionPicker, type QuestionOption, type QuestionPickerProps } from ".
 export { Result, type ResultProps } from "./Result.js";
 export { Status, type StatusProps } from "./Status.js";
 export { StatusLine, type StatusItem, type StatusLineProps } from "./StatusLine.js";
+export { Tags, type TagsProps } from "./Tags.js";
 export { ThemeSwitch, type ThemeSwitchProps } from "./ThemeSwitch.js";
 export { TextField, type TextFieldKind, type TextFieldProps } from "./TextField.js";
 export { TitleBar, type TitleBarProps } from "./TitleBar.js";

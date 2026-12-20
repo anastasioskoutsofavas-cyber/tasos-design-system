@@ -116,8 +116,24 @@ export const tokens = {
    * The diagram language. A wide diagram is a `width` px board of lanes, their names in a `lane` px column.
    * A box is `box` px tall, `tags` more with a tag row; a lane is its tallest box with `pad` px above and below.
    * Lines are `line` px muted ink, dashed `dash` when they record rather than flow, with `arrow` px heads.
+   * Its small type: tags, kinds, labels and lane names `labelSize` px on a `labelLine` px line; a chip's name on a
+   * `chipLine` px line.
    */
-  diagram: { width: 960, lane: 96, pad: 24, box: 60, tags: 20, line: 1.5, hairline: 1, dash: "5 4", radius: 6, arrow: 8 },
+  diagram: {
+    width: 960,
+    lane: 96,
+    pad: 24,
+    box: 60,
+    tags: 20,
+    line: 1.5,
+    hairline: 1,
+    dash: "5 4",
+    radius: 6,
+    arrow: 8,
+    labelSize: 11,
+    labelLine: 16,
+    chipLine: 20,
+  },
   /** A drawn app window's close, minimise and zoom lights, so the terminal reads as a real one. Never the site's own UI. */
   window: { close: "#ff5f57", minimise: "#febc2e", zoom: "#28c840" },
   /**
@@ -237,6 +253,12 @@ export type Tokens = typeof tokens;
 
 /** A kind of work, by the name the colour code gives it: "ai-pipeline", "product", "design-system", "website", "branding". */
 export type WorkType = keyof Tokens["kind"];
+
+/**
+ * Who acts in a diagram, drawn as a box's fill: a step in white, a person in grey, the focus in the blue's lines, what
+ * it makes in the main colour's letters and line. Not a colour `Tone`: it names a role, and the role picks the look.
+ */
+export type DiagramFill = "step" | "person" | "focus" | "outcome";
 
 /** The same shape with every value widened to its kind: a string for each string, a number for each number. */
 type Widen<T> = T extends string
