@@ -44,6 +44,14 @@
   text-underline-offset: -0.35em;
 }
 
+/* With forced colours on (Windows High Contrast), the browser paints every line in the link's own colour, this
+   one too: so none is drawn at rest, and under the pointer and from the keyboard the rule below underlines it. */
+@media (forced-colors: active) {
+  :where(.name) {
+    text-decoration-line: none;
+  }
+}
+
 /* :visited is the one state kept outside the :where(), as WebKit never matches it inside one: so this rule weighs a
    class. It stands aside under the pointer and from the keyboard, so the weightless rule below still wins there. */
 :where(a.name:not(:hover, :focus-visible)):visited {
