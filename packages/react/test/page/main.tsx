@@ -8,6 +8,7 @@ import {
   Glyph,
   InputBox,
   Flow,
+  Footer,
   Key,
   Legend,
   Lights,
@@ -51,6 +52,7 @@ const parts: Record<Part, unknown> = {
   flow: Flow,
   tags: Tags,
   legend: Legend,
+  footer: Footer,
 };
 
 /** Whether a case's content holds a field: its value is then the field's, not the part's. */

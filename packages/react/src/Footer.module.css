@@ -1,0 +1,35 @@
+/*
+ * A footer's own rules, its layout beneath any caller's class and its looks beneath anything: its lines in the page's
+ * one size, a line apart, the command's prompt in the grey with a letter after it, the comment and the status line
+ * in the grey. Under its last line it keeps the room a caller asks for (--footer-room) and a line more, never less
+ * than 64px.
+ */
+:where(.footer):not(tds-layout tds-layout) {
+  display: grid;
+  gap: var(--type-body-line);
+  padding-block: var(--space-8) max(var(--space-16), calc(var(--footer-room, 0px) + var(--space-4)));
+}
+
+:where(.footer) {
+  color: var(--color-ink);
+}
+
+:where(.command, .status):not(tds-layout tds-layout) {
+  margin: 0;
+}
+
+/* A long address breaks anywhere rather than run off a phone. */
+:where(.command):not(tds-layout tds-layout) {
+  overflow-wrap: anywhere;
+}
+
+/* Claude Code's prompt glyph, drawn as the Terminal's is: not part of the text. */
+:where(.command):not(tds-layout tds-layout)::before {
+  content: var(--glyph-prompt) / "";
+  margin-inline-end: 1ch;
+}
+
+:where(.command)::before,
+:where(.comment, .status) {
+  color: var(--color-muted);
+}

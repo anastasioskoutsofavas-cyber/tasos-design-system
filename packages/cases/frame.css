@@ -74,3 +74,14 @@ ul[data-case][data-work-view="cards"] {
 ul[data-case="work-item/card-long-name"][data-work-view] {
   width: 160px;
 }
+
+/* A footer is drawn as wide as a column of 64 letters; the case with room keeps 120px clear under its last line, as a
+   page keeps it for a window resting over its end. */
+[data-case]:has(> [data-part="footer"]) {
+  display: block;
+  width: 64ch;
+}
+
+[data-footer-room] {
+  --footer-room: 120px;
+}

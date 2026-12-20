@@ -8,6 +8,7 @@ import { cases, frameOf, runs, type Case, type Part } from "@tasos/cases";
 import Chip from "@tasos/astro/Chip.astro";
 import Cursor from "@tasos/astro/Cursor.astro";
 import Flow from "@tasos/astro/Flow.astro";
+import Footer from "@tasos/astro/Footer.astro";
 import Glyph from "@tasos/astro/Glyph.astro";
 import InputBox from "@tasos/astro/InputBox.astro";
 import Key from "@tasos/astro/Key.astro";
@@ -60,6 +61,7 @@ const parts = {
   flow: Flow,
   tags: Tags,
   legend: Legend,
+  footer: Footer,
 } satisfies Record<Part, unknown>;
 
 const { part, name, frame = false } = Astro.props;

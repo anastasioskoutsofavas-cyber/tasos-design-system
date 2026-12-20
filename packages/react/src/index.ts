@@ -1,6 +1,7 @@
 export { Chip, type ChipProps } from "./Chip.js";
 export { Cursor, type CursorProps } from "./Cursor.js";
 export { Flow, type FlowProps, type FlowStep } from "./Flow.js";
+export { Footer, type FooterProps } from "./Footer.js";
 export { Glyph, type GlyphKind, type GlyphProps } from "./Glyph.js";
 export { InputBox, type InputBoxProps } from "./InputBox.js";
 export { Key, type KeyProps } from "./Key.js";

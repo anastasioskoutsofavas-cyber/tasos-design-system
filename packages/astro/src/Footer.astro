@@ -1,0 +1,55 @@
+---
+// A page's last lines, as a Terminal's: the command (the `command` slot), after Claude Code's prompt (drawn and not
+// read), with its comment in the grey (the `comment` slot), then the status line (the default slot). With no command,
+// the footer is its status line. Its links keep their own look. It keeps room under its last line for anything
+// resting over the page's end (`--footer-room`, nothing unless the caller sets it).
+import type { HTMLAttributes } from "astro/types";
+
+type Props = Omit<HTMLAttributes<"footer">, "children">;
+
+const { class: className, ...rest } = Astro.props;
+const command = Astro.slots.has("command");
+const comment = Astro.slots.has("comment");
+---
+<footer {...rest} class:list={["tds-footer", className]} data-part="footer"
+  >{command && <p class="tds-footer-command" data-part="footer-command"
+    ><slot name="command" />{comment && <span class="tds-footer-comment" data-part="footer-comment"
+      ><slot name="comment" /></span
+    >}</p
+  >}<p class="tds-footer-status" data-part="footer-status"><slot /></p></footer
+>
+
+<style is:global>
+  /* Its layout beneath any caller's class and its looks beneath anything: its lines in the page's one size, a line
+     apart, the command's prompt in the grey with a letter after it, the comment and the status line in the grey.
+     Under its last line it keeps the room a caller asks for (--footer-room) and a line more, never less than 64px. */
+  :where(.tds-footer):not(tds-layout tds-layout) {
+    display: grid;
+    gap: var(--type-body-line);
+    padding-block: var(--space-8) max(var(--space-16), calc(var(--footer-room, 0px) + var(--space-4)));
+  }
+
+  :where(.tds-footer) {
+    color: var(--color-ink);
+  }
+
+  :where(.tds-footer-command, .tds-footer-status):not(tds-layout tds-layout) {
+    margin: 0;
+  }
+
+  /* A long address breaks anywhere rather than run off a phone. */
+  :where(.tds-footer-command):not(tds-layout tds-layout) {
+    overflow-wrap: anywhere;
+  }
+
+  /* Claude Code's prompt glyph, drawn as the Terminal's is: not part of the text. */
+  :where(.tds-footer-command):not(tds-layout tds-layout)::before {
+    content: var(--glyph-prompt) / "";
+    margin-inline-end: 1ch;
+  }
+
+  :where(.tds-footer-command)::before,
+  :where(.tds-footer-comment, .tds-footer-status) {
+    color: var(--color-muted);
+  }
+</style>

@@ -2,6 +2,7 @@ import type { Case } from "./case.js";
 import { chip } from "./chip.js";
 import { cursor } from "./cursor.js";
 import { flow } from "./flow.js";
+import { footer } from "./footer.js";
 import { glyph } from "./glyph.js";
 import { inputBox } from "./input-box.js";
 import { key } from "./key.js";
@@ -46,9 +47,10 @@ export const cases = {
   flow,
   tags,
   legend,
+  footer,
 } satisfies Record<string, Case[]>;
 
-/** A component that has cases: an atom or a molecule. */
+/** A component that has cases: an atom, a molecule or an organism. */
 export type Part = keyof typeof cases;
 
 /** The parts whose root is a list item: each of their cases is drawn in a list (`<ul role="list">`), not a `<div>`. */

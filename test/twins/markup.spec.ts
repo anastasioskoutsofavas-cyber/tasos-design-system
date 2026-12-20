@@ -204,6 +204,47 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     expect(await below()).toBeCloseTo(own, 1);
   });
 
+  test(`${framework}: a footer is its command, then its status line, and its prompt is drawn, not read`, async ({ page }) => {
+    await page.goto(url("footer/full"));
+    const footer = page.locator("footer[data-part='footer']");
+    await expect(footer.locator(":scope > p")).toHaveCount(2);
+    const command = footer.locator(":scope > p:first-child[data-part='footer-command']");
+    await expect(command).toHaveText("git clone code.example/notes # the code");
+    await expect(command.locator(":scope > span[data-part='footer-comment']")).toHaveText("# the code");
+    expect(await command.evaluate((e) => getComputedStyle(e, "::before").content)).toContain("❯");
+    await expect(command).toMatchAriaSnapshot(`
+      - paragraph:
+        - text: git clone
+        - link "code.example/notes"
+        - text: "# the code"
+    `);
+    const status = footer.locator(":scope > p:last-child[data-part='footer-status']");
+    await expect(status).toHaveText("© 2026 A. Writer · Profile · Notes");
+  });
+
+  test(`${framework}: with no command, the footer is its status line`, async ({ page }) => {
+    await page.goto(url("footer/status-only"));
+    const footer = page.locator("footer[data-part='footer']");
+    await expect(footer.locator(":scope > p")).toHaveCount(1);
+    await expect(footer.locator(":scope > p")).toHaveAttribute("data-part", "footer-status");
+    const prompts = await footer
+      .locator("*")
+      .evaluateAll((all) => all.filter((e) => getComputedStyle(e, "::before").content.includes("❯")).length);
+    expect(prompts).toBe(0);
+  });
+
+  test(`${framework}: the room under a footer grows with --footer-room`, async ({ page }) => {
+    const padding = async (id: string) => {
+      await page.goto(url(id));
+      return page.locator("footer[data-part='footer']").evaluate((e) => {
+        const style = getComputedStyle(e);
+        return [style.paddingTop, style.paddingBottom];
+      });
+    };
+    expect(await padding("footer/full")).toEqual(["32px", "64px"]);
+    expect(await padding("footer/room")).toEqual(["32px", "136px"]);
+  });
+
   test.describe(`${framework} on a touch screen`, () => {
     test.use({ hasTouch: true, isMobile: true });
 
