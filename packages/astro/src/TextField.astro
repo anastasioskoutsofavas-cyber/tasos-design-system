@@ -11,11 +11,19 @@ type Own = {
   value?: string;
 };
 
+/** The kinds of text a one-line field can hold: each brings its own keyboard on a phone. */
+type Kind = "text" | "email" | "search" | "tel" | "url";
+
 type Props =
   | (Own & { multiline: true } & Omit<HTMLAttributes<"textarea">, "value">)
-  | (Own & { multiline?: false } & Omit<HTMLAttributes<"input">, "type" | "value">);
+  | (Own & { multiline?: false; type?: Kind } & Omit<HTMLAttributes<"input">, "type" | "value">);
 
-const { multiline, lines, value, class: className, style, ...rest } = Astro.props;
+// The kind is taken out before the rest is spread: Astro writes a spread attribute after a fixed one, and a browser
+// keeps the first of two.
+const { multiline, lines, value, type = "text", class: className, style, ...rest } = Astro.props as Own & {
+  multiline?: boolean;
+  type?: Kind;
+} & Omit<HTMLAttributes<"input">, "type" | "value">;
 
 // The `lines` prop as the field's own custom properties, after the caller's style.
 const [min, max] = lines === undefined ? [] : typeof lines === "number" ? [lines, lines] : lines;
@@ -29,7 +37,7 @@ const merged =
   multiline ? (
     <textarea {...rest} class:list={["field", className]} data-part="text-field" style={merged}>{value}</textarea>
   ) : (
-    <input type="text" {...rest} value={value} class:list={["field", className]} data-part="text-field" style={merged} />
+    <input type={type} {...rest} value={value} class:list={["field", className]} data-part="text-field" style={merged} />
   )
 }
 

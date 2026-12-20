@@ -29,6 +29,8 @@ const probes: Record<string, () => ReactNode> = {
       }}
     />
   ),
+  // A one-line field takes the kind of text it holds: an email field brings a phone's email keyboard.
+  "text-field-email": () => <TextField type="email" name="email" />,
 };
 
 function page(): ReactNode {
