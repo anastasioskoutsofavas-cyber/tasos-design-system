@@ -2,6 +2,7 @@
    the result's words, in the grey. The hook is drawn, not read: the empty alt after the slash. */
 :where(.result) {
   position: relative;
+  margin: 0;
   padding-inline-start: calc(var(--claude-indent) * 2);
   color: var(--color-muted);
 }
