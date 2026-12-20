@@ -11,12 +11,12 @@ interface Props extends Omit<HTMLAttributes<"span">, "children"> {
 
 const { kind, class: className, ...rest } = Astro.props;
 ---
-<span aria-hidden="true" {...rest} class:list={["glyph", className]} data-part="glyph" data-kind={kind}>{tokens.claude.glyph[kind]}</span>
+<span aria-hidden="true" {...rest} class:list={["tds-glyph", className]} data-part="glyph" data-kind={kind}>{tokens.claude.glyph[kind]}</span>
 
-<style>
+<style is:global>
   /* Each rule one :where() so any caller's class beats it. Drawn, not read: copied text leaves it out, as it leaves
      out the glyphs the system draws with ::before. */
-  :where(.glyph) {
+  :where(.tds-glyph) {
     -webkit-user-select: none;
     user-select: none;
   }

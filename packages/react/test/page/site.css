@@ -1,0 +1,16 @@
+/* A site's base stylesheet: rules for its own elements, loaded before the package's styles. */
+a {
+  color: rgb(0 128 0);
+}
+
+kbd {
+  color: rgb(0 0 255);
+}
+
+input {
+  color: rgb(128 0 128);
+}
+
+button {
+  background-color: rgb(255 165 0);
+}

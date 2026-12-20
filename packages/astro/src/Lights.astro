@@ -7,17 +7,17 @@ type Props = Omit<HTMLAttributes<"span">, "children">;
 
 const { class: className, ...rest } = Astro.props;
 ---
-<span aria-hidden="true" {...rest} class:list={["lights", className]} data-part="lights"><i></i><i></i><i></i></span>
+<span aria-hidden="true" {...rest} class:list={["tds-lights", className]} data-part="lights"><i></i><i></i><i></i></span>
 
-<style>
+<style is:global>
   /* Each rule one :where() so any caller's class beats it. */
-  :where(.lights) {
+  :where(.tds-lights) {
     display: inline-flex;
     gap: var(--term-light-gap);
     color: var(--color-muted);
   }
 
-  :where(.lights > i) {
+  :where(.tds-lights > i) {
     box-sizing: border-box;
     width: var(--term-light);
     height: var(--term-light);

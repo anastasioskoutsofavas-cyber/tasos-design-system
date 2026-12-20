@@ -1,0 +1,42 @@
+---
+// The atoms on a site whose base stylesheet styles its own elements: the site's rules win, as every rule an atom
+// writes weighs nothing.
+import "@tasos/cases/frame.css";
+import Key from "@tasos/astro/Key.astro";
+import Link from "@tasos/astro/Link.astro";
+import TextField from "@tasos/astro/TextField.astro";
+import ThemeSwitch from "@tasos/astro/ThemeSwitch.astro";
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A site's own rules, in Astro</title>
+  </head>
+  <body>
+    <Link href="#notes">Read the notes</Link>
+    <Key>Esc</Key>
+    <TextField aria-label="Name" lines={1} />
+    <ThemeSwitch />
+  </body>
+</html>
+
+<style is:global>
+  /* A site's base stylesheet: rules for its own elements. */
+  a {
+    color: rgb(0 128 0);
+  }
+
+  kbd {
+    color: rgb(0 0 255);
+  }
+
+  input {
+    color: rgb(128 0 128);
+  }
+
+  button {
+    background-color: rgb(255 165 0);
+  }
+</style>

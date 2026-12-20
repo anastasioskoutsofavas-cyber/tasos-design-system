@@ -44,6 +44,6 @@ npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/r
 
 ## Styling an atom from outside
 
-Every atom puts its own rules in `:where()`, so they weigh nothing, and the class you pass (`className` in React, `class` in Astro) wins.
+Every atom puts its own rules in `:where()`, so they weigh nothing, in React and in Astro alike. Whatever order the stylesheets load in, the class you pass (`className` in React, `class` in Astro) wins, and so does your site's own rule for an element, such as `a { … }`.
 
-Astro's scoped styles add one attribute to each rule, so an Astro atom's rule weighs as much as one class. Your component's own scoped style still wins, as it carries its scope too. A site-wide stylesheet's single class ties with the atom's rule, and wins only if it loads later. To remove the tie, set `scopedStyleStrategy: "where"` in your Astro config.
+The Astro atoms keep their styles global, as a scoped style would get Astro's attribute on every rule and weigh as much as a class. Their class names start with `tds-`, so they meet none of your own.
