@@ -24,16 +24,22 @@ npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/r
 npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.0/tasos-behaviour-0.3.0.tgz
 ```
 
-**`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`. `ThemeSwitch` is a client component and needs `@tasos/behaviour`; the others draw on a server.
+**`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`. `ThemeSwitch` is a client component; the others draw on a server. The atoms import `@tasos/tokens` and `@tasos/behaviour`, which npm doesn't install by itself, so the line installs all three.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.0/tasos-react-0.3.0.tgz
+npm install \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.0/tasos-tokens-0.3.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.0/tasos-behaviour-0.3.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.0/tasos-react-0.3.0.tgz
 ```
 
-**`@tasos/astro`**: the same atoms in Astro, hand-built with props, slots and a scoped style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`.
+**`@tasos/astro`**: the same atoms in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React atoms, they import `@tasos/tokens` and `@tasos/behaviour`, so the line installs all three.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.0/tasos-astro-0.3.0.tgz
+npm install \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.0/tasos-tokens-0.3.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.0/tasos-behaviour-0.3.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.0/tasos-astro-0.3.0.tgz
 ```
 
 **`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element.
