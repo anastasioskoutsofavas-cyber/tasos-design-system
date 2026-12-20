@@ -25,10 +25,14 @@
     "typecheck": "astro check --root test/app"
   },
   "peerDependencies": {
+    "@tasos/behaviour": "*",
     "@tasos/tokens": "*",
     "astro": "^7"
   },
   "peerDependenciesMeta": {
+    "@tasos/behaviour": {
+      "optional": true
+    },
     "@tasos/tokens": {
       "optional": true
     }

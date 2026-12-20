@@ -1,0 +1,29 @@
+{
+  "name": "@tasos/behaviour",
+  "version": "0.3.0",
+  "description": "The framework-free behaviour of tasos-design-system's interactive parts: for now, light and dark.",
+  "license": "MIT",
+  "author": "Anastasios Koutsofavas",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anastasioskoutsofavas-cyber/tasos-design-system.git",
+    "directory": "packages/behaviour"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  }
+}

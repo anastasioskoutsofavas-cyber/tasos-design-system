@@ -3,3 +3,4 @@ export { Glyph, type GlyphKind, type GlyphProps } from "./Glyph.js";
 export { Key, type KeyProps } from "./Key.js";
 export { Lights, type LightsProps } from "./Lights.js";
 export { Link, type LinkProps } from "./Link.js";
+export { ThemeSwitch, type ThemeSwitchProps } from "./ThemeSwitch.js";

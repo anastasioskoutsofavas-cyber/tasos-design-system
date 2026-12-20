@@ -1,0 +1,19 @@
+---
+// The dark mode switch on a page that keeps the visitor's choice, as a site does: the theme script runs as the page
+// is read, before the first paint.
+import "@tasos/cases/frame.css";
+import { THEME_SCRIPT } from "@tasos/behaviour";
+import ThemeSwitch from "@tasos/astro/ThemeSwitch.astro";
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Light and dark, in Astro</title>
+    <script is:inline set:html={THEME_SCRIPT} />
+  </head>
+  <body>
+    <ThemeSwitch />
+  </body>
+</html>

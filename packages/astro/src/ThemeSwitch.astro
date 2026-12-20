@@ -1,0 +1,65 @@
+---
+// Dark mode's switch: a moon, outlined while the page is light and filled while it is dark. Its look follows the
+// page's data-theme in CSS, so it is right from the first paint; its script keeps aria-checked in step and turns the
+// page on a click.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"button">, "children" | "type" | "role" | "aria-checked"> {
+  /** What a screen reader calls the switch. */
+  label?: string;
+}
+
+const { label = "Dark mode", class: className, ...rest } = Astro.props;
+---
+<button {...rest} type="button" role="switch" aria-checked="false" aria-label={label} class:list={["switch", className]} data-part="theme-switch">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.1A8.5 8.5 0 1 1 9.9 3.5a6.6 6.6 0 0 0 10.6 10.6Z"></path></svg>
+</button>
+
+<script>
+  import { attachThemeSwitch } from "@tasos/behaviour";
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-part="theme-switch"]')) attachThemeSwitch(button);
+</script>
+
+<style>
+  /* At least 24px each way to hit. Each rule one :where() so any caller's class beats it. */
+  :where(.switch) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-muted);
+    cursor: pointer;
+  }
+
+  :where(.switch > svg) {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+
+  :where(.switch:hover) {
+    color: var(--color-ink);
+  }
+
+  :where(.switch:focus-visible) {
+    outline: var(--focus-width) solid var(--focus-color);
+    outline-offset: var(--focus-offset);
+  }
+
+  /* On, the moon is filled, in the ink's own colour. Read from the page's theme, so it is right from the first paint. */
+  :where(:root[data-theme="dark"] .switch) {
+    color: var(--color-ink);
+  }
+
+  :where(:root[data-theme="dark"] .switch > svg) {
+    fill: currentColor;
+  }
+</style>

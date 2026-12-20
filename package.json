@@ -6,6 +6,7 @@
   "type": "module",
   "workspaces": [
     "packages/tokens",
+    "packages/behaviour",
     "packages/cases",
     "packages/portrait",
     "packages/react",
