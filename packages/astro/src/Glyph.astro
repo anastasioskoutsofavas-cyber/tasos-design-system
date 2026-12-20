@@ -1,0 +1,23 @@
+---
+// One of the terminal's glyphs, in the colour of the text around it. It is drawn, not read: hidden from screen
+// readers, and left out of copied text.
+import { tokens } from "@tasos/tokens";
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"span">, "children"> {
+  /** A message, a status, the prompt, a result, done, failed. */
+  kind: keyof typeof tokens.claude.glyph;
+}
+
+const { kind, class: className, ...rest } = Astro.props;
+---
+<span aria-hidden="true" {...rest} class:list={["glyph", className]} data-part="glyph" data-kind={kind}>{tokens.claude.glyph[kind]}</span>
+
+<style>
+  /* Each rule one :where() so any caller's class beats it. Drawn, not read: copied text leaves it out, as it leaves
+     out the glyphs the system draws with ::before. */
+  :where(.glyph) {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+</style>
