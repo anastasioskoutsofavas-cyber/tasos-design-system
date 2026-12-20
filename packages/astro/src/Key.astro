@@ -9,9 +9,12 @@ const { class: className, ...rest } = Astro.props;
 <kbd {...rest} class:list={["tds-key", className]} data-part="key"><slot /></kbd>
 
 <style is:global>
-  /* A key looks like the text around it, as a terminal writes it; one :where() so any caller's class beats it. */
-  :where(.tds-key) {
+  /* A key looks like the text around it, as a terminal writes it; its rule beneath any caller's class. */
+  :where(.tds-key):not(tds-layout tds-layout) {
     font: inherit;
+  }
+
+  :where(.tds-key) {
     color: inherit;
   }
 </style>

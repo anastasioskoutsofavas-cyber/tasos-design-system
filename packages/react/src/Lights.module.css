@@ -1,14 +1,22 @@
-/* A window's three lights, each one :where() so any caller's class beats it. */
-:where(.lights) {
+/* A window's three lights, all beneath any caller's class. */
+:where(.lights):not(tds-layout tds-layout) {
   display: inline-flex;
   gap: var(--term-light-gap);
+}
+
+:where(.lights) {
   color: var(--color-muted);
 }
 
-:where(.lights > i) {
+:where(.lights > i):not(tds-layout tds-layout) {
   box-sizing: border-box;
   width: var(--term-light);
   height: var(--term-light);
-  border: 1px solid currentColor;
+  border-width: 1px;
+  border-style: solid;
+}
+
+:where(.lights > i) {
+  border-color: currentColor;
   border-radius: var(--radius-round);
 }

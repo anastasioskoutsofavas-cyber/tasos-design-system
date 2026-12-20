@@ -1,8 +1,8 @@
 /*
  * A bare text field: it fills its place, in the type around it, on lines of --field-line (the body's by default).
- * Each rule one :where() so any caller's class beats it.
+ * Every rule is beneath any caller's class.
  */
-:where(.field) {
+:where(.field):not(tds-layout tds-layout) {
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -10,19 +10,25 @@
   max-height: calc(var(--field-max-lines) * var(--field-line, var(--type-body-line)));
   margin: 0;
   padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  border-style: none;
   font: inherit;
   line-height: var(--field-line, var(--type-body-line));
+  field-sizing: content;
+}
+
+:where(.field) {
+  border-radius: 0;
+  background: transparent;
   color: var(--color-ink);
   caret-color: var(--color-ink);
-  field-sizing: content;
+}
+
+:where(textarea.field):not(tds-layout tds-layout) {
+  overflow-y: auto;
 }
 
 :where(textarea.field) {
   resize: none;
-  overflow-y: auto;
 }
 
 :where(.field:focus-visible) {
@@ -36,12 +42,15 @@
  * does everywhere else.
  */
 @media (pointer: coarse) {
-  :where(.field) {
+  :where(.field):not(tds-layout tds-layout) {
     width: calc(100% / var(--field-scale, 1));
     min-height: calc(var(--field-min-lines) * var(--field-line, var(--type-body-line)) / var(--field-scale, 1));
     max-height: calc(var(--field-max-lines) * var(--field-line, var(--type-body-line)) / var(--field-scale, 1));
     font-size: calc(var(--field-size, var(--type-body-size)) / var(--field-scale, 1));
     line-height: calc(var(--field-line, var(--type-body-line)) / var(--field-scale, 1));
+  }
+
+  :where(.field) {
     transform: scale(var(--field-scale, 1));
     transform-origin: 0 0;
   }

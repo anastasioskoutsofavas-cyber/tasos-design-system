@@ -1,21 +1,26 @@
 /*
- * A chip's own rules, each one :where() so any caller's class beats it: a small box on one line, its name in the bold,
+ * A chip's own rules, all beneath any caller's class: a small box on one line, its name in the bold,
  * its fill saying who acts. Its kind is read with its name and not drawn. A person's grey and the focus's tint are a
  * flat shadow over the paper, not a gradient: a browser dithers a gradient, differently from one drawing to the next.
  */
-:where(.chip) {
+:where(.chip):not(tds-layout tds-layout) {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   padding: 3px var(--space-3);
-  border: var(--diagram-hairline) solid var(--color-ink);
-  border-radius: var(--diagram-radius);
-  background: var(--color-white);
-  color: var(--color-ink);
+  border-width: var(--diagram-hairline);
+  border-style: solid;
   font-size: var(--type-body-size);
   line-height: var(--diagram-chip-line);
   font-weight: var(--weight-bold);
   white-space: nowrap;
+}
+
+:where(.chip) {
+  border-color: var(--color-ink);
+  border-radius: var(--diagram-radius);
+  background: var(--color-white);
+  color: var(--color-ink);
 }
 
 :where(.chip[data-fill="person"]) {
@@ -24,23 +29,36 @@
   box-shadow: inset 0 0 0 100vmax var(--color-ink-5);
 }
 
+:where(.chip[data-fill="focus"]):not(tds-layout tds-layout) {
+  border-width: 1.5px;
+  border-style: solid;
+}
+
 :where(.chip[data-fill="focus"]) {
-  border: 1.5px solid var(--color-blue);
+  border-color: var(--color-blue);
   background: var(--color-paper);
   box-shadow: inset 0 0 0 100vmax var(--color-blue-5);
 }
 
 /* What it makes: the main colour, in its letters and its line, never a fill. */
+:where(.chip[data-fill="outcome"]):not(tds-layout tds-layout) {
+  border-width: 1.5px;
+  border-style: solid;
+}
+
 :where(.chip[data-fill="outcome"]) {
-  border: 1.5px solid var(--color-action);
+  border-color: var(--color-action);
   color: var(--color-action);
 }
 
-:where(.kind) {
+:where(.kind):not(tds-layout tds-layout) {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
-  clip-path: inset(50%);
   white-space: nowrap;
+}
+
+:where(.kind) {
+  clip-path: inset(50%);
 }

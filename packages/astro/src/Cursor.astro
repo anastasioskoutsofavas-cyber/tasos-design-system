@@ -13,12 +13,15 @@ const { blink = true, class: className, ...rest } = Astro.props;
 <span aria-hidden="true" {...rest} class:list={["tds-cursor", className]} data-part="cursor" data-blink={blink ? "" : undefined}></span>
 
 <style is:global>
-  /* Each rule one :where() so any caller's class beats it. */
-  :where(.tds-cursor) {
+  /* Every rule is beneath any caller's class. */
+  :where(.tds-cursor):not(tds-layout tds-layout) {
     display: inline-block;
     width: var(--cursor-width, var(--term-cursor-width));
     height: var(--cursor-height, var(--term-cursor-height));
     vertical-align: var(--cursor-align, top);
+  }
+
+  :where(.tds-cursor) {
     background: var(--cursor-color, var(--color-muted));
   }
 

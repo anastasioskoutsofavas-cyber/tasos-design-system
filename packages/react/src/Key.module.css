@@ -1,5 +1,8 @@
-/* A key looks like the text around it, as a terminal writes it; its rule one :where() so any caller's class beats it. */
-:where(.key) {
+/* A key looks like the text around it, as a terminal writes it; its rule beneath any caller's class. */
+:where(.key):not(tds-layout tds-layout) {
   font: inherit;
+}
+
+:where(.key) {
   color: inherit;
 }

@@ -10,18 +10,26 @@ const { class: className, ...rest } = Astro.props;
 <span aria-hidden="true" {...rest} class:list={["tds-lights", className]} data-part="lights"><i></i><i></i><i></i></span>
 
 <style is:global>
-  /* Each rule one :where() so any caller's class beats it. */
-  :where(.tds-lights) {
+  /* Every rule is beneath any caller's class. */
+  :where(.tds-lights):not(tds-layout tds-layout) {
     display: inline-flex;
     gap: var(--term-light-gap);
+  }
+
+  :where(.tds-lights) {
     color: var(--color-muted);
   }
 
-  :where(.tds-lights > i) {
+  :where(.tds-lights > i):not(tds-layout tds-layout) {
     box-sizing: border-box;
     width: var(--term-light);
     height: var(--term-light);
-    border: 1px solid currentColor;
+    border-width: 1px;
+    border-style: solid;
+  }
+
+  :where(.tds-lights > i) {
+    border-color: currentColor;
     border-radius: var(--radius-round);
   }
 </style>
