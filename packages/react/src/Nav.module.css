@@ -1,0 +1,33 @@
+/*
+ * A top bar's own rules, its layout beneath any caller's class and its looks beneath anything: the bar on the page's
+ * paper, so what scrolls under it doesn't show through; the sections in a row at its end, each as tall as the bar to
+ * tap, in the title's size; a section in the grey, and under the pointer or where you are, in the ink and underlined.
+ */
+:where(.nav) {
+  background: var(--color-paper);
+}
+
+:where(.links):not(tds-layout tds-layout) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-inline-start: auto;
+}
+
+:where(.link):not(tds-layout tds-layout) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--term-bar);
+  font-size: var(--term-title-size);
+}
+
+:where(.link) {
+  color: var(--color-muted);
+  text-decoration-line: none;
+}
+
+:where(.link:hover, .link[aria-current]) {
+  color: var(--color-ink);
+  text-decoration-line: underline;
+  text-underline-offset: 4px;
+}

@@ -10,6 +10,7 @@ import { legend } from "./legend.js";
 import { lights } from "./lights.js";
 import { link } from "./link.js";
 import { message } from "./message.js";
+import { nav } from "./nav.js";
 import { pathTitle } from "./path-title.js";
 import { questionPicker } from "./question-picker.js";
 import { result } from "./result.js";
@@ -48,6 +49,7 @@ export const cases = {
   tags,
   legend,
   footer,
+  nav,
 } satisfies Record<string, Case[]>;
 
 /** A component that has cases: an atom, a molecule or an organism. */

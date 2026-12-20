@@ -9,6 +9,7 @@ export { Legend, type LegendItem, type LegendProps } from "./Legend.js";
 export { Lights, type LightsProps } from "./Lights.js";
 export { Link, type LinkProps } from "./Link.js";
 export { Message, type MessageProps } from "./Message.js";
+export { Nav, type NavItem, type NavProps } from "./Nav.js";
 export { PathTitle, type PathTitleProps } from "./PathTitle.js";
 export { QuestionPicker, type QuestionOption, type QuestionPickerProps } from "./QuestionPicker.js";
 export { Result, type ResultProps } from "./Result.js";

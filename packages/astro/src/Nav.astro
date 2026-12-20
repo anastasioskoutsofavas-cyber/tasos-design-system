@@ -1,0 +1,71 @@
+---
+// A site's top bar, drawn as a Terminal window's: the title bar, its lights, where you are as the title (the path
+// title, which follows a long read), then the sections and the dark mode switch. The section you are in is marked: on
+// its own page as the page (`aria-current="page"`), inside it (`inside`) as where you are (`"true"`). Where the bar
+// sits on the page is the caller's.
+import type { HTMLAttributes } from "astro/types";
+import PathTitle from "./PathTitle.astro";
+import ThemeSwitch from "./ThemeSwitch.astro";
+import TitleBar from "./TitleBar.astro";
+
+interface Props extends Omit<HTMLAttributes<"header">, "children"> {
+  /** The sections, in the bar's order: each its key (what `current` names), its address and its label. */
+  items: readonly { key: string; href: string; label: string }[];
+  /** The key of the section you are in, if any. */
+  current?: string;
+  /** You are inside that section (a project inside Work), not on its own page. */
+  inside?: boolean;
+  /** Where you are, as a shell names its folder: the bar's title ("~/work/garden"). */
+  path: string;
+  /** A page read through: once you scroll, the title says the pager and how far you've read. */
+  reading?: boolean;
+  /** What screen readers call the sections. */
+  label?: string;
+}
+
+const { items, current, inside = false, path, reading = false, label = "Main", class: className, ...rest } = Astro.props;
+const here = (key: string) => (key === current ? (inside ? "true" : "page") : undefined);
+---
+<header {...rest} class:list={["tds-nav", className]} data-part="nav"
+  ><TitleBar><PathTitle path={path} reading={reading} /><Fragment slot="end"
+    ><nav aria-label={label} class="tds-nav-links" data-part="nav-links"
+      >{items.map((item) => <a href={item.href} class="tds-nav-link" data-part="nav-link" aria-current={here(item.key)}
+        >{item.label}</a
+      >)}</nav
+    ><ThemeSwitch /></Fragment
+  ></TitleBar
+></header>
+
+<style is:global>
+  /* Its layout beneath any caller's class and its looks beneath anything: the bar on the page's paper, so what
+     scrolls under it doesn't show through; the sections in a row at its end, each as tall as the bar to tap, in the
+     title's size; a section in the grey, and under the pointer or where you are, in the ink and underlined. */
+  :where(.tds-nav) {
+    background: var(--color-paper);
+  }
+
+  :where(.tds-nav-links):not(tds-layout tds-layout) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin-inline-start: auto;
+  }
+
+  :where(.tds-nav-link):not(tds-layout tds-layout) {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--term-bar);
+    font-size: var(--term-title-size);
+  }
+
+  :where(.tds-nav-link) {
+    color: var(--color-muted);
+    text-decoration-line: none;
+  }
+
+  :where(.tds-nav-link:hover, .tds-nav-link[aria-current]) {
+    color: var(--color-ink);
+    text-decoration-line: underline;
+    text-underline-offset: 4px;
+  }
+</style>

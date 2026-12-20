@@ -40,9 +40,9 @@ body {
   padding: 8px;
 }
 
-/* A part that fills its place, as the input box fills the Terminal's width and a title bar its window's, is drawn the
-   page's width. */
-[data-case]:has(> :is([data-part="input-box"], [data-part="title-bar"])) {
+/* A part that fills its place, as the input box fills the Terminal's width and a title bar (or a site's top bar) its
+   window's, is drawn the page's width. */
+[data-case]:has(> :is([data-part="input-box"], [data-part="title-bar"], [data-part="nav"])) {
   display: block;
 }
 

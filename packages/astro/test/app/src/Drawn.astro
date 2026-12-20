@@ -16,6 +16,7 @@ import Legend from "@tasos/astro/Legend.astro";
 import Lights from "@tasos/astro/Lights.astro";
 import Link from "@tasos/astro/Link.astro";
 import Message from "@tasos/astro/Message.astro";
+import Nav from "@tasos/astro/Nav.astro";
 import QuestionPicker from "@tasos/astro/QuestionPicker.astro";
 import Result from "@tasos/astro/Result.astro";
 import Status from "@tasos/astro/Status.astro";
@@ -62,6 +63,7 @@ const parts = {
   tags: Tags,
   legend: Legend,
   footer: Footer,
+  nav: Nav,
 } satisfies Record<Part, unknown>;
 
 const { part, name, frame = false } = Astro.props;

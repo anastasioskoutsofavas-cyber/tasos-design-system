@@ -245,6 +245,31 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     expect(await padding("footer/room")).toEqual(["32px", "136px"]);
   });
 
+  test(`${framework}: the nav names its sections, and marks where you are`, async ({ page }) => {
+    await page.goto(url("nav/home"));
+    const nav = page.locator("header[data-part='nav']").getByRole("navigation", { name: "Main" });
+    const links = nav.getByRole("link");
+    await expect(links).toHaveText(["notes:", "Work", "About", "Index"]);
+    await expect(links.first()).toHaveAttribute("aria-current", "page");
+    await expect(nav.locator("[aria-current]")).toHaveCount(1);
+    await expect(page.locator("header[data-part='nav'] [data-part='title-bar'] [data-part='path-title']")).toHaveText("~ — zsh");
+    await expect(page.locator("header[data-part='nav']").getByRole("switch", { name: "Dark mode" })).toBeVisible();
+  });
+
+  test(`${framework}: a page inside a section marks it true`, async ({ page }) => {
+    await page.goto(url("nav/inside"));
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await expect(nav.getByRole("link", { name: "Work" })).toHaveAttribute("aria-current", "true");
+    await expect(nav.locator("[aria-current]")).toHaveCount(1);
+  });
+
+  test(`${framework}: on a page in no section, no link is current`, async ({ page }) => {
+    await page.goto(url("nav/nothing-current"));
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await expect(nav.getByRole("link")).toHaveCount(4);
+    await expect(nav.locator("[aria-current]")).toHaveCount(0);
+  });
+
   test.describe(`${framework} on a touch screen`, () => {
     test.use({ hasTouch: true, isMobile: true });
 
@@ -262,3 +287,14 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     });
   });
 }
+
+test("React: a router's link is given each section's address and state", async ({ page }) => {
+  await page.goto("http://localhost:4402/?probe=nav-link");
+  const links = page.getByRole("navigation", { name: "Main" }).getByRole("link");
+  await expect(links).toHaveCount(2);
+  const given = await links.evaluateAll((all) => all.map((a) => JSON.parse((a as HTMLElement).dataset.given ?? "{}")));
+  expect(given).toEqual([
+    { href: "#home", part: "nav-link", current: null, classed: true },
+    { href: "#work", part: "nav-link", current: "true", classed: true },
+  ]);
+});
