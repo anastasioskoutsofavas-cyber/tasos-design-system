@@ -5,7 +5,7 @@ An atomic design system (tokens, atoms, molecules and organisms) hand-built in R
 ## See it
 
 - The website: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/>
-- The React Storybook, every atom case by case: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/react/>
+- The React Storybook, every atom and molecule, case by case: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/react/>
 - The Astro Storybook, the same cases drawn by the Astro atoms: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/astro/>. A published Storybook draws an Astro story once, when it is built, so its controls are off.
 
 ## The packages
@@ -15,41 +15,54 @@ Each release attaches its packages as tarballs. Nothing is published to the npm 
 **`@tasos/tokens`**: the design tokens (colour, type, space and shape), as typed TypeScript, CSS custom properties (`@tasos/tokens/tokens.css`) and JSON (`@tasos/tokens/tokens.json`). The atoms are drawn with these custom properties, so a page that uses them loads `tokens.css` once.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.1/tasos-tokens-0.3.1.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.0/tasos-tokens-0.4.0.tgz
 ```
 
-**`@tasos/behaviour`**: what the interactive parts do, framework-free. For now, light and dark: the theme switch's state, and `THEME_SCRIPT`, which sets the theme before the first paint.
+**`@tasos/behaviour`**: what the interactive parts do, framework-free: light and dark (the theme switch's state, and `THEME_SCRIPT`, which sets the theme before the first paint), Claude Code's spinner (`startSpinner`), and how a question takes its keys and clicks (`letter`, `optionForKey` and `attachChoice`).
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.1/tasos-behaviour-0.3.1.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.0/tasos-behaviour-0.4.0.tgz
 ```
 
-**`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`. `ThemeSwitch` is a client component; the others draw on a server. The atoms import `@tasos/tokens` and `@tasos/behaviour`, which npm doesn't install by itself, so the line installs all three.
-
-```sh
-npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.1/tasos-tokens-0.3.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.1/tasos-behaviour-0.3.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.1/tasos-react-0.3.1.tgz
-```
-
-**`@tasos/astro`**: the same atoms in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React atoms, they import `@tasos/tokens` and `@tasos/behaviour`, so the line installs all three.
+**`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules (below). `ThemeSwitch`, `Status` and `QuestionPicker` are client components; the others draw on a server. The parts import `@tasos/tokens` and `@tasos/behaviour`, which npm doesn't install by itself, so the line installs all three.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.1/tasos-tokens-0.3.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.1/tasos-behaviour-0.3.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.1/tasos-astro-0.3.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.0/tasos-tokens-0.4.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.0/tasos-behaviour-0.4.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.0/tasos-react-0.4.0.tgz
+```
+
+**`@tasos/astro`**: the same atoms and molecules in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React parts, they import `@tasos/tokens` and `@tasos/behaviour`, so the line installs all three.
+
+```sh
+npm install \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.0/tasos-tokens-0.4.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.0/tasos-behaviour-0.4.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.0/tasos-astro-0.4.0.tgz
 ```
 
 **`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.3.1/tasos-portrait-0.3.1.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.4.0/tasos-portrait-0.4.0.tgz
 ```
 
-## Styling an atom from outside
+## Molecules
 
-Every atom puts its own rules in `:where()`, so they weigh nothing, in React and in Astro alike. Whatever order the stylesheets load in, the class you pass (`className` in React, `class` in Astro) wins, and so does your site's own rule for an element, such as `a { … }`.
+The parts of Claude Code's window, each built from the atoms and the tokens, in React and in Astro, drawing the same pixels. What a part holds comes in slots: in React the default slot is `children` and a named slot is the prop of that name; in Astro both are slots. The rest is data, the same props in both.
 
-The Astro atoms keep their styles global, as a scoped style would get Astro's attribute on every rule and weigh as much as a class. Their class names start with `tds-`, so they meet none of your own.
+- **`Message`**: ● and the words after it, every wrapped line starting where the first word did. Slot: the words. Data: `tone`, the dot's colour (the words' own by default), and `as`, `div` or `li`.
+- **`Result`**: └ under a message's words, then the result in the grey. Slot: the words.
+- **`Status`**: ✶ and a word in a colour (`tone`, the action colour by default), then a note in the grey. Slots: the word, and `note`. Data: `spin`, which turns the star through Claude Code's frames and sweeps a light across the word; under reduced motion both hold still. In React it is a client component; in Astro its script turns it, on pages Astro's client router swaps in too.
+- **`InputBox`**: a grey rule above and below, ❯, and the field. Slots: the field (the `TextField` atom, usually), and `suggestion`, drawn over the empty field in the grey and hidden from screen readers. The field's lines and size come from `--field-line`, `--field-size` and `--field-scale`, set on the box. It is a `<form>`, and every other prop goes to it.
+- **`StatusLine`**: items in their colours, apart by a grey dot. Data: `items` (`{ text, tone?, href?, external? }`) and `label`, what screen readers call the list. An item with an `href` is the `Link` atom; an `external` one opens in a new tab, safely.
+- **`QuestionPicker`**: a question, then options A, B, C with ❯ at the one in hand, and a hint. Slots: `question`, and `hint` (`hint={false}` draws none). Data: `name`, `options` (`{ value, label }`), `other` for the visitor's own words (`{ label, name, field?, words? }`), the option picked (`defaultValue` or `value` in React, `value` in Astro), `required` and `describedBy`. The options are real radios, so arrows choose and a form sends the answer without JavaScript; with it, a letter or a number picks. React tells `onChange`, `onPick` and `onEnter`. Astro tells a pick as a bubbling `tds:pick` event and Enter as a cancelable `tds:enter`: when no listener cancels it, the picker's form is sent.
+
+What the moving parts do is framework-free, in `@tasos/behaviour`: `startSpinner` turns a status's star, and `attachChoice` gives a question its keys.
+
+## Styling a part from outside
+
+Every atom and molecule puts its own rules in `:where()`, so they weigh nothing, in React and in Astro alike. Whatever order the stylesheets load in, the class you pass (`className` in React, `class` in Astro) wins, and so does your site's own rule for an element, such as `a { … }`.
+
+The Astro parts keep their styles global, as a scoped style would get Astro's attribute on every rule and weigh as much as a class. Their class names start with `tds-`, so they meet none of your own.
