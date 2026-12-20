@@ -92,4 +92,19 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     const margins = await page.locator("p[data-part='result']").evaluate((e) => getComputedStyle(e).margin);
     expect(margins).toBe("0px");
   });
+
+  test(`${framework}: a question's hint keeps its space on a page that resets paragraph margins`, async ({ page }) => {
+    await page.goto(url("question-picker/plain"));
+    // How far the hint's words sit under the options: a page's reset of paragraph margins must not move them.
+    const below = () =>
+      page.locator("[data-part='question-picker']").evaluate((picker) => {
+        const options = picker.querySelector("[data-part='question-picker-options']")!.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(picker.querySelector("[data-part='question-picker-hint']")!);
+        return range.getBoundingClientRect().top - options.bottom;
+      });
+    const own = await below();
+    await page.addStyleTag({ content: "p, ul { margin: 0; }" });
+    expect(await below()).toBeCloseTo(own, 1);
+  });
 }
