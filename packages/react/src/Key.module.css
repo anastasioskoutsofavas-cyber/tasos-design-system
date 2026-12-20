@@ -1,0 +1,5 @@
+/* A key looks like the text around it, as a terminal writes it; its rule one :where() so any caller's class beats it. */
+:where(.key) {
+  font: inherit;
+  color: inherit;
+}

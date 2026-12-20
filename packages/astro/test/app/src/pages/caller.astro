@@ -1,0 +1,23 @@
+---
+// A caller styling an atom the Astro way, with a class from its own scoped style: the caller wins.
+import "@tasos/cases/frame.css";
+import Cursor from "@tasos/astro/Cursor.astro";
+---
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A caller, in Astro</title>
+  </head>
+  <body>
+    <Cursor class="caller" blink={false} />
+  </body>
+</html>
+
+<style>
+  .caller {
+    width: 40px;
+    background: rgb(255 0 0);
+  }
+</style>

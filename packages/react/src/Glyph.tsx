@@ -1,5 +1,6 @@
 import { tokens } from "@tasos/tokens";
 import type { ComponentProps } from "react";
+import { cx } from "./cx.js";
 import s from "./Glyph.module.css";
 
 /** The terminal's glyphs, as Claude Code draws them: a message, a status, the prompt, a result, done, failed. */
@@ -13,7 +14,7 @@ export type GlyphProps = Omit<ComponentProps<"span">, "children"> & { kind: Glyp
  */
 export function Glyph({ kind, className, ...rest }: GlyphProps) {
   return (
-    <span aria-hidden="true" {...rest} className={className ? `${s.glyph} ${className}` : s.glyph} data-part="glyph" data-kind={kind}>
+    <span aria-hidden="true" {...rest} className={cx(s.glyph, className)} data-part="glyph" data-kind={kind}>
       {tokens.claude.glyph[kind]}
     </span>
   );

@@ -1,0 +1,17 @@
+---
+// A key, named in the text as a terminal names it, in the text's own type: the element gives it its meaning.
+import type { HTMLAttributes } from "astro/types";
+
+type Props = HTMLAttributes<"kbd">;
+
+const { class: className, ...rest } = Astro.props;
+---
+<kbd {...rest} class:list={["key", className]} data-part="key"><slot /></kbd>
+
+<style>
+  /* A key looks like the text around it, as a terminal writes it; one :where() so any caller's class beats it. */
+  :where(.key) {
+    font: inherit;
+    color: inherit;
+  }
+</style>
