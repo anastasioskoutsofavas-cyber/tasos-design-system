@@ -7,6 +7,7 @@ import Glyph from "@tasos/astro/Glyph.astro";
 import Key from "@tasos/astro/Key.astro";
 import Lights from "@tasos/astro/Lights.astro";
 import Link from "@tasos/astro/Link.astro";
+import TextField from "@tasos/astro/TextField.astro";
 import ThemeSwitch from "@tasos/astro/ThemeSwitch.astro";
 
 export function getStaticPaths() {
@@ -14,7 +15,7 @@ export function getStaticPaths() {
 }
 
 // Each component, by the name its cases are listed under.
-const parts = { glyph: Glyph, lights: Lights, cursor: Cursor, key: Key, link: Link, "theme-switch": ThemeSwitch } satisfies Record<Atom, unknown>;
+const parts = { glyph: Glyph, lights: Lights, cursor: Cursor, key: Key, link: Link, "theme-switch": ThemeSwitch, "text-field": TextField } satisfies Record<Atom, unknown>;
 
 const atom = Astro.params.atom as Atom;
 const { c } = Astro.props as { c: Case };
@@ -28,6 +29,6 @@ const Part = parts[atom];
     <title>A case, in Astro</title>
   </head>
   <body>
-    <div data-case={`${atom}/${c.name}`}><Part {...(c.props as any)}>{c.text}</Part></div>
+    <div data-case={`${atom}/${c.name}`}><Part {...(c.props as any)} {...(c.value === undefined ? {} : { value: c.value })}>{c.text}</Part></div>
   </body>
 </html>
