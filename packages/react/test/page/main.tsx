@@ -14,6 +14,7 @@ import {
   Result,
   Status,
   StatusLine,
+  TitleBar,
   TextField,
   ThemeSwitch,
 } from "@tasos/react";
@@ -34,6 +35,7 @@ const parts: Record<Part, unknown> = {
   status: Status,
   "input-box": InputBox,
   "status-line": StatusLine,
+  "title-bar": TitleBar,
   "question-picker": QuestionPicker,
 };
 
