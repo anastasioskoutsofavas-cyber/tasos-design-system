@@ -1,0 +1,43 @@
+---
+// A list of work, each piece a work item numbered in the gutter: as rows, a line of output each, or, inside a page
+// showing cards (`data-work-view="cards"` round it), as cards, as many to a row as the page gives (`--cards-columns`),
+// a periodic table of projects. Which view shows is the page's to say, before anything runs, so the list keeps none.
+// `start` is the first item's number, for a list that goes on from another.
+import type { WorkType } from "@tasos/tokens";
+import type { HTMLAttributes } from "astro/types";
+import WorkItem from "./WorkItem.astro";
+
+interface Props extends Omit<HTMLAttributes<"ul">, "children" | "role"> {
+  /** Each piece: a key of its own, its name (which links to it), where it leads, its two letters on a card, its kinds
+      of work (the first colours the symbol) and what was done, after the types on a row. */
+  items: readonly { key: string; name: string; href: string; symbol: string; types: readonly WorkType[]; did?: string }[];
+  start?: number;
+}
+
+const { items, start = 1, class: className, ...rest } = Astro.props;
+---
+<ul {...rest} role="list" class:list={["tds-work-list", className]} data-part="work-list"
+  >{items.map((item, i) => item.did === undefined
+    ? <WorkItem number={start + i} symbol={item.symbol} href={item.href} types={item.types}>{item.name}</WorkItem>
+    : <WorkItem number={start + i} symbol={item.symbol} href={item.href} types={item.types}
+      >{item.name}<Fragment slot="did">{item.did}</Fragment></WorkItem
+    >)}</ul
+>
+
+<style is:global>
+  /* Every rule beneath any caller's class: the items one under another, with no marker and no room of the list's own;
+     as cards, as many to a row as the page gives (--cards-columns), a small gap apart. The items draw the rest: the
+     rule between rows, and each card's square. */
+  :where(.tds-work-list):not(tds-layout tds-layout) {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  :where([data-work-view="cards"] .tds-work-list):not(tds-layout tds-layout) {
+    grid-template-columns: repeat(var(--cards-columns), minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+</style>

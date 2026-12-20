@@ -204,6 +204,81 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     expect(await below()).toBeCloseTo(own, 1);
   });
 
+  test(`${framework}: a footer is its command, then its status line, and its prompt is drawn, not read`, async ({ page }) => {
+    await page.goto(url("footer/full"));
+    const footer = page.locator("footer[data-part='footer']");
+    await expect(footer.locator(":scope > p")).toHaveCount(2);
+    const command = footer.locator(":scope > p:first-child[data-part='footer-command']");
+    await expect(command).toHaveText("git clone code.example/notes # the code");
+    await expect(command.locator(":scope > span[data-part='footer-comment']")).toHaveText("# the code");
+    expect(await command.evaluate((e) => getComputedStyle(e, "::before").content)).toContain("❯");
+    await expect(command).toMatchAriaSnapshot(`
+      - paragraph:
+        - text: git clone
+        - link "code.example/notes"
+        - text: "# the code"
+    `);
+    const status = footer.locator(":scope > p:last-child[data-part='footer-status']");
+    await expect(status).toHaveText("© 2026 A. Writer · Profile · Notes");
+  });
+
+  test(`${framework}: with no command, the footer is its status line`, async ({ page }) => {
+    await page.goto(url("footer/status-only"));
+    const footer = page.locator("footer[data-part='footer']");
+    await expect(footer.locator(":scope > p")).toHaveCount(1);
+    await expect(footer.locator(":scope > p")).toHaveAttribute("data-part", "footer-status");
+    const prompts = await footer
+      .locator("*")
+      .evaluateAll((all) => all.filter((e) => getComputedStyle(e, "::before").content.includes("❯")).length);
+    expect(prompts).toBe(0);
+  });
+
+  test(`${framework}: the room under a footer grows with --footer-room`, async ({ page }) => {
+    const padding = async (id: string) => {
+      await page.goto(url(id));
+      return page.locator("footer[data-part='footer']").evaluate((e) => {
+        const style = getComputedStyle(e);
+        return [style.paddingTop, style.paddingBottom];
+      });
+    };
+    expect(await padding("footer/full")).toEqual(["32px", "64px"]);
+    expect(await padding("footer/room")).toEqual(["32px", "136px"]);
+  });
+
+  test(`${framework}: the nav names its sections, and marks where you are`, async ({ page }) => {
+    await page.goto(url("nav/home"));
+    const nav = page.locator("header[data-part='nav']").getByRole("navigation", { name: "Main" });
+    const links = nav.getByRole("link");
+    await expect(links).toHaveText(["notes:", "Work", "About", "Index"]);
+    await expect(links.first()).toHaveAttribute("aria-current", "page");
+    await expect(nav.locator("[aria-current]")).toHaveCount(1);
+    await expect(page.locator("header[data-part='nav'] [data-part='title-bar'] [data-part='path-title']")).toHaveText("~ — zsh");
+    await expect(page.locator("header[data-part='nav']").getByRole("switch", { name: "Dark mode" })).toBeVisible();
+  });
+
+  test(`${framework}: the nav's dark mode switch turns the page dark`, async ({ page }) => {
+    await page.goto(url("nav/home"));
+    const moon = page.locator("header[data-part='nav']").getByRole("switch", { name: "Dark mode" });
+    await expect(moon).toHaveAttribute("aria-checked", "false");
+    await moon.click();
+    await expect(moon).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  });
+
+  test(`${framework}: a page inside a section marks it true`, async ({ page }) => {
+    await page.goto(url("nav/inside"));
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await expect(nav.getByRole("link", { name: "Work" })).toHaveAttribute("aria-current", "true");
+    await expect(nav.locator("[aria-current]")).toHaveCount(1);
+  });
+
+  test(`${framework}: on a page in no section, no link is current`, async ({ page }) => {
+    await page.goto(url("nav/nothing-current"));
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await expect(nav.getByRole("link")).toHaveCount(4);
+    await expect(nav.locator("[aria-current]")).toHaveCount(0);
+  });
+
   test.describe(`${framework} on a touch screen`, () => {
     test.use({ hasTouch: true, isMobile: true });
 
@@ -221,3 +296,22 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     });
   });
 }
+
+test("React: a command given as null, false or an empty string draws no prompt line", async ({ page }) => {
+  await page.goto("http://localhost:4402/?probe=footer-no-command");
+  const footers = page.locator("footer[data-part='footer']");
+  await expect(footers).toHaveCount(3);
+  await expect(page.locator("[data-part='footer-command']")).toHaveCount(0);
+  for (const footer of await footers.all()) await expect(footer.locator("p")).toHaveCount(1);
+});
+
+test("React: a router's link is given each section's address and state", async ({ page }) => {
+  await page.goto("http://localhost:4402/?probe=nav-link");
+  const links = page.getByRole("navigation", { name: "Main" }).getByRole("link");
+  await expect(links).toHaveText(["notes:", "Work"]);
+  const given = await links.evaluateAll((all) => all.map((a) => JSON.parse((a as HTMLElement).dataset.given ?? "{}")));
+  expect(given).toEqual([
+    { href: "#home", part: "nav-link", current: null, classed: true },
+    { href: "#work", part: "nav-link", current: "true", classed: true },
+  ]);
+});

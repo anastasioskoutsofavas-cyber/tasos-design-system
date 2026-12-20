@@ -2,6 +2,7 @@ import type { Case } from "./case.js";
 import { chip } from "./chip.js";
 import { cursor } from "./cursor.js";
 import { flow } from "./flow.js";
+import { footer } from "./footer.js";
 import { glyph } from "./glyph.js";
 import { inputBox } from "./input-box.js";
 import { key } from "./key.js";
@@ -9,6 +10,7 @@ import { legend } from "./legend.js";
 import { lights } from "./lights.js";
 import { link } from "./link.js";
 import { message } from "./message.js";
+import { nav } from "./nav.js";
 import { pathTitle } from "./path-title.js";
 import { questionPicker } from "./question-picker.js";
 import { result } from "./result.js";
@@ -20,6 +22,7 @@ import { themeSwitch } from "./theme-switch.js";
 import { titleBar } from "./title-bar.js";
 import { viewSwitch } from "./view-switch.js";
 import { workItem } from "./work-item.js";
+import { workList } from "./work-list.js";
 
 export { runs, type Case, type Content, type Item, type Prop, type Run } from "./case.js";
 
@@ -46,9 +49,12 @@ export const cases = {
   flow,
   tags,
   legend,
+  footer,
+  nav,
+  "work-list": workList,
 } satisfies Record<string, Case[]>;
 
-/** A component that has cases: an atom or a molecule. */
+/** A component that has cases: an atom, a molecule or an organism. */
 export type Part = keyof typeof cases;
 
 /** The parts whose root is a list item: each of their cases is drawn in a list (`<ul role="list">`), not a `<div>`. */

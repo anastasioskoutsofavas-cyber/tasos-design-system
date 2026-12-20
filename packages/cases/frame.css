@@ -40,9 +40,9 @@ body {
   padding: 8px;
 }
 
-/* A part that fills its place, as the input box fills the Terminal's width and a title bar its window's, is drawn the
-   page's width. */
-[data-case]:has(> :is([data-part="input-box"], [data-part="title-bar"])) {
+/* A part that fills its place, as the input box fills the Terminal's width and a title bar (or a site's top bar) its
+   window's, is drawn the page's width. */
+[data-case]:has(> :is([data-part="input-box"], [data-part="title-bar"], [data-part="nav"])) {
   display: block;
 }
 
@@ -73,4 +73,28 @@ ul[data-case][data-work-view="cards"] {
 
 ul[data-case="work-item/card-long-name"][data-work-view] {
   width: 160px;
+}
+
+/* A footer is drawn as wide as a column of 64 letters; the case with room keeps 120px clear under its last line, as a
+   page keeps it for a window resting over its end. */
+[data-case]:has(> [data-part="footer"]) {
+  display: block;
+  width: 64ch;
+}
+
+[data-footer-room] {
+  --footer-room: 120px;
+}
+
+/* A work list is drawn as rows as wide as a list's column of 64 letters; as cards 720px wide, as a tablet's column,
+   and never wider than the page. */
+[data-case]:has(> [data-part="work-list"]) {
+  display: block;
+  width: 64ch;
+}
+
+[data-case][data-work-view="cards"]:has(> [data-part="work-list"]) {
+  box-sizing: border-box;
+  width: 720px;
+  max-width: 100%;
 }

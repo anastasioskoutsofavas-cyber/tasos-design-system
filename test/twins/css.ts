@@ -130,6 +130,7 @@ const LAYOUT = new Set([
   "font-size",
   "font-weight",
   "gap",
+  "grid-template-columns",
   "height",
   "inset",
   "inset-inline-start",

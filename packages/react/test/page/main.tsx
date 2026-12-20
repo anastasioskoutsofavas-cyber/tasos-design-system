@@ -8,11 +8,13 @@ import {
   Glyph,
   InputBox,
   Flow,
+  Footer,
   Key,
   Legend,
   Lights,
   Link,
   Message,
+  Nav,
   PathTitle,
   QuestionPicker,
   Result,
@@ -24,6 +26,7 @@ import {
   ThemeSwitch,
   ViewSwitch,
   WorkItem,
+  WorkList,
 } from "@tasos/react";
 import { Fragment, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -51,6 +54,9 @@ const parts: Record<Part, unknown> = {
   flow: Flow,
   tags: Tags,
   legend: Legend,
+  footer: Footer,
+  nav: Nav,
+  "work-list": WorkList,
 };
 
 /** Whether a case's content holds a field: its value is then the field's, not the part's. */
@@ -80,6 +86,17 @@ function content(c: Content, value: string | undefined): ReactNode {
 // A stand-in for a router's link (Next's <Link>): an anchor that shows the one prop it keeps for itself.
 function Fake({ prefetch, ...rest }: ComponentProps<"a"> & { prefetch?: boolean }) {
   return <a data-fake data-prefetch={String(prefetch)} {...rest} />;
+}
+
+// A stand-in for a router's link that writes what it was given into data-given, for the nav's probe.
+function Given({ href, className, "aria-current": current, children, ...rest }: ComponentProps<"a">) {
+  const part = (rest as Record<string, unknown>)["data-part"];
+  const given = { href, part, current: current ?? null, classed: Boolean(className) };
+  return (
+    <a href={href} className={className} aria-current={current} data-given={JSON.stringify(given)}>
+      {children}
+    </a>
+  );
 }
 
 // Two question pickers, the second in a form: the page writes what it hears into [data-heard], a line each.
@@ -190,6 +207,31 @@ const probes: Record<string, () => ReactNode> = {
   "text-field-email": () => <TextField type="email" name="email" />,
   "question-picker": () => <Pickers />,
   "view-switch": () => <Switches />,
+  // A nav drawn with a router's link: each link shows what it was given.
+  "nav-link": () => (
+    <Nav
+      items={[
+        { key: "home", href: "#home", label: "notes:" },
+        { key: "work", href: "#work", label: "Work" },
+      ]}
+      current="work"
+      inside
+      path="~/work/garden"
+      link={Given}
+    />
+  ),
+  // A command given as null, false or "", as `command={repo && <>…</>}` gives one when a site has no public code.
+  "footer-no-command": () => (
+    <>
+      <Footer command={null} comment={false}>
+        © 2026 A. Writer
+      </Footer>
+      <Footer command={false}>© 2026 A. Writer</Footer>
+      <Footer command="" comment="">
+        © 2026 A. Writer
+      </Footer>
+    </>
+  ),
   "reading-tall": () => <Reading tall />,
   "reading-short": () => <Reading tall={false} />,
   "reading-hidden": () => <Reading tall hidden />,

@@ -14,7 +14,10 @@ export type WorkItemProps<C extends ElementType = "a"> = {
   types: readonly WorkType[];
   /** What was done, after the types: a row shows it, a card has no room for it. */
   did?: ReactNode;
-  /** Draws the name's link: an <a>, or a router's link, which gets the href, the class, the data-part and the name. */
+  /**
+   * Draws the name's link: an <a>, or a router's link that draws a plain anchor, which gets the href, the class, the
+   * data-part and the name.
+   */
   link?: C;
   className?: string;
   /** Its name. */
