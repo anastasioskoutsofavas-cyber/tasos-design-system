@@ -1,6 +1,6 @@
 {
   "name": "@tasos/tokens",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "The design tokens of tasos-design-system: colour, type, space and shape, as typed TypeScript, CSS custom properties and JSON.",
   "license": "MIT",
   "author": "Anastasios Koutsofavas",

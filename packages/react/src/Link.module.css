@@ -3,6 +3,21 @@
   color: inherit;
 }
 
+/* Drawn as a button, for what acts rather than goes: without the button's own box, in the words' font, underlined as
+ * a link is. Its box and font hold under a page's reset of buttons; the rest stays beneath any caller's class. */
+:where(button.link):not(tds-layout tds-layout) {
+  padding: 0;
+  border-width: 0;
+  border-style: none;
+  font: inherit;
+}
+
+:where(button.link) {
+  background: none;
+  text-decoration-line: underline;
+  cursor: pointer;
+}
+
 :where(.link:hover),
 :where(.link:focus-visible) {
   color: var(--color-action);
