@@ -1,12 +1,13 @@
 ---
 // The status line under Claude Code's input: items in their colours, apart by a grey dot that screen readers skip.
-// An item that links is the Link atom; an external one opens in a new tab, safely. `label` is what screen readers
-// call the list.
+// An item that links is the Link atom; an external one opens in a new tab, safely. An item that acts is the Link atom
+// drawn as a button, with its action's name in `data-action`: the page's own script listens for its click. `label` is
+// what screen readers call the list.
 import { toneVar, type Tone } from "@tasos/tokens";
 import Link from "./Link.astro";
 
 interface Props {
-  items: readonly { text: string; tone?: Tone; href?: string; external?: boolean }[];
+  items: readonly { text: string; tone?: Tone; href?: string; external?: boolean; action?: string }[];
   label: string;
   class?: string;
 }
@@ -16,7 +17,8 @@ const away = { target: "_blank", rel: "noopener noreferrer" };
 ---
 <ul class:list={["tds-status-line", className]} data-part="status-line" aria-label={label}
   >{items.map((item) => <li style={item.tone === undefined ? undefined : `--tone:${toneVar(item.tone)}`}
-    >{item.href === undefined ? item.text : <Link href={item.href} {...(item.external ? away : {})}
+    >{item.action !== undefined ? <Link as="button" type="button" data-action={item.action}
+      >{item.text}</Link> : item.href === undefined ? item.text : <Link href={item.href} {...(item.external ? away : {})}
       >{item.text}</Link>}</li
   >)}</ul
 >

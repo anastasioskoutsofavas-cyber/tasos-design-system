@@ -1,18 +1,37 @@
 ---
 // A link in the colour of the text around it, its text in the default slot. Under the pointer or from the keyboard it
-// takes the action colour and drops its underline; from the keyboard it also shows the ring.
+// takes the action colour and drops its underline; from the keyboard it also shows the ring. `as="button"` draws it as
+// a button, for what acts rather than goes, looking the same.
 import type { HTMLAttributes } from "astro/types";
 
-type Props = HTMLAttributes<"a">;
+type Props = (HTMLAttributes<"a"> & { as?: "a" }) | (HTMLAttributes<"button"> & { as: "button" });
 
-const { class: className, ...rest } = Astro.props;
+const { as, class: className, ...rest } = Astro.props;
+const classes = ["tds-link", className];
 ---
-<a {...rest} class:list={["tds-link", className]} data-part="link"><slot /></a>
+{as === "button"
+  ? <button {...(rest as HTMLAttributes<"button">)} class:list={classes} data-part="link"><slot /></button>
+  : <a {...(rest as HTMLAttributes<"a">)} class:list={classes} data-part="link"><slot /></a>}
 
 <style is:global>
   /* Every rule is beneath any caller's class. */
   :where(.tds-link) {
     color: inherit;
+  }
+
+  /* Drawn as a button: without the button's own box, in the words' font, underlined as a link is. Its box and font
+     hold under a page's reset of buttons. */
+  :where(button.tds-link):not(tds-layout tds-layout) {
+    padding: 0;
+    border-width: 0;
+    border-style: none;
+    font: inherit;
+  }
+
+  :where(button.tds-link) {
+    background: none;
+    text-decoration-line: underline;
+    cursor: pointer;
   }
 
   :where(.tds-link:hover),

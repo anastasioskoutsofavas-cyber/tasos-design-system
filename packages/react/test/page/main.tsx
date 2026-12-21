@@ -188,6 +188,24 @@ function Switches() {
   );
 }
 
+// A status line with an item that acts: the page writes each action it is told into [data-heard], a line each.
+function Acting() {
+  const [heard, setHeard] = useState<readonly string[]>([]);
+  return (
+    <>
+      <StatusLine
+        label="Status"
+        items={[
+          { text: "~/notes", tone: "cyan" },
+          { text: "? to write to me", action: "write" },
+        ]}
+        onAction={(action) => setHeard((h) => [...h, action])}
+      />
+      <pre data-heard>{heard.join("\n")}</pre>
+    </>
+  );
+}
+
 const probes: Record<string, () => ReactNode> = {
   "link-component": () => (
     <Link component={Fake} href="/x" aria-current="page" prefetch={false}>
@@ -206,6 +224,7 @@ const probes: Record<string, () => ReactNode> = {
   // A one-line field takes the kind of text it holds: an email field brings a phone's email keyboard.
   "text-field-email": () => <TextField type="email" name="email" />,
   "question-picker": () => <Pickers />,
+  "status-line": () => <Acting />,
   "view-switch": () => <Switches />,
   // A nav drawn with a router's link: each link shows what it was given.
   "nav-link": () => (

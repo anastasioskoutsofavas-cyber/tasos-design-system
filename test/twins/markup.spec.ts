@@ -79,6 +79,20 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     `);
   });
 
+  test(`${framework}: an item that acts is the Link atom drawn as a button, naming its action`, async ({ page }) => {
+    await page.goto(url("status-line/action"));
+    const line = page.locator("ul[data-part='status-line']");
+    const button = line.locator("li > button[data-part='link']");
+    await expect(button).toHaveAttribute("type", "button");
+    await expect(button).toHaveAttribute("data-action", "write");
+    await expect(line).toMatchAriaSnapshot(`
+      - list "Status":
+        - listitem: "~/notes"
+        - listitem:
+          - button "? to write to me"
+    `);
+  });
+
   test(`${framework}: an external item opens in a new tab, safely`, async ({ page }) => {
     await page.goto(url("status-line/link"));
     const link = page.locator("ul[data-part='status-line'] > li > a[data-part='link']");
@@ -314,4 +328,15 @@ test("React: a router's link is given each section's address and state", async (
     { href: "#home", part: "nav-link", current: null, classed: true },
     { href: "#work", part: "nav-link", current: "true", classed: true },
   ]);
+});
+
+test("React: an item that acts tells the line's onAction, from a click or the keyboard", async ({ page, browserName }) => {
+  await page.goto("http://localhost:4402/?probe=status-line");
+  const button = page.getByRole("button", { name: "? to write to me" });
+  await button.click();
+  await expect(page.locator("[data-heard]")).toHaveText("write");
+  // Safari's Tab skips buttons unless its setting says otherwise; focus it straight, then press as a keyboard does.
+  await button.focus();
+  await page.keyboard.press(browserName === "webkit" ? "Space" : "Enter");
+  await expect(page.locator("[data-heard]")).toHaveText("write\nwrite");
 });

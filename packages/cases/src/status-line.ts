@@ -1,6 +1,9 @@
 import type { Case, Item } from "./case.js";
 
-/** A status line: four items, three of them toned; one that links, out to another site; the four on the dark page. */
+/**
+ * A status line: four items, three of them toned; one that links, out to another site; one that acts; the four on the
+ * dark page.
+ */
 const items: readonly Item[] = [
   { text: "drafts kept", tone: "yellow" },
   { text: "~/notes", tone: "cyan" },
@@ -17,6 +20,16 @@ export const statusLine: Case[] = [
       items: [
         { text: "~/notes", tone: "cyan" },
         { text: "the source", href: "https://example.com/source", external: true },
+      ],
+    },
+  },
+  {
+    name: "action",
+    props: {
+      label: "Status",
+      items: [
+        { text: "~/notes", tone: "cyan" },
+        { text: "? to write to me", action: "write" },
       ],
     },
   },
