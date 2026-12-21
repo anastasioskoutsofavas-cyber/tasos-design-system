@@ -1,3 +1,5 @@
+"use client";
+
 import { toneVar, type Tone } from "@tasos/tokens";
 import type { CSSProperties, MouseEvent } from "react";
 import { cx } from "./cx.js";
