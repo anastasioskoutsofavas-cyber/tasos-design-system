@@ -103,7 +103,7 @@ test.describe("on a phone's touch screen", () => {
   // The parts with rules of their own for a narrow screen or a coarse pointer, the field set larger than it is drawn,
   // as a page sets it: its rules then draw sizes of their own, not the type around it.
   const field = { "--field-size": "12px", "--field-line": "18px", "--field-scale": "0.75" };
-  eachCase(["text-field", "input-box", "question-picker", "work-item", "work-list", "diagram"], field);
+  eachCase(["text-field", "input-box", "question-picker", "work-item", "work-list", "diagram", "window"], field);
 });
 
 // A drag handle would let a visitor resize what the part sizes: Reboot asks for one on every text area.

@@ -26,6 +26,7 @@ import {
   TextField,
   ThemeSwitch,
   ViewSwitch,
+  Window,
   WorkItem,
   WorkList,
 } from "@tasos/react";
@@ -59,6 +60,7 @@ const parts: Record<Part, unknown> = {
   nav: Nav,
   "work-list": WorkList,
   diagram: Diagram,
+  window: Window,
 };
 
 /** Whether a case's content holds a field: its value is then the field's, not the part's. */
@@ -208,7 +210,26 @@ function Acting() {
   );
 }
 
+/**
+ * Two windows on a page that scrolls: one holding a field, and one with none, on the right, that a phone starts in its
+ * tab. The Astro twin app draws the same page (src/pages/windows.astro).
+ */
+function Windows() {
+  return (
+    <>
+      <div style={{ height: 2000 }} />
+      <Window title="~/notes — zsh" tabTitle="Notes" data-one="" role="group" aria-label="Notes">
+        <textarea aria-label="A line" rows={1} />
+      </Window>
+      <Window title="~/plans — zsh" tabTitle="Plans" corner="right" phoneStart="tab" size={{ cols: 32, rows: 8 }} data-two="">
+        Nothing to type in.
+      </Window>
+    </>
+  );
+}
+
 const probes: Record<string, () => ReactNode> = {
+  windows: () => <Windows />,
   "link-component": () => (
     <Link component={Fake} href="/x" aria-current="page" prefetch={false}>
       Read the notes

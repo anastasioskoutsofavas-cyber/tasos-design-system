@@ -26,7 +26,8 @@ export const compiledPages = [
 export async function prepare(page: Page, url: string, id: string, c: Case, drawn?: () => Promise<void>) {
   await page.goto(url);
   const frame = page.locator(`[data-case="${id}"]`);
-  const part = frame.locator("[data-part]").first();
+  // The first part shown: a closed window is there, hidden, before its tab.
+  const part = frame.locator("[data-part]").filter({ visible: true }).first();
   await part.waitFor();
   // Every face of the font loaded, not only those the page has asked for yet.
   const fonts = () =>

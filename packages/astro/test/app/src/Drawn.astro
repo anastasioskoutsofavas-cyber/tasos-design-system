@@ -27,6 +27,7 @@ import TextField from "@tasos/astro/TextField.astro";
 import PathTitle from "@tasos/astro/PathTitle.astro";
 import ThemeSwitch from "@tasos/astro/ThemeSwitch.astro";
 import ViewSwitch from "@tasos/astro/ViewSwitch.astro";
+import Window from "@tasos/astro/Window.astro";
 import WorkItem from "@tasos/astro/WorkItem.astro";
 import WorkList from "@tasos/astro/WorkList.astro";
 import TitleBar from "@tasos/astro/TitleBar.astro";
@@ -68,6 +69,7 @@ const parts = {
   nav: Nav,
   "work-list": WorkList,
   diagram: Diagram,
+  window: Window,
 } satisfies Record<Part, unknown>;
 
 const { part, name, frame = false } = Astro.props;

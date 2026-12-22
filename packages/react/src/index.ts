@@ -21,5 +21,6 @@ export { ThemeSwitch, type ThemeSwitchProps } from "./ThemeSwitch.js";
 export { TextField, type TextFieldKind, type TextFieldProps } from "./TextField.js";
 export { TitleBar, type TitleBarProps } from "./TitleBar.js";
 export { ViewSwitch, type View, type ViewSwitchProps } from "./ViewSwitch.js";
+export { Window, type WindowProps } from "./Window.js";
 export { WorkItem, type WorkItemProps } from "./WorkItem.js";
 export { WorkList, type WorkListItem, type WorkListProps } from "./WorkList.js";

@@ -1,0 +1,26 @@
+---
+// Two windows on a page that scrolls: one holding a field, and one with none, on the right, that a phone starts in its
+// tab. The React twin page draws the same (its probe "windows"). What the page hears is written on <html>.
+import "@tasos/cases/frame.css";
+import Window from "@tasos/astro/Window.astro";
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Windows, in Astro</title>
+  </head>
+  <body>
+    <div style="height:2000px"></div>
+    <Window title="~/notes — zsh" tabTitle="Notes" data-one="" role="group" aria-label="Notes">
+      <textarea aria-label="A line" rows="1"></textarea>
+    </Window>
+    <Window title="~/plans — zsh" tabTitle="Plans" corner="right" phoneStart="tab" size={{ cols: 32, rows: 8 }} data-two="">Nothing to type in.</Window>
+    <script>
+      document.addEventListener("tds:window", (e) => {
+        document.documentElement.dataset.heard = (e as CustomEvent).detail.mode;
+      });
+    </script>
+  </body>
+</html>

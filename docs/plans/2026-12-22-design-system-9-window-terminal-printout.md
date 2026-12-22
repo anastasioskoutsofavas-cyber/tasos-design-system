@@ -20,7 +20,7 @@
 - Every number comes from tokens that exist today: `terminal.window`, `terminal.wideFrom`, `terminal.typing`, `claude.think`. No token is added.
 - State attributes keep the site's names: `data-mode`, `data-corner`, `data-start`, `data-anim`, `data-moving`, `data-light`, `data-grip`.
 - Markers: a root passes other attributes through, so the site keeps `data-window` and `data-printout`. The site's `[data-bar]` and `[data-body]` become `[data-part="window-bar"]` and `[data-part="window-body"]`. `[data-title]` stays, on the site's own title content.
-- The window's face comes from its own properties, with neutral defaults: `--window-bg` (`var(--color-bg)`), `--window-rule` (`var(--color-ink)`), `--window-title` (`var(--color-muted)`). The site maps its flipped colours onto them.
+- The window's face comes from its own properties, with neutral defaults: `--window-bg` (`var(--color-paper)`), `--window-rule` (`var(--color-ink)`), `--window-title` (`var(--color-muted)`). The site maps its flipped colours onto them.
 - What stays the site's: the desk under its nav, saved state and its reader, the room kept at the page's end, the clock, weather, welcome and page name, the circle, the tab's icon, the greeting, the answers, the question log, the nudge, the message questions, and links' colour inside the window.
 - The plan, cases and notes name none of the site's answers, handlers or endpoints.
 - The site's screenshots stay identical, in both engines, at every width, light and dark.
