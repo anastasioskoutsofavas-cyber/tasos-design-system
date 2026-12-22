@@ -149,4 +149,33 @@ const { grid, words, label, light = 1, within, turn = true, class: className, st
     width: 100%;
     height: 100%;
   }
+
+  /* With a high-contrast theme on, it is drawn in the theme's own colours, whichever way the page itself is turned. */
+  @media (forced-colors: active) {
+    :where(.tds-portrait-canvas) {
+      --ink: CanvasText;
+      --ink-3: CanvasText;
+      --blue: LinkText;
+      --green: LinkText;
+      --action: LinkText;
+      --paper: Canvas;
+      --reveal-statement: LinkText;
+      --reveal-name: LinkText;
+      --reveal-role: LinkText;
+      --reveal-skill: LinkText;
+      --reveal-client: LinkText;
+    }
+
+    :where(.tds-portrait-still, :root[data-theme="dark"] .tds-portrait-still) {
+      filter: none;
+      mix-blend-mode: multiply;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :where(.tds-portrait-still, :root[data-theme="dark"] .tds-portrait-still) {
+        filter: invert(1) hue-rotate(180deg);
+        mix-blend-mode: screen;
+      }
+    }
+  }
 </style>
