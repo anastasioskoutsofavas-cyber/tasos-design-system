@@ -62,6 +62,12 @@ export type Part = keyof typeof cases;
 /** The parts whose root is a list item: each of their cases is drawn in a list (`<ul role="list">`), not a `<div>`. */
 export const listParts: readonly Part[] = ["work-item"];
 
+/**
+ * The parts built by hand in React and Astro only, which Mitosis doesn't compile: the ones that carry a behaviour of
+ * their own from end to end. Vue, Svelte and Angular have no version of them.
+ */
+export const handBuiltOnly: readonly Part[] = [];
+
 /** The element a case is drawn in: a list for a list part, else a `<div>`, named by the case, with its `around`. */
 export function frameOf(part: Part, c: Case): { tag: "ul" | "div"; attributes: Readonly<Record<string, string>> } {
   const list = listParts.includes(part);
