@@ -30,7 +30,7 @@ An atomic design system (tokens, atoms, molecules and organisms): 29 parts, hand
      https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-react-1.0.0.tgz
    ```
 
-   For Astro, the last line is `tasos-astro-1.0.0.tgz`. For Vue, Svelte and Angular, see [the packages](#the-packages).
+   For Astro, the last line is `tasos-astro-1.0.0.tgz`. For Vue, Svelte and Angular, see [their own steps](#in-vue-svelte-and-angular).
 
 2. Load the tokens once, at the top of your app. Every part takes its colours, type and spacing from them:
 
@@ -164,7 +164,7 @@ npm install \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-astro-1.0.0.tgz
 ```
 
-**`@tasos/vue`**, **`@tasos/svelte`** and **`@tasos/angular`**: the same atoms, molecules and organisms but the window, the printout, the terminal and the word portrait, compiled by Mitosis ([how they differ](#in-vue-svelte-and-angular)). Each needs the same three packages as React's.
+**`@tasos/vue`**, **`@tasos/svelte`** and **`@tasos/angular`**: the same atoms, molecules and organisms but the window, the printout, the terminal and the word portrait, compiled by Mitosis ([how they differ](#in-vue-svelte-and-angular)). Each needs three more: `@tasos/tokens`, `@tasos/behaviour` and `@tasos/diagram`. The line below is Vue's.
 
 ```sh
 npm install \
@@ -265,23 +265,65 @@ import "@tasos/tokens/tokens.css";
 import "@tasos/vue/styles.css";
 ```
 
+Then a part, in Vue:
+
 ```vue
-<QuestionPicker name="talk" question="Which talk?" :options="options" @pick="answer" />
+<script setup lang="ts">
+import { ref } from "vue";
+import { QuestionPicker } from "@tasos/vue";
+
+const options = [
+  { value: "a", label: "Tokens" },
+  { value: "b", label: "Motion" },
+];
+const picked = ref("");
+</script>
+
+<template>
+  <QuestionPicker name="talk" question="Which talk?" :options="options" @pick="picked = $event" />
+  <p>{{ picked }}</p>
+</template>
 ```
+
+In Svelte:
 
 ```svelte
-<QuestionPicker name="talk" question="Which talk?" {options} onPick={answer} />
+<script lang="ts">
+  import { QuestionPicker } from "@tasos/svelte";
+
+  const options = [
+    { value: "a", label: "Tokens" },
+    { value: "b", label: "Motion" },
+  ];
+  let picked = $state("");
+</script>
+
+<QuestionPicker name="talk" question="Which talk?" {options} onPick={(value) => (picked = value)} />
+<p>{picked}</p>
 ```
 
-```html
-<tds-question-picker name="talk" question="Which talk?" [options]="options" [onPick]="answer" />
-```
+In Angular, where a callback is an input. Give it an arrow function, which keeps your component as its `this`, and keep what it tells you in a signal, so the page is drawn again:
 
-In Angular a callback is an input, so give it an arrow function, which keeps your component as its `this`, and keep what it tells you in a signal, so the page is drawn again:
+```angular-ts
+import { Component, signal } from "@angular/core";
+import { QuestionPicker } from "@tasos/angular";
 
-```ts
-picked = signal("");
-answer = (value: string) => this.picked.set(value);
+@Component({
+  selector: "app-root",
+  imports: [QuestionPicker],
+  template: `
+    <tds-question-picker name="talk" question="Which talk?" [options]="options" [onPick]="answer" />
+    <p>{{ picked() }}</p>
+  `,
+})
+export class App {
+  options = [
+    { value: "a", label: "Tokens" },
+    { value: "b", label: "Motion" },
+  ];
+  picked = signal("");
+  answer = (value: string) => this.picked.set(value);
+}
 ```
 
 Drawn on a server, the Vue parts need your build to compile them there too, as they ship as `.vue` files: in Vite, `ssr: { noExternal: [/^@tasos\//] }`; in Nuxt, `build: { transpile: [/^@tasos\//] }`. Svelte and Angular need nothing.
@@ -289,7 +331,7 @@ Drawn on a server, the Vue parts need your build to compile them there too, as t
 The props are React's, but for these:
 
 - **`tag`**, not `as`, names a part's element (`<Message tag="li">`), and **`className`** gives it your class.
-- **`attributes`** takes any other attribute a part would pass on, and listeners by their names in HTML: `{ id: "top", onclick: … }`. One that is `false` or missing is off. What makes a part that part (its `role`, its `data-part`, a switch's `type`) stays its own. For a class, use `className`.
+- **`attributes`** takes any other attribute a part would pass on, and listeners by their names in HTML: `{ id: "top", onclick: … }`. One that is `false` or missing is off. What makes a part that part (its `role`, its `data-part`, a switch's `type` and `aria-label`) stays its own: name a switch with `label`. For a class, use `className`.
 - **`otherInput`**, more for the field a question gives the visitor's own words, isn't offered.
 - **`value`** is what a field holds, or which option is picked, to begin with.
 - **Callbacks** are React's: `onAction`, `onChange`, `onPick`, `onEnter`, and `onInput` on a text field. In Vue, `@pick` is `onPick`; in Angular they are inputs, `[onPick]`.

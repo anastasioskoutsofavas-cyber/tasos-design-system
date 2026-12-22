@@ -46,6 +46,27 @@ for (const [scheme, ground] of themes) {
         expect(share).toBeGreaterThan(0.05);
       });
 
+    for (const [framework, url] of Object.entries(every))
+      test(`a flow keeps its arrows, a wide diagram's lines are the theme's, and the cursor is there: ${framework}`, async ({ page }) => {
+        for (const name of ["flow/flow", "flow/logged"]) {
+          await page.goto(url(name));
+          const second = page.locator('[data-part="flow"] > li').nth(1);
+          const at = (await second.boundingBox())!;
+          const { share } = await drawn(page, second, { x: at.x, y: at.y, width: 28, height: at.height });
+          expect(share, name).toBeGreaterThan(0.02);
+        }
+        await page.goto(url("cursor/still"));
+        const cursor = page.locator('[data-part="cursor"]').first();
+        const box = (await cursor.boundingBox())!;
+        const { share } = await drawn(page, cursor, { x: box.x - box.width, y: box.y, width: box.width * 2, height: box.height });
+        expect(share).toBeGreaterThan(0.3);
+        await page.setViewportSize({ width: 1440, height: 1000 });
+        await page.goto(url("diagram/lanes"));
+        const ink = scheme === "dark" ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)";
+        const strokes = await page.locator('[data-part="diagram"] svg').locator('[class*="flow"], [class*="logged"], [class*="head"]').evaluateAll((all) => [...new Set(all.map((e) => getComputedStyle(e)).map((c) => (c.stroke === "none" ? c.fill : c.stroke)))]);
+        expect(strokes).toEqual([ink]);
+      });
+
     for (const [framework, url] of [["react", reactPage], ["astro", astroPage]] as const)
       test(`a portrait draws on the theme's own ground: ${framework}`, async ({ page }) => {
         await page.goto(url("word-portrait/bust"));
@@ -57,3 +78,23 @@ for (const [scheme, ground] of themes) {
       });
   });
 }
+
+test.describe("a high-contrast theme that comes and goes", () => {
+  test.use({ reducedMotion: "reduce", colorScheme: "light" });
+  for (const [framework, url] of [["react", reactPage], ["astro", astroPage]] as const)
+    test(`a portrait is drawn again each time: ${framework}`, async ({ page }) => {
+      await page.goto(url("word-portrait/bust"));
+      const portrait = page.locator('[data-part="word-portrait"]');
+      await page.waitForTimeout(1500);
+      const own = (await drawn(page, portrait)).ground;
+      for (const [forcedColors, colorScheme, ground] of [
+        ["active", "dark", [0, 0, 0]],
+        ["active", "light", [255, 255, 255]],
+        ["active", "dark", [0, 0, 0]],
+        ["none", "light", own],
+      ] as const) {
+        await page.emulateMedia({ forcedColors, colorScheme });
+        await expect.poll(async () => (await drawn(page, portrait)).ground, { message: `${forcedColors}, ${colorScheme}` }).toEqual(ground);
+      }
+    });
+});

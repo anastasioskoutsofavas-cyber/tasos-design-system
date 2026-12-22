@@ -47,7 +47,7 @@ export default function TdsQuestionPicker(props: QuestionPickerProps) {
   const state = useStore({
     /** An id has no spaces, or `aria-describedby` reads it as two; two names that differ stay different. */
     get hintIs() {
-      return props.hintId || `tds-hint-${encodeURIComponent(props.name)}`;
+      return props.hintId || `tds-hint-${`${props.name}`.replace(/[\s%]/g, (c) => `%${c.charCodeAt(0).toString(16)};`)}`;
     },
     detach: null as null | (() => void),
     attached: false,

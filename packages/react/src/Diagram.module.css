@@ -325,8 +325,16 @@
   }
 }
 
-/* A high-contrast theme repaints every ground, and these lines and tips are grounds: they take the theme's own colour. */
+/* A high-contrast theme repaints every ground, and a stacked drawing's lines and tips are grounds: they take the theme's own colour, as the board's do. */
 @media (forced-colors: active) {
+  :where(.flow, .logged) {
+    stroke: CanvasText;
+  }
+
+  :where(.head) {
+    fill: CanvasText;
+  }
+
   @container diagram-room (width < 960px) {
     :where(.step > .box)::before,
     :where(.step > .box)::after,

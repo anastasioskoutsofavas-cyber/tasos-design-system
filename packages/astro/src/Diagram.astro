@@ -467,8 +467,16 @@ const labels = (step: number, place: Note["place"]) =>
     }
   }
 
-  /* A high-contrast theme repaints every ground, and these lines and tips are grounds: they take the theme's own colour. */
+  /* A high-contrast theme repaints every ground, and a stacked drawing's lines and tips are grounds: they take the theme's own colour, as the board's do. */
   @media (forced-colors: active) {
+    :where(.tds-diagram-flow, .tds-diagram-logged) {
+      stroke: CanvasText;
+    }
+
+    :where(.tds-diagram-head) {
+      fill: CanvasText;
+    }
+
     @container diagram-room (width < 960px) {
       :where(.tds-diagram-step > .tds-diagram-box)::before,
       :where(.tds-diagram-step > .tds-diagram-box)::after,

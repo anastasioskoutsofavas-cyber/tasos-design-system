@@ -39,6 +39,8 @@ let probe: CanvasRenderingContext2D | null = null;
 export function resolveColour(value: string, fallback: string): string {
   const v = value.trim();
   if (!v || !CSS.supports("color", v)) return fallback;
+  // A canvas remembers what a name meant, and CanvasText means another colour once the visitor's theme changes.
+  if (/^[a-z]+$/i.test(v)) probe = null;
   probe ??= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
   if (!probe) return fallback;
   probe.fillStyle = v;

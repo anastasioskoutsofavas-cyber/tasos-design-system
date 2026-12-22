@@ -48,11 +48,19 @@ for (const [framework] of compiledPages) {
   test(`${framework}: a question's hint is followed when its name has spaces, and is its own`, async ({ page }) => {
     await page.goto(compiledProbe(framework, "question-names"));
     const pickers = page.locator("[data-part='question-picker']");
-    await expect(pickers).toHaveCount(3);
+    await expect(pickers).toHaveCount(6);
     const ids = await pickers.evaluateAll((all) => all.map((p) => [p.getAttribute("aria-describedby"), p.querySelector("[data-part='question-picker-hint']")!.id]));
     for (const [described, id] of ids) expect(described).toBe(id);
     expect(ids.every(([, id]) => id && !/\s/.test(id))).toBe(true);
-    expect(new Set(ids.map(([, id]) => id)).size).toBe(3);
+    expect(new Set(ids.map(([, id]) => id)).size).toBe(6);
+  });
+
+  test(`${framework}: a field keeps the style a page gives it, beside its own`, async ({ page }) => {
+    await page.goto(compiledProbe(framework, "field-style"));
+    const fields = page.locator("[data-part='text-field']");
+    await expect(fields).toHaveCount(2);
+    for (const field of await fields.all()) expect(await field.evaluate((e) => (e as HTMLElement).style.width)).toBe("123px");
+    if (framework !== "Angular") expect(await fields.last().evaluate((e) => (e as HTMLElement).style.getPropertyValue("--field-max-lines"))).toBe("3");
   });
 
   test.describe(`${framework}, with motion`, () => {

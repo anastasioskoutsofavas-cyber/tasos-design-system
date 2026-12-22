@@ -59,4 +59,18 @@ const { steps, join = "flow", class: className } = Astro.props;
       repeating-linear-gradient(to right, var(--color-muted) 0 5px, transparent 5px 9px) left / 20px 100% no-repeat,
       linear-gradient(var(--color-muted), var(--color-muted)) right / 8px 100% no-repeat;
   }
+
+  /* A high-contrast theme repaints every ground, and these arrows are grounds: they take the theme's own colour. */
+  @media (forced-colors: active) {
+    :where(.tds-flow-step + .tds-flow-step)::before {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+
+    :where(.tds-flow[data-join="logged"] > .tds-flow-step + .tds-flow-step)::before {
+      background:
+        repeating-linear-gradient(to right, CanvasText 0 5px, transparent 5px 9px) left / 20px 100% no-repeat,
+        linear-gradient(CanvasText, CanvasText) right / 8px 100% no-repeat;
+    }
+  }
 </style>

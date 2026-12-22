@@ -22,6 +22,11 @@ describe("whose word is last", () => {
     ]);
   });
 
+  it("refuses a source it would read wrong", () => {
+    expect(() => ownership(`<a {...(props.attributes ?? {})}>`)).toThrow("nowhere else");
+    expect(() => ownership(`<a {...props.attributes}></a><a {...props.attributes}></a>`)).toThrow("one tag");
+  });
+
   it("is put back however a framework writes an attribute", () => {
     const names = (tag: string) => [...tag.matchAll(/\n {4}(\S+?)(?==|\n)/g)].map(([, name]) => name);
     const vue = `<b></b><a role="link" data-part="link" :title="title" :aria-label="label || 'a > b'" :href="href" v-bind="attributes">`;

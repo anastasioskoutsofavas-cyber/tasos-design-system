@@ -47,7 +47,7 @@ function attributesOf(tag) {
 
 /** For each element of a source that takes the page's attributes: its tag, what a page may replace, and what it can't. */
 export function ownership(source) {
-  return [...source.matchAll(/\{\.\.\.props\.attributes\}/g)].map(({ index }) => {
+  const found = [...source.matchAll(/\{\.\.\.props\.attributes\}/g)].map(({ index }) => {
     const from = source.lastIndexOf("<", index);
     const tag = source.slice(from, tagEnd(source, from));
     const all = attributesOf(tag);
@@ -61,6 +61,10 @@ export function ownership(source) {
       own: names.slice(at + 1).filter((n) => !handed.includes(n) && !/^(class|style|ref|key|on[A-Z]\w*)$/.test(n)),
     };
   });
+  // Read any other way, a part would go out unguarded and say nothing.
+  if (source.split("props.attributes").length - 1 !== found.length) throw new Error(`take the page's attributes as ${SPREAD}, and nowhere else`);
+  if (new Set(found.map((f) => f.tag)).size !== found.length) throw new Error("two elements of one tag here take the page's attributes: they can't be told apart");
+  return found;
 }
 
 /** Puts the page's attributes (`spread`, as the framework writes them) back in their place in each such element. */

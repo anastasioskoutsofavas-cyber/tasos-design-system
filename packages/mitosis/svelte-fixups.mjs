@@ -7,10 +7,15 @@ import { inOrder } from "./own.mjs";
  * - The module script is written as Svelte 5 writes it, and Mitosis's own style helper says what it takes.
  * - A slot that also takes words (`did`) draws the slot when it is filled: Svelte 5 hands a slot's content over under the
  *   same name, as a function, which would be printed.
- * - A part keeps what makes it that part, whatever a page's `attributes` say (own.mjs).
+ * - A part keeps what makes it that part, whatever a page's `attributes` say (own.mjs), and a style of the page's is added to the
+ *   part's, not lost to it.
  */
 export function fixSvelte(written, source = "") {
-  const code = inOrder(written, source, "{...attributes}");
+  // In Svelte the last `style` wins whole: the page's own follows the part's in one.
+  const code = inOrder(written, source, "{...attributes}").replace(
+    /(\{\.\.\.attributes\}\s+style=\{stringifyStyles\(\{[^]*?\}\))\}/g,
+    '$1 + String(attributes?.style ?? "")}',
+  );
   const slots = [...code.matchAll(/<slot name="(\w+)"/g)].map(([, name]) => name);
   return slots
     .reduce((out, name) => out.replaceAll(`{${name}}`, `{$$$$slots.${name} ? "" : ${name}}`), code)

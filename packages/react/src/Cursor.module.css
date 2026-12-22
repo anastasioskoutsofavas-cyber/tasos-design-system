@@ -25,3 +25,11 @@
     opacity: 0;
   }
 }
+
+/* A high-contrast theme repaints every ground, and the cursor is only a ground: it takes the theme's own colour. */
+@media (forced-colors: active) {
+  :where(.cursor) {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}

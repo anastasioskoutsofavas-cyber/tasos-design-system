@@ -37,3 +37,17 @@
     repeating-linear-gradient(to right, var(--color-muted) 0 5px, transparent 5px 9px) left / 20px 100% no-repeat,
     linear-gradient(var(--color-muted), var(--color-muted)) right / 8px 100% no-repeat;
 }
+
+/* A high-contrast theme repaints every ground, and these arrows are grounds: they take the theme's own colour. */
+@media (forced-colors: active) {
+  :where(.step + .step)::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  :where(.flow[data-join="logged"] > .step + .step)::before {
+    background:
+      repeating-linear-gradient(to right, CanvasText 0 5px, transparent 5px 9px) left / 20px 100% no-repeat,
+      linear-gradient(CanvasText, CanvasText) right / 8px 100% no-repeat;
+  }
+}

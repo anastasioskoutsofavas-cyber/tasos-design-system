@@ -81,7 +81,12 @@ const probes: Record<string, Probe[]> = {
     { name: "Link", props: { attributes: { href: "#there", "data-part": "mine" } }, text: "There" },
   ],
   // A name with spaces, beside one that differs only in them.
-  "question-names": ["your  day", "your-day", "your day"].map((name) => ({ name: "QuestionPicker", props: { name, question: "How?", options: fruit } })),
+  // A field with a style of the page's own.
+  "field-style": [
+    { name: "TextField", props: { attributes: { style: "width: 123px" } } },
+    { name: "TextField", props: { multiline: true, lines: 3, attributes: { style: "width: 123px" } } },
+  ],
+  "question-names": ["your  day", "your-day", "your day", "your%20day", "\ud800cut", "after"].map((name) => ({ name: "QuestionPicker", props: { name, question: "How?", options: fruit } })),
   "question-picker": [
     {
       name: "QuestionPicker",

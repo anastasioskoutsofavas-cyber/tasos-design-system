@@ -164,4 +164,15 @@ const isLine = (mark: LegendItem["mark"]) => mark === "flow" || mark === "logged
       9px 0 0 var(--color-ink-25),
       18px 0 0 var(--color-ink-25);
   }
+
+  /* The browser recolours words and borders for a high-contrast theme, but not a drawn line: it takes the words' colour. */
+  @media (forced-colors: active) {
+    :where(.tds-legend-shaft) {
+      stroke: CanvasText;
+    }
+
+    :where(.tds-legend-head) {
+      fill: CanvasText;
+    }
+  }
 </style>
