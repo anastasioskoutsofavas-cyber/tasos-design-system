@@ -136,10 +136,20 @@ import "@tasos/vue/styles.css";
 <tds-question-picker name="talk" question="Which talk?" [options]="options" [onPick]="answer" />
 ```
 
+In Angular a callback is an input, so give it an arrow function, which keeps your component as its `this`, and keep what it tells you in a signal, so the page is drawn again:
+
+```ts
+picked = signal("");
+answer = (value: string) => this.picked.set(value);
+```
+
+Drawn on a server, the Vue parts need your build to compile them there too, as they ship as `.vue` files: in Vite, `ssr: { noExternal: [/^@tasos\//] }`; in Nuxt, `build: { transpile: [/^@tasos\//] }`. Svelte and Angular need nothing.
+
 The props are React's, but for these:
 
 - **`tag`**, not `as`, names a part's element (`<Message tag="li">`), and **`className`** gives it your class.
-- **`attributes`** takes any other attribute a part would pass on, and listeners by their names in HTML: `{ id: "top", onclick: … }`.
+- **`attributes`** takes any other attribute a part would pass on, and listeners by their names in HTML: `{ id: "top", onclick: … }`. One that is `false` or missing is off. For a class, use `className`.
+- **`otherInput`**, more for the field a question gives the visitor's own words, isn't offered.
 - **`value`** is what a field holds, or which option is picked, to begin with.
 - **Callbacks** are React's: `onAction`, `onChange`, `onPick`, `onEnter`, and `onInput` on a text field. In Vue, `@pick` is `onPick`; in Angular they are inputs, `[onPick]`.
 - **A named slot** (`question`, `note`, `command`, `comment`, `suggestion`, `did`) also takes plain words, as a prop of its name. Filled as a slot, it is Vue's `#command`, Svelte's `slot="command"` or snippet, and in Angular an element with the attribute `command`. An Angular part can't tell that a slot is filled: say so with `[slotCommand]="true"`. The title bar's `end` is a slot only, and needs no telling. A question's `hint` takes words only.

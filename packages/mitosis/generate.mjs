@@ -10,6 +10,7 @@ import { jsxSpaces } from "./spaces.mjs";
 import { stateTypes } from "./state-types.mjs";
 import { angularStyles, styles } from "./styles.mjs";
 import { fixSvelte } from "./svelte-fixups.mjs";
+import { fixVue } from "./vue-fixups.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const by = (name, more = "") => `Compiled by Mitosis 0.14.4 from ${name}.lite.tsx${more}. Don't edit it: edit its source.`;
@@ -18,7 +19,7 @@ export const targets = {
   vue: {
     file: (name) => `${name}.vue`,
     compile: componentToVue({ typescript: true, api: "composition" }),
-    finish: (code, name) => `<!-- ${by(name, ", with one fix-up step")} -->\n${code.replace(/^<template>[\s\S]*^<\/template>/m, jsxSpaces)}`,
+    finish: (code, name) => `<!-- ${by(name, ", with one fix-up step")} -->\n${fixVue(code.replace(/^<template>[\s\S]*^<\/template>/m, jsxSpaces))}`,
     index: (name) => `export { default as ${name} } from "./${name}.vue";`,
   },
   svelte: {
@@ -30,7 +31,7 @@ export const targets = {
   angular: {
     file: (name) => `${name}.ts`,
     compile: componentToAngular({ typescript: true, standalone: true }),
-    finish: (code, name) => `// ${by(name, ", with one fix-up step")}\n${fixAngular(code.replace(/(?<=template: `)[\s\S]*?(?=`,\n\s*styles:)/, jsxSpaces))}`,
+    finish: (code, name, source) => `// ${by(name, ", with one fix-up step")}\n${fixAngular(code.replace(/(?<=template: `)[\s\S]*?(?=`,\n\s*styles:)/, jsxSpaces), source)}`,
     index: (name) => `export { default as ${name} } from "./${name}.js";`,
   },
 };
@@ -43,9 +44,10 @@ export function compilePart(framework, name) {
   const warn = console.warn;
   console.warn = (...words) => said.push(words.map(String).join(" "));
   try {
-    const code = compile({ component: parseJsx(readFileSync(path, "utf8"), { typescript: true }), path });
+    const source = readFileSync(path, "utf8");
+    const code = compile({ component: parseJsx(source, { typescript: true }), path });
     if (said.length) throw new Error(said.join("\n").slice(0, 600));
-    return finish(stateTypes(framework, code), name);
+    return finish(stateTypes(framework, code), name, source);
   } catch (error) {
     throw new Error(`Mitosis can't compile ${name} to ${framework}: ${error.message}`, { cause: error });
   } finally {

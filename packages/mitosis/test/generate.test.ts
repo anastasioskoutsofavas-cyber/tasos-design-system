@@ -8,6 +8,7 @@ import { stateTypes } from "../state-types.mjs";
 import { angularStyles, styles } from "../styles.mjs";
 import { fixSvelte } from "../svelte-fixups.mjs";
 import { jsxSpaces } from "../spaces.mjs";
+import { fixVue } from "../vue-fixups.mjs";
 
 const astro = new URL("../../astro/src/", import.meta.url).pathname;
 
@@ -26,11 +27,10 @@ describe("Angular's fix-up step", () => {
     expect(out).toContain("<i><ng-content></ng-content></i>");
   });
 
-  it("finds an element when the part starts, and spreads nothing safely", () => {
+  it("finds an element when the part starts", () => {
     expect(fixAngular('@ViewChild("root") root')).toBe('@ViewChild("root", { static: true }) root');
     // Mitosis's own names for what takes attributes: read after the first draw, when a conditional one is there too.
     expect(fixAngular('@ViewChild("elRef0") elRef0')).toBe('@ViewChild("elRef0") elRef0');
-    expect(fixAngular("Object.keys(target)")).toBe("Object.keys(target ?? {})");
   });
 
   it("sets a textarea's value on the field itself, as the attribute does nothing there, and nothing for none", () => {
@@ -39,9 +39,30 @@ describe("Angular's fix-up step", () => {
     expect(out).toContain('<input [attr.value]="value" />');
   });
 
+  it("starts behaviour again only for what its source names, and says so when Mitosis writes it another way", () => {
+    const code = "  ngOnChanges(changes: SimpleChanges) {\n    if (x) {\n      this.turn();\n    }\n  }";
+    const source = "onUpdate(() => {\n    state.turn();\n  }, [props.spin, props.tone]);";
+    expect(fixAngular(code, source)).toContain('if (changes["spin"] || changes["tone"]) this.turn();');
+    expect(() => fixAngular("ngOnInit() {}", source)).toThrow("turn");
+    expect(() => fixAngular(code, "onUpdate(() => {\n    state.turn();\n  });")).toThrow("depends on");
+    expect(() => fixAngular("setAttributes(el) {}")).toThrow("setAttributes");
+  });
+
   it("leaves alone what needs no fix", () => {
     const one = "template: `<a><ng-content></ng-content></a>`";
     expect(fixAngular(one)).toBe(one);
+  });
+});
+
+describe("Vue's fix-up step", () => {
+  it("makes a field's value where it starts, not what it is set to each time, and leaves a radio's alone", () => {
+    expect(fixVue('<input\n  :value="value"\n  v-bind="attributes"\n/>')).toContain(':value.attr="value"');
+    expect(fixVue('<textarea\n  :value="value"\n  v-bind="attributes"\n></textarea>')).toBe(
+      '<textarea\n  v-bind="attributes"\n>{{ value }}</textarea>',
+    );
+    const radio = '<input type="radio" :value="option.value" />';
+    expect(fixVue(radio)).toBe(radio);
+    expect(compilePart("vue", "TextField")).not.toContain(':value="value"');
   });
 });
 

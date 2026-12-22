@@ -1,17 +1,60 @@
+/** What Mitosis writes to put a part's attributes on it, and what takes its place. */
+const MITOSIS_SETS = /    const target = typeof changes === "undefined" \? value : changes;\n    Object\.keys\(target\)\.forEach\(\(key\) => \{[\s\S]*?\n    \}\);\n/;
+const SETS = `    const given: Record<string, any> = (typeof changes === "undefined" ? value : changes) ?? {};
+    const off = (key: string) =>
+      given[key] == null || (given[key] === false && !/^(aria-|data-|draggable$|spellcheck$|contenteditable$)/i.test(key));
+    for (const key of this._given.get(el) ?? []) {
+      if (key.startsWith("on")) {
+        this._listenerFns.get(key)?.();
+        this._listenerFns.delete(key);
+      } else if (off(key)) this.renderer.removeAttribute(el, key.toLowerCase());
+    }
+    const keys = Object.keys(given).filter((key) => !/^class(name)?$/i.test(key) && !off(key));
+    this._given.set(el, keys);
+    for (const key of keys) {
+      if (!key.startsWith("on")) this.renderer.setAttribute(el, key.toLowerCase(), given[key]);
+      else if (typeof given[key] === "function")
+        this._listenerFns.set(key, this.renderer.listen(el, key.slice(2).toLowerCase(), given[key]));
+    }
+`;
+
+function attributes(code) {
+  if (!code.includes("setAttributes(el")) return code;
+  if (!MITOSIS_SETS.test(code)) throw new Error("Mitosis writes setAttributes another way now: see angular-fixups.mjs");
+  return code
+    .replace(MITOSIS_SETS, () => SETS)
+    .replace("  _listenerFns =", "  _given = new WeakMap<HTMLElement, string[]>();\n  _listenerFns =");
+}
+
+/** Puts back what an onUpdate in the source depends on, which Mitosis leaves out of ngOnChanges. */
+function guard(code, source) {
+  let out = code;
+  for (const [, method, on] of source.matchAll(/onUpdate\(\(\) => \{\s*state\.(\w+)\(\);\s*\}, \[(.*?)\]\);/gs)) {
+    const names = [...on.matchAll(/props\.(\w+)/g)].map(([, name]) => `changes["${name}"]`);
+    const calls = new RegExp(`(ngOnChanges\\([^]*?\\n      )(this\\.${method}\\(\\);)`);
+    if (!names.length || !calls.test(out)) throw new Error(`Mitosis writes ngOnChanges another way now: ${method} isn't there`);
+    out = out.replace(calls, (_, before, call) => `${before}if (${names.join(" || ")}) ${call}`);
+  }
+  const updates = source.split("onUpdate(() =>").length - 1;
+  if (updates !== out.split(/if \(changes\["[^)]*\) this\.\w+\(\);/).length - 1) throw new Error("an onUpdate here isn't one call with what it depends on");
+  return out;
+}
+
 /**
  * The one step every Angular component goes through after Mitosis, the same for all of them:
  *
  * - An element the part names itself is found when the part starts, not after its first draw, so its behaviour can be put
  *   on it as it starts.
- * - Attributes that aren't given are none, not an error.
+ * - Attributes are set as the other frameworks set them: one that is false or missing is off, one no longer given is taken
+ *   away, a listener is a function or nothing, and the part's class is its own (`className` adds to it).
+ * - Behaviour starts again only when a setting its source names has changed, not whenever any has.
  * - A slot drawn in more than one place (a part that is one element or another) is held in one template and drawn from
  *   it: Angular fills only the last of two <ng-content>.
  * - A <textarea>'s value is set on the field: as an attribute, it does nothing.
  */
-export function fixAngular(code) {
-  let out = code
+export function fixAngular(code, source = "") {
+  let out = guard(attributes(code), source)
     .replace(/@ViewChild\("((?!elRef\d)\w+)"\)/g, '@ViewChild("$1", { static: true })')
-    .replaceAll("Object.keys(target)", "Object.keys(target ?? {})")
     .replace(/(<textarea\b[^>]*?)\[attr\.value\]="(\w+)"/g, "$1[value]=\"$2 ?? ''\"");
   const places = new Map();
   for (const [whole, name = "content"] of out.matchAll(/<ng-content(?:\s+select="\[([\w-]+)\]")?\s*>\s*<\/ng-content\s*>/g)) {

@@ -58,6 +58,21 @@ const probes: Record<string, Probe[]> = {
   ],
   status: [{ name: "Status", props: { spin: true, note: "esc to stop" }, text: "Thinking…" }],
   theme: [{ name: "ThemeSwitch", props: {} }],
+  // Fields that hold something to begin with, and a question with room for the visitor's own words.
+  fields: [
+    { name: "TextField", props: { value: "so far" } },
+    { name: "TextField", props: { value: "so far", multiline: true } },
+    { name: "QuestionPicker", props: { name: "q", question: "Which?", options: fruit, other: { label: "Something else", name: "own" } } },
+  ],
+  // What a page writes for a field that isn't disabled, or has no listener yet.
+  attributes: [
+    {
+      name: "TextField",
+      props: {
+        attributes: { title: "a", disabled: false, required: undefined, readonly: null, "aria-invalid": false, class: "mine", onclick: undefined },
+      },
+    },
+  ],
   "question-picker": [
     {
       name: "QuestionPicker",
