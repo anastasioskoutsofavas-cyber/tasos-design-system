@@ -76,6 +76,23 @@ for (const [framework, url] of pages) {
       await heard(page, ["first change b", "first pick b"]);
     });
 
+    test("an option takes a click anywhere in it, to its corners, once", async ({ page }) => {
+      const option = first(page).locator("[data-part='question-picker-option']").nth(1);
+      const box = (await option.boundingBox())!;
+      const places = [[2, 2], [box.width - 2, 2], [2, box.height - 2], [box.width - 2, box.height - 2], [box.width / 2, box.height / 2]];
+      const told: string[] = [];
+      for (const [x, y] of places) {
+        // Another answer first, so each click has to choose for itself.
+        await first(page).getByRole("radio", { name: "Bread" }).focus();
+        await page.keyboard.press("ArrowUp");
+        await expect(first(page).getByRole("radio", { name: "Apples" })).toBeChecked();
+        await option.click({ position: { x: x!, y: y! } });
+        await expect(first(page).getByRole("radio", { name: "Bread" })).toBeChecked();
+        told.push("first change a", "first change b", "first pick b");
+        await heard(page, told);
+      }
+    });
+
     test("arrows choose without picking", async ({ page }) => {
       await first(page).getByRole("radio", { name: "Apples" }).focus();
       await page.keyboard.press("ArrowDown");

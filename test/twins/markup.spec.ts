@@ -20,6 +20,19 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage], ...c
     await expect(page.locator("kbd[data-part='key']")).toHaveText("Esc");
   });
 
+  test(`${framework}: an option's label holds one control, its radio, and the own words' field sits beside it`, async ({ page }) => {
+    await page.goto(url("question-picker/other"));
+    const options = page.locator("[data-part='question-picker-option']");
+    const labels = await options.evaluateAll((all) => all.map((o) => [...o.querySelectorAll("label")].map((l) => l.querySelectorAll("input").length)));
+    expect(new Set(labels.map(String))).toEqual(new Set(["1"]));
+    const last = options.last();
+    await expect(last.locator("label input[type='radio']")).toHaveCount(1);
+    await expect(last.locator("[data-part='question-picker-other'] input")).toHaveCount(1);
+    // A radio is read by its own option's words, not by what is typed beside it too.
+    await last.locator("[data-part='question-picker-other'] input").fill("typed beside it");
+    await expect(last.getByRole("radio")).not.toHaveAccessibleName(/typed beside it/);
+  });
+
   test(`${framework}: a link is an <a> going where it says`, async ({ page }) => {
     await page.goto(url("link/plain"));
     await expect(page.locator("a[data-part='link']")).toHaveAttribute("href", "#notes");

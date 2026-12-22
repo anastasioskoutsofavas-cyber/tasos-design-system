@@ -1,6 +1,6 @@
 {
   "name": "@tasos/behaviour",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "The framework-free behaviour of tasos-design-system's interactive parts: light and dark, a question's keys, a window's place and size.",
   "license": "MIT",
   "author": "Anastasios Koutsofavas",

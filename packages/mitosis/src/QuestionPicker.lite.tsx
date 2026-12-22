@@ -92,19 +92,21 @@ export default function TdsQuestionPicker(props: QuestionPickerProps) {
         <For each={props.options.concat(props.other ? [{ value: "other", label: props.other.label }] : [])}>
           {(option, i) => (
             <li key={option.value}>
-              <label class="tds-question-picker-option" data-part="question-picker-option">
-                <input
-                  type="radio"
-                  name={props.name}
-                  value={option.value}
-                  required={props.required ? true : undefined}
-                  checked={props.value === option.value ? true : undefined}
-                  onChange={() => state.changed(option.value)}
-                />
-                <span class="tds-question-picker-key" data-part="question-picker-key" aria-hidden="true">
-                  {letter(i) + "."}
-                </span>
-                <span>{option.label}</span>
+              <div class="tds-question-picker-option" data-part="question-picker-option">
+                <label class="tds-question-picker-label">
+                  <input
+                    type="radio"
+                    name={props.name}
+                    value={option.value}
+                    required={props.required ? true : undefined}
+                    checked={props.value === option.value ? true : undefined}
+                    onChange={() => state.changed(option.value)}
+                  />
+                  <span class="tds-question-picker-key" data-part="question-picker-key" aria-hidden="true">
+                    {letter(i) + "."}
+                  </span>
+                  <span>{option.label}</span>
+                </label>
                 <Show when={props.other && option.value === "other"}>
                   <span class="tds-question-picker-other" data-part="question-picker-other">
                     <TdsTextField
@@ -117,7 +119,7 @@ export default function TdsQuestionPicker(props: QuestionPickerProps) {
                     />
                   </span>
                 </Show>
-              </label>
+              </div>
             </li>
           )}
         </For>

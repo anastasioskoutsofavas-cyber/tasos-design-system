@@ -184,6 +184,7 @@ const LAYOUT = new Set([
 /** Looks: whatever is only painted, and how the pointer and keyboard meet a part. */
 const LOOKS = new Set([
   "animation",
+  "appearance",
   "backdrop-filter",
   "background",
   "background-clip",

@@ -79,21 +79,23 @@ export function QuestionPicker({
       <ul className={s.options} data-part="question-picker-options">
         {all.map((o, i) => (
           <li key={o.value}>
-            <label className={s.option} data-part="question-picker-option">
-              <input
-                type="radio"
-                name={name}
-                value={o.value}
-                required={required}
-                {...(value === undefined
-                  ? { defaultChecked: defaultValue === o.value }
-                  : { checked: value === o.value })}
-                onChange={(e) => e.target.checked && onChange?.(o.value)}
-              />
-              <span className={s.key} data-part="question-picker-key" aria-hidden="true">
-                {letter(i)}.
-              </span>
-              <span>{o.label}</span>
+            <div className={s.option} data-part="question-picker-option">
+              <label className={s.label}>
+                <input
+                  type="radio"
+                  name={name}
+                  value={o.value}
+                  required={required}
+                  {...(value === undefined
+                    ? { defaultChecked: defaultValue === o.value }
+                    : { checked: value === o.value })}
+                  onChange={(e) => e.target.checked && onChange?.(o.value)}
+                />
+                <span className={s.key} data-part="question-picker-key" aria-hidden="true">
+                  {letter(i)}.
+                </span>
+                <span>{o.label}</span>
+              </label>
               {other && o.value === "other" ? (
                 <span className={s.other} data-part="question-picker-other">
                   <TextField
@@ -105,7 +107,7 @@ export function QuestionPicker({
                   />
                 </span>
               ) : null}
-            </label>
+            </div>
           </li>
         ))}
       </ul>

@@ -42,13 +42,14 @@ const ownHint = Astro.slots.has("hint");
   ><legend class="tds-question-picker-question" data-part="question-picker-question"><slot name="question" /></legend
   ><ul class="tds-question-picker-options" data-part="question-picker-options"
     >{all.map((o, i) => <li
-      ><label class="tds-question-picker-option" data-part="question-picker-option"
+      ><div class="tds-question-picker-option" data-part="question-picker-option"
+        ><label class="tds-question-picker-label"
         ><input type="radio" name={name} value={o.value} required={required} checked={value === o.value}
         /><span class="tds-question-picker-key" data-part="question-picker-key" aria-hidden="true">{letter(i)}.</span
-        ><span>{o.label}</span
+        ><span>{o.label}</span></label
         >{other && o.value === "other" && <span class="tds-question-picker-other" data-part="question-picker-other"
           ><TextField name={other.name} aria-label={other.field ?? other.label} autocomplete="off" value={other.words}
-        /></span>}</label
+        /></span>}</div
       ></li
     >)}</ul
   >{hinted && <p class="tds-question-picker-hint" id={hintId} data-part="question-picker-hint"
@@ -113,26 +114,37 @@ const ownHint = Astro.slots.has("hint");
     padding-inline-start: var(--claude-indent);
   }
 
+  /* The label is the radio, its letter and its words, laid out as the option's own: the own words' field sits beside it,
+     as a label may name only one control. */
+  :where(.tds-question-picker-label):not(tds-layout tds-layout) {
+    display: contents;
+  }
+
   :where(.tds-question-picker-option) {
     cursor: pointer;
   }
 
   /* The radio is the real control, kept for keyboards, forms and screen readers, and drawn as ❯ instead. Only the
-     radio: the own-words field, further in, is seen and typed in. */
-  :where(.tds-question-picker-option > input):not(tds-layout tds-layout) {
+     radio: the own-words field, further in, is seen and typed in. It fills
+     the option to take its clicks: Safari keeps a radio small, and none takes a click outside its round, unless told. */
+  :where(.tds-question-picker-label > input):not(tds-layout tds-layout) {
     position: absolute;
     inset: 0;
     margin: 0;
+    width: 100%;
+    height: 100%;
   }
 
-  :where(.tds-question-picker-option > input) {
+  :where(.tds-question-picker-label > input) {
     opacity: 0;
+    border-radius: 0;
+    appearance: none;
     cursor: pointer;
   }
 
   :where(
-      .tds-question-picker-option:has(> input:checked),
-      .tds-question-picker-option:has(> input:focus-visible)
+      .tds-question-picker-option:has(> .tds-question-picker-label > input:checked),
+      .tds-question-picker-option:has(> .tds-question-picker-label > input:focus-visible)
     ):not(tds-layout tds-layout)::before {
     content: var(--glyph-prompt) / "";
     position: absolute;
@@ -140,17 +152,17 @@ const ownHint = Astro.slots.has("hint");
   }
 
   :where(
-      .tds-question-picker-option:has(> input:checked),
-      .tds-question-picker-option:has(> input:focus-visible)
+      .tds-question-picker-option:has(> .tds-question-picker-label > input:checked),
+      .tds-question-picker-option:has(> .tds-question-picker-label > input:focus-visible)
     )::before {
     color: var(--color-action);
   }
 
-  :where(.tds-question-picker-option:has(> input:checked)) {
+  :where(.tds-question-picker-option:has(> .tds-question-picker-label > input:checked)) {
     color: var(--color-action);
   }
 
-  :where(.tds-question-picker-option:has(> input:focus-visible)) {
+  :where(.tds-question-picker-option:has(> .tds-question-picker-label > input:focus-visible)) {
     outline: var(--focus-width) solid var(--focus-color);
     outline-offset: var(--focus-offset);
   }
@@ -159,7 +171,7 @@ const ownHint = Astro.slots.has("hint");
     color: var(--color-muted);
   }
 
-  :where(.tds-question-picker-option:has(> input:checked) .tds-question-picker-key) {
+  :where(.tds-question-picker-option:has(> .tds-question-picker-label > input:checked) .tds-question-picker-key) {
     color: inherit;
   }
 

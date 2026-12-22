@@ -35,38 +35,49 @@
   padding-inline-start: var(--claude-indent);
 }
 
+/* The label is the radio, its letter and its words, laid out as the option's own: the own words' field sits beside it,
+   as a label may name only one control. */
+:where(.label):not(tds-layout tds-layout) {
+  display: contents;
+}
+
 :where(.option) {
   cursor: pointer;
 }
 
 /* The radio is the real control, kept for keyboards, forms and screen readers, and drawn as ❯ instead. Only the
-   radio: the own-words field, further in, is seen and typed in. */
-:where(.option > input):not(tds-layout tds-layout) {
+   radio: the own-words field, further in, is seen and typed in. It fills
+   the option to take its clicks: Safari keeps a radio small, and none takes a click outside its round, unless told. */
+:where(.label > input):not(tds-layout tds-layout) {
   position: absolute;
   inset: 0;
   margin: 0;
+  width: 100%;
+  height: 100%;
 }
 
-:where(.option > input) {
+:where(.label > input) {
   opacity: 0;
+  border-radius: 0;
+  appearance: none;
   cursor: pointer;
 }
 
-:where(.option:has(> input:checked), .option:has(> input:focus-visible)):not(tds-layout tds-layout)::before {
+:where(.option:has(> .label > input:checked), .option:has(> .label > input:focus-visible)):not(tds-layout tds-layout)::before {
   content: var(--glyph-prompt) / "";
   position: absolute;
   inset-inline-start: 0;
 }
 
-:where(.option:has(> input:checked), .option:has(> input:focus-visible))::before {
+:where(.option:has(> .label > input:checked), .option:has(> .label > input:focus-visible))::before {
   color: var(--color-action);
 }
 
-:where(.option:has(> input:checked)) {
+:where(.option:has(> .label > input:checked)) {
   color: var(--color-action);
 }
 
-:where(.option:has(> input:focus-visible)) {
+:where(.option:has(> .label > input:focus-visible)) {
   outline: var(--focus-width) solid var(--focus-color);
   outline-offset: var(--focus-offset);
 }
@@ -75,7 +86,7 @@
   color: var(--color-muted);
 }
 
-:where(.option:has(> input:checked) .key) {
+:where(.option:has(> .label > input:checked) .key) {
   color: inherit;
 }
 
