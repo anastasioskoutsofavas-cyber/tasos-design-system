@@ -68,21 +68,40 @@ test("nothing axe can fault in dark mode either", async ({ page }) => {
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
-test("the home links both Storybooks, and each draws the glyph", async ({ page }) => {
+const books = { React: "by hand", Astro: "by hand", Vue: "compiled", Svelte: "compiled", Angular: "compiled" };
+
+test("the home links the front door and all five Storybooks", async ({ page }) => {
   await page.goto(HOME);
-  for (const name of ["React", "Astro"]) {
-    const link = page.getByRole("link", { name: new RegExp(`${name} Storybook`) });
-    await expect(link).toHaveAttribute("href", `${HOME}storybook/${name.toLowerCase()}/`);
-  }
-  for (const framework of ["react", "astro"]) {
-    const errors: string[] = [];
-    const story = await page.context().newPage();
-    story.on("pageerror", (e) => errors.push(e.message));
-    story.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-    await story.goto(`${HOME}storybook/${framework}/iframe.html?id=atoms-glyph--done&viewMode=story`);
-    await expect(story.locator("[data-part='glyph']")).toHaveText("✓");
-    expect(errors, framework).toEqual([]);
-    await story.close();
+  await expect(page.getByRole("link", { name: "one Storybook" })).toHaveAttribute("href", `${HOME}storybook/`);
+  for (const name of Object.keys(books)) {
+    await expect(page.getByRole("link", { name, exact: true })).toHaveAttribute("href", `${HOME}storybook/${name.toLowerCase()}/`);
   }
 });
 
+for (const name of Object.keys(books)) {
+  test(`the ${name} Storybook draws a glyph, a diagram and a nav`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    const story = (id: string) => page.goto(`${HOME}storybook/${name.toLowerCase()}/iframe.html?id=${id}&viewMode=story`);
+    await story("atoms-glyph--done");
+    await expect(page.locator("[data-part='glyph']")).toHaveText("✓");
+    await story("organisms-diagram--lanes");
+    await expect(page.locator("[data-part='diagram-box']")).toHaveCount(6);
+    await story("organisms-nav--home");
+    await expect(page.locator("[data-part='nav-link'][aria-current='page']")).toHaveText("notes:");
+    expect(errors).toEqual([]);
+  });
+}
+
+test("the front door lists the five Storybooks, and opens a story from each", async ({ page }) => {
+  await page.goto(`${HOME}storybook/`);
+  for (const [name, how] of Object.entries(books)) {
+    await expect(page.getByRole("button", { name: `${name}, ${how}` })).toBeVisible();
+  }
+  for (const name of Object.keys(books)) {
+    await page.goto(`${HOME}storybook/?path=/story/${name.toLowerCase()}_atoms-glyph--done`);
+    const drawn = page.frameLocator(`iframe[src*="/storybook/${name.toLowerCase()}/iframe.html"]`);
+    await expect(drawn.locator("[data-part='glyph']")).toHaveText("✓");
+  }
+});

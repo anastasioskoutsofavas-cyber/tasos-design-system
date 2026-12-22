@@ -18,6 +18,10 @@
     "packages/angular",
     "storybook/react",
     "storybook/astro",
+    "storybook/vue",
+    "storybook/svelte",
+    "storybook/angular",
+    "storybook/front",
     "website"
   ],
   "scripts": {
