@@ -1,39 +1,34 @@
 ---
+import Link from "@tasos/astro/Link.astro";
+import Map from "../components/Map.astro";
+import Parts from "../components/Parts.astro";
 import Page from "../layouts/Page.astro";
+import site from "../site.json";
+import { system } from "../system.js";
 
 const base = import.meta.env.BASE_URL;
+const compiled = system.filter((x) => x.frameworks.includes("vue")).length;
 ---
 <Page
   title="Tasos — ~/system"
   description="A design system: tokens, atoms, molecules and organisms, in Astro and React, and compiled to Vue, Svelte and Angular."
+  path="~/system"
+  current="map"
 >
-  <main>
-    <h1>~/system</h1>
-    <p>
-      A design system: tokens, atoms, molecules and organisms, in Astro and React, and compiled to Vue, Svelte and
-      Angular. Its map is on its way.
-    </p>
-    <p>
-      Every part, case by case, in <a href={`${base}storybook/`}>one Storybook</a> for all five frameworks, or in each
-      one's own: <a href={`${base}storybook/react/`}>React</a> and <a href={`${base}storybook/astro/`}>Astro</a>, built
-      by hand; <a href={`${base}storybook/vue/`}>Vue</a>, <a href={`${base}storybook/svelte/`}>Svelte</a> and
-      <a href={`${base}storybook/angular/`}>Angular</a>, compiled by Mitosis from one source.
-    </p>
-    <p><a href="https://tasos.outboxed.net/">the portfolio built from it</a></p>
-  </main>
+  <h1>A design system, from its colours to a live site</h1>
+  <p>
+    One terminal look in {system.length} parts. Astro and React have all of them, built by hand; Vue, Svelte and Angular
+    have {compiled}, compiled from one source. A test holds every version of a part to the same pixels.
+  </p>
+  <Map />
+  <h2>Every part, case by case</h2>
+  <p>
+    All five frameworks are in <Link href={`${base}storybook/`}>one Storybook</Link>, or in one each:{" "}
+    <Link href={`${base}storybook/react/`}>React</Link> and <Link href={`${base}storybook/astro/`}>Astro</Link>, built by
+    hand; <Link href={`${base}storybook/vue/`}>Vue</Link>, <Link href={`${base}storybook/svelte/`}>Svelte</Link> and{" "}
+    <Link href={`${base}storybook/angular/`}>Angular</Link>, compiled.
+  </p>
+  <h2 id="on-the-live-site">On the live site</h2>
+  <p>What <Link href="https://tasos.outboxed.net/">the portfolio</Link> takes from the system itself, as of {site.version}:</p>
+  <Parts label="On the live site" parts={system.filter((x) => x.onSite)} />
 </Page>
-<style>
-  main {
-    max-width: 72ch;
-    padding: var(--space-8) var(--gutter-start);
-  }
-  h1 {
-    margin: 0 0 var(--space-4);
-    font-size: var(--type-display-size);
-    line-height: var(--type-display-line);
-    font-weight: var(--weight-bold);
-  }
-  p {
-    margin: 0 0 var(--space-4);
-  }
-</style>

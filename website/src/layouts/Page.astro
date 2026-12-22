@@ -3,12 +3,25 @@
 // chose it (the same choice, kept the same way, as the portfolio's).
 import "@tasos/tokens/tokens.css";
 import "../styles/fonts.css";
+import Footer from "@tasos/astro/Footer.astro";
+import Link from "@tasos/astro/Link.astro";
+import Nav from "@tasos/astro/Nav.astro";
 
 interface Props {
   title: string;
   description: string;
+  /** Where the page is, as a shell names it: ~/system/atoms/glyph. */
+  path: string;
+  /** The section of the top bar the page is. */
+  current?: "map" | "tokens";
 }
-const { title, description } = Astro.props;
+const { title, description, path, current } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const sections = [
+  { key: "map", href: base, label: "map" },
+  { key: "tokens", href: `${base}tokens/`, label: "tokens" },
+  { key: "storybook", href: `${base}storybook/`, label: "storybook" },
+];
 ---
 <!doctype html>
 <html lang="en">
@@ -20,18 +33,60 @@ const { title, description } = Astro.props;
     <script is:inline>(function(){try{if(localStorage.getItem("theme")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}})()</script>
   </head>
   <body>
-    <slot />
+    <Nav class="top" items={sections} current={current} path={path} label="The site" />
+    <main><slot /></main>
+    <Footer class="foot"
+      ><Fragment slot="command">git clone <Link href="https://github.com/anastasioskoutsofavas-cyber/tasos-design-system">tasos-design-system</Link></Fragment
+      ><Fragment slot="comment"> # MIT</Fragment
+      ><Link href={`${base}storybook/`}>Storybook</Link> · <Link href="https://tasos.outboxed.net/">the site built from it</Link></Footer
+    >
   </body>
 </html>
 <style is:global>
+  /* What the keyboard or a link comes to stops clear of the bar. */
+  html {
+    scroll-padding-block-start: calc(var(--term-bar) + var(--space-4));
+  }
   body {
     margin: 0;
     background: var(--color-paper);
     color: var(--color-ink);
     font: var(--weight-regular) var(--type-body-size) / var(--type-body-line) var(--font-mono);
   }
-  a {
-    color: var(--color-action);
+  .top {
+    /* The title's room at each end of the bar is what the sections and the moon take. */
+    --title-room: 16rem;
+    position: sticky;
+    z-index: 2;
+    inset-block-start: 0;
+  }
+  /* On a phone the sections take the bar; each page's heading says where you are. */
+  @media (max-width: 767px) {
+    .top [data-part="path-title"] {
+      display: none;
+    }
+  }
+  main {
+    padding: var(--space-8) var(--gutter-start) var(--space-16);
+  }
+  .foot {
+    padding-inline: var(--gutter-start);
+  }
+  h1 {
+    margin: 0 0 var(--space-4);
+    font-size: var(--type-display-size);
+    line-height: var(--type-display-line);
+    font-weight: var(--weight-bold);
+  }
+  h2 {
+    margin: var(--space-8) 0 var(--space-3);
+    font-size: inherit;
+    line-height: inherit;
+    font-weight: var(--weight-bold);
+  }
+  p {
+    max-width: 72ch;
+    margin: 0 0 var(--space-4);
   }
   :focus-visible {
     outline: var(--focus-width) solid var(--focus-color);

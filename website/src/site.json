@@ -1,0 +1,27 @@
+{
+  "version": "deploy 83",
+  "parts": [
+    "chip",
+    "cursor",
+    "diagram",
+    "flow",
+    "footer",
+    "glyph",
+    "input-box",
+    "lights",
+    "link",
+    "message",
+    "nav",
+    "printout",
+    "question-picker",
+    "result",
+    "status",
+    "status-line",
+    "terminal",
+    "text-field",
+    "title-bar",
+    "view-switch",
+    "window",
+    "work-list"
+  ]
+}
