@@ -124,6 +124,11 @@ const edges = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
     touch-action: none;
   }
 
+  /* In its corner it is never wider than the screen, so its lights stay in reach. */
+  :where(.tds-window:not([data-placed])):not(tds-layout tds-layout) {
+    max-width: calc(100vw - 2 * (var(--term-inset) + var(--win-inset)));
+  }
+
   :where(.tds-window[data-corner="right"]):not(tds-layout tds-layout) {
     left: auto;
     right: calc(var(--term-inset) + var(--win-inset));
@@ -351,6 +356,7 @@ const edges = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
   :where(.tds-window[data-mode="zoomed"]):not(tds-layout tds-layout) {
     inset: var(--term-inset);
     width: auto;
+    max-width: none;
     max-height: none;
   }
 
@@ -523,6 +529,7 @@ const edges = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
       right: var(--space-3) !important;
       bottom: var(--space-3);
       width: auto;
+      max-width: none;
     }
 
     :where(.tds-window) {

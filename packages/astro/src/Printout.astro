@@ -34,13 +34,18 @@ const list = "tds-printout-list";
 ></div>
 
 <script>
+  import { linkOf } from "@tasos/behaviour";
+
   // One listener for every printout on the page, those a router or a terminal brings later too.
   document.addEventListener("click", (e) => {
     const name = e.target instanceof Element ? e.target.closest<HTMLElement>("button.tds-printout-pick") : null;
     const page = name?.dataset.show;
     if (!name || page === undefined) return;
     const detail = { page, label: name.textContent ?? "" };
-    if (name.dispatchEvent(new CustomEvent("tds:show", { bubbles: true, cancelable: true, detail }))) location.assign(page);
+    if (!name.dispatchEvent(new CustomEvent("tds:show", { bubbles: true, cancelable: true, detail }))) return;
+    // An address that would run a script has none here.
+    const { href } = linkOf({ href: page }).attributes;
+    if (href !== undefined) location.assign(href);
   });
 </script>
 

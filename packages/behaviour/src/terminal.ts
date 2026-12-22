@@ -23,7 +23,10 @@ export type TerminalStore<R> = {
   update(id: number, reply: R): void;
   remove(id: number): void;
   clear(): void;
-  /** Puts a kept conversation back in place of this one. */
+  /**
+   * Puts a kept conversation back in place of this one; a turn with no reply would think for ever, so keep those that
+   * have one. On a page drawn on a server, restore once the page is mounted.
+   */
   restore(turns: readonly Turn<R>[]): void;
 };
 
@@ -82,7 +85,8 @@ export function createTerminal<R>({
     void Promise.resolve(reply)
       .catch(() => lost)
       .then((r) => {
-        if (r === null) return remove(id);
+        // Nothing at all, as untyped code may answer, is null too.
+        if (r === null || r === undefined) return remove(id);
         const left = until - Date.now();
         if (left > 0) setTimeout(() => update(id, r), left);
         else update(id, r);
@@ -105,7 +109,7 @@ export function createTerminal<R>({
       } catch {
         reply = lost;
       }
-      if (reply !== null) think(question, reply);
+      if (reply !== null && reply !== undefined) think(question, reply);
     },
     think,
     add(question, reply) {

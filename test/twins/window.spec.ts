@@ -182,8 +182,47 @@ for (const [framework, url] of pages) {
       expect(await check()).toEqual([]);
     });
 
+    test("one made wider than the screen it is then on stays whole on it", async ({ page }) => {
+      await page.setViewportSize({ width: 1600, height: 700 });
+      const win = one(page);
+      await pull(page, win.locator('[data-grip="e"]'), 900, 0);
+      await page.mouse.up();
+      expect((await box(win)).width).toBeGreaterThan(800);
+      await page.setViewportSize({ width: 800, height: 700 });
+      await expect.poll(async () => { const b = await box(win); return b.x >= 0 && b.x + b.width <= 800; }).toBe(true);
+    });
+
+    test("folded from full screen and opened again, it is back where it was", async ({ page }) => {
+      const win = one(page);
+      const before = await box(win);
+      await light(win, "zoom").click();
+      await light(win, "minimise").click();
+      await light(win, "minimise").click();
+      await expect.poll(() => box(win)).toEqual(before);
+    });
+
+    test("the Esc that ends an input method's words leaves full screen as it is", async ({ page }) => {
+      await light(one(page), "zoom").click();
+      await page.evaluate(() => {
+        for (const init of [{ isComposing: true, keyCode: 27 }, { isComposing: false, keyCode: 229 }])
+          document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, ...init }));
+      });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
+      await expect(one(page)).toHaveAttribute("data-mode", "zoomed");
+    });
+
     test.describe("on a phone", () => {
       test.use({ viewport: { width: 375, height: 700 } });
+
+      test("dragged up and then filled, it moves up to keep its last line on the screen", async ({ page }) => {
+        const win = one(page);
+        await pull(page, bar(win), 0, -40);
+        await page.mouse.up();
+        await body(win).evaluate((b) => {
+          for (let i = 0; i < 12; i++) b.append(Object.assign(document.createElement("p"), { textContent: `line ${i}` }));
+        });
+        await expect.poll(async () => { const b = await box(win); return b.y + b.height; }).toBeLessThanOrEqual(700);
+      });
 
       test("it is as wide as the screen, drags only up and down, and has no grips", async ({ page }) => {
         const win = one(page);
@@ -226,4 +265,17 @@ test("Astro: a window the client router brings in works, and one it takes away l
   expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe("");
   await light(win, "close").click();
   await expect(page.getByRole("button", { name: "Open Two" })).toBeFocused();
+});
+
+test("Astro: a page can say where its window may sit", async ({ page }) => {
+  await page.goto("http://localhost:4403/windows/?desk");
+  await expect(page.locator("html")).toHaveAttribute("data-desk", "");
+  await pull(page, bar(one(page)), -2000, -2000);
+  await page.mouse.up();
+  expect(await box(one(page))).toMatchObject({ x: 0, y: 100 });
+});
+
+test("React: a caller's ref is given the window", async ({ page }) => {
+  await page.goto("http://localhost:4402/?probe=windows");
+  await expect(one(page)).toHaveAttribute("data-held", "");
 });

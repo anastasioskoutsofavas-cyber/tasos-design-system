@@ -1,6 +1,6 @@
 ---
 // The words of a printout's line, drawn for Printout.astro: each run as what it is. Its styles are the printout's.
-import { linkOf, type Bit, type LinkLine } from "@tasos/behaviour";
+import { ansiColour, linkOf, type Bit, type LinkLine } from "@tasos/behaviour";
 import Glyph from "../Glyph.astro";
 import Link from "../Link.astro";
 
@@ -19,7 +19,7 @@ const link = (b: Bit | LinkLine) =>
   if (to) return <span class="tds-printout-to"><Link {...to.attributes}>{to.words}{to.newTab && <span class="tds-printout-read">{` ${newTabNote}`}</span>}</Link></span>;
   if (typeof b === "string") return b;
   if ("type" in b) return <span data-type={b.type}>{b.type}</span>;
-  if ("ansi" in b) return <span data-ansi={b.ansi} style={`color:var(--ansi-${b.ansi})`}>{b.ansi}</span>;
+  if ("ansi" in b) return <span data-ansi={b.ansi} style={ansiColour(b.ansi) && `color:${ansiColour(b.ansi)}`}>{b.ansi}</span>;
   if ("muted" in b) return <span class="tds-printout-muted">{b.muted}</span>;
   if ("strong" in b) return <strong class="tds-printout-strong">{b.strong}</strong>;
   if ("code" in b) return <code class="tds-printout-code">{b.code}</code>;

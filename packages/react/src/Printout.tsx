@@ -1,6 +1,6 @@
 "use client";
 
-import { linkOf, type Bit, type Block, type LinkLine, type PrintoutSpec } from "@tasos/behaviour";
+import { ansiColour, linkOf, type Bit, type Block, type LinkLine, type PrintoutSpec } from "@tasos/behaviour";
 import { Fragment, type ComponentProps, type ElementType, type MouseEvent, type ReactNode } from "react";
 import { cx } from "./cx.js";
 import { Glyph } from "./Glyph.js";
@@ -14,18 +14,18 @@ export type OnShow = (page: string, label: string, e: MouseEvent<HTMLButtonEleme
 export type PrintoutProps = Omit<ComponentProps<"div">, "children"> & {
   spec: PrintoutSpec;
   /** What draws a link to a page here, such as a router's link: given `href` and its words. The system's link if not. */
-  pageLink?: ElementType<{ href: string; children: ReactNode }>;
+  link?: ElementType<{ href: string; children: ReactNode }>;
   /** Prints the page a picked name asks for. Without it, such a name is a link to its page. */
   onShow?: OnShow;
   /** What a screen reader hears after a link that opens a new tab. */
   newTabNote?: string;
 };
 
-type Ways = Required<Pick<PrintoutProps, "pageLink" | "newTabNote">> & Pick<PrintoutProps, "onShow">;
+type Ways = Required<Pick<PrintoutProps, "link" | "newTabNote">> & Pick<PrintoutProps, "onShow">;
 
 function To({ to, ways, children }: { to: Omit<LinkLine, "label">; ways: Ways; children: ReactNode }) {
   const { page, newTab, attributes } = linkOf(to);
-  const Page = ways.pageLink;
+  const Page = ways.link;
   return (
     <span className={s.to}>
       {page ? (
@@ -43,7 +43,7 @@ function To({ to, ways, children }: { to: Omit<LinkLine, "label">; ways: Ways; c
 function bit(b: Bit, ways: Ways): ReactNode {
   if (typeof b === "string") return b;
   if ("type" in b) return <span data-type={b.type}>{b.type}</span>;
-  if ("ansi" in b) return <span data-ansi={b.ansi} style={{ color: `var(--ansi-${b.ansi})` }}>{b.ansi}</span>;
+  if ("ansi" in b) return <span data-ansi={b.ansi} style={{ color: ansiColour(b.ansi) }}>{b.ansi}</span>;
   if ("muted" in b) return <span className={s.muted}>{b.muted}</span>;
   if ("strong" in b) return <strong className={s.strong}>{b.strong}</strong>;
   if ("code" in b) return <code className={s.code}>{b.code}</code>;
@@ -108,13 +108,13 @@ function part(b: Block, ways: Ways): ReactNode {
  */
 export function Printout({
   spec,
-  pageLink = Link,
+  link = Link,
   onShow,
   newTabNote = "(opens in a new tab)",
   className,
   ...rest
 }: PrintoutProps) {
-  const ways: Ways = { pageLink, onShow, newTabNote };
+  const ways: Ways = { link, onShow, newTabNote };
   return (
     <div {...rest} className={cx(s.printout, className)} data-part="printout" data-kind={spec.kind}>
       <Message>

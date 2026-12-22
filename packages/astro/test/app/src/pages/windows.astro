@@ -18,6 +18,14 @@ import Window from "@tasos/astro/Window.astro";
     </Window>
     <Window title="~/plans — zsh" tabTitle="Plans" corner="right" phoneStart="tab" size={{ cols: 32, rows: 8 }} data-two="">Nothing to type in.</Window>
     <script>
+      import { drawWindow } from "@tasos/behaviour";
+      // A page with a bar over its windows says where they may sit, whether or not they are drawn already.
+      if (location.search === "?desk") {
+        const { clientWidth: width, clientHeight } = document.documentElement;
+        const desk = () => ({ left: 0, top: 100, width, height: clientHeight - 100 });
+        drawWindow(document.querySelector<HTMLElement>("[data-one]")!, { desk });
+        document.documentElement.dataset.desk = "";
+      }
       document.addEventListener("tds:window", (e) => {
         document.documentElement.dataset.heard = (e as CustomEvent).detail.mode;
       });

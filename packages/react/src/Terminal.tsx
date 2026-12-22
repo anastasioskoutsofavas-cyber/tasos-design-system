@@ -51,7 +51,7 @@ export type TerminalProps<R = TerminalReply> = Omit<ComponentProps<"div">, "chil
   /** What a screen reader hears after a link that opens a new tab. */
   newTabNote?: string;
   className?: string;
-} & ([TerminalReply] extends [R] ? { drawReply?: (reply: R, turn: Turn<R>) => ReactNode } : { drawReply: (reply: R, turn: Turn<R>) => ReactNode });
+} & ([R] extends [TerminalReply] ? { drawReply?: (reply: R, turn: Turn<R>) => ReactNode } : { drawReply: (reply: R, turn: Turn<R>) => ReactNode });
 
 /** A reply given as plain data: a message, its links each on a line under it. */
 function Reply({ reply: { text, tone, links }, newTabNote }: { reply: TerminalReply; newTabNote: string }) {

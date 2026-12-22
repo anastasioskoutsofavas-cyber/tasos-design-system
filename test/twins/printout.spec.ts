@@ -46,3 +46,10 @@ test("Astro: a name nobody takes goes to its page", async ({ page }) => {
   await page.locator("[data-left]").getByRole("button", { name: "The shed" }).click();
   await expect(page).toHaveURL("http://localhost:4403/shed/");
 });
+
+test("Astro: a name whose address would run a script runs nothing and goes nowhere", async ({ page }) => {
+  await page.goto("http://localhost:4403/printout/");
+  await page.locator("[data-hostile]").getByRole("button", { name: "The trap" }).click();
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 100)));
+  expect([page.url(), await page.title()]).toEqual(["http://localhost:4403/printout/", "A printout, in Astro"]);
+});

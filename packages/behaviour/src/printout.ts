@@ -42,14 +42,19 @@ export type PrintoutSpec = {
   body: readonly Block[];
 };
 
+/** An address as a browser reads it: it skips spaces and control characters at the ends and within, and turns \ into /. */
+// eslint-disable-next-line no-control-regex
+const read = (href: string) => href.replace(/[\u0000-\u0020]/g, "").replaceAll("\\", "/");
+
+/** The colour a terminal colour's name stands for; none for a name that isn't one, which could carry styles of its own. */
+export const ansiColour = (name: string): string | undefined => (/^[\w-]+$/.test(name) ? `var(--ansi-${name})` : undefined);
+
 /** Whether an address is a page here: it ends in a slash, or names a part of a page that does. */
-export const isPage = (href: string): boolean => /^\/(?!\/)([^#?]*\/)?(#[\w-]+)?$/.test(href);
+export const isPage = (href: string): boolean => /^\/(?!\/)([^#?]*\/)?(#[\w-]+)?$/.test(read(href));
 
 /** An address a link may have: one here, or a kind of address that opens and never runs. */
 function safe(href: string): boolean {
-  // The browser skips spaces and control characters in an address, so they can't hide its scheme here either.
-  // eslint-disable-next-line no-control-regex
-  const scheme = /^([a-z][a-z\d+.-]*):/i.exec(href.replace(/[\u0000-\u0020]/g, ""))?.[1].toLowerCase();
+  const scheme = /^([a-z][a-z\d+.-]*):/i.exec(read(href))?.[1].toLowerCase();
   return scheme === undefined || ["http", "https", "mailto", "tel"].includes(scheme);
 }
 
@@ -63,7 +68,7 @@ export function linkOf({ href, newTab, download }: Omit<LinkLine, "label">): {
   attributes: { href?: string; target?: "_blank"; rel?: string; download?: true };
 } {
   if (!safe(href)) return { page: false, newTab: false, attributes: {} };
-  const out = /^(https?:)?\/\//i.test(href);
+  const out = /^(https?:)?\/\//i.test(read(href));
   if (newTab || out) {
     const rel = out ? "noopener noreferrer" : "noopener";
     return { page: false, newTab: true, attributes: { href, target: "_blank", rel } };

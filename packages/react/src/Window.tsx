@@ -1,7 +1,7 @@
 "use client";
 
 import { createWindow, type Edge, type Size, type WindowMode, type WindowStore } from "@tasos/behaviour";
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { cx } from "./cx.js";
 import s from "./Window.module.css";
 
@@ -48,6 +48,7 @@ export function Window({
   phoneStart = "window",
   className,
   children,
+  ref,
   ...rest
 }: WindowProps) {
   const [own] = useState(() => given ?? createWindow({ mode: startsIn, size: startsAs }));
@@ -56,6 +57,7 @@ export function Window({
   const { mode, box, size, moving, folding, started } = state;
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  useImperativeHandle(ref, () => root.current!, []);
   useEffect(() => store.attach(root.current!, button.current), [store]);
   useEffect(() => store.drawn(), [store, state]);
 
@@ -74,6 +76,7 @@ export function Window({
         data-start={start}
         data-anim={folding ? "" : undefined}
         data-moving={moving ? "" : undefined}
+        data-placed={box && mode !== "zoomed" ? "" : undefined}
         hidden={mode === "closed"}
       >
         <div className={s.bar} data-part="window-bar">

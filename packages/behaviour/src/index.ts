@@ -17,7 +17,7 @@ export {
   type WindowState,
   type WindowStore,
 } from "./window.js";
-export { isPage, linkOf, type Bit, type Block, type LinkLine, type PrintoutSpec } from "./printout.js";
+export { ansiColour, isPage, linkOf, type Bit, type Block, type LinkLine, type PrintoutSpec } from "./printout.js";
 export {
   attachPrompt,
   createTerminal,

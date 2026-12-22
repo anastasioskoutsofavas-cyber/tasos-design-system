@@ -220,11 +220,12 @@ function Acting() {
  * Two windows on a page that scrolls: one holding a field, and one with none, on the right, that a phone starts in its
  * tab. The Astro twin app draws the same page (src/pages/windows.astro).
  */
+const held = (el: HTMLDivElement | null) => el?.setAttribute("data-held", "");
 function Windows() {
   return (
     <>
       <div style={{ height: 2000 }} />
-      <Window title="~/notes — zsh" tabTitle="Notes" data-one="" role="group" aria-label="Notes">
+      <Window ref={held} title="~/notes — zsh" tabTitle="Notes" data-one="" role="group" aria-label="Notes">
         <textarea aria-label="A line" rows={1} />
       </Window>
       <Window title="~/plans — zsh" tabTitle="Plans" corner="right" phoneStart="tab" size={{ cols: 32, rows: 8 }} data-two="">
@@ -241,7 +242,7 @@ function Shown() {
   const { spec } = cases.printout.find((c) => c.name === "picks")!.props as { spec: PrintoutProps["spec"] };
   return (
     <>
-      <Printout spec={spec} pageLink={Given} onShow={(page, label) => setHeard(`${label} ${page}`)} data-mine="" />
+      <Printout spec={spec} link={Given} onShow={(page, label) => setHeard(`${label} ${page}`)} data-mine="" />
       <pre data-heard>{heard}</pre>
     </>
   );

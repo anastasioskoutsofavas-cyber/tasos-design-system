@@ -1,6 +1,6 @@
 // Where a printed link goes: a page here, a file here, or out to another site.
 import { describe, expect, it } from "vitest";
-import { isPage, linkOf } from "../src/index.js";
+import { ansiColour, isPage, linkOf } from "../src/index.js";
 
 describe("a printed link", () => {
   it("is a page here when its address ends in a slash, or names a part of such a page", () => {
@@ -37,5 +37,17 @@ describe("a printed link", () => {
   it("never draws an address that would run a script as a link that does", () => {
     for (const href of ["javascript:alert(1)", " JavaScript:alert(1)", "java\nscript:alert(1)", "data:text/html,x"])
       expect(linkOf({ href }).attributes, href).toEqual({});
+  });
+});
+
+describe("addresses and names made to mislead", () => {
+  it.each(["/\\evil.example/", "\\\\evil.example/", "/\t/evil.example/"])("%j is another site, as a browser reads it, never a page here", (href) => {
+    expect(isPage(href)).toBe(false);
+    expect(linkOf({ href })).toMatchObject({ page: false, newTab: true, attributes: { rel: "noopener noreferrer" } });
+  });
+
+  it("gives a colour by its name, and nothing for a name that would add styles", () => {
+    expect(ansiColour("green")).toBe("var(--ansi-green)");
+    expect(ansiColour("red);position:fixed;inset:0;x:(")).toBeUndefined();
   });
 });

@@ -41,7 +41,12 @@ export type WindowStore = {
   fold(): void;
   /** Fills the screen, or puts it back. */
   zoom(): void;
-  /** Puts a saved state back. The focus stays where it is. */
+  /** Says where the window may sit from now on, and brings it there. */
+  keepTo(desk: () => Desk): void;
+  /**
+   * Puts a saved state back. The focus stays where it is. On a page drawn on a server, restore once the page is
+   * mounted: before, the browser's first drawing wouldn't match the server's.
+   */
   restore(saved: SavedState): void;
   /**
    * A view calls it each time it has drawn the state: a window drawn off the desk is brought back onto it, and the
@@ -120,7 +125,7 @@ type Marked = HTMLElement & { [ATTACHED]?: () => void };
 export function createWindow(
   options: { mode?: WindowMode; size?: Size; box?: Box | null; desk?: () => Desk } = {},
 ): WindowStore {
-  const desk = options.desk ?? screen;
+  let desk = options.desk ?? screen;
   let state: WindowState = {
     mode: options.mode ?? "open",
     box: options.box ?? null,
@@ -156,7 +161,7 @@ export function createWindow(
     folding = setTimeout(() => set({ folding: false }), W.fold + 50);
     if (state.mode === "folded") return go("open", { folding: true });
     // Its title bar stays where it is, and the window rolls up under it.
-    const at = root && !state.box && !narrow() ? rectOf(root) : null;
+    const at = root && state.mode === "open" && !state.box && !narrow() ? rectOf(root) : null;
     go("folded", { folding: true, ...(at ? { box: { left: at.left, top: at.top } } : {}) });
   }
 
@@ -280,11 +285,16 @@ export function createWindow(
     );
     tab?.addEventListener("click", () => go("open"), on);
     addEventListener("resize", fit, on);
+    // What it holds can make it taller, as an answer does on a phone: it moves up, so its end stays on the screen.
+    const grown = new ResizeObserver(fit);
+    grown.observe(el);
 
     // Full screen: the page behind keeps still, and Esc puts the window back, unless what is in it took the key.
     addEventListener(
       "keydown",
       (e) => {
+        // An input method's own Esc, which ends its words, isn't the window's.
+        if (e.isComposing || e.keyCode === 229) return;
         if (e.key === "Escape" && !e.defaultPrevented && state.mode === "zoomed") go("open");
       },
       on,
@@ -310,6 +320,7 @@ export function createWindow(
     const detach = () => {
       letGo?.();
       off.abort();
+      grown.disconnect();
       listeners.delete(still);
       if (was !== null) html.style.overflow = was;
       if (root === el) root = rootTab = null;
@@ -328,6 +339,10 @@ export function createWindow(
     go: (mode) => go(mode),
     fold,
     zoom,
+    keepTo(next) {
+      desk = next;
+      fit();
+    },
     restore({ mode, box, size }) {
       touched = true;
       set({ mode, box, size });
@@ -342,12 +357,15 @@ const STORE = Symbol.for("tasos.window.store");
 /**
  * The store of a window a server drew: made from what the page says it is, and drawn into the page's own elements from
  * then on. Each change is told to the page as `tds:window`, a bubbling event whose detail is the state. A window has
- * one store: asking again returns it.
+ * one store: asking again returns it, kept to the desk given, if one is.
  */
 export function drawWindow(root: HTMLElement, options: { desk?: () => Desk } = {}): WindowStore {
   const marked = root as HTMLElement & { [STORE]?: WindowStore };
   const already = marked[STORE];
-  if (already) return already;
+  if (already) {
+    if (options.desk) already.keepTo(options.desk);
+    return already;
+  }
   const next = root.nextElementSibling;
   const tab = next instanceof HTMLElement && next.dataset.part === "window-tab" ? next : null;
   const store = (marked[STORE] = createWindow({
@@ -366,6 +384,7 @@ export function drawWindow(root: HTMLElement, options: { desk?: () => Desk } = {
     root.style.setProperty("--cols", String(size.cols));
     root.style.setProperty("--rows", String(size.rows));
     const put = mode === "zoomed" ? null : box;
+    root.toggleAttribute("data-placed", put !== null);
     root.style.left = put ? `${put.left}px` : "";
     root.style.top = put ? `${put.top}px` : "";
     root.style.right = root.style.bottom = put ? "auto" : "";

@@ -57,6 +57,14 @@ describe("a terminal's conversation", () => {
     expect(t.get()).toEqual([]);
   });
 
+  it("takes an answer that is nothing at all as null: it never thinks for ever", async () => {
+    const t = make(((line: string) => (line === "now" ? undefined : Promise.resolve(undefined))) as unknown as Ask<string>);
+    t.send("now");
+    t.send("later");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.get()).toEqual([]);
+  });
+
   it("says so when an answer fails, whether it throws at once or later", async () => {
     const t = make((line) => {
       if (line === "throws") throw new Error("no");

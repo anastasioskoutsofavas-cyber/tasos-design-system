@@ -17,6 +17,10 @@ const { spec } = cases.printout.find((c) => c.name === "picks")!.props as any;
     <Printout spec={spec} data-mine="" />
     <pre data-heard></pre>
     <Printout spec={spec} data-left="" />
+    <Printout
+      spec={{ page: "/x/", title: "Hostile", sub: [], body: [{ p: [{ show: "java\nscript:void(document.title='RAN')", label: "The trap" }] }] }}
+      data-hostile=""
+    />
     <script>
       document.querySelector("[data-mine]")!.addEventListener("tds:show", (e) => {
         e.preventDefault();
