@@ -12,6 +12,7 @@
     "@tasos/behaviour": "*",
     "@tasos/cases": "*",
     "@tasos/diagram": "*",
+    "@tasos/portrait": "*",
     "@tasos/tokens": "*",
     "@tasos/vue": "*",
     "vue": "^3.5.48"

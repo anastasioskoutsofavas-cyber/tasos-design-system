@@ -1,0 +1,146 @@
+// The portrait in words, in React and Astro: its picture at rest until it draws, where it listens for the pointer, the
+// theme, two on one page, and what is left of one when it goes. What it draws over time is the engine's own test
+// (packages/portrait/test/browser/motion.spec.ts).
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { portraitDrawn } from "./helpers.js";
+
+const pages = [
+  ["React", "http://localhost:4402/?probe=portraits"],
+  ["Astro", "http://localhost:4403/portraits/"],
+] as const;
+
+const one = (page: Page) => page.locator("[data-one]");
+const two = (page: Page) => page.locator("[data-two]");
+const pixels = (figure: Locator) => figure.locator("canvas").evaluate((c: HTMLCanvasElement) => c.toDataURL());
+
+/** How many of the portrait's pixels have a colour: at rest it has none. */
+const coloured = (figure: Locator) =>
+  figure.locator("canvas").evaluate((c: HTMLCanvasElement) => {
+    const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 20) n++;
+    return n;
+  });
+
+/** Counts what is drawn on the page's canvases, and on canvases no longer on the page. */
+async function counting(page: Page) {
+  await page.addInitScript(() => {
+    const draws = { all: 0, gone: 0 };
+    const fill = CanvasRenderingContext2D.prototype.fillRect;
+    CanvasRenderingContext2D.prototype.fillRect = function (...a) {
+      if (this.canvas instanceof HTMLCanvasElement && this.canvas.dataset.part === "word-portrait-canvas") {
+        draws.all++;
+        if (!this.canvas.isConnected) draws.gone++;
+      }
+      return fill.apply(this, a);
+    };
+    Object.assign(window, { draws });
+  });
+}
+const draws = (page: Page) => page.evaluate(() => ({ ...(window as unknown as { draws: { all: number; gone: number } }).draws }));
+const theme = (page: Page, to: string) => page.evaluate((to) => void (document.documentElement.dataset.theme = to), to);
+const moment = (page: Page) => page.waitForTimeout(250);
+
+for (const [framework, url] of pages) {
+  test.describe(framework, () => {
+    test("its picture at rest stands in until it draws, in the room it will fill", async ({ page }) => {
+      // Time stands still, so nothing starts until the test lets it.
+      await page.clock.install({ time: 0 });
+      await page.clock.pauseAt(1000);
+      await page.goto(url);
+      const still = one(page).locator('[data-part="word-portrait-still"]');
+      await expect(still).toBeVisible();
+      await expect(one(page)).not.toHaveAttribute("data-drawn");
+      const room = await one(page).boundingBox();
+      const picture = await still.locator("img").boundingBox();
+      expect(picture).toEqual(room);
+      await page.clock.runFor(2000);
+      await portraitDrawn(one(page).locator(".."));
+      await expect(still).toBeHidden();
+      expect(await one(page).boundingBox()).toEqual(room);
+      const canvas = await one(page).locator("canvas").boundingBox();
+      expect(Math.abs(canvas!.height - room!.height), "the canvas fills the room kept for it").toBeLessThan(1.5);
+    });
+
+    test("it is a named picture, and a page can add to its figure", async ({ page }) => {
+      await page.goto(url);
+      await expect(page.getByRole("img", { name: "A gardener, drawn in the words of a garden" })).toBeVisible();
+      await expect(one(page)).toHaveJSProperty("tagName", "FIGURE");
+      await expect(one(page)).toHaveCSS("width", "440px");
+    });
+
+    test("a word that is markup is drawn, never read as markup", async ({ page }) => {
+      await page.goto(url);
+      await expect(two(page)).toHaveAttribute("data-drawn", "");
+      await expect(page.locator("[data-loose]")).toHaveCount(0);
+    });
+
+    test("it turns dark with the page, and back", async ({ page }) => {
+      await page.goto(url);
+      await expect(one(page)).toHaveAttribute("data-drawn", "");
+      await moment(page);
+      const light = await pixels(one(page));
+      await theme(page, "dark");
+      await expect.poll(() => pixels(one(page))).not.toBe(light);
+      const paper = await one(page).locator("canvas").evaluate((c: HTMLCanvasElement) => [...c.getContext("2d")!.getImageData(1, 1, 1, 1).data]);
+      expect(paper.slice(0, 3)).toEqual([24, 24, 24]);
+      await theme(page, "light");
+      await expect.poll(() => pixels(one(page))).toBe(light);
+    });
+
+    test("it listens from the element it is within, through what lies over it, and the other portrait keeps still", async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.goto(url);
+      await expect(one(page)).toHaveAttribute("data-drawn", "");
+      await expect(two(page)).toHaveAttribute("data-drawn", "");
+      expect(await coloured(one(page))).toBeLessThan(10);
+      await page.mouse.move(230, 200);
+      await expect.poll(() => coloured(one(page))).toBeGreaterThan(100);
+      expect(await coloured(two(page))).toBeLessThan(10);
+    });
+  });
+}
+
+test("React: the page drawn again doesn't start it again, and one taken away draws no more", async ({ page }) => {
+  await counting(page);
+  await page.goto(pages[0][1]);
+  await expect(one(page)).toHaveAttribute("data-drawn", "");
+  await expect(two(page)).toHaveAttribute("data-drawn", "");
+  await moment(page);
+  const before = await draws(page);
+  expect(before.all).toBeGreaterThan(0);
+  const again = page.getByRole("button", { name: "Again" });
+  for (let i = 0; i < 4; i++) await again.click();
+  await moment(page);
+  expect(await draws(page)).toEqual(before);
+  await again.click();
+  await expect(two(page)).toHaveCount(0);
+  await theme(page, "dark");
+  await moment(page);
+  const after = await draws(page);
+  expect(after.all).toBeGreaterThan(before.all);
+  expect(after.gone).toBe(0);
+});
+
+test("Astro: without JavaScript its picture at rest is what there is", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(pages[1][1]);
+  await expect(one(page).locator("img")).toBeVisible();
+  await context.close();
+});
+
+test("Astro: with its client router, the next page's portrait draws and the last page's stops", async ({ page }) => {
+  await counting(page);
+  await page.goto("http://localhost:4403/router/one/");
+  await expect(page.locator('[data-part="word-portrait"]')).toHaveAttribute("data-drawn", "");
+  await page.getByRole("link", { name: "The second page" }).click();
+  await expect(page).toHaveTitle(/Page two/);
+  await expect(page.locator('[data-part="word-portrait"]')).toHaveAttribute("data-drawn", "");
+  await expect(page.locator('[data-part="word-portrait"]')).toHaveCount(1);
+  await moment(page);
+  const before = await draws(page);
+  await theme(page, "dark");
+  await expect.poll(async () => (await draws(page)).all).toBeGreaterThan(before.all);
+  expect((await draws(page)).gone).toBe(before.gone);
+});

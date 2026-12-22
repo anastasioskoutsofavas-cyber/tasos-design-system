@@ -7,7 +7,8 @@ const fills = (page: Page) => page.evaluate(() => window.fills());
 
 /** The page with its clock held, until the portrait has drawn its first frame. */
 async function open(page: Page, query = "") {
-  await page.clock.install();
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
   await page.goto(PAGE + query);
   await page.locator("body[data-ready]").waitFor({ state: "attached" });
   await page.clock.runFor(2000);
@@ -118,7 +119,8 @@ test.describe("the portrait over time", () => {
   });
 
   test("stopped before it could draw, it never draws", async ({ page }) => {
-    await page.clock.install();
+    await page.clock.install({ time: 0 });
+    await page.clock.pauseAt(1000);
     await page.goto(PAGE + "?stop");
     await page.locator("body[data-ready]").waitFor({ state: "attached" });
     await page.clock.runFor(4000);

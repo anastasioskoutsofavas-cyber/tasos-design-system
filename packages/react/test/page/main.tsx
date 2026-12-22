@@ -19,6 +19,7 @@ import {
   Nav,
   PathTitle,
   Printout,
+  WordPortrait,
   QuestionPicker,
   Result,
   Status,
@@ -33,6 +34,7 @@ import {
   WorkItem,
   WorkList,
   type PrintoutProps,
+  type WordPortraitProps,
 } from "@tasos/react";
 import { Fragment, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -66,6 +68,7 @@ const parts: Record<Part, unknown> = {
   diagram: Diagram,
   window: Window,
   printout: Printout,
+  "word-portrait": WordPortrait,
   terminal: Terminal,
 };
 
@@ -248,6 +251,25 @@ function Shown() {
   );
 }
 
+// Two portraits on one page: the bust, behind a heading, its picture at rest a plain square, which listens from the
+// <header> round it; and the leaf, one of whose words is markup. The button draws the page again, its words an array of
+// their own each time. The Astro twin app draws the same page (src/pages/portraits.astro).
+function Portraits() {
+  const [times, setTimes] = useState(0);
+  const [bust, , leaf] = cases["word-portrait"].map((c) => c.props as unknown as WordPortraitProps);
+  return (
+    <>
+      <header style={{ position: "relative", width: 600, height: 460 }}>
+        <WordPortrait {...bust} words={bust.words.map(([w, k]) => [w, k] as const)} within="header" still={<img src={square} alt="" />} style={{ width: 440 }} data-one="" />
+        <h1 style={{ position: "absolute", inset: 0, margin: 0 }}>Behind this</h1>
+      </header>
+      {times < 5 && <WordPortrait {...leaf} words={[["</script><b data-loose>", "name"], ["LEAF", "skill"]]} turn={false} style={{ width: 300 }} data-two="" />}
+      <button onClick={() => setTimes(times + 1)}>Again</button>
+    </>
+  );
+}
+const square = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Crect width='10' height='10' fill='%23777'/%3E%3C/svg%3E";
+
 /**
  * A terminal in a window, answered by the made-up gardener, on a page that counts what it was asked. Two lines are the
  * React page's own: "print" prints a tall page, and "question" puts something else in the prompt's place.
@@ -286,6 +308,7 @@ function Talking() {
 const probes: Record<string, () => ReactNode> = {
   windows: () => <Windows />,
   printout: () => <Shown />,
+  portraits: () => <Portraits />,
   terminal: () => <Talking />,
   "link-component": () => (
     <Link component={Fake} href="/x" aria-current="page" prefetch={false}>

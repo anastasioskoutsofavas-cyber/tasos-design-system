@@ -15,6 +15,7 @@
   "dependencies": {
     "@tasos/behaviour": "*",
     "@tasos/diagram": "*",
+    "@tasos/portrait": "*",
     "@tasos/tokens": "*"
   }
 }

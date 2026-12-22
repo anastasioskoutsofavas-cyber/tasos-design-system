@@ -5,12 +5,16 @@
 import "@tasos/cases/frame.css";
 import { ClientRouter } from "astro:transitions";
 import { THEME_SCRIPT } from "@tasos/behaviour";
+import { cases } from "@tasos/cases";
 import QuestionPicker from "@tasos/astro/QuestionPicker.astro";
 import Status from "@tasos/astro/Status.astro";
 import Terminal from "@tasos/astro/Terminal.astro";
 import ThemeSwitch from "@tasos/astro/ThemeSwitch.astro";
 import ViewSwitch from "@tasos/astro/ViewSwitch.astro";
 import Window from "@tasos/astro/Window.astro";
+import WordPortrait from "@tasos/astro/WordPortrait.astro";
+
+const leaf = cases["word-portrait"][2].props as any;
 ---
 <!doctype html>
 <html lang="en">
@@ -38,5 +42,6 @@ import Window from "@tasos/astro/Window.astro";
         reply({ text: `Page two heard ${line}.` });
       });
     </script>
+    <WordPortrait {...leaf} style="width:200px" />
   </body>
 </html>

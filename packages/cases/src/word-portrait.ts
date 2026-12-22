@@ -1,7 +1,8 @@
 import type { Words } from "@tasos/portrait";
+import type { Case, Prop } from "./case.js";
 
 /*
- * Two made-up portraits: a ring, and a bust drawn from ovals. Nobody's face: the repository holds no one's.
+ * Made-up portraits: a bust drawn from ovals, and a leaf. Nobody's face: the repository holds no one's.
  */
 
 /** A bust, 54 rows of 88 cells: hair, a face with its brows, eyes, nose and mouth, a neck, and shoulders to the foot. */
@@ -52,4 +53,24 @@ export const bustWords: Words = [
   ["THE ORCHARD", "client"],
   ["COMPOST", "skill"],
   ["THE LONG BORDER", "client"],
+];
+
+/** A leaf, 24 rows of 40 cells, dark along its veins: a portrait needn't be a face. */
+const leafGrid = Array.from({ length: 24 }, (_, r) =>
+  Array.from({ length: 40 }, (_, c) => {
+    const across = Math.abs(c - 19.5) / 16;
+    const half = Math.sin((Math.PI * (r + 1)) / 25) ** 0.8;
+    if (across > half) return ".";
+    const vein = across < 0.05 || (r + Math.round(across * 9)) % 5 === 0;
+    return Math.round((vein ? 0.95 : 0.3 + 0.25 * across) * 35).toString(36);
+  }).join(""),
+).join("\n");
+
+const words = bustWords as unknown as Prop;
+
+/** At rest: the bust as strong as a hero's, the same on a dark page in the light weight, and the leaf at full strength. */
+export const wordPortrait: Case[] = [
+  { name: "bust", props: { grid: bustGrid, words, light: 0.6, label: "A gardener, drawn in the words of a garden" } },
+  { name: "dark", props: { grid: bustGrid, words, light: 0.6, label: "A gardener, drawn in the words of a garden" }, theme: "dark" },
+  { name: "leaf", props: { grid: leafGrid, words, label: "A leaf, drawn in the words of a garden" } },
 ];

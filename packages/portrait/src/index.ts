@@ -1,5 +1,5 @@
 export type { Grid, Letter, WordKind, Words } from "./types.js";
-export { buildStream, colourSet, CUT, DEEP, KINDS, layout, parseGrid, REVEAL_SET, SEP, type Stream } from "./layout.js";
+export { buildStream, colourSet, CUT, DEEP, gridRatio, KINDS, layout, parseGrid, REVEAL_SET, SEP, type Stream } from "./layout.js";
 export { DEFAULT_COLOURS, resolveColour, REVEAL } from "./colour.js";
 export {
   createWordPortrait,

@@ -36,23 +36,25 @@ npm install \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-diagram-0.10.0.tgz
 ```
 
-**`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules and organisms (below). `ThemeSwitch`, `Status`, `QuestionPicker`, `StatusLine`, `PathTitle`, `ViewSwitch`, `Window`, `Printout` and `Terminal` are client components; the others draw on a server. The parts import `@tasos/tokens`, `@tasos/behaviour` and `@tasos/diagram`, which npm doesn't install by itself, so the line installs all four.
+**`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules and organisms (below). `ThemeSwitch`, `Status`, `QuestionPicker`, `StatusLine`, `PathTitle`, `ViewSwitch`, `Window`, `Printout`, `Terminal` and `WordPortrait` are client components; the others draw on a server. The parts import `@tasos/tokens`, `@tasos/behaviour`, `@tasos/diagram` and `@tasos/portrait`, which npm doesn't install by itself, so the line installs all five.
 
 ```sh
 npm install \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-tokens-0.10.0.tgz \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-behaviour-0.10.0.tgz \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-diagram-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-portrait-0.10.0.tgz \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-react-0.10.0.tgz
 ```
 
-**`@tasos/astro`**: the same atoms, molecules and organisms in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React parts, they import `@tasos/tokens`, `@tasos/behaviour` and `@tasos/diagram`, so the line installs all four.
+**`@tasos/astro`**: the same atoms, molecules and organisms in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React parts, they import `@tasos/tokens`, `@tasos/behaviour`, `@tasos/diagram` and `@tasos/portrait`, so the line installs all five.
 
 ```sh
 npm install \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-tokens-0.10.0.tgz \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-behaviour-0.10.0.tgz \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-diagram-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-portrait-0.10.0.tgz \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-astro-0.10.0.tgz
 ```
 
@@ -82,7 +84,7 @@ npm install \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-angular-0.10.0.tgz
 ```
 
-**`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element.
+**`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element. `mountPortrait(canvas, options)` starts one once the page is idle, a step at a time, and returns what stops it. The picture is a `grid`: rows of strengths, one base-36 digit a cell. The head turns toward the pointer unless `turn` is false (on the element, `turn="off"`).
 
 ```sh
 npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-portrait-0.10.0.tgz
@@ -115,13 +117,14 @@ The page's own parts, each put together from the molecules and atoms, in React a
 - **`WorkList`**: a list of work, each piece a `WorkItem`: as rows, or inside an element with `data-work-view="cards"`, as cards, as many to a row as `--cards-columns` gives (from `tokens.css`: two on a phone, up to eight on the widest screens). Data: `items` (`{ key, name, href, symbol, types, did? }`) and `start`, the first item's number. In React, `link`, handed to every item. It keeps no view: the page says which shows, before it is drawn. Its root is a `<ul>`, and every other prop goes to it.
 - **`Diagram`**: a drawing of who does what, from data: a Terminal window whose title bar names it, its steps as boxes whose fill says who acts, and the lines between them. With 960px of room it is a board, its boxes placed in lanes, and a key of the marks it uses. In less, as on a phone, the same steps stack into one column, each with its kind, its tools and where its lines go written out. Data: `spec`, the whole drawing (`DiagramSpec`, from `@tasos/diagram`: its title, steps and lines, and its lanes, frame and caption if it has them), and `heading`, the title's element, `h3` by default. Keep a drawing to the language with a test of your own: `checkRules(spec)` lists every rule it breaks, and `minBoxWidth(step)` is the least width that holds a step's name and sub lines. It draws on a server, with no script. Its root is a `<figure>`, and every other prop goes to it.
 
-### A window, a printout and a terminal
+### A window, a printout, a terminal and a portrait
 
-These three are in React and Astro only, for now.
+These four are in React and Astro only, for now.
 
 - **`Window`**: a Terminal window on a page. Its three lights close it to a tab, fold it to its bar and fill the screen with it; its bar drags it, and its edges and corners resize it, never off the screen. On a phone it rests at the foot of the screen, as wide as that allows; its bar moves it up and down, and it isn't resized. Slots: `title`, `end` (after the title), `tab` (the closed window's icon) and what it holds. Data: `mode` (`open`, `folded`, `zoomed` or `closed`), `size` in letters and lines (`{ cols, rows }`), `tabTitle` and `tabLabel`, `corner`, where it starts, and `phoneStart`, its mode on a phone. In React, `store`, made with `createWindow()`, lets the page read it, move it and put a kept one back, once the page is mounted; in Astro, each change is told as a bubbling `tds:window` event, and `drawWindow(element)` from `@tasos/behaviour` gives its store. Under a bar of your own, say where the window may sit: `desk` in either call. Colours: `--window-bg`, `--window-rule` and `--window-title`.
 - **`Printout`**: a page printed as terminal text, from one prop, `spec` (`PrintoutSpec`, from `@tasos/behaviour`): its title and where it links, a line under it, then headings, text, lists, terms, links and names. In a log, a screen reader hears the title and leaves the rest to be read. A name (`show`) asks for another page to be printed: React tells `onShow(page, label, event)`, and Astro a cancelable `tds:show` event whose detail is `{ page, label }`. When nothing takes it, the name goes to its page. A link or a name whose address would run a script goes nowhere. In React, `link` draws links to the site's own pages.
 - **`Terminal`**: a conversation: each question in the grey, the moment it thinks, the ● answer, then the prompt and a last line. Enter sends and Shift+Enter is a new line; `history` lets ↑ and ↓ bring back what was sent, and `suggestions` type themselves in the empty field. The view follows its own end. Slots: `intro`, `instead`, which takes the prompt's place, and `status`. What is asked and answered is only ever drawn as text.
+- **`WordPortrait`**: a picture drawn in words (`@tasos/portrait`), in the system's colours, light and dark. The head turns toward the pointer under letters that keep their places, and the words round the pointer come up in their kinds' colours. What it does by itself is over within five seconds, and with motion turned down it is one still picture. Data: `grid` and `words`; `label`, what screen readers call it; `light`, its strength at rest from 0 to 1; `turn`; and `within`, a selector for the element round it that listens for the pointer, where the portrait sits behind other content. Slot: `still`, a picture of it at rest on a light page (an `<img alt="">`), shown until it draws and all there is without JavaScript. Its root is a `<figure>` as wide as its place, its height kept from the first paint, and every other prop goes to it.
 
 In React the conversation is a store, and a reply is whatever you say it is: plain data (`{ text, tone?, links? }`), or your own, drawn by `drawReply`.
 

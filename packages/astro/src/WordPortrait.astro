@@ -1,0 +1,152 @@
+---
+// A picture drawn in words. Its letters keep their places and take their strength from the grid; the head turns toward
+// the pointer beneath them, and the words round the pointer come up in their kinds' colours. What it does by itself is
+// over within five seconds. With motion turned down it is one still picture. It starts once the page is idle.
+// The slot "still" holds a picture of it at rest on a light page, an <img alt="">: shown until it draws, and all there
+// is without JavaScript.
+import { gridRatio, type Words } from "@tasos/portrait";
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"figure">, "class" | "style"> {
+  /** The picture: rows of base-36 strengths, one digit a cell, "." for empty; every row the same length. */
+  grid: string;
+  /** The words it is drawn in, in reading order, each with its kind. */
+  words: Words;
+  /** What a screen reader hears. */
+  label: string;
+  /** How strong it is at rest, 0 to 1; it comes up to full strength under the pointer. */
+  light?: number;
+  /** A selector: the closest element round the portrait that matches listens for the pointer, where the portrait sits behind other content. */
+  within?: string;
+  /** Whether the head turns toward the pointer, and sways on a touch screen. */
+  turn?: boolean;
+  class?: string;
+  style?: string;
+}
+
+const { grid, words, label, light = 1, within, turn = true, class: className, style, ...rest } = Astro.props;
+---
+<figure
+  {...rest}
+  class:list={["tds-portrait", className]}
+  style={`--portrait-ratio:${gridRatio(grid)};${style ?? ""}`}
+  data-part="word-portrait"
+  >{Astro.slots.has("still") && <div class="tds-portrait-still" data-part="word-portrait-still"><slot name="still" /></div>}<canvas
+    class="tds-portrait-canvas"
+    data-part="word-portrait-canvas"
+    role="img"
+    aria-label={label}
+    data-grid={grid}
+    data-words={JSON.stringify(words)}
+    data-light={light}
+    data-within={within}
+    data-turn={turn ? undefined : "off"}></canvas
+></figure>
+
+<script>
+  import { onTheme } from "@tasos/behaviour";
+  import { mountPortrait, type Words } from "@tasos/portrait";
+
+  // Every portrait on the page, with what stops it.
+  const stops = new Map<HTMLCanvasElement, () => void>();
+  const startAll = () => {
+    // On a site with Astro's client router, the portraits of the page that has gone stop drawing and listening.
+    for (const [canvas, stop] of stops) {
+      if (canvas.isConnected) continue;
+      stop();
+      stops.delete(canvas);
+    }
+    for (const canvas of document.querySelectorAll<HTMLCanvasElement>("canvas.tds-portrait-canvas")) {
+      if (stops.has(canvas)) continue;
+      const { grid = "", words = "[]", light, within, turn } = canvas.dataset;
+      const stop = mountPortrait(canvas, {
+        grid,
+        words: JSON.parse(words) as Words,
+        light: Number(light),
+        turn: turn !== "off",
+        pointerTarget: (within && canvas.closest<HTMLElement>(within)) || canvas,
+        watchTheme: onTheme,
+        onFirstDraw: () => canvas.closest("figure")?.setAttribute("data-drawn", ""),
+      });
+      stops.set(canvas, stop);
+    }
+  };
+  startAll();
+  // The router's next page is swapped in without loading, and this script doesn't run again.
+  document.addEventListener("astro:page-load", startAll);
+</script>
+
+<style is:global>
+  /*
+   * A portrait drawn in words: a figure, with a picture of it at rest, if the page gives one, until its canvas has drawn.
+   * The canvas takes its colours and its weight from the system's tokens. It keeps its room before it draws: its grid's
+   * own ratio. Every rule is beneath any caller's class.
+   */
+  :where(.tds-portrait):not(tds-layout tds-layout) {
+    position: relative;
+    aspect-ratio: var(--portrait-ratio);
+    margin: 0;
+  }
+
+  :where(.tds-portrait-canvas):not(tds-layout tds-layout) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    width: 100%;
+  }
+
+  /* The letters, all at one weight, and the colours they take: at rest, and under the pointer, one for each kind of word. */
+  :where(.tds-portrait-canvas) {
+    --portrait-weight: var(--weight-regular);
+    --ink: var(--color-ink);
+    --ink-3: var(--color-muted);
+    --blue: var(--color-blue);
+    --green: var(--color-lime);
+    --action: var(--color-action);
+    --paper: var(--color-paper);
+    --reveal-statement: var(--ansi-purple);
+    --reveal-name: var(--ansi-pink);
+    --reveal-role: var(--ansi-yellow);
+    --reveal-skill: var(--ansi-blue);
+    --reveal-client: var(--ansi-green);
+    /* The page still scrolls under a finger. */
+    touch-action: pan-y;
+  }
+
+  /* Light letters on a dark page look heavier than they are: there they are the light weight. */
+  :where(:root[data-theme="dark"] .tds-portrait-canvas) {
+    --portrait-weight: var(--weight-light);
+  }
+
+  /*
+   * The picture is the canvas's own frame at rest on a light page. Multiplied into the page, its white disappears; on a
+   * dark page it is turned negative, its hues kept, and screened, so it shows as the canvas will draw it.
+   */
+  :where(.tds-portrait-still):not(tds-layout tds-layout) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  :where(.tds-portrait-still) {
+    mix-blend-mode: multiply;
+  }
+
+  :where(:root[data-theme="dark"] .tds-portrait-still) {
+    filter: invert(1) hue-rotate(180deg);
+    mix-blend-mode: screen;
+  }
+
+  :where(.tds-portrait[data-drawn] .tds-portrait-still) {
+    visibility: hidden;
+  }
+
+  :where(.tds-portrait-still > *):not(tds-layout tds-layout) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+</style>

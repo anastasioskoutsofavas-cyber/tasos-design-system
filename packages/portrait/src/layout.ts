@@ -2,7 +2,7 @@
  * Where every letter goes. The words, in reading order with a separator after each, fill the grid's non-empty cells
  * row by row and loop; a letter is as strong as its cell. Pure: no DOM, so it runs anywhere and is tested on its own.
  */
-import { reach, streamPositions, type TurnModel } from "./turn.js";
+import { CELL_ASPECT, reach, streamPositions, type TurnModel } from "./turn.js";
 import type { Grid, Letter, WordKind, Words } from "./types.js";
 
 /** What follows every word. */
@@ -64,6 +64,12 @@ export function parseGrid(grid: string): Grid {
     }
   });
   return { rows: lines.length, cols, cells };
+}
+
+/** A grid's width over its height as it is drawn, for keeping its room before it is: a cell is CELL_ASPECT as wide as it is tall. */
+export function gridRatio(grid: string): number {
+  const lines = grid.trim().split("\n");
+  return (lines[0].length * CELL_ASPECT) / lines.length;
 }
 
 /** Colour lives in the mid-tones; the darkest letters stay ink so the face holds. */
