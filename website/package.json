@@ -9,6 +9,10 @@
     "typecheck": "astro check"
   },
   "dependencies": {
+    "@analogjs/astro-angular": "^3.2.1",
+    "@astrojs/react": "^7.1.11",
+    "@astrojs/svelte": "^9.1.7",
+    "@astrojs/vue": "^7.1.7",
     "@tasos/astro": "*",
     "@tasos/cases": "*",
     "@tasos/mitosis": "*",

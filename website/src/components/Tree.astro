@@ -1,0 +1,56 @@
+---
+// The system as folders, every part a file in its level's. It keeps the framework you are looking at where a part has it.
+import type { Part } from "@tasos/cases";
+import { system, type Framework } from "../system.js";
+
+interface Props {
+  part: Part;
+  framework: Framework;
+}
+const { part, framework } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const href = (x: (typeof system)[number]) => `${base}${x.part}/${framework !== "astro" && x.frameworks.includes(framework) ? `${framework}/` : ""}`;
+---
+<nav class="tree" aria-label="The system">
+  <p><a href={base}>~/system</a></p>
+  <ul role="list">
+    {(["atoms", "molecules", "organisms"] as const).map((level) => (
+      <li>
+        <span id={`tree-${level}`}>{level}/</span>
+        <ul role="list" aria-labelledby={`tree-${level}`}>
+          {system.filter((x) => x.level === level).map((x) => <li><a href={href(x)} aria-current={x.part === part ? "page" : undefined}>{x.name}</a></li>)}
+        </ul>
+      </li>
+    ))}
+  </ul>
+</nav>
+<style>
+  p,
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li li {
+    margin-inline-start: 1ch;
+    padding-inline-start: 1ch;
+    border-inline-start: 1px solid var(--color-ink-25);
+  }
+  span {
+    color: var(--color-muted);
+  }
+  a {
+    display: inline-block;
+    min-height: 24px;
+    color: inherit;
+    text-decoration: none;
+  }
+  a:hover {
+    color: var(--color-action);
+  }
+  a[aria-current] {
+    font-weight: var(--weight-bold);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+</style>

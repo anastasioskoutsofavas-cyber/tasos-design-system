@@ -7,11 +7,14 @@ interface Props {
   /** What screen readers call the list. */
   label: string;
   parts: readonly Node[];
+  /** The live site too, at the end. */
+  site?: boolean;
 }
-const { label, parts } = Astro.props;
+const { label, parts, site = false } = Astro.props;
 ---
 <ul role="list" aria-label={label}>
   {parts.map(({ part, name }) => <li><Link href={`${import.meta.env.BASE_URL}${part}/`}>{name}</Link></li>)}
+  {site && <li><Link href="https://tasos.outboxed.net/">the live site</Link></li>}
 </ul>
 <style>
   ul {

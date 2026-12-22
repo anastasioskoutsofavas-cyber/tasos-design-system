@@ -41,9 +41,9 @@ body {
 }
 
 /* A part that fills its place, as the input box fills the Terminal's width and a title bar (or a site's top bar) its
-   window's, is drawn the page's width. Angular keeps an element of its own round a part (<tds-nav>): these rules look
-   for the part in the frame, or one element deeper. */
-[data-case]:has(> :is([data-part="input-box"], [data-part="title-bar"], [data-part="nav"]), > :where(:not([data-part])) > :is([data-part="input-box"], [data-part="title-bar"], [data-part="nav"])) {
+   window's, is drawn the page's width. A case is known by its name, <part>/<case>, whatever
+   elements a framework puts between the frame and the part. */
+:is([data-case^="input-box/"], [data-case^="title-bar/"], [data-case^="nav/"]) {
   display: block;
 }
 
@@ -64,7 +64,7 @@ ul[data-case] {
   list-style: none;
 }
 
-ul[data-case]:has(> [data-part="work-item"], > :where(:not([data-part])) > [data-part="work-item"]) {
+ul[data-case^="work-item/"] {
   width: 64ch;
 }
 
@@ -78,7 +78,7 @@ ul[data-case="work-item/card-long-name"][data-work-view] {
 
 /* A footer is drawn as wide as a column of 64 letters; the case with room keeps 120px clear under its last line, as a
    page keeps it for a window resting over its end. */
-[data-case]:has(> [data-part="footer"], > :where(:not([data-part])) > [data-part="footer"]) {
+[data-case^="footer/"] {
   display: block;
   width: 64ch;
 }
@@ -89,12 +89,12 @@ ul[data-case="work-item/card-long-name"][data-work-view] {
 
 /* A work list is drawn as rows as wide as a list's column of 64 letters; as cards 720px wide, as a tablet's column,
    and never wider than the page. */
-[data-case]:has(> [data-part="work-list"], > :where(:not([data-part])) > [data-part="work-list"]) {
+[data-case^="work-list/"] {
   display: block;
   width: 64ch;
 }
 
-[data-case][data-work-view="cards"]:has(> [data-part="work-list"], > :where(:not([data-part])) > [data-part="work-list"]) {
+[data-case^="work-list/"][data-work-view="cards"] {
   box-sizing: border-box;
   width: 720px;
   max-width: 100%;
@@ -123,12 +123,12 @@ ul[data-case="work-item/card-long-name"][data-work-view] {
 }
 
 /* A portrait is drawn 440px wide: a letter for each of the bust's 88 columns, five pixels to a letter. */
-[data-case]:has(> [data-part="word-portrait"]) {
+[data-case^="word-portrait/"] {
   width: 440px;
 }
 
 /* A printout or a terminal is drawn as wide as a terminal's 64 letters. */
-[data-case]:has(> :is([data-part="printout"], [data-part="terminal"])) {
+:is([data-case^="printout/"], [data-case^="terminal/"]) {
   box-sizing: border-box;
   display: block;
   width: 64ch;

@@ -1,0 +1,171 @@
+---
+// A part's page, as a Terminal session: the system as a tree down the side, the part in one framework in the middle, each
+// example live over the code that draws it, what it is made of and where it is used, and a status line at the foot.
+import "@tasos/cases/frame.css";
+import Link from "@tasos/astro/Link.astro";
+import StatusLine from "@tasos/astro/StatusLine.astro";
+import type { Part } from "@tasos/cases";
+import Parts from "../components/Parts.astro";
+import Tree from "../components/Tree.astro";
+import { alone, examples } from "../examples.js";
+import { frameworks, groups, system, type Framework } from "../system.js";
+import Page from "./Page.astro";
+
+interface Props {
+  part: Part;
+  framework: Framework;
+}
+const { part, framework } = Astro.props;
+const node = system.find((x) => x.part === part)!;
+const base = import.meta.env.BASE_URL;
+const named = { astro: "Astro", react: "React", vue: "Vue", svelte: "Svelte", angular: "Angular" };
+const how = (f: Framework) => (f === "astro" || f === "react" ? "by hand" : "compiled");
+const list = examples(part, framework);
+const drawn = await Promise.all(list.map(({ name }) => (alone(part) ? "" : Astro.slots.render(name))));
+const of = (ids: readonly Part[]) => ids.map((id) => system.find((x) => x.part === id)!);
+const repository = "https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/blob/main/packages";
+const source = { astro: `astro/src/${node.name}.astro`, react: `react/src/${node.name}.tsx` }[framework as "astro" | "react"] ?? `mitosis/src/${node.name}.lite.tsx`;
+---
+<Page title={`${node.name} in ${named[framework]} — ~/system`} description={node.about} path={`~/system/${node.level}/${part}`}>
+  <div class="session">
+    <article>
+      <h1>{node.name}</h1>
+      <p>{node.about} <span class="grey">One of the {node.level}.</span></p>
+      <nav aria-label="Framework">
+        <ul role="list" class="switch">
+          {frameworks.map((f) => (
+            <li>
+              {node.frameworks.includes(f) ? (
+                <a href={f === "astro" ? `${base}${part}/` : `${base}${part}/${f}/`} aria-current={f === framework ? "page" : undefined}>{named[f]}</a>
+              ) : <span class="grey">{named[f]}</span>} <span class="grey">{node.frameworks.includes(f) ? how(f) : "has none"}</span>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      {node.frameworks.length < 5 && <p class="grey">{node.name} is built by hand in Astro and React only: it does too much by itself to compile.</p>}
+      {list.map(({ name, title, code }, i) => (
+        <section aria-labelledby={`example-${name}`} class="example">
+          <h2 id={`example-${name}`}>{title}</h2>
+          {alone(part) ? (
+            <iframe class="live screen" title={`${node.name}, ${title}`} src={`${base}${part}/${framework}/${name}/`} loading="lazy"></iframe>
+          ) : (
+            <div class="live" role="group" aria-label={`${title}, live`} tabindex="0"><Fragment set:html={drawn[i]} /></div>
+          )}
+          <details open={i === 0}>
+            <summary>The code</summary>
+            <pre tabindex="0" aria-label={`${title}, the code`}><code>{code.trimEnd()}</code></pre>
+          </details>
+        </section>
+      ))}
+      <h2 id="made-of">Made of</h2>
+      {node.madeOf.length ? <Parts label="Made of" parts={of(node.madeOf)} /> : <p class="grey">No other part.</p>}
+      <h2 id="used-in">Used in</h2>
+      {node.usedIn.length || node.onSite ? <Parts label="Used in" parts={of(node.usedIn)} site={node.onSite} /> : <p class="grey">No other part, and not on the live site.</p>}
+      <h2 id="tokens">Tokens</h2>
+      {node.tokens.length ? (
+        <ul role="list" aria-label="Tokens" class="switch">
+          {node.tokens.map((id) => <li><Link href={`${base}tokens/#${id}`}>{groups.find((g) => g.id === id)!.name}</Link></li>)}
+        </ul>
+      ) : <p class="grey">None of its own.</p>}
+      <StatusLine
+        class="foot-line"
+        label="This page"
+        items={[
+          { text: `${named[framework]}, ${how(framework)}`, tone: "cyan" },
+          { text: list.length === 1 ? "1 example" : `${list.length} examples` },
+          { text: "source", href: `${repository}/${source}` },
+          { text: "storybook", href: `${base}storybook/${framework}/?path=/docs/${node.docs}` },
+        ]}
+      />
+    </article>
+    <Tree part={part} framework={framework} />
+  </div>
+</Page>
+<style>
+  .session {
+    display: grid;
+    gap: var(--space-16);
+  }
+  article {
+    min-width: 0;
+  }
+  .grey {
+    color: var(--color-muted);
+  }
+  .switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) 3ch;
+    margin: 0 0 var(--space-4);
+    padding: 0;
+    list-style: none;
+  }
+  .switch a {
+    color: inherit;
+  }
+  .switch a:hover {
+    color: var(--color-action);
+  }
+  .switch a[aria-current] {
+    font-weight: var(--weight-bold);
+  }
+  .example {
+    margin-block-start: var(--space-8);
+  }
+  .live,
+  details {
+    border: 1px solid var(--color-rule);
+  }
+  .live {
+    box-sizing: border-box;
+    padding: var(--space-4);
+    overflow-x: auto;
+  }
+  .screen {
+    display: block;
+    width: 100%;
+    height: 480px;
+    padding: 0;
+  }
+  details {
+    border-block-start: 0;
+  }
+  summary {
+    padding: var(--space-2) var(--space-4);
+    color: var(--color-muted);
+    cursor: pointer;
+  }
+  summary:hover {
+    color: var(--color-action);
+  }
+  pre {
+    margin: 0;
+    padding: 0 var(--space-4) var(--space-4);
+    overflow-x: auto;
+    tab-size: 2;
+  }
+  pre,
+  code {
+    font: inherit;
+  }
+  /* Angular draws an example in an element of its own: as a block it is as wide as the box round it. */
+  .live :global(app-example) {
+    display: block;
+  }
+  .session :global(.foot-line) {
+    margin-block-start: var(--space-8);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--color-rule);
+  }
+  @media (min-width: 1120px) {
+    .session {
+      grid-template-columns: 24ch minmax(0, 1fr);
+    }
+    .session > :global(.tree) {
+      grid-area: 1 / 1;
+    }
+    article {
+      grid-area: 1 / 2;
+    }
+  }
+</style>
