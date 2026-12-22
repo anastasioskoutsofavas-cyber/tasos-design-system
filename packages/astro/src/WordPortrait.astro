@@ -31,7 +31,7 @@ const { grid, words, label, light = 1, within, turn = true, class: className, st
   class:list={["tds-portrait", className]}
   style={`--portrait-ratio:${gridRatio(grid)};${style ?? ""}`}
   data-part="word-portrait"
-  >{Astro.slots.has("still") && <div class="tds-portrait-still" data-part="word-portrait-still"><slot name="still" /></div>}<canvas
+  >{Astro.slots.has("still") && <div class="tds-portrait-still" data-part="word-portrait-still" aria-hidden="true"><slot name="still" /></div>}<canvas
     class="tds-portrait-canvas"
     data-part="word-portrait-canvas"
     role="img"

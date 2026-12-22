@@ -58,7 +58,7 @@ export function WordPortrait({ grid, words, label, light = 1, still, within, tur
       data-drawn={drawn ? "" : undefined}
     >
       {still && (
-        <div className={s.still} data-part="word-portrait-still">
+        <div className={s.still} data-part="word-portrait-still" aria-hidden="true">
           {still}
         </div>
       )}

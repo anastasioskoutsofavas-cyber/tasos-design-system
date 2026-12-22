@@ -196,7 +196,6 @@ const LOOKS = new Set([
   "counter-reset",
   "cursor",
   "fill",
-  "forced-color-adjust",
   "filter",
   "forced-color-adjust",
   "isolation",

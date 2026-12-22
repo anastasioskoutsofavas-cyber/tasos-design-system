@@ -1,3 +1,5 @@
+import { ownership } from "./own.mjs";
+
 /** What Mitosis writes to put a part's attributes on it, and what takes its place. */
 const MITOSIS_SETS = / {4}const target = typeof changes === "undefined" \? value : changes;\n {4}Object\.keys\(target\)\.forEach\(\(key\) => \{[\s\S]*?\n {4}\}\);\n/;
 const SETS = `    const given: Record<string, any> = (typeof changes === "undefined" ? value : changes) ?? {};
@@ -9,7 +11,8 @@ const SETS = `    const given: Record<string, any> = (typeof changes === "undefi
         this._listenerFns.delete(key);
       } else if (off(key)) this.renderer.removeAttribute(el, key.toLowerCase());
     }
-    const keys = Object.keys(given).filter((key) => !/^class(name)?$/i.test(key) && !off(key));
+    const own = this._own[el.localName] ?? [];
+    const keys = Object.keys(given).filter((key) => !/^class(name)?$/i.test(key) && !off(key) && !own.includes(key.toLowerCase()));
     this._given.set(el, keys);
     for (const key of keys) {
       if (!key.startsWith("on")) this.renderer.setAttribute(el, key.toLowerCase(), given[key]);
@@ -18,12 +21,12 @@ const SETS = `    const given: Record<string, any> = (typeof changes === "undefi
     }
 `;
 
-function attributes(code) {
+function attributes(code, source) {
   if (!code.includes("setAttributes(el")) return code;
   if (!MITOSIS_SETS.test(code)) throw new Error("Mitosis writes setAttributes another way now: see angular-fixups.mjs");
   return code
     .replace(MITOSIS_SETS, () => SETS)
-    .replace("  _listenerFns =", "  _given = new WeakMap<HTMLElement, string[]>();\n  _listenerFns =");
+    .replace("  _listenerFns =", `  _own: Record<string, string[]> = ${JSON.stringify(Object.fromEntries(ownership(source).map(({ tag, own }) => [tag, own])))};\n  _given = new WeakMap<HTMLElement, string[]>();\n  _listenerFns =`);
 }
 
 /** Puts back what an onUpdate in the source depends on, which Mitosis leaves out of ngOnChanges. */
@@ -46,14 +49,15 @@ function guard(code, source) {
  * - An element the part names itself is found when the part starts, not after its first draw, so its behaviour can be put
  *   on it as it starts.
  * - Attributes are set as the other frameworks set them: one that is false or missing is off, one no longer given is taken
- *   away, a listener is a function or nothing, and the part's class is its own (`className` adds to it).
+ *   away, a listener is a function or nothing, and what makes a part that part is its own (own.mjs), as is its class
+ *   (`className` adds to it).
  * - Behaviour starts again only when a setting its source names has changed, not whenever any has.
  * - A slot drawn in more than one place (a part that is one element or another) is held in one template and drawn from
  *   it: Angular fills only the last of two <ng-content>.
  * - A <textarea>'s value is set on the field: as an attribute, it does nothing.
  */
 export function fixAngular(code, source = "") {
-  let out = guard(attributes(code), source)
+  let out = guard(attributes(code, source), source)
     .replace(/@ViewChild\("((?!elRef\d)\w+)"\)/g, '@ViewChild("$1", { static: true })')
     .replace(/(<textarea\b[^>]*?)\[attr\.value\]="(\w+)"/g, "$1[value]=\"$2 ?? ''\"");
   const places = new Map();

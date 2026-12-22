@@ -73,6 +73,15 @@ const probes: Record<string, Probe[]> = {
       },
     },
   ],
+  // What makes a part that part, which a page can't replace, beside what it can.
+  own: [
+    { name: "ThemeSwitch", props: { attributes: { role: "link", type: "submit", "data-part": "mine", "aria-label": "Mine", title: "a" } } },
+    { name: "Lights", props: { attributes: { "aria-hidden": "false", "data-part": "mine" } } },
+    { name: "Nav", props: { items: [], attributes: { "data-part": "mine", id: "top" } } },
+    { name: "Link", props: { attributes: { href: "#there", "data-part": "mine" } }, text: "There" },
+  ],
+  // A name with spaces, beside one that differs only in them.
+  "question-names": ["your  day", "your-day", "your day"].map((name) => ({ name: "QuestionPicker", props: { name, question: "How?", options: fruit } })),
   "question-picker": [
     {
       name: "QuestionPicker",

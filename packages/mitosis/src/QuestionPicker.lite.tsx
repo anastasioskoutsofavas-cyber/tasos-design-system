@@ -45,6 +45,10 @@ useDefaultProps<QuestionPickerProps>({ hint: "Pick with ↑ ↓ or a letter, the
 export default function TdsQuestionPicker(props: QuestionPickerProps) {
   const root = useRef<HTMLFieldSetElement>(null);
   const state = useStore({
+    /** An id has no spaces, or `aria-describedby` reads it as two; two names that differ stay different. */
+    get hintIs() {
+      return props.hintId || `tds-hint-${encodeURIComponent(props.name)}`;
+    },
     detach: null as null | (() => void),
     attached: false,
     /** Hears the picker's keys and clicks; Enter only while the page listens for it. */
@@ -77,7 +81,7 @@ export default function TdsQuestionPicker(props: QuestionPickerProps) {
       class={props.className ? `tds-question-picker ${props.className}` : "tds-question-picker"}
       data-part="question-picker"
       aria-describedby={
-        [props.hint ? props.hintId || `tds-hint-${props.name}` : "", props.describedBy || ""].join(" ").trim() || undefined
+        [props.hint ? state.hintIs : "", props.describedBy || ""].join(" ").trim() || undefined
       }
     >
       <legend class="tds-question-picker-question" data-part="question-picker-question">
@@ -119,7 +123,7 @@ export default function TdsQuestionPicker(props: QuestionPickerProps) {
         </For>
       </ul>
       <Show when={props.hint}>
-        <p class="tds-question-picker-hint" id={props.hintId || `tds-hint-${props.name}`} data-part="question-picker-hint">
+        <p class="tds-question-picker-hint" id={state.hintIs} data-part="question-picker-hint">
           {props.hint}
         </p>
       </Show>
