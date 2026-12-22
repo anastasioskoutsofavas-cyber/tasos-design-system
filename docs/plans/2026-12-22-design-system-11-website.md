@@ -48,6 +48,9 @@ of its own, so the switch between them is five links.
    over the page. The frame is its screen: it drags, folds and fills that. The Terminal, with no window round it, needs none.
 8. **Nothing new in the look.** Tokens, the existing parts, and layout of the site's own. The portrait shown is the made-up bust.
 
+9. **The map has no script** (settled while building it): its lines are placed when the site is built and its lighting is CSS.
+10. **The tokens have a page,** `/tokens/`, each with its value in light and dark: the map's token chips lead there.
+
 ## Global constraints
 
 - Everything stays under the base path `/tasos-design-system/`. No request leaves the site.

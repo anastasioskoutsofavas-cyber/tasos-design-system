@@ -2,8 +2,10 @@
 import Link from "@tasos/astro/Link.astro";
 import Map from "../components/Map.astro";
 import Page from "../layouts/Page.astro";
+import { system } from "../system.js";
 
 const base = import.meta.env.BASE_URL;
+const compiled = system.filter((x) => x.frameworks.includes("vue")).length;
 ---
 <Page
   title="Tasos — ~/system"
@@ -13,8 +15,8 @@ const base = import.meta.env.BASE_URL;
 >
   <h1>A design system, from its colours to a live site</h1>
   <p>
-    One terminal look, built from 29 parts in five frameworks: Astro and React by hand, then Vue, Svelte and Angular
-    compiled from one source. A test holds every version to the same pixels.
+    One terminal look in {system.length} parts. Astro and React have all of them, built by hand; Vue, Svelte and Angular
+    have {compiled}, compiled from one source. A test holds every version of a part to the same pixels.
   </p>
   <Map />
   <h2>Every part, case by case</h2>
