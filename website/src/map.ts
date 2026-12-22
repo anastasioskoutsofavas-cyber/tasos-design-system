@@ -18,15 +18,15 @@ export const columns = [
   {
     name: "tokens",
     kind: "Tokens",
-    things: groups.map((g) => ({ id: g.id as Id, name: g.name, href: `${base}tokens/#${g.id}`, about: lines.some(([from]) => from === g.id) ? `The tokens for ${g.name}, and every part that uses them.` : `The tokens for ${g.name}. No part uses them by itself.` })),
+    things: groups.map((g) => ({ id: g.id as Id, name: g.name, href: `${base}tokens/#${g.id}`, about: lines.some(([from]) => from === g.id) ? `The tokens for ${g.name}, and every part that uses them.` : `The tokens for ${g.name}. The page uses them, not one part.` })),
   },
   { name: "atoms", kind: "Atom", things: parts("atoms") },
   { name: "molecules", kind: "Molecule", things: parts("molecules") },
   { name: "organisms", kind: "Organism", things: parts("organisms") },
   {
-    name: "live",
+    name: "live site",
     kind: "Site",
-    things: [{ id: SITE as Id, name: "the live site", href: "https://tasos.outboxed.net/", about: "Tasos's portfolio: what is lit here is what it is built from." }],
+    things: [{ id: SITE as Id, name: "the portfolio", href: "https://tasos.outboxed.net/", about: "Tasos's portfolio: what is lit here is what it is built from." }],
   },
 ];
 

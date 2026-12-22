@@ -99,20 +99,26 @@ import { ACROSS, COLUMN, HEIGHT, ROW, columns, curves, lighting, litBy } from ".
       align-items: center;
       height: var(--row);
     }
+    /* The link is its whole row, so the pointer never falls between two; the paper is only under the chip. */
     a {
       position: relative;
       z-index: 1;
+      display: flex;
+      align-items: center;
       width: 100%;
-      background: var(--color-paper);
+      height: 100%;
     }
     a :global([data-part="chip"]) {
       width: 100%;
     }
-    /* What steps back is the chip, not the paper under it: a lit line passes behind. The pointer and the keyboard are
-       told apart, not put in one :is(): inside :has(), WebKit misses the first of them. */
+    /* What isn't lit steps back to the grey, which still reads; a lit line passes behind its paper. The pointer and
+       the keyboard are told apart, not put in one :is(): inside :has(), WebKit misses the first of them. */
     .map:has([data-id]:hover) a :global([data-part="chip"]),
+    .map:has([data-id]:focus-visible) a :global([data-part="chip"]) {
+      border-color: var(--lit, var(--color-ink-25));
+      color: var(--lit, var(--color-muted));
+    }
     .map:has([data-id]:hover) path,
-    .map:has([data-id]:focus-visible) a :global([data-part="chip"]),
     .map:has([data-id]:focus-visible) path {
       opacity: var(--shown, 0.35);
     }
@@ -150,7 +156,6 @@ import { ACROSS, COLUMN, HEIGHT, ROW, columns, curves, lighting, litBy } from ".
     }
   }
   @media (prefers-reduced-motion: no-preference) {
-    a :global([data-part="chip"]),
     path {
       transition: opacity 120ms;
     }

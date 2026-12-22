@@ -1,5 +1,5 @@
 {
-  "version": "deploy 84",
+  "version": "deploy 83",
   "parts": [
     "chip",
     "cursor",
@@ -22,7 +22,6 @@
     "title-bar",
     "view-switch",
     "window",
-    "word-portrait",
     "work-list"
   ]
 }

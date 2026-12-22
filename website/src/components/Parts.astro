@@ -1,0 +1,26 @@
+---
+// Some of the system's parts in a line, each a link to its page.
+import Link from "@tasos/astro/Link.astro";
+import type { Node } from "../system.js";
+
+interface Props {
+  /** What screen readers call the list. */
+  label: string;
+  parts: readonly Node[];
+}
+const { label, parts } = Astro.props;
+---
+<ul role="list" aria-label={label}>
+  {parts.map(({ part, name }) => <li><Link href={`${import.meta.env.BASE_URL}${part}/`}>{name}</Link></li>)}
+</ul>
+<style>
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 2ch;
+    max-width: 72ch;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+</style>

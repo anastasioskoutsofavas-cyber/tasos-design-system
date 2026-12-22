@@ -11,7 +11,7 @@ export type Framework = (typeof frameworks)[number];
 
 /** The tokens in the groups a person would sort them into: each group's names in the stylesheet, or in the script. */
 export const groups = [
-  { id: "colours", name: "colours", css: ["color"], keys: ["color", "dark"] },
+  { id: "colours", name: "colours", css: ["color", "action"], keys: ["color", "dark"] },
   { id: "terminal-colours", name: "terminal colours", css: ["ansi"], keys: ["ansi"] },
   { id: "work-kinds", name: "kinds of work", css: ["kind"], keys: ["kind"] },
   { id: "type", name: "type", css: ["font", "type", "weight", "field"], keys: ["font", "type", "weight"] },
@@ -77,6 +77,8 @@ function read(file: string): { parts: Part[]; text: string } {
 const defined = new Set([...cssFile().matchAll(/--([a-z0-9-]+)\s*:/gi)].map(([, name]) => name));
 const tokensIn = (text: string): Group[] => {
   const css = [...text.matchAll(/var\(--([a-z0-9-]+)/gi)].map(([, name]) => name).filter((name) => defined.has(name));
+  // A tone, and a printed page's colour, are a terminal colour's name, turned into its property by a helper.
+  if (/\b(toneVar|ansiColour)\(/.test(text)) css.push("ansi");
   const keys = [...text.matchAll(/\btokens\.([a-z]+)/gi)].map(([, key]) => key);
   return groups
     .filter((g) => css.some((name) => (g.css as readonly string[]).includes(name.split("-")[0])) || keys.some((key) => (g.keys as readonly string[]).includes(key)))

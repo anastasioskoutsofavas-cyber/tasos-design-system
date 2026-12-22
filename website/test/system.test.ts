@@ -1,6 +1,7 @@
 // What the map and the tree show is read from the code. These hold it to what the code says.
 import { cases, handBuiltOnly, levels, type Part } from "@tasos/cases";
 import { pascal } from "@tasos/mitosis/parts";
+import { cssFile } from "@tasos/tokens";
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import site from "../src/site.json";
@@ -46,7 +47,16 @@ describe("the system", () => {
   it("names the tokens a part's own styles and markup use, by group", () => {
     expect(node("lights").tokens).toEqual(["colours", "corners", "terminal-sizes"]);
     expect(node("glyph").tokens).toEqual(["glyphs"]);
+    // A colour a helper gives (a tone, a printed page's) is a token as much as one written in the styles.
+    for (const part of ["message", "status", "status-line", "printout"] as const) expect(node(part).tokens, part).toContain("terminal-colours");
+    expect(node("footer").tokens).not.toContain("terminal-colours");
     for (const x of system) for (const g of x.tokens) expect(groups.map((y) => y.id)).toContain(g);
+  });
+
+  it("has every name in the tokens' stylesheet in one group", () => {
+    const names = new Set([...cssFile().matchAll(/--([a-z0-9-]+)\s*:/gi)].map(([, name]) => name));
+    const homes = [...names].map((name) => [name, groups.filter((g) => (g.css as readonly string[]).includes(name.split("-")[0])).length]);
+    expect(homes.filter(([, n]) => n !== 1)).toEqual([]);
   });
 
   it("says which frameworks have a part", () => {

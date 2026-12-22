@@ -28,7 +28,7 @@ const lists = [
 ---
 <Page title={`${node.name} — ~/system`} description={node.about} path={`~/system/${node.level}/${node.part}`}>
   <h1>{node.name}</h1>
-  <p>{node.about}</p>
+  <p>{node.about} <span class="none">One of the {node.level}.</span></p>
   {lists.map(({ name, none, items }) => {
     const id = name.toLowerCase().replace(" ", "-");
     return (

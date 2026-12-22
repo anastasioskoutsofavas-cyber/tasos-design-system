@@ -43,6 +43,10 @@ const sections = [
   </body>
 </html>
 <style is:global>
+  /* What the keyboard or a link comes to stops clear of the bar. */
+  html {
+    scroll-padding-block-start: calc(var(--term-bar) + var(--space-4));
+  }
   body {
     margin: 0;
     background: var(--color-paper);

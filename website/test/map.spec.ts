@@ -51,12 +51,23 @@ test.describe("with room", () => {
     await expect.poll(() => chips(page)).toEqual(["key"]);
   });
 
-  test("a line that is lit never runs through a name that isn't", async ({ page }) => {
+  test("what steps back can still be read, and no line runs over it", async ({ page }) => {
+    for (const theme of ["light", "dark"]) {
+      await page.goto(HOME);
+      await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), theme);
+      await item(page, "window").focus();
+      await item(page, "window").hover();
+      const aside = item(page, "question-picker");
+      await expect(aside.locator("[data-part='chip']")).toHaveCSS("color", theme === "light" ? "rgb(102, 102, 102)" : "rgb(168, 168, 168)");
+await expect(aside.locator("[data-part='chip']")).toHaveCSS("background-color", theme === "light" ? "rgb(255, 255, 255)" : "rgb(24, 24, 24)");
+      expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+    }
+  });
+
+  test("the pointer finds no gap between two chips in a column", async ({ page }) => {
     await page.goto(HOME);
-    await item(page, "window").hover();
-    await expect(item(page, "question-picker").locator("[data-part='chip']")).toHaveCSS("opacity", "0.35");
-    await expect(item(page, "question-picker")).toHaveCSS("opacity", "1");
-    await expect(item(page, "question-picker")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    const [above, below] = await Promise.all(["glyph", "key"].map(async (id) => (await item(page, id).boundingBox())!));
+    expect(below.y - (above.y + above.height)).toBeLessThan(1);
   });
 
   test("each line starts and ends at its two chips", async ({ page }) => {
@@ -83,6 +94,42 @@ test("a press opens the part's page, which says the same chain in words", async 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("TitleBar");
   await expect(page.getByRole("list", { name: "Made of" }).getByRole("link")).toHaveText(["Lights"]);
   await expect(page.getByRole("list", { name: "Used in" }).getByRole("link")).toHaveText(["Diagram", "Nav", "the live site"]);
+});
+
+test("the tokens and the live site say what uses them in words too", async ({ page }) => {
+  await page.goto(`${HOME}tokens/`);
+  await expect(page.getByRole("list", { name: "What uses corners" }).getByRole("link")).toHaveText(["Lights", "WorkItem"]);
+  await page.goto(HOME);
+  const used = page.getByRole("list", { name: "On the live site" }).getByRole("link");
+  await expect(used.first()).toHaveText("Cursor");
+  await expect(page.locator("main")).toContainText(/deploy \d+/);
+  await expect(page.locator("main")).toContainText("one each: React and Astro, built by hand; Vue, Svelte and Angular, compiled");
+});
+
+test("a token's page gives its value at every width, and in the dark", async ({ page }) => {
+  await page.goto(`${HOME}tokens/`);
+  const row = (name: string) => page.getByRole("row").filter({ has: page.getByRole("rowheader", { name: `--${name}`, exact: true }) });
+  await expect(row("term-radius")).toContainText("0px");
+  await expect(row("term-radius")).toContainText("from 768px 10px");
+  await expect(row("gutter-start")).toContainText("from 768px 16px, from 1280px 48px, from 1440px 84px");
+  await expect(row("color-paper")).toContainText("in the dark #181818");
+  await expect(row("action-on-dark")).toHaveCount(1);
+});
+
+test("what the keyboard comes to is never under the bar", async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto(HOME);
+  await page.getByRole("contentinfo").getByRole("link").first().focus();
+  const hidden: string[] = [];
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press(browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab");
+    const under = await page.evaluate(() => {
+      const at = document.activeElement!;
+      return !at.closest("header") && at.getBoundingClientRect().top < document.querySelector("header")!.getBoundingClientRect().bottom ? at.textContent : null;
+    });
+    if (under) hidden.push(under);
+  }
+  expect(hidden).toEqual([]);
 });
 
 test("no link on the site leads nowhere", async ({ page, request }) => {
