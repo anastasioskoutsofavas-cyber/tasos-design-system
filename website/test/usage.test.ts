@@ -115,4 +115,18 @@ describe("the code shown", () => {
     for (const framework of ["astro", "react", "angular"] as const) expect(usage("diagram", of("diagram", "plain"), framework)).toContain("spec: DiagramSpec = {");
     expect(usage("diagram", of("diagram", "plain"), "vue")).not.toContain("DiagramSpec");
   });
+
+  it("tells an Angular part only of the slots it asks about", () => {
+    expect(usage("footer", of("footer", "full"), "angular")).toContain('[slotCommand]="true"');
+    expect(usage("question-picker", of("question-picker", "plain"), "angular")).not.toContain("[slotQuestion]");
+  });
+
+  it("answers in every terminal that takes a line, with the conversation it starts from", () => {
+    const answered = usage("terminal", of("terminal", "answered"), "react");
+    expect(answered).toMatch(/createTerminal\(\{\n {2}turns,/);
+    expect(answered).toContain("store={store}");
+    expect(answered).not.toContain("turns={");
+    expect(usage("terminal", of("terminal", "answered"), "astro")).toContain("tds:ask");
+    expect(usage("terminal", of("terminal", "instead"), "astro")).not.toContain("tds:ask");
+  });
 });

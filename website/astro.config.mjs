@@ -12,5 +12,7 @@ export default defineConfig({
   base: "/tasos-design-system/",
   output: "static",
   trailingSlash: "always",
-  integrations: [examples(), react(), vue(), svelte(), angular({ vite: { tsconfig: fileURLToPath(new URL("tsconfig.angular.json", import.meta.url)) } })],
+  // Angular starts each example afresh rather than taking over what the server drew: its way of taking over listens on the
+  // whole page, and several examples on one page fought over each click.
+  integrations: [examples(), react(), vue(), svelte(), angular({ useAngularHydration: false, vite: { tsconfig: fileURLToPath(new URL("tsconfig.angular.json", import.meta.url)) } })],
 });

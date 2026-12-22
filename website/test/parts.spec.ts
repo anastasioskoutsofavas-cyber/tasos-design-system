@@ -1,14 +1,18 @@
 // A part's page in each framework: the real part, from the code the page shows, and no framework where nothing needs one.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 const HOME = "/tasos-design-system/";
-const FIVE = ["astro", "react", "vue", "svelte", "angular"];
-const still = ["cursor", "glyph", "key", "lights", "link", "text-field", "chip", "flow", "input-box", "legend", "message", "result", "status-line", "tags", "title-bar", "work-item", "diagram", "footer", "work-list"];
-const moving = ["theme-switch", "path-title", "question-picker", "status", "view-switch", "nav"];
-const two = ["printout", "terminal", "window", "word-portrait"];
+/** The parts as the build made their pages (src/examples.ts). */
+const made: { part: string; frameworks: string[]; interactive: boolean; alone: boolean }[] = JSON.parse(readFileSync(new URL("../src/examples/made.json", import.meta.url), "utf8"));
+const FIVE = made[0].frameworks;
+const every = made.map((x) => x.part);
+const interactive = made.filter((x) => x.interactive).map((x) => x.part);
+const still = every.filter((part) => !interactive.includes(part));
+const alone = (part: string) => made.find((x) => x.part === part)!.alone;
 const address = (part: string, framework: string) => `${HOME}${part}/${framework === "astro" ? "" : `${framework}/`}`;
-const has = (part: string) => (two.includes(part) ? FIVE.slice(0, 2) : FIVE);
+const has = (part: string) => made.find((x) => x.part === part)!.frameworks;
 const live = (page: Page) => page.locator(".live").first();
 
 /** What goes wrong on a page while it is opened. */
@@ -25,7 +29,7 @@ for (const framework of FIVE) {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 375, height: 667 });
     const found = trouble(page);
-    for (const part of [...still, ...moving, ...two].filter((p) => has(p).includes(framework))) {
+    for (const part of every.filter((p) => has(p).includes(framework))) {
       await page.goto(address(part, framework));
       await expect(page.locator("h1"), part).toHaveCount(1);
       await expect(page.getByRole("navigation", { name: "Framework" }).locator("[aria-current=page]"), part).toHaveText(framework, { ignoreCase: true });
@@ -41,12 +45,13 @@ for (const framework of FIVE) {
 
 test("a part that doesn't change sends no framework, in any of the five", async ({ request }) => {
   for (const part of still) {
-    for (const framework of FIVE) {
+    for (const framework of has(part)) {
       const html = await (await request.get(address(part, framework))).text();
       expect(html, `${part} ${framework}`).not.toContain("<astro-island");
     }
   }
-  for (const part of moving) expect(await (await request.get(address(part, "vue"))).text(), part).toContain("<astro-island");
+  for (const part of interactive.filter((x) => !alone(x)))
+    for (const framework of has(part).filter((f) => f !== "astro")) expect(await (await request.get(address(part, framework))).text(), `${part} ${framework}`).toContain("<astro-island");
 });
 
 for (const framework of FIVE) {
@@ -73,6 +78,91 @@ for (const framework of FIVE) {
     await expect(page.locator(".live").nth(1).getByRole("radio").nth(1)).toBeVisible();
   });
 }
+
+for (const framework of FIVE) {
+  test(`every example wakes, and using them all at once goes wrong nowhere: ${framework}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const found = trouble(page);
+    for (const part of interactive.filter((x) => !alone(x) && has(x).includes(framework))) {
+      await page.goto(address(part, framework));
+      const all = page.locator(".live");
+      for (let i = 0; i < (await all.count()); i++) await all.nth(i).scrollIntoViewIfNeeded();
+      await expect(page.locator("astro-island[ssr]"), part).toHaveCount(0);
+      for (let i = 0; i < (await all.count()); i++) {
+        const one = all.nth(i);
+        const switches = one.locator('[data-part="view-switch"] button');
+        for (let b = 0; b < (await switches.count()); b++) {
+          await switches.nth(b).click();
+          await expect(switches.nth(b), `${part} ${i}`).toHaveAttribute("aria-pressed", "true");
+        }
+        const answers = one.getByRole("radio");
+        for (let a = 0; a < (await answers.count()); a++) {
+          await answers.nth(a).focus();
+          await page.keyboard.press(String.fromCharCode(97 + a));
+          await expect(answers.nth(a), `${part} ${i}`).toBeChecked();
+        }
+        const moon = one.getByRole("switch");
+        if (await moon.count()) {
+          const before = await page.locator("html").getAttribute("data-theme");
+          await moon.click();
+          await expect(page.locator("html"), `${part} ${i}`).toHaveAttribute("data-theme", before === "dark" ? "light" : "dark");
+        }
+      }
+      expect(found.splice(0), part).toEqual([]);
+    }
+  });
+
+  test(`a status that works, turns: ${framework}`, async ({ page }) => {
+    await page.goto(address("status", framework));
+    const working = page.locator("section", { has: page.getByRole("heading", { name: "Working" }) }).locator(".live");
+    await working.scrollIntoViewIfNeeded();
+    const seen = new Set<string>();
+    await expect.poll(async () => seen.add(await working.innerHTML()).size).toBeGreaterThan(2);
+  });
+}
+
+for (const framework of ["astro", "react"]) {
+  test(`every terminal that takes a line answers it once: ${framework}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(address("terminal", framework));
+    const all = page.locator(".live");
+    for (let i = 0; i < (await all.count()); i++) {
+      const field = all.nth(i).locator("textarea");
+      if (!(await field.count())) continue;
+      await field.scrollIntoViewIfNeeded();
+      await expect(page.locator(".live").nth(i).locator("astro-island[ssr]")).toHaveCount(0);
+      await field.fill("hello");
+      await field.press("Enter");
+      await expect(all.nth(i).getByText("You said hello."), String(i)).toHaveCount(1);
+    }
+  });
+
+  test(`a portrait is drawn, and follows the pointer: ${framework}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(address("word-portrait", framework));
+    const canvas = live(page).locator("canvas");
+    await expect(canvas).toBeVisible();
+    const box = (await canvas.boundingBox())!;
+    await page.waitForTimeout(2500);
+    const rest = await canvas.screenshot();
+    await page.mouse.move(box.x + 60, box.y + 60);
+    await page.mouse.move(box.x + 90, box.y + 90, { steps: 5 });
+    await expect.poll(async () => (await canvas.screenshot()).equals(rest)).toBe(false);
+  });
+}
+
+test("the tree is folded on a phone and open at the side, before the page itself", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto(address("glyph", "vue"));
+  const tree = page.getByRole("navigation", { name: "The system" });
+  await expect(tree.getByRole("link", { name: "Cursor" })).toBeHidden();
+  await tree.getByText("~/system").click();
+  await expect(tree.getByRole("link", { name: "Cursor" })).toHaveAttribute("href", `${HOME}cursor/vue/`);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(address("glyph", "vue"));
+  await expect(tree.getByRole("link", { name: "Cursor" })).toBeVisible();
+  expect((await tree.boundingBox())!.x).toBeLessThan((await page.locator("h1").boundingBox())!.x);
+});
 
 for (const framework of ["astro", "react"]) {
   test(`a terminal answers and a window keeps to its frame: ${framework}`, async ({ page }) => {
@@ -111,8 +201,8 @@ for (const framework of ["astro", "react"]) {
 test("the code is set in the site's own type, and a field in it has a name", async ({ page }) => {
   for (const framework of FIVE) {
     await page.goto(address("text-field", framework));
-    await expect(page.locator("pre code").first()).toHaveCSS("font-family", /^"?JetBrains Mono/);
-    await expect(page.locator("pre code").first()).toContainText("aria-label");
+    await expect(page.locator(".example pre code").first()).toHaveCSS("font-family", /^"?JetBrains Mono/);
+    await expect(page.locator(".example pre code").first()).toContainText("aria-label");
     await expect(live(page).getByRole("textbox", { name: "Notes" })).toBeVisible();
   }
 });
@@ -147,7 +237,7 @@ for (const theme of ["light", "dark"]) {
     // A closed window's tab is called "Open Notes" and shows "Notes" under its icon; the example's icon is a letter, which
     // axe reads as part of the word.
     const letter = (v: { id: string; nodes: { html: string }[] }) => v.id === "label-content-name-mismatch" && v.nodes.every((n) => n.html.includes('data-part="window-tab"'));
-    for (const part of [...still, ...moving, ...two]) {
+    for (const part of every) {
       await page.goto(address(part, "astro"));
       // Several examples of a nav, or of a terminal, are several landmarks of one name; a page of a site has one.
       bad.push(...(await new AxeBuilder({ page }).disableRules(["landmark-unique"]).analyze()).violations.filter((v) => !letter(v)).map((v) => `${part} ${v.id}: ${v.nodes[0].html.slice(0, 160)}`));

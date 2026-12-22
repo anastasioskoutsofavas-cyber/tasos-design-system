@@ -1,7 +1,9 @@
 // Every example on the website, as a file its framework builds: the code a page shows is the code it runs. A page for
 // each part in each framework that has it imports its own examples and nothing else, so it loads one framework at most.
 import { cases, frameOf, type Case, type Part } from "@tasos/cases";
+import { pascal } from "@tasos/mitosis/parts";
 import { system, type Framework } from "./system.js";
+import { titles } from "./titles.js";
 import { types, usage } from "./usage.js";
 
 /** The parts that do something once drawn. The rest are drawn on the server and send no framework. */
@@ -12,21 +14,45 @@ export const alone = (part: Part) => part === "window";
 
 export interface Example {
   name: string;
-  /** What the page calls it: "row-long" is "row, long". */
+  /** What the page calls it (titles.ts). */
   title: string;
+  /** What the code can't show. */
+  note?: string;
   shown: Case;
   code: string;
+  /** Its long data, in a file of its own beside it. */
+  data?: { file: string; names: string[] };
+}
+
+/** The cases' made-up pages, as pages this site has. */
+const PAGES: Record<string, string> = { "/notes/": "tokens/", "/lists/": "work-list/", "/garden/": "diagram/", "/garden/model/": "window/", "/plans/": "flow/", "/shed/": "nav/" };
+const BASE = "/tasos-design-system/";
+
+/** A case's props for this site: its links lead somewhere, and it offers no file, since there is none. */
+const here = (props: Case["props"]): Case["props"] =>
+  JSON.parse(JSON.stringify(props), (_, value) => {
+    if (Array.isArray(value)) return value.filter((x) => !x?.download);
+    const [page, place] = typeof value === "string" ? value.split("#") : [];
+    return page && PAGES[page] ? `${BASE}${PAGES[page]}${place ? "#made-of" : ""}` : value;
+  });
+
+/** What an app loads once, before any of a framework's parts. */
+export function setup(framework: Framework): string {
+  if (framework === "angular") return '/* src/styles.css */\n@import "@tasos/tokens/tokens.css";\n@import "@tasos/angular/styles.css";\n';
+  return `import "@tasos/tokens/tokens.css";\n${framework === "vue" || framework === "svelte" ? `import "@tasos/${framework}/styles.css";\n` : ""}`;
 }
 
 /** The cases worth a visitor's look: the pointer, the keyboard and the moon show the states and the dark ones. */
 export function examples(part: Part, framework: Framework): Example[] {
   const worth = (cases[part] as Case[]).filter((c) => c.state === undefined && c.theme !== "dark");
   return worth.map((made) => {
-    // The cases' made-up pages are no pages of this site: an address becomes a place on this page.
-    const c: Case = { ...made, props: JSON.parse(JSON.stringify(made.props), (_, value) => (typeof value === "string" && /^\/[\w./#-]*$/.test(value) ? `#${value.replaceAll(/^\/|\/$/g, "")}` : value)) };
+    const c: Case = { ...made, props: here(made.props) };
     // Two questions on one page need a name each.
     const shown = typeof c.props.name === "string" && worth.length > 1 ? { ...c, props: { ...c.props, name: `${c.props.name}-${c.name}` } } : c;
-    return { name: c.name, title: c.name.replaceAll("-", ", "), shown, code: usage(part, shown, framework) };
+    const file = `${c.name}-data`;
+    const code = usage(part, shown, framework, file);
+    const names = /import \{ ([^}]+) \} from "\.\/[\w-]+\.js"/.exec(code)?.[1].split(", ");
+    return { name: c.name, ...titles[`${part}/${c.name}`], shown, code, ...(names ? { data: { file, names } } : {}) };
   });
 }
 
@@ -67,15 +93,9 @@ export function made(): Made {
 
       list.forEach((x, i) => {
         files[`${at}/${x.name}.${ending[framework]}`] = x.code;
-        const data = x.code.match(/import \{ ([^}]+) \} from "\.\/([\w-]+)\.js"/);
-        // A file of data is named by its part: where two examples have different data, each has its own.
-        if (data) {
-          const own = `${x.name}.data`;
-          files[`${at}/${x.name}.${ending[framework]}`] = x.code.replace(`./${data[2]}.js`, `./${own}.js`);
-          files[`${at}/${own}.${framework === "vue" || framework === "svelte" ? "js" : "ts"}`] = data[1].split(", ").map((name) => written(part, name, JSON.stringify(x.shown.props[name]), framework)).join("");
-        }
+        if (x.data) files[`${at}/${x.data.file}.${framework === "vue" || framework === "svelte" ? "js" : "ts"}`] = x.data.names.map((name) => written(part, name, JSON.stringify(x.shown.props[name]), framework)).join("\n");
         if (alone(part)) {
-          files[`${at}/${x.name}.page.astro`] = `---\nimport Alone from "../../../layouts/Alone.astro";\n${styles}${load(i)}\n---\n<Alone title="${x.title}">${draw(i)}</Alone>\n`;
+          files[`${at}/${x.name}.page.astro`] = `---\nimport Alone from "../../../layouts/Alone.astro";\n${styles}${load(i)}\n---\n<Alone title="${pascal(part)}: ${x.title.toLowerCase()}">${draw(i)}</Alone>\n`;
           routes.push({ pattern: `/${part}/${framework}/${x.name}/`, file: `${at}/${x.name}.page.astro` });
         }
       });
@@ -84,5 +104,7 @@ export function made(): Made {
       routes.push({ pattern: address, file: `${at}/page.astro` });
     }
   }
+  // What was made, for the browser tests.
+  files["made.json"] = JSON.stringify(system.map(({ part, frameworks }) => ({ part, frameworks, interactive: interactive.includes(part), alone: alone(part) })));
   return { files, routes };
 }

@@ -75,8 +75,8 @@ const ways: Record<Framework, Way> = {
     tag: (name) => `tds${name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`,
     attribute: (name, value, constant) => (constant ? `[${name}]="${constant}"` : plain(value) ? `${name}="${value}"` : `[${name}]="${literal(value, Infinity)}"`),
     words: entities,
-    // Angular can't tell a part that a slot is filled, so the page says so.
-    slot: (name, inside) => ({ attribute: `[slot${name[0].toUpperCase()}${name.slice(1)}]="true"`, child: `<ng-container ${name}>${inside}</ng-container>` }),
+    // Angular can't tell a part that a slot is filled: where a part draws something round one, the page says so.
+    slot: (name, inside) => ({ attribute: ["command", "comment", "suggestion", "note", "did"].includes(name) ? `[slot${name[0].toUpperCase()}${name.slice(1)}]="true"` : undefined, child: `<ng-container ${name}>${inside}</ng-container>` }),
   },
 };
 
@@ -90,7 +90,7 @@ export const types: Record<string, { type: string; names: string; from: string }
   "terminal.turns": { type: "Turn<TerminalReply>[]", names: "TerminalReply, Turn", from: "@tasos/behaviour" },
 };
 
-export function usage(part: Part, c: Case, framework: Framework): string {
+export function usage(part: Part, c: Case, framework: Framework, file: string = part): string {
   const way = ways[framework];
   const name = pascal(part);
   const used = new Set([name]);
@@ -98,7 +98,7 @@ export function usage(part: Part, c: Case, framework: Framework): string {
 
   const element = (name: string, attributes: string[], inside: string) => {
     const tag = way.tag(name);
-    const closed = inside === "" && framework !== "angular" ? " />" : inside === "" ? " />" : `>${inside}</${tag}>`;
+    const closed = inside === "" ? " />" : `>${inside}</${tag}>`;
     const line = `<${[tag, ...attributes].join(" ")}${closed}`;
     if (attributes.length < 2 || line.length <= WIDTH - 8) return line;
     return `<${tag}\n${indent(attributes.join("\n"), 2)}\n${closed.trimStart()}`;
@@ -142,9 +142,12 @@ export function usage(part: Part, c: Case, framework: Framework): string {
   const own = c.value !== undefined && ![c.text, ...Object.values(c.slots ?? {})].some(fielded);
   const attributes = [...Object.entries(c.props), ...(part === "text-field" ? [named("Notes")] : []), ...(own ? [[held, c.value!] as [string, Prop]] : [])].map(give);
 
-  const asks = part === "terminal" && c.props.turns === undefined;
+  const asks = part === "terminal" && c.slots?.instead === undefined;
   if (asks && framework === "react") {
-    constants.unshift("const store = createTerminal({\n  ask: (line) => ({ text: `You said ${line}.` }),\n  lost: { text: \"That didn't work. Ask again.\" },\n});");
+    // The store has the conversation, so what it starts from goes there.
+    const turns = attributes.findIndex((a) => a.startsWith("turns="));
+    if (turns >= 0) attributes.splice(turns, 1);
+    constants.push(`const store = createTerminal({\n${turns >= 0 ? "  turns,\n" : ""}  ask: (line) => ({ text: \`You said \${line}.\` }),\n  lost: { text: "That didn't work. Ask again." },\n});`);
     attributes.unshift("store={store}");
   }
 
@@ -154,7 +157,7 @@ export function usage(part: Part, c: Case, framework: Framework): string {
     const start = literal(c.props.value);
     attributes.splice(Object.keys(c.props).indexOf("value"), 1, ...{ react: ["value={value}", "onChange={setValue}"], vue: [':value="value"', '@change="value = $event"'], svelte: ["{value}", "onChange={(next) => (value = next)}"], angular: ['[value]="value()"', '[onChange]="change"'] }[framework]);
     if (framework === "vue") constants.push(`const value = ref(${start});`);
-    if (framework === "svelte") constants.push(`let value = ${start};`);
+    if (framework === "svelte") constants.push(`let value = $state(${start});`);
     if (framework === "angular") constants.push(`value = signal(${start});\nchange = (next: string) => this.value.set(next);`);
   }
 
@@ -175,7 +178,7 @@ export function usage(part: Part, c: Case, framework: Framework): string {
   imports.unshift(...typeImports);
   if (keeps && framework === "react") imports.unshift('import { useState } from "react";');
   if (keeps && framework === "vue") imports.unshift('import { ref } from "vue";');
-  if (files.length) imports.push(`import { ${files.join(", ")} } from "./${part}.js";`);
+  if (files.length) imports.push(`import { ${files.join(", ")} } from "./${file}.js";`);
   const script = [imports.join("\n"), ...constants].join("\n\n");
 
   switch (framework) {

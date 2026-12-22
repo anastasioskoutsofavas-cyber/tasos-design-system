@@ -1,5 +1,5 @@
 ---
-// A part's page, as a Terminal session: the system as a tree down the side, the part in one framework in the middle, each
+// A part's page, as a Terminal session: the system as a tree down the side (folded away on a narrow screen), the part in one framework in the middle, each
 // example live over the code that draws it, what it is made of and where it is used, and a status line at the foot.
 import "@tasos/cases/frame.css";
 import Link from "@tasos/astro/Link.astro";
@@ -7,7 +7,7 @@ import StatusLine from "@tasos/astro/StatusLine.astro";
 import type { Part } from "@tasos/cases";
 import Parts from "../components/Parts.astro";
 import Tree from "../components/Tree.astro";
-import { alone, examples } from "../examples.js";
+import { alone, examples, setup } from "../examples.js";
 import { frameworks, groups, system, type Framework } from "../system.js";
 import Page from "./Page.astro";
 
@@ -28,6 +28,7 @@ const source = { astro: `astro/src/${node.name}.astro`, react: `react/src/${node
 ---
 <Page title={`${node.name} in ${named[framework]} — ~/system`} description={node.about} path={`~/system/${node.level}/${part}`}>
   <div class="session">
+    <Tree part={part} framework={framework} />
     <article>
       <h1>{node.name}</h1>
       <p>{node.about} <span class="grey">One of the {node.level}.</span></p>
@@ -43,9 +44,17 @@ const source = { astro: `astro/src/${node.name}.astro`, react: `react/src/${node
         </ul>
       </nav>
       {node.frameworks.length < 5 && <p class="grey">{node.name} is built by hand in Astro and React only: it does too much by itself to compile.</p>}
-      {list.map(({ name, title, code }, i) => (
+      <details class="setup">
+        <summary>Before the first one</summary>
+        <div>
+          <p>Install the packages as <Link href="https://github.com/anastasioskoutsofavas-cyber/tasos-design-system#readme">the README says</Link>, and load the styles once in your app:</p>
+          <pre tabindex="0" aria-label="The styles to load"><code>{setup(framework).trimEnd()}</code></pre>
+        </div>
+      </details>
+      {list.map(({ name, title, note, code }, i) => (
         <section aria-labelledby={`example-${name}`} class="example">
           <h2 id={`example-${name}`}>{title}</h2>
+          {note && <p class="grey">{note}</p>}
           {alone(part) ? (
             <iframe class="live screen" title={`${node.name}, ${title}`} src={`${base}${part}/${framework}/${name}/`} loading="lazy"></iframe>
           ) : (
@@ -78,7 +87,6 @@ const source = { astro: `astro/src/${node.name}.astro`, react: `react/src/${node
         ]}
       />
     </article>
-    <Tree part={part} framework={framework} />
   </div>
 </Page>
 <style>
@@ -112,6 +120,13 @@ const source = { astro: `astro/src/${node.name}.astro`, react: `react/src/${node
   .example {
     margin-block-start: var(--space-8);
   }
+  .setup {
+    margin-block-start: var(--space-4);
+  }
+  .setup p {
+    margin: 0;
+    padding: 0 var(--space-4) var(--space-3);
+  }
   .live,
   details {
     border: 1px solid var(--color-rule);
@@ -127,7 +142,7 @@ const source = { astro: `astro/src/${node.name}.astro`, react: `react/src/${node
     height: 480px;
     padding: 0;
   }
-  details {
+  .example details {
     border-block-start: 0;
   }
   summary {
@@ -160,12 +175,6 @@ const source = { astro: `astro/src/${node.name}.astro`, react: `react/src/${node
   @media (min-width: 1120px) {
     .session {
       grid-template-columns: 24ch minmax(0, 1fr);
-    }
-    .session > :global(.tree) {
-      grid-area: 1 / 1;
-    }
-    article {
-      grid-area: 1 / 2;
     }
   }
 </style>
