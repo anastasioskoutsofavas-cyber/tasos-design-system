@@ -19,7 +19,8 @@ export default defineConfig({
     },
     {
       // Astro's preview steps into the background when an agent runs it; --ignore-lock keeps it in the foreground.
-      command: "npm run build && npx astro preview --root website --port 4401 --ignore-lock",
+      // The checks build everything a step earlier.
+      command: `${process.env.CI ? "" : "npm run build && "}npx astro preview --root website --port 4401 --ignore-lock`,
       url: "http://localhost:4401/tasos-design-system/",
       reuseExistingServer: false,
       timeout: 180_000,

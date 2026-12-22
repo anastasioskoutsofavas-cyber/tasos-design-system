@@ -1,6 +1,6 @@
 {
   "name": "@tasos/angular",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "The components of tasos-design-system in Angular, compiled by Mitosis from one source and held to the React versions' pixels.",
   "license": "MIT",
   "author": "Anastasios Koutsofavas",

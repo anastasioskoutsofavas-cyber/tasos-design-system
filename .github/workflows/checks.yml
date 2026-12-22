@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
-    name: checks
+  code:
+    name: code
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -49,13 +49,50 @@ jobs:
       - name: Release rules
         run: node --test scripts/release-rules.test.mjs scripts/packages.test.mjs && node scripts/release-rules.mjs
 
-      # Each package packed and installed as a stranger would get it, then used from Node.
+      # Each package packed and installed as a stranger would get it, then used from Node; and the compiled
+      # ones in a small app of each framework.
       - name: Release check
-        run: node scripts/smoke.mjs
+        run: node scripts/smoke.mjs && node scripts/smoke-apps.mjs
 
-      # The browser tests, in Chromium and WebKit: the portrait drawn each way it can be used, and the website.
-      - name: Browsers
-        run: npx playwright install --with-deps chromium webkit
+  # The browser tests, a job for each engine: the portrait drawn each way it can be used, every part in every framework,
+  # and the website.
+  browsers:
+    name: browsers (${{ matrix.engine }})
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Browser
+        run: npx playwright install --with-deps ${{ matrix.engine }}
 
       - name: Browser tests
-        run: npx playwright test
+        run: npx playwright test --project "*-${{ matrix.engine }}"
+
+  # The one check the main branch asks for: it passes when every job above did.
+  checks:
+    name: checks
+    needs: [code, browsers]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        run: test "${{ needs.code.result }}" = success && test "${{ needs.browsers.result }}" = success
