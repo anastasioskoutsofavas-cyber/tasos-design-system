@@ -32,7 +32,7 @@
 
 /* What was asked, as Claude Code echoes it: "> " and the words, in the grey. */
 :where(.asked):not(tds-layout tds-layout) {
-  margin: 0 0 calc(var(--win-line) / 2);
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
