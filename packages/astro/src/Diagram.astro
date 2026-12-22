@@ -556,7 +556,8 @@ const labels = (step: number, place: Note["place"]) =>
       border-bottom-color: var(--color-ink);
     }
 
-    :where(.tds-diagram-box[data-tone="person"] > .tds-diagram-top) {
+    /* In a drawing with tools, every bar has its line in the ink; with none, a person's has it in their grey. */
+    :where(.tds-diagram-box[data-tone="person"] > .tds-diagram-top:not([data-tags])) {
       border-bottom-color: var(--color-ink-60);
     }
 

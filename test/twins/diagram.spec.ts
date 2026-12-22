@@ -95,6 +95,11 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
       for (let i = 1; i < boxes.length; i++) expect(boxes[i].top).toBeGreaterThan(boxes[i - 1].bottom);
       const [scroll, client] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
       expect(scroll).toBe(client);
+      // The line between two steps is painted over the window's ground: its spot looks unlike the ground beside it.
+      const draft = (await page.locator("[data-part='diagram-box']").nth(1).boundingBox())!;
+      const spot = (x: number) => page.screenshot({ clip: { x: draft.x + x, y: draft.y - 50, width: 8, height: 8 } });
+      expect(Buffer.compare(await spot(21), await spot(200)), "no line is painted between two steps").not.toBe(0);
+      expect(Buffer.compare(await spot(180), await spot(200)), "the ground beside it is plain").toBe(0);
       // A line both ways also points back up.
       const back = page.locator("[data-part='diagram-step'][data-both] > [data-part='diagram-back']");
       await expect(back).toHaveCount(1);
