@@ -98,3 +98,15 @@ ul[data-case="work-item/card-long-name"][data-work-view] {
   width: 720px;
   max-width: 100%;
 }
+
+/* A diagram is drawn 1024px wide, the room its board needs, or, stacked, as wide as a phone's column: 375px. */
+[data-case][data-diagram] {
+  display: block;
+  width: 1024px;
+}
+
+[data-case][data-diagram="column"] {
+  box-sizing: border-box;
+  width: 375px;
+  max-width: 100%;
+}

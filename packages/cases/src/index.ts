@@ -1,6 +1,7 @@
 import type { Case } from "./case.js";
 import { chip } from "./chip.js";
 import { cursor } from "./cursor.js";
+import { diagram } from "./diagram.js";
 import { flow } from "./flow.js";
 import { footer } from "./footer.js";
 import { glyph } from "./glyph.js";
@@ -52,6 +53,7 @@ export const cases = {
   footer,
   nav,
   "work-list": workList,
+  diagram,
 } satisfies Record<string, Case[]>;
 
 /** A component that has cases: an atom, a molecule or an organism. */

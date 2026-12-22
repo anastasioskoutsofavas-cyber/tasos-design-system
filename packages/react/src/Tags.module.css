@@ -1,6 +1,6 @@
 /*
  * Tags' own rules, all beneath any caller's class: a row that wraps, 4px apart, each tag the
- * diagram's small type in capitals, in a light outline.
+ * diagram's small type in capitals, in a light outline, on the ground a caller gives it (--tags-ground, none by default).
  */
 :where(.tags):not(tds-layout tds-layout) {
   display: flex;
@@ -27,5 +27,6 @@
 :where(.tag) {
   border-color: var(--color-ink-25);
   border-radius: 2px;
+  background: var(--tags-ground, transparent);
   color: var(--color-ink);
 }

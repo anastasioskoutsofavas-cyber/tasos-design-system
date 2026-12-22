@@ -2,7 +2,7 @@
 // key lists and which drawings break the rules. Moved from the portfolio with its assertions; the drawings themselves
 // are tested in real browsers (test/twins/diagram.spec.ts).
 import { describe, expect, it } from "vitest";
-import { checkRules, keyOf, labelBox, layout, minBoxWidth, route, tone, type DiagramSpec, type Line, type Step } from "../src/index.js";
+import { checkRules, keyOf, labelBox, labelPlace, layout, minBoxWidth, route, tone, type DiagramSpec, type Line, type Step } from "../src/index.js";
 
 const box = (lane: number, x: number, w = 120, extra: Partial<Step> = {}): Step => ({ name: `b${lane}-${x}`, kind: "agent", lane, x, w, ...extra });
 const spec = (steps: Step[], lines: Line[] = [], extra: Partial<DiagramSpec> = {}): DiagramSpec => ({
@@ -240,5 +240,29 @@ describe("checkRules, on names", () => {
   it("names two steps with the same name", () => {
     const twice = spec([box(0, 0, 120, { name: "Draft" }), box(1, 0, 120, { name: "Draft" })]);
     expect(checkRules(twice)).toContain("two steps named Draft");
+  });
+});
+
+describe("labelPlace", () => {
+  const steps = [box(0, 108, 120), box(1, 108, 120), box(1, 400, 120)];
+  const lines: Line[] = [
+    { from: 0, to: 1, label: "right" },
+    { from: 0, to: 1, label: "left", side: "left" },
+    { from: 1, to: 2, label: "above" },
+    { from: 1, to: 2 },
+  ];
+  const s = spec(steps, lines);
+  const L = layout(s);
+
+  it("measures a label from the corner of the box that carries it: its left edge, its right one, or its middle", () => {
+    const [right, left, above] = lines.map((l) => labelBox(s, l, L)!);
+    const b = L.boxes[1];
+    expect(labelPlace(s, lines[0], 1, L)).toEqual({ side: "right", y: right.y - b.y, h: right.h, x: right.x - b.x });
+    expect(labelPlace(s, lines[1], 1, L)).toEqual({ side: "left", y: left.y - b.y, h: left.h, right: b.x + b.w - (left.x + left.w) });
+    expect(labelPlace(s, lines[2], 1, L)).toEqual({ side: "above", y: above.y - b.y, h: above.h, x: above.x + above.w / 2 - b.x });
+  });
+
+  it("places nothing for a line with no words", () => {
+    expect(labelPlace(s, lines[3], 1, L)).toBeUndefined();
   });
 });

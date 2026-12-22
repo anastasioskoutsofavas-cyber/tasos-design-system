@@ -1,0 +1,698 @@
+---
+// A diagram, drawn from data (`spec`) in one language: who acts is a box's fill, and what joins two steps is a line.
+// With 960px of room it is a board, its boxes placed in lanes with their lines behind them, and a key of the marks it
+// uses. In less, the same steps stack into one column, each with what the board says by its place written out.
+// `heading` is the title's element, for where the diagram sits in its page.
+import {
+  KIND_WORDS,
+  hasTags,
+  joins,
+  keyOf,
+  labelPlace,
+  layout,
+  notes,
+  route,
+  subLines,
+  tone,
+  type DiagramSpec,
+  type Note,
+} from "@tasos/diagram";
+import type { HTMLAttributes } from "astro/types";
+import Legend from "./Legend.astro";
+import Tags from "./Tags.astro";
+import TitleBar from "./TitleBar.astro";
+
+interface Props extends Omit<HTMLAttributes<"figure">, "children"> {
+  /** The drawing, as data: its title, its steps, their lines, and its lanes, frame and caption if it has them. */
+  spec: DiagramSpec;
+  /** The title's heading, for where the diagram sits in its page. */
+  heading?: "h2" | "h3" | "h4";
+}
+
+const { spec, heading = "h3", class: className, ...rest } = Astro.props;
+const px = (n: number) => `${n}px`;
+const L = layout(spec);
+const join = joins(spec);
+const owned = notes(spec);
+const tags = hasTags(spec);
+const { steps, lines } = spec;
+const rules = spec.lanes ? [0, ...L.lanes.map((l) => l.y + l.h)] : [];
+
+/** A step's words for one kind of line: each line's words, where they lead, and where they sit from the step's box. */
+const labels = (owner: number, place: Note["place"]) =>
+  owned[owner]
+    .filter((n) => n.place === place)
+    .map(({ line }) => {
+      const at = labelPlace(spec, line, owner, L);
+      const across = at && (at.side === "left" ? `--lr:${px(at.right)}` : `--lx:${px(at.x)}`);
+      const end = place === "out" ? `to ${steps[line.to].name}` : `from ${steps[line.from].name}`;
+      return {
+        line,
+        place,
+        side: at?.side,
+        style: at && `--ly:${px(at.y)};--lh:${px(at.h)};${across}`,
+        from: place === "join" ? undefined : `${line.label ? ", " : ""}${end}`,
+      };
+    });
+---
+<figure {...rest} class:list={["tds-diagram", className]} data-part="diagram" data-drawing={spec.name}
+  ><div class="tds-diagram-window" data-part="diagram-window"
+    ><TitleBar as={heading}>{spec.title}</TitleBar><div class="tds-diagram-room"
+      >{spec.frame && <p class="tds-diagram-frame" data-part="diagram-frame">{spec.frame}</p>}<div
+        class="tds-diagram-board"
+        data-part="diagram-board"
+        data-framed={spec.frame ? "" : undefined}
+        data-lanes={spec.lanes ? "" : undefined}
+        style={`--w:${px(L.width)};--h:${px(L.height)}`}
+        ><svg
+          class="tds-diagram-wires"
+          data-part="diagram-wires"
+          viewBox={`0 0 ${L.width} ${L.height}`}
+          aria-hidden="true"
+          focusable="false"
+          >{rules.map((y, i) => (
+            <path class="tds-diagram-rule" data-outer={i === 0 || i === rules.length - 1 ? "" : undefined} d={`M0 ${y}H${L.width}`} />
+          ))}{spec.lanes && <path class="tds-diagram-rule" data-outer="" d={`M${L.label} 0V${L.height}`} />}{lines.map((l) => {
+            const r = route(spec, l, L);
+            return (
+              <g data-from={l.from} data-to={l.to} data-both={l.both ? "" : undefined}
+                ><path class={l.kind === "logged" ? "tds-diagram-logged" : "tds-diagram-flow"} d={r.d} />{r.heads.map((h) => (
+                  <path class="tds-diagram-head" d={h} />
+                ))}</g
+              >
+            );
+          })}</svg
+        >{spec.lanes?.map((lane, i) => (
+          <span
+            class="tds-diagram-lane"
+            data-part="diagram-lane"
+            aria-hidden="true"
+            style={`--y:${px(L.lanes[i].y)};--lh:${px(L.lanes[i].h)}`}>{lane}</span
+          >
+        ))}<ol role="list" class="tds-diagram-steps" data-part="diagram-steps"
+          >{steps.map((st, i) => {
+            const b = L.boxes[i];
+            const both = lines.some((l) => l.from === i - 1 && l.to === i && l.both);
+            const words = (all: ReturnType<typeof labels>) => all.map(({ line, place, side, style, from }) => (
+              <div
+                class="tds-diagram-label"
+                data-part={line.label ? "diagram-label" : "diagram-note"}
+                data-side={side}
+                data-place={place}
+                style={style}
+                >{line.label && <span class="tds-diagram-word">{line.label}</span>}{from && (
+                  <span class="tds-diagram-from" data-part="diagram-from">{from}</span>
+                )}{line.tools && <div class="tds-diagram-label-tags"><Tags items={line.tools} /></div>}</div
+              >
+            ));
+            return (
+              <li
+                class="tds-diagram-step"
+                data-part="diagram-step"
+                data-join={join[i]}
+                data-out={join[i + 1]}
+                data-both={both ? "" : undefined}
+                style={`--x:${px(b.x)};--y:${px(b.y)};--bw:${px(b.w)};--bh:${px(b.h)}`}
+                >{words(labels(i, "join"))}{both && (
+                  <i class="tds-diagram-back" data-part="diagram-back" aria-hidden="true"></i>
+                )}<div class="tds-diagram-box" data-part="diagram-box" data-kind={st.kind} data-tone={tone(st)}
+                  ><i class="tds-diagram-tip" aria-hidden="true"></i><div class="tds-diagram-top" data-tags={tags ? "" : undefined}
+                    ><span class="tds-diagram-kind" data-part="diagram-kind">{st.as ?? KIND_WORDS[st.kind]}</span>{st.tools && (
+                      <div class="tds-diagram-tags"><Tags items={st.tools} /></div><ul
+                        role="list"
+                        class="tds-diagram-tools"
+                        data-part="diagram-tools">{st.tools.map((tool) => <li class="tds-diagram-tool">{tool}</li>)}</ul
+                      >
+                    )}</div
+                  ><strong class="tds-diagram-name" data-part="diagram-name">{st.name}</strong>{subLines(st).map((line) => (
+                    <span class="tds-diagram-sub" data-part="diagram-sub" aria-hidden={st.detail ? "true" : undefined}>{line}</span>
+                  ))}{st.detail && (
+                    <span class="tds-diagram-detail" data-part="diagram-detail">{st.detail}</span>
+                  )}{words(labels(i, "into"))}{words(labels(i, "out"))}</div
+                ></li
+              >
+            );
+          })}</ol
+        ></div
+      ></div
+    ></div
+  ><div class="tds-diagram-key" data-part="diagram-key"><Legend items={keyOf(spec)} /></div
+  >{spec.caption && <p class="tds-diagram-caption" data-part="diagram-caption">{spec.caption}</p>}</figure
+>
+
+<style is:global>
+  /* A diagram's own rules, its layout beneath any caller's class and its looks beneath anything. Where the drawing has
+     960px of room, a board: boxes placed in lanes, their lines in an SVG behind them. In less, the same list of steps
+     in one column, its lines drawn here. Each rule is written after those it beats, as they all weigh the same. No motion. */
+
+  /* ---------- The figure: the window, then its key and its caption ---------- */
+
+  /* The key goes with the board, so the figure says how wide the window is: the window fills it. */
+  :where(.tds-diagram):not(tds-layout tds-layout) {
+    display: grid;
+    gap: var(--space-6);
+    margin: 0;
+    container: diagram-figure / inline-size;
+  }
+
+  /* A drawing is a Terminal window. Its outline is a shadow, so it takes no width from the board. */
+  :where(.tds-diagram-window):not(tds-layout tds-layout) {
+    container: diagram-window / inline-size;
+  }
+
+  :where(.tds-diagram-window) {
+    border-radius: var(--term-radius, 10px);
+    background: var(--color-white);
+    box-shadow: 0 0 0 1px var(--color-ink);
+  }
+
+  /* The board's room: a board where it is 960px and up, else the steps in one column. */
+  :where(.tds-diagram-room):not(tds-layout tds-layout) {
+    position: relative;
+    padding: var(--space-6) var(--space-4);
+    container: diagram-room / inline-size;
+  }
+
+  /* The stacked lines are drawn behind their boxes and over the window's ground. */
+  :where(.tds-diagram-room) {
+    isolation: isolate;
+  }
+
+  :where(.tds-diagram-caption):not(tds-layout tds-layout) {
+    margin: 0;
+    font-size: var(--type-body-size);
+    line-height: var(--type-body-line);
+  }
+
+  :where(.tds-diagram-caption) {
+    color: var(--color-ink-60);
+  }
+
+  /* ---------- Labels, lane names and kinds: small mono capitals ---------- */
+
+  :where(.tds-diagram-label, .tds-diagram-lane, .tds-diagram-frame, .tds-diagram-kind):not(tds-layout tds-layout) {
+    font-family: var(--font-mono);
+    font-size: var(--diagram-label-size);
+    line-height: var(--diagram-label-line);
+    font-weight: var(--weight-regular);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  :where(.tds-diagram-frame) {
+    color: var(--color-ink);
+  }
+
+  :where(.tds-diagram-kind, .tds-diagram-lane, .tds-diagram-label) {
+    color: var(--color-muted);
+  }
+
+  :where(.tds-diagram-box[data-tone="outcome"] .tds-diagram-kind) {
+    color: var(--color-action);
+  }
+
+  /* A label masks whatever line runs behind it: its words, and its tags through the ground they take. */
+  :where(.tds-diagram-step > .tds-diagram-label) {
+    --tags-ground: var(--color-paper);
+  }
+
+  :where(.tds-diagram-step > .tds-diagram-label > .tds-diagram-word, .tds-diagram-step > .tds-diagram-label > .tds-diagram-from) {
+    background: var(--color-paper);
+  }
+
+  :where(.tds-diagram-label-tags):not(tds-layout tds-layout) {
+    display: inline-flex;
+    margin-left: var(--space-1);
+    vertical-align: top;
+  }
+
+  /* ---------- Boxes: the fill says who acts, a tint as a flat shadow over the paper, as the chip's ---------- */
+
+  :where(.tds-diagram-box) {
+    --bd: var(--diagram-hairline);
+    border-color: var(--color-ink);
+    border-radius: var(--diagram-radius);
+    background: var(--color-white);
+    color: var(--color-ink);
+  }
+
+  :where(.tds-diagram-box[data-tone="person"]) {
+    border-color: var(--color-ink-60);
+    background: var(--color-paper);
+    box-shadow: inset 0 0 0 100vmax var(--color-ink-5);
+  }
+
+  :where(.tds-diagram-box[data-tone="focus"]) {
+    --bd: 1.5px;
+    border-color: var(--color-blue);
+    background: var(--color-paper);
+    box-shadow: inset 0 0 0 100vmax var(--color-blue-5);
+  }
+
+  /* What it makes: the main colour in its letters and its line, never a fill. */
+  :where(.tds-diagram-box[data-tone="outcome"]) {
+    --bd: 1.5px;
+    border-color: var(--color-action);
+    color: var(--color-action);
+  }
+
+  :where(.tds-diagram-box):not(tds-layout tds-layout) {
+    box-sizing: border-box;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border-width: var(--bd);
+    border-style: solid;
+  }
+
+  :where(.tds-diagram-top):not(tds-layout tds-layout) {
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+  }
+
+  /* 13px names and 12px sub lines: the sizes minBoxWidth (@tasos/diagram) measures boxes by. */
+  :where(.tds-diagram-name):not(tds-layout tds-layout) {
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: var(--weight-bold);
+  }
+
+  :where(.tds-diagram-sub):not(tds-layout tds-layout) {
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  :where(.tds-diagram-detail):not(tds-layout tds-layout) {
+    font-size: var(--type-body-size);
+    line-height: var(--type-body-line);
+  }
+
+  :where(.tds-diagram-sub, .tds-diagram-detail) {
+    color: var(--color-muted);
+  }
+
+  /* The arrow tips and the bar's own tools: each is shown where it is drawn, below. */
+  :where(.tds-diagram-tip, .tds-diagram-back, .tds-diagram-tools):not(tds-layout tds-layout) {
+    display: none;
+  }
+
+  /* ---------- Lines: muted ink, solid for the flow, dashed for a record ---------- */
+
+  :where(.tds-diagram-flow, .tds-diagram-logged) {
+    fill: none;
+    stroke: var(--color-muted);
+    stroke-width: var(--diagram-line);
+    stroke-linecap: butt;
+  }
+
+  :where(.tds-diagram-logged) {
+    stroke-dasharray: var(--diagram-dash);
+  }
+
+  :where(.tds-diagram-head) {
+    fill: var(--color-muted);
+    stroke: none;
+  }
+
+  :where(.tds-diagram-rule) {
+    stroke: var(--color-ink-25);
+    stroke-width: var(--diagram-hairline);
+    stroke-opacity: 0.5;
+    shape-rendering: crispEdges;
+  }
+
+  :where(.tds-diagram-rule[data-outer]) {
+    stroke-opacity: 1;
+  }
+
+  /* ---------- The board, shared ---------- */
+
+  :where(.tds-diagram-board):not(tds-layout tds-layout) {
+    margin-inline: auto;
+  }
+
+  :where(.tds-diagram-board[data-framed]):not(tds-layout tds-layout) {
+    padding: 15px;
+    border-width: var(--diagram-hairline);
+    border-style: dashed;
+  }
+
+  :where(.tds-diagram-board[data-framed]) {
+    border-color: var(--color-ink-25);
+    border-radius: var(--diagram-radius);
+  }
+
+  :where(.tds-diagram-frame):not(tds-layout tds-layout) {
+    margin: 0 0 var(--space-3);
+  }
+
+  :where(.tds-diagram-wires, .tds-diagram-lane):not(tds-layout tds-layout) {
+    display: none;
+  }
+
+  :where(.tds-diagram-steps):not(tds-layout tds-layout) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* ---------- Narrow: one column of boxes going down ---------- */
+
+  @container diagram-room (width < 960px) {
+    :where(.tds-diagram-step):not(tds-layout tds-layout) {
+      position: relative;
+      display: grid;
+      justify-items: start;
+      gap: var(--space-2);
+      padding-top: var(--space-6);
+      overflow: hidden;
+      overflow: clip;
+    }
+
+    :where(.tds-diagram-step:first-child):not(tds-layout tds-layout) {
+      padding-top: 0;
+    }
+
+    :where(.tds-diagram-step:is([data-join="flow"], [data-join="logged"])):not(tds-layout tds-layout) {
+      padding-top: var(--space-8);
+    }
+
+    :where(.tds-diagram-box):not(tds-layout tds-layout) {
+      width: 100%;
+      max-width: 36rem;
+      gap: 2px;
+      padding: var(--space-3) var(--space-4);
+    }
+
+    :where(.tds-diagram-sub):not(tds-layout tds-layout) {
+      display: none;
+    }
+
+    /* The words of the line that joins two boxes sit right of it; any other line's words are the box's last row. */
+    :where(.tds-diagram-step > .tds-diagram-label):not(tds-layout tds-layout) {
+      margin-left: 40px;
+    }
+
+    :where(.tds-diagram-box > .tds-diagram-label):not(tds-layout tds-layout) {
+      margin-top: var(--space-1);
+    }
+
+    /* The line in, from the step above, and the line out, to the step below: clipped to the step's own box. */
+    :where(.tds-diagram-step:is([data-join="flow"], [data-join="logged"]) > .tds-diagram-box):not(tds-layout tds-layout)::before {
+      content: "";
+      position: absolute;
+      bottom: calc(100% + 2px);
+      left: 23px;
+      width: var(--diagram-line);
+      height: 100vh;
+    }
+
+    :where(.tds-diagram-step:is([data-out="flow"], [data-out="logged"]) > .tds-diagram-box):not(tds-layout tds-layout)::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: 23px;
+      width: var(--diagram-line);
+      height: 100vh;
+    }
+
+    :where(.tds-diagram-step > .tds-diagram-box)::before,
+    :where(.tds-diagram-step > .tds-diagram-box)::after {
+      z-index: -1;
+      background: var(--color-muted);
+    }
+
+    :where(.tds-diagram-step[data-join="logged"] > .tds-diagram-box)::before,
+    :where(.tds-diagram-step[data-out="logged"] > .tds-diagram-box)::after {
+      background: repeating-linear-gradient(to bottom, var(--color-muted) 0 5px, transparent 5px 9px);
+    }
+
+    :where(.tds-diagram-step:is([data-join="flow"], [data-join="logged"]) .tds-diagram-tip):not(tds-layout tds-layout) {
+      display: block;
+      position: absolute;
+      top: -10px;
+      left: 19px;
+      width: 9px;
+      height: 8px;
+    }
+
+    /* A two-way line also points back up, just under the box above. */
+    :where(.tds-diagram-step[data-both] > .tds-diagram-back):not(tds-layout tds-layout) {
+      display: block;
+      position: absolute;
+      top: 2px;
+      left: 20px;
+      width: 9px;
+      height: 8px;
+    }
+
+    :where(.tds-diagram-tip, .tds-diagram-back) {
+      background: var(--color-muted);
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+    }
+
+    :where(.tds-diagram-back) {
+      clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    }
+  }
+
+  /* ---------- Wide: the board ---------- */
+
+  @container diagram-room (width >= 960px) {
+    :where(.tds-diagram-board):not(tds-layout tds-layout) {
+      position: relative;
+      box-sizing: content-box;
+      width: var(--w);
+      height: var(--h);
+    }
+
+    :where(.tds-diagram-wires):not(tds-layout tds-layout) {
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: var(--w);
+      height: var(--h);
+      overflow: visible;
+    }
+
+    :where(.tds-diagram-board[data-framed] > .tds-diagram-wires):not(tds-layout tds-layout) {
+      top: 15px;
+      left: 15px;
+    }
+
+    :where(.tds-diagram-frame):not(tds-layout tds-layout) {
+      box-sizing: border-box;
+      position: absolute;
+      top: -8px;
+      left: var(--space-4);
+      margin: 0;
+      padding-inline: var(--space-2);
+    }
+
+    :where(.tds-diagram-frame) {
+      z-index: 1;
+      background: var(--color-paper);
+    }
+
+    /* The lane names keep off the window's edge, even when the board fills it. */
+    :where(.tds-diagram-lane):not(tds-layout tds-layout) {
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      position: absolute;
+      left: 0;
+      top: var(--y);
+      width: calc(var(--diagram-lane) - 12px);
+      height: var(--lh);
+      padding-inline-start: var(--space-2);
+      white-space: pre-line;
+    }
+
+    :where(.tds-diagram-steps):not(tds-layout tds-layout) {
+      position: absolute;
+      inset: 0;
+    }
+
+    :where(.tds-diagram-board[data-framed] > .tds-diagram-steps):not(tds-layout tds-layout) {
+      inset: 15px;
+    }
+
+    :where(.tds-diagram-step):not(tds-layout tds-layout) {
+      position: absolute;
+      left: var(--x);
+      top: var(--y);
+      width: var(--bw);
+      height: var(--bh);
+    }
+
+    /* Each box is a small window: its title bar, then its name and its sub lines in its middle. */
+    :where(.tds-diagram-box):not(tds-layout tds-layout) {
+      position: absolute;
+      inset: 0;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 12px 0;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    :where(.tds-diagram-top):not(tds-layout tds-layout) {
+      position: absolute;
+      inset: 0 0 auto;
+      flex-wrap: nowrap;
+      justify-content: center;
+      gap: var(--space-1);
+      height: 20px;
+      padding-inline: 32px 8px;
+      border-bottom-width: var(--diagram-hairline);
+      border-bottom-style: solid;
+    }
+
+    :where(.tds-diagram-top) {
+      border-bottom-color: var(--color-ink);
+    }
+
+    :where(.tds-diagram-box[data-tone="person"] > .tds-diagram-top) {
+      border-bottom-color: var(--color-ink-60);
+    }
+
+    :where(.tds-diagram-box[data-tone="focus"] > .tds-diagram-top) {
+      border-bottom-color: var(--color-blue);
+    }
+
+    /* The bar's three lights, grey as an inactive window's: a drawing's close nothing. */
+    :where(.tds-diagram-top):not(tds-layout tds-layout)::before {
+      content: "";
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      width: 6px;
+      height: 6px;
+    }
+
+    :where(.tds-diagram-top)::before {
+      border-radius: 50%;
+      background: var(--color-ink-25);
+      box-shadow:
+        9px 0 0 var(--color-ink-25),
+        18px 0 0 var(--color-ink-25);
+    }
+
+    /* A box's tools are its bar's title here: plain grey words, parted by dots. The tags are the stacked steps'. */
+    :where(.tds-diagram-tags):not(tds-layout tds-layout) {
+      display: none;
+    }
+
+    :where(.tds-diagram-tools):not(tds-layout tds-layout) {
+      display: flex;
+      gap: 0 0.6ch;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    :where(.tds-diagram-tool):not(tds-layout tds-layout) {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      line-height: 14px;
+      font-weight: var(--weight-regular);
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    :where(.tds-diagram-tool) {
+      color: var(--color-muted);
+    }
+
+    :where(.tds-diagram-box[data-tone="outcome"] .tds-diagram-tool) {
+      color: var(--color-ink);
+    }
+
+    :where(.tds-diagram-tool + .tds-diagram-tool):not(tds-layout tds-layout)::before {
+      content: "· " / "";
+    }
+
+    /* A line's words beside it, placed from the corner of the box that carries them. */
+    :where(.tds-diagram-label):not(tds-layout tds-layout) {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+      position: absolute;
+      top: var(--ly);
+      left: var(--lx);
+      height: var(--lh);
+      white-space: nowrap;
+    }
+
+    :where(.tds-diagram-label) {
+      --tags-ground: var(--color-paper);
+      z-index: 1;
+    }
+
+    :where(.tds-diagram-label[data-side="left"]):not(tds-layout tds-layout) {
+      left: auto;
+      right: var(--lr);
+    }
+
+    /* From the box's outer edge, not from inside its border. */
+    :where(.tds-diagram-box > .tds-diagram-label):not(tds-layout tds-layout) {
+      top: calc(var(--ly) - var(--bd));
+      left: calc(var(--lx) - var(--bd));
+    }
+
+    :where(.tds-diagram-box > .tds-diagram-label[data-side="left"]):not(tds-layout tds-layout) {
+      left: auto;
+      right: calc(var(--lr) - var(--bd));
+    }
+
+    :where(.tds-diagram-label[data-side="above"]) {
+      transform: translateX(-50%);
+    }
+
+    :where(.tds-diagram-word):not(tds-layout tds-layout) {
+      padding-inline: 4px;
+    }
+
+    :where(.tds-diagram-label > .tds-diagram-word, .tds-diagram-label > .tds-diagram-from) {
+      background: var(--color-paper);
+    }
+
+    :where(.tds-diagram-label-tags):not(tds-layout tds-layout) {
+      margin-left: 0;
+    }
+
+    /* What the board says by where things are, screen readers still hear in words. */
+    :where(.tds-diagram-detail, .tds-diagram-kind, .tds-diagram-from, .tds-diagram-label[data-part="diagram-note"]):not(tds-layout tds-layout) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    :where(.tds-diagram-detail, .tds-diagram-kind, .tds-diagram-from, .tds-diagram-label[data-part="diagram-note"]) {
+      clip-path: inset(50%);
+    }
+  }
+
+  /* Just wide enough for the board (a 1024px screen's column is 960px): the sides give up their room, not the board. */
+  @container diagram-window (960px <= width < 992px) {
+    :where(.tds-diagram-room):not(tds-layout tds-layout) {
+      padding-inline: calc((100cqw - 960px) / 2);
+    }
+  }
+
+  /* ---------- The key ---------- */
+
+  /* The key names the board's marks. Stacked, the drawing writes out what each box is, its tools and where its lines go,
+     and draws none of those marks, so the key goes with the board. */
+  @container diagram-figure (width < 960px) {
+    :where(.tds-diagram-key):not(tds-layout tds-layout) {
+      display: none;
+    }
+  }
+</style>
