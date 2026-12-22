@@ -1,0 +1,39 @@
+---
+// A page that holds one example and nothing else, for a frame: a part that places itself against the screen.
+import "@tasos/tokens/tokens.css";
+import "../styles/fonts.css";
+
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{title}</title>
+    <script is:inline>
+      (function () {
+        // The frame's page is as light or dark as the page round it, now and when the moon turns that.
+        var there = parent.document.documentElement;
+        var follow = function () {
+          document.documentElement.setAttribute("data-theme", there.getAttribute("data-theme") || "light");
+        };
+        follow();
+        new MutationObserver(follow).observe(there, { attributes: true, attributeFilter: ["data-theme"] });
+      })();
+    </script>
+  </head>
+  <body><slot /></body>
+</html>
+<style is:global>
+  body {
+    margin: 0;
+    background: var(--color-desk);
+    color: var(--color-ink);
+    font: var(--weight-regular) var(--type-body-size) / var(--type-body-line) var(--font-mono);
+  }
+</style>

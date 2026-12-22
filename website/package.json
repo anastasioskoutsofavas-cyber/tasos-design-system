@@ -6,9 +6,13 @@
   "type": "module",
   "scripts": {
     "build": "astro build",
-    "typecheck": "astro check"
+    "typecheck": "astro check && ngc -p tsconfig.angular.json --noEmit"
   },
   "dependencies": {
+    "@analogjs/astro-angular": "^3.2.1",
+    "@astrojs/react": "^7.1.11",
+    "@astrojs/svelte": "^9.1.7",
+    "@astrojs/vue": "^7.1.7",
     "@tasos/astro": "*",
     "@tasos/cases": "*",
     "@tasos/mitosis": "*",

@@ -15,3 +15,6 @@ packages/angular/src
 storybook/vue/stories
 storybook/svelte/stories
 storybook/angular/stories
+
+# The website's examples, written when it is built from the cases.
+website/src/examples

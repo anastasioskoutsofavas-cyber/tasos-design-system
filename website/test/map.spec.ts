@@ -151,20 +151,16 @@ test("no link on the site leads nowhere", async ({ page, request }) => {
     }
   }
   expect(bad).toEqual([]);
-  // The map, the tokens, and a page for each of the 29 parts.
-  expect([...seen].filter((x) => !x.includes("/storybook/")).length).toBeGreaterThanOrEqual(31);
+  // The map, the tokens, and a page for each part in each framework that has it.
+  expect([...seen].filter((x) => !x.includes("/storybook/")).length).toBeGreaterThanOrEqual(135);
 });
 
 test("a story linked from a part's page is one its Storybook has", async ({ page, request }) => {
-  for (const part of ["status-line", "text-field", "word-portrait"]) {
-    await page.goto(`${HOME}${part}/`);
-    const links = await page.getByRole("list", { name: "Versions" }).getByRole("link").evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href));
-    expect(links).toHaveLength(part === "word-portrait" ? 2 : 5);
-    for (const link of links) {
-      const url = new URL(link);
-      const { entries } = await (await request.get(`${url.pathname}index.json`)).json();
-      expect(Object.keys(entries), link).toContain(url.searchParams.get("path")!.replace("/docs/", ""));
-    }
+  for (const at of ["status-line/", "status-line/react/", "status-line/vue/", "text-field/svelte/", "text-field/angular/", "word-portrait/", "window/react/"]) {
+    await page.goto(`${HOME}${at}`);
+    const url = new URL((await page.getByRole("list", { name: "This page" }).getByRole("link", { name: "storybook" }).getAttribute("href"))!, page.url());
+    const { entries } = await (await request.get(`${url.pathname}index.json`)).json();
+    expect(Object.keys(entries), at).toContain(url.searchParams.get("path")!.replace("/docs/", ""));
   }
 });
 
