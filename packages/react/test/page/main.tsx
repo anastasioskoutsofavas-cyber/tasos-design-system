@@ -17,6 +17,7 @@ import {
   Message,
   Nav,
   PathTitle,
+  Printout,
   QuestionPicker,
   Result,
   Status,
@@ -29,6 +30,7 @@ import {
   Window,
   WorkItem,
   WorkList,
+  type PrintoutProps,
 } from "@tasos/react";
 import { Fragment, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -61,6 +63,7 @@ const parts: Record<Part, unknown> = {
   "work-list": WorkList,
   diagram: Diagram,
   window: Window,
+  printout: Printout,
 };
 
 /** Whether a case's content holds a field: its value is then the field's, not the part's. */
@@ -228,8 +231,22 @@ function Windows() {
   );
 }
 
+// A printout whose names print a page, and whose page links are the caller's: the page writes each name picked into
+// [data-heard].
+function Shown() {
+  const [heard, setHeard] = useState("");
+  const { spec } = cases.printout.find((c) => c.name === "picks")!.props as { spec: PrintoutProps["spec"] };
+  return (
+    <>
+      <Printout spec={spec} pageLink={Given} onShow={(page, label) => setHeard(`${label} ${page}`)} data-mine="" />
+      <pre data-heard>{heard}</pre>
+    </>
+  );
+}
+
 const probes: Record<string, () => ReactNode> = {
   windows: () => <Windows />,
+  printout: () => <Shown />,
   "link-component": () => (
     <Link component={Fake} href="/x" aria-current="page" prefetch={false}>
       Read the notes

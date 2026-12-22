@@ -1,0 +1,241 @@
+---
+// A page printed in a terminal, from its data: a ● message with its title, which links the page, and the line under
+// it, then the page's words as terminal text. In a log, a screen reader hears the title as it comes; the rest waits
+// there to be read, rather than read out whole. A name that acts tells the page with `tds:show`, a bubbling event whose
+// detail is `{ page, label }`; unless a listener takes it (preventDefault), the browser goes to that page.
+import type { PrintoutSpec } from "@tasos/behaviour";
+import type { HTMLAttributes } from "astro/types";
+import Message from "./Message.astro";
+import Bits from "./pieces/PrintoutBits.astro";
+
+interface Props extends Omit<HTMLAttributes<"div">, "children"> {
+  spec: PrintoutSpec;
+  /** What a screen reader hears after a link that opens a new tab. */
+  newTabNote?: string;
+}
+
+const { spec, newTabNote = "(opens in a new tab)", class: className, ...rest } = Astro.props;
+const list = "tds-printout-list";
+---
+<div {...rest} class:list={["tds-printout", className]} data-part="printout" data-kind={spec.kind}
+  ><Message
+    ><p class="tds-printout-name"><Bits bits={[{ href: spec.page, label: spec.title }]} newTabNote={newTabNote} /></p
+    ><p class="tds-printout-line tds-printout-muted"><Bits bits={spec.sub} newTabNote={newTabNote} /></p
+    ><div class="tds-printout-body" aria-live="off">{spec.body.map((b) => {
+      if ("h" in b) return <p class="tds-printout-heading" data-heading="">{b.h}</p>;
+      if ("h3" in b) return <p class="tds-printout-subheading" data-subheading="">{b.h3}</p>;
+      if ("p" in b) return <p class:list={[b.tight && "tds-printout-tight"]}><Bits bits={b.p} newTabNote={newTabNote} /></p>;
+      if ("dl" in b) return <dl class="tds-printout-terms">{b.dl.map(([term, value]) => <div class="tds-printout-pair"><dt class="tds-printout-term">{term}</dt><dd class="tds-printout-value">{value}</dd></div>)}</dl>;
+      if ("links" in b) return <ul role="list" class:list={[list, "tds-printout-links"]}>{b.links.map((l) => <li class="tds-printout-item"><Bits bits={[l]} newTabNote={newTabNote} /></li>)}</ul>;
+      if ("ol" in b) return <ol role="list" class:list={[list, "tds-printout-numbered"]}>{b.ol.map((item) => <li class="tds-printout-item"><Bits bits={item} newTabNote={newTabNote} /></li>)}</ol>;
+      return <ul role="list" class:list={[list, b.tight && "tds-printout-tight"]} data-kind={b.kind}>{b.ul.map((item) => <li class="tds-printout-item"><Bits bits={item} newTabNote={newTabNote} /></li>)}</ul>;
+    })}</div
+  ></Message
+></div>
+
+<script>
+  // One listener for every printout on the page, those a router or a terminal brings later too.
+  document.addEventListener("click", (e) => {
+    const name = e.target instanceof Element ? e.target.closest<HTMLElement>("button.tds-printout-pick") : null;
+    const page = name?.dataset.show;
+    if (!name || page === undefined) return;
+    const detail = { page, label: name.textContent ?? "" };
+    if (name.dispatchEvent(new CustomEvent("tds:show", { bubbles: true, cancelable: true, detail }))) location.assign(page);
+  });
+</script>
+
+<style is:global>
+  /*
+   * A page printed as terminal text, in the size and line of the text round it. A printout of a kind wears its colour
+   * (--kind, from the tokens' stylesheet): its dot and its dashes. Headings are its words in bold, as Claude Code prints
+   * them: a blank line before each, half a line between the rest. Every rule is beneath any caller's class.
+   */
+  :where(.tds-printout):not(tds-layout tds-layout) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  :where(.tds-printout) {
+    --tone: var(--kind, var(--color-ink));
+  }
+
+  :where(.tds-printout-line):not(tds-layout tds-layout) {
+    margin: 0;
+  }
+
+  :where(.tds-printout-name):not(tds-layout tds-layout) {
+    margin: 0;
+    font-weight: var(--weight-bold);
+  }
+
+  :where(.tds-printout-muted) {
+    color: var(--color-muted);
+  }
+
+  :where(.tds-printout-strong):not(tds-layout tds-layout) {
+    font-weight: var(--weight-bold);
+  }
+
+  :where(.tds-printout-code):not(tds-layout tds-layout) {
+    font: inherit;
+  }
+
+  :where(.tds-printout-body):not(tds-layout tds-layout) {
+    margin-block-start: 0.5lh;
+  }
+
+  :where(.tds-printout-body > *):not(tds-layout tds-layout) {
+    margin-block: 0;
+  }
+
+  :where(.tds-printout-body > * + *):not(tds-layout tds-layout) {
+    margin-block-start: 0.5lh;
+  }
+
+  /* A part that keeps to the one before it, as the lines of one entry do. */
+  :where(.tds-printout-body > .tds-printout-tight):not(tds-layout tds-layout) {
+    margin-block-start: 0;
+  }
+
+  :where(.tds-printout-body > .tds-printout-heading):not(tds-layout tds-layout) {
+    margin-block-start: 1lh;
+    font-weight: var(--weight-bold);
+  }
+
+  /* A heading within a heading's part, told apart by weight and colour, never size. */
+  :where(.tds-printout-body > .tds-printout-subheading):not(tds-layout tds-layout) {
+    font-weight: var(--weight-bold);
+  }
+
+  :where(.tds-printout-body > .tds-printout-subheading) {
+    color: var(--color-muted);
+  }
+
+  :where(.tds-printout-list):not(tds-layout tds-layout) {
+    display: grid;
+    margin-inline: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* A dash in the colour the list wears, its lines hanging under its first word. */
+  :where(.tds-printout-item):not(tds-layout tds-layout) {
+    position: relative;
+    padding-inline-start: 2ch;
+  }
+
+  :where(.tds-printout-item):not(tds-layout tds-layout)::before {
+    content: "-" / "";
+    position: absolute;
+    inset-inline-start: 0;
+  }
+
+  :where(.tds-printout-item)::before {
+    color: var(--kind, var(--color-muted));
+  }
+
+  /* Numbered, the number in the grey, half a line between. */
+  :where(.tds-printout-numbered):not(tds-layout tds-layout) {
+    gap: 0.5lh;
+  }
+
+  :where(.tds-printout-numbered) {
+    counter-reset: printout;
+  }
+
+  :where(.tds-printout-numbered > .tds-printout-item):not(tds-layout tds-layout) {
+    padding-inline-start: 4ch;
+  }
+
+  :where(.tds-printout-numbered > .tds-printout-item) {
+    counter-increment: printout;
+  }
+
+  :where(.tds-printout-numbered > .tds-printout-item):not(tds-layout tds-layout)::before {
+    content: counter(printout) / "";
+    width: 3ch;
+    text-align: end;
+  }
+
+  :where(.tds-printout-numbered > .tds-printout-item)::before {
+    color: var(--color-muted);
+  }
+
+  /* Links, each on a line of its own after └, as Claude Code hangs a result under a message. */
+  :where(.tds-printout-links > .tds-printout-item):not(tds-layout tds-layout)::before {
+    content: var(--glyph-result) / "";
+  }
+
+  :where(.tds-printout-links > .tds-printout-item)::before {
+    color: var(--color-muted);
+  }
+
+  /* Terms in the grey, each with its value beside it. */
+  :where(.tds-printout-terms):not(tds-layout tds-layout) {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 2ch;
+  }
+
+  :where(.tds-printout-pair):not(tds-layout tds-layout) {
+    display: contents;
+  }
+
+  :where(.tds-printout-term):not(tds-layout tds-layout) {
+    margin: 0;
+    font-weight: inherit;
+  }
+
+  :where(.tds-printout-term) {
+    color: var(--color-muted);
+  }
+
+  :where(.tds-printout-value):not(tds-layout tds-layout) {
+    margin: 0;
+  }
+
+  /* A link is in the action colour, and so is a name that acts. */
+  :where(.tds-printout-to) {
+    color: var(--color-action);
+    text-underline-offset: 2px;
+  }
+
+  :where(.tds-printout-pick):not(tds-layout tds-layout) {
+    padding: 0;
+    border-width: 0;
+    border-style: none;
+    font: inherit;
+    text-align: start;
+  }
+
+  :where(.tds-printout-pick) {
+    background: none;
+    color: var(--color-action);
+    text-decoration-line: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+
+  :where(.tds-printout-pick:hover, .tds-printout-pick:focus-visible) {
+    text-decoration-line: none;
+  }
+
+  :where(.tds-printout-pick:focus-visible) {
+    outline: var(--focus-width) solid var(--focus-color);
+    outline-offset: var(--focus-offset);
+  }
+
+  /* Read, not drawn: that a link opens a new tab. */
+  :where(.tds-printout-read):not(tds-layout tds-layout) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  :where(.tds-printout-read) {
+    clip-path: inset(50%);
+  }
+</style>

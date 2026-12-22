@@ -121,3 +121,11 @@ ul[data-case="work-item/card-long-name"][data-work-view] {
   height: 440px;
   contain: layout;
 }
+
+/* A printout is drawn as wide as a terminal's 64 letters. */
+[data-case]:has(> [data-part="printout"]) {
+  box-sizing: border-box;
+  display: block;
+  width: 64ch;
+  max-width: 100%;
+}

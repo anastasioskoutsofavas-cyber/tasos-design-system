@@ -18,6 +18,7 @@ import Lights from "@tasos/astro/Lights.astro";
 import Link from "@tasos/astro/Link.astro";
 import Message from "@tasos/astro/Message.astro";
 import Nav from "@tasos/astro/Nav.astro";
+import Printout from "@tasos/astro/Printout.astro";
 import QuestionPicker from "@tasos/astro/QuestionPicker.astro";
 import Result from "@tasos/astro/Result.astro";
 import Status from "@tasos/astro/Status.astro";
@@ -70,6 +71,7 @@ const parts = {
   "work-list": WorkList,
   diagram: Diagram,
   window: Window,
+  printout: Printout,
 } satisfies Record<Part, unknown>;
 
 const { part, name, frame = false } = Astro.props;
