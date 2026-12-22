@@ -51,9 +51,12 @@ export function buildStream(words: Words): Stream {
   return { text, set, cat: kinds, inst, nWords: words.length };
 }
 
+/** A grid's rows, however its lines end. */
+const rowsOf = (grid: string) => grid.trim().split(/\r?\n/);
+
 /** The grid's cells that hold a letter, with their strength from 0 to 1. Every row must be as long as the first. */
 export function parseGrid(grid: string): Grid {
-  const lines = grid.trim().split("\n");
+  const lines = rowsOf(grid);
   const cols = lines[0].length;
   if (lines.some((line) => line.length !== cols)) throw new Error("word-portrait: every row of the grid must be the same length");
   const cells: { r: number; c: number; b: number }[] = [];
@@ -68,7 +71,7 @@ export function parseGrid(grid: string): Grid {
 
 /** A grid's width over its height as it is drawn, for keeping its room before it is: a cell is CELL_ASPECT as wide as it is tall. */
 export function gridRatio(grid: string): number {
-  const lines = grid.trim().split("\n");
+  const lines = rowsOf(grid);
   return (lines[0].length * CELL_ASPECT) / lines.length;
 }
 

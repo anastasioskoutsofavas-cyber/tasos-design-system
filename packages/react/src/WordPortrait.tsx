@@ -43,7 +43,7 @@ export function WordPortrait({ grid, words, label, light = 1, still, within, tur
       words: JSON.parse(said) as Words,
       light,
       turn,
-      pointerTarget: (within && c.closest<HTMLElement>(within)) || c,
+      within,
       watchTheme: onTheme,
       onFirstDraw: () => setDrawn(true),
     });

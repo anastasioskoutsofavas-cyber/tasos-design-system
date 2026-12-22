@@ -64,16 +64,16 @@ const { grid, words, label, light = 1, within, turn = true, class: className, st
         words: JSON.parse(words) as Words,
         light: Number(light),
         turn: turn !== "off",
-        pointerTarget: (within && canvas.closest<HTMLElement>(within)) || canvas,
+        within,
         watchTheme: onTheme,
         onFirstDraw: () => canvas.closest("figure")?.setAttribute("data-drawn", ""),
       });
       stops.set(canvas, stop);
     }
   };
-  startAll();
   // The router's next page is swapped in without loading, and this script doesn't run again.
   document.addEventListener("astro:page-load", startAll);
+  startAll();
 </script>
 
 <style is:global>

@@ -11,5 +11,5 @@ export {
   type PortraitOptions,
   type Prepared,
 } from "./engine.js";
-export { mountPortrait } from "./mount.js";
-export { CELL_ASPECT, TILT, TURN } from "./turn.js";
+export { mountPortrait, type MountOptions } from "./mount.js";
+export { CELL_ASPECT, pose, TILT, TURN, turnModel, type TurnModel } from "./turn.js";

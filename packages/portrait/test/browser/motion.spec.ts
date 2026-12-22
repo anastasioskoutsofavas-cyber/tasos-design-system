@@ -167,3 +167,55 @@ test("with reduced motion it draws one frame, facing front, and the pointer move
   expect(await pixels(page)).toBe(front);
   expect(await fills(page)).toBe(drawn);
 });
+
+test("off the screen's side when it draws, it is whole once the page is scrolled to it", async ({ page }) => {
+  await page.goto(PAGE + "?aside");
+  await page.locator("body[data-drawn]").waitFor({ state: "attached" });
+  /** The share of ink in the canvas's right quarter, over its left quarter's: a bust is the same on both sides. */
+  const sides = () =>
+    page.evaluate(() => {
+      const c = document.querySelector("canvas")!;
+      const w = Math.floor(c.width / 4);
+      const ink = (x: number) => {
+        const d = c.getContext("2d")!.getImageData(x, 0, w, c.height).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) n += 255 - d[i];
+        return n;
+      };
+      return ink(c.width - w) / ink(0);
+    });
+  expect(await sides(), "it draws no letter off the screen").toBeLessThan(0.3);
+  await page.evaluate(() => window.scrollTo(700, 0));
+  await expect.poll(sides).toBeGreaterThan(0.8);
+});
+
+test("started twice on one canvas, one portrait draws", async ({ page }) => {
+  const redraws = async (query: string) => {
+    await page.goto(PAGE + query);
+    await page.locator("body[data-drawn]").waitFor({ state: "attached" });
+    await page.waitForTimeout(300);
+    const before = await fills(page);
+    await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+    await page.waitForTimeout(200);
+    return (await fills(page)) - before;
+  };
+  const once = await redraws("");
+  expect(once).toBeGreaterThan(0);
+  expect(await redraws("?twice")).toBe(once);
+});
+
+for (const [what, query, draws] of [
+  ["no words", "?bad", false],
+  ["a selector that isn't one", "?within=%5B%5B", true],
+] as const)
+  test(`given ${what}, it says so in the console, and the page goes on`, async ({ page }) => {
+    const said: string[] = [];
+    const thrown: string[] = [];
+    page.on("console", (m) => m.type() === "error" && said.push(m.text()));
+    page.on("pageerror", (e) => thrown.push(e.message));
+    await page.goto(PAGE + query);
+    await expect.poll(() => said.filter((t) => t.includes("word-portrait"))).toHaveLength(1);
+    if (draws) await page.locator("body[data-drawn]").waitFor({ state: "attached" });
+    else expect(await fills(page)).toBe(0);
+    expect(thrown).toEqual([]);
+  });

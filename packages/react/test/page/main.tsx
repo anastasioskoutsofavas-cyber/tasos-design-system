@@ -36,7 +36,7 @@ import {
   type PrintoutProps,
   type WordPortraitProps,
 } from "@tasos/react";
-import { Fragment, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
+import { StrictMode, Fragment, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
 // Each component, by the name its cases are listed under. A case's props are its component's, handed over as they are.
@@ -308,7 +308,8 @@ function Talking() {
 const probes: Record<string, () => ReactNode> = {
   windows: () => <Windows />,
   printout: () => <Shown />,
-  portraits: () => <Portraits />,
+  // Strict: React starts every effect, stops it and starts it again, as it does while a site is being built.
+  portraits: () => <StrictMode><Portraits /></StrictMode>,
   terminal: () => <Talking />,
   "link-component": () => (
     <Link component={Fake} href="/x" aria-current="page" prefetch={false}>

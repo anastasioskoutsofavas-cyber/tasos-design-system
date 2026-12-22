@@ -1,4 +1,6 @@
-// The bust, started as the components start it. ?turn=off keeps its head still; ?stop stops it before it can draw.
+// The bust, started as the components start it. ?turn=off keeps its head still; ?stop stops it before it can draw;
+// ?twice starts it twice on the one canvas; ?bad gives it no words; ?within names what listens for the pointer; ?aside
+// sets it half off the screen's right side.
 import { mountPortrait } from "../../../src/index.js";
 import { bustGrid, bustWords } from "../../fixtures/bust.js";
 
@@ -10,13 +12,17 @@ CanvasRenderingContext2D.prototype.fillRect = function (...a) {
   if (this.canvas === canvas) fills++;
   return fill.apply(this, a);
 };
-const stop = mountPortrait(canvas, {
+if (query.has("aside")) document.body.style.cssText = "width:2000px;padding-left:600px";
+const options = {
   grid: bustGrid,
-  words: bustWords,
+  words: query.has("bad") ? [] : bustWords,
+  within: query.get("within") ?? undefined,
   font: "monospace",
   turn: query.get("turn") !== "off",
   onFirstDraw: () => (document.body.dataset.drawn = "1"),
-});
+};
+if (query.has("twice")) mountPortrait(canvas, options);
+const stop = mountPortrait(canvas, options);
 if (query.has("stop")) stop();
 document.body.dataset.ready = "";
 Object.assign(window, { stop, fills: () => fills, pixels: () => canvas.toDataURL() });

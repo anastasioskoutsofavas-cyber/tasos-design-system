@@ -54,7 +54,13 @@ for (const [framework, url] of pages) {
       const room = await one(page).boundingBox();
       const picture = await still.locator("img").boundingBox();
       expect(picture).toEqual(room);
-      await page.clock.runFor(2000);
+      // Time goes on until it has drawn: React may start it a moment after its picture shows.
+      await expect
+        .poll(async () => {
+          await page.clock.runFor(500);
+          return one(page).getAttribute("data-drawn");
+        })
+        .toBe("");
       await portraitDrawn(one(page).locator(".."));
       await expect(still).toBeHidden();
       expect(await one(page).boundingBox()).toEqual(room);
@@ -70,8 +76,18 @@ for (const [framework, url] of pages) {
     });
 
     test("a word that is markup is drawn, never read as markup", async ({ page }) => {
+      await page.addInitScript(() => {
+        const letters = new Set<string>();
+        const fill = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (...a) {
+          letters.add(a[0]);
+          return fill.apply(this, a);
+        };
+        Object.assign(window, { letters });
+      });
       await page.goto(url);
       await expect(two(page)).toHaveAttribute("data-drawn", "");
+      expect(await page.evaluate(() => ["<", "/", ">"].every((c) => (window as unknown as { letters: Set<string> }).letters.has(c)))).toBe(true);
       await expect(page.locator("[data-loose]")).toHaveCount(0);
     });
 
@@ -138,6 +154,10 @@ test("Astro: with its client router, the next page's portrait draws and the last
   await expect(page).toHaveTitle(/Page two/);
   await expect(page.locator('[data-part="word-portrait"]')).toHaveAttribute("data-drawn", "");
   await expect(page.locator('[data-part="word-portrait"]')).toHaveCount(1);
+  // And back: the first page is swapped in anew, with a portrait of its own.
+  await page.goBack();
+  await expect(page).toHaveTitle(/Page one/);
+  await expect(page.locator('[data-part="word-portrait"]')).toHaveAttribute("data-drawn", "");
   await moment(page);
   const before = await draws(page);
   await theme(page, "dark");

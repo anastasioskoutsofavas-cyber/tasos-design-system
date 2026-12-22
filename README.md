@@ -84,7 +84,7 @@ npm install \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-angular-0.11.0.tgz
 ```
 
-**`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element. `mountPortrait(canvas, options)` starts one once the page is idle, a step at a time, and returns what stops it. The picture is a `grid`: rows of strengths, one base-36 digit a cell. The head turns toward the pointer unless `turn` is false (on the element, `turn="off"`).
+**`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element. `mountPortrait(canvas, options)` starts one once the page is idle, a step at a time, and returns what stops it. If it can't start, it says why in the console and draws nothing. `pose(turnModel(parseGrid(grid)), yaw, pitch)` gives a grid's strengths with its head turned, for a test of your own that it turns without a tear. The picture is a `grid`: rows of strengths, one base-36 digit a cell. The head turns toward the pointer unless `turn` is false (on the element, `turn="off"`).
 
 ```sh
 npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-portrait-0.11.0.tgz

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ambient, preparePortrait, SETTLE } from "../src/engine.js";
-import { buildStream, layout, letterList, parseGrid } from "../src/layout.js";
+import { buildStream, gridRatio, layout, letterList, parseGrid } from "../src/layout.js";
 import { reach, reachSteps, turnModel } from "../src/turn.js";
 import { bustGrid, bustWords } from "./fixtures/bust.js";
 import { ringGrid, ringWords } from "./fixtures/ring.js";
@@ -49,6 +49,11 @@ describe("the portrait's letters, worked out in short steps (a slow phone isn't 
     expect(all.filter((l) => l.b >= 0)).toEqual(layout(grid, words));
     // Beside the face, letters wait at no strength for a turn to reach them.
     expect(all.some((l) => l.b < 0)).toBe(true);
+  });
+
+  it("reads a grid whose lines end as Windows ends them", () => {
+    expect(parseGrid(ringGrid.replaceAll("\n", "\r\n"))).toEqual(parseGrid(ringGrid));
+    expect(gridRatio(ringGrid.replaceAll("\n", "\r\n"))).toBe(gridRatio(ringGrid));
   });
 
   it("refuses to start with no words", async () => {

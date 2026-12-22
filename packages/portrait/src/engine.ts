@@ -577,6 +577,8 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     kick();
   };
   window.addEventListener("resize", onView);
+  // Whatever scrolls it sideways, the page or a box it is in, brings columns onto the screen that weren't drawn.
+  document.addEventListener("scroll", onView, { passive: true, capture: true });
   const io = new IntersectionObserver((es) => {
     visible = es[0].isIntersecting;
     kick();
@@ -621,6 +623,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
       document.removeEventListener("mouseout", onAway);
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("resize", onView);
+      document.removeEventListener("scroll", onView, { capture: true });
     },
   };
 }
