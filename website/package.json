@@ -9,6 +9,9 @@
     "typecheck": "astro check"
   },
   "dependencies": {
+    "@tasos/astro": "*",
+    "@tasos/cases": "*",
+    "@tasos/mitosis": "*",
     "@tasos/tokens": "*",
     "astro": "7.5.2"
   },

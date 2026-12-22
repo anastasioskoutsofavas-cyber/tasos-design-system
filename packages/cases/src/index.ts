@@ -29,6 +29,7 @@ import { wordPortrait } from "./word-portrait.js";
 import { workItem } from "./work-item.js";
 import { workList } from "./work-list.js";
 
+export { levels, type Level } from "./levels.js";
 export { gardener } from "./terminal.js";
 export { runs, type Case, type Content, type Item, type Prop, type Run } from "./case.js";
 
