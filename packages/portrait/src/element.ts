@@ -2,10 +2,11 @@
  * <word-portrait>: the portrait on any page, with no framework. Its words come as properties (grid, words) or from a
  * JSON script inside it, <script type="application/json">{"grid": "…", "words": [["Ada", "name"], …]}</script>.
  * A child in slot="still", a still picture, shows until the first frame is drawn, and is all there is without
- * JavaScript. Attributes: light (0 to 1), label (what a screen reader hears), font (a CSS font family list).
+ * JavaScript. Attributes: light (0 to 1), label (what a screen reader hears), font (a CSS font family list), turn ("off"
+ * keeps the head facing front).
  * Importing this module defines the element in a browser, and does nothing on a server.
  */
-import { createWordPortrait, type Portrait } from "./engine.js";
+import { mountPortrait } from "./mount.js";
 import type { Words } from "./types.js";
 
 const STYLE = `
@@ -37,10 +38,10 @@ const numberOf = (value: string | null) => {
 
 function define() {
   class WordPortraitElement extends HTMLElement {
-    static observedAttributes = ["light", "label", "font"];
+    static observedAttributes = ["light", "label", "font", "turn"];
     #grid?: string;
     #words?: Words;
-    #portrait?: Portrait;
+    #unmount?: () => void;
     #canvas: HTMLCanvasElement;
     #children = new MutationObserver(() => this.#start());
 
@@ -95,8 +96,8 @@ function define() {
     }
 
     #stop() {
-      this.#portrait?.destroy();
-      this.#portrait = undefined;
+      this.#unmount?.();
+      this.#unmount = undefined;
     }
 
     /** One engine at most: whatever was drawing stops, and a new one starts if the element has all it needs. */
@@ -106,11 +107,12 @@ function define() {
       const words = this.words;
       if (!this.isConnected || !grid || !words?.length) return;
       this.#label();
-      this.#portrait = createWordPortrait(this.#canvas, {
+      this.#unmount = mountPortrait(this.#canvas, {
         grid,
         words,
         light: numberOf(this.getAttribute("light")),
         font: this.getAttribute("font") || undefined,
+        turn: this.getAttribute("turn") !== "off",
         pointerTarget: this,
         onFirstDraw: () => this.setAttribute("data-drawn", ""),
       });

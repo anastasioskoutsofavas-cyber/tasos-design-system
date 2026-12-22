@@ -2,7 +2,8 @@
  * Where every letter goes. The words, in reading order with a separator after each, fill the grid's non-empty cells
  * row by row and loop; a letter is as strong as its cell. Pure: no DOM, so it runs anywhere and is tested on its own.
  */
-import type { Letter, WordKind, Words } from "./types.js";
+import { reach, streamPositions, type TurnModel } from "./turn.js";
+import type { Grid, Letter, WordKind, Words } from "./types.js";
 
 /** What follows every word. */
 export const SEP = " · ";
@@ -28,6 +29,7 @@ export type Stream = { text: string; set: number[]; cat: (WordKind | null)[]; in
 
 /** The words in reading order, each followed by the separator, with each letter's colour set, kind and word index. */
 export function buildStream(words: Words): Stream {
+  if (words.length === 0) throw new Error("word-portrait: give at least one word");
   let text = "";
   const set: number[] = [];
   const kinds: (WordKind | null)[] = [];
@@ -50,7 +52,7 @@ export function buildStream(words: Words): Stream {
 }
 
 /** The grid's cells that hold a letter, with their strength from 0 to 1. Every row must be as long as the first. */
-export function parseGrid(grid: string): { rows: number; cols: number; cells: { r: number; c: number; b: number }[] } {
+export function parseGrid(grid: string): Grid {
   const lines = grid.trim().split("\n");
   const cols = lines[0].length;
   if (lines.some((line) => line.length !== cols)) throw new Error("word-portrait: every row of the grid must be the same length");
@@ -71,9 +73,20 @@ export function colourSet(b: number, set: number): number {
   return weight > 0.66 ? set : weight > 0.2 ? set + 1 : 0;
 }
 
+/**
+ * Whether a letter this strong takes its kind's deep tone under the pointer. Compared as 32-bit floats: a strength
+ * comes back from a turn as one, and 21/35, exactly the threshold, must keep the tone it had before the head moved.
+ */
+export const deepTone = (b: number) => Math.fround(b) > Math.fround(DEEP);
+
+/** The colour sets a letter takes, at rest and under the pointer: they follow its strength, so a turn changes them. */
+export function tones(b: number, set: number, kind: WordKind | null): { colour: number; reveal: number } {
+  const colour = b < 0 ? 0 : colourSet(b, set);
+  return { colour, reveal: kind ? REVEAL_SET + 2 * KINDS.indexOf(kind) + (deepTone(b) ? 1 : 0) : colour };
+}
+
 /** One entry per drawn letter: the stream fills the non-empty cells in reading order and loops; spaces draw nothing. */
 export function layout(grid: string, words: Words): Letter[] {
-  if (words.length === 0) throw new Error("word-portrait: give at least one word");
   const S = buildStream(words);
   const g = parseGrid(grid);
   const list: Letter[] = [];
@@ -83,9 +96,33 @@ export function layout(grid: string, words: Words): Letter[] {
     const ch = S.text[p];
     if (ch === " ") return;
     const kind = S.cat[p];
-    const colour = colourSet(cell.b, S.set[p]);
-    const reveal = kind ? REVEAL_SET + 2 * KINDS.indexOf(kind) + (cell.b > DEEP ? 1 : 0) : colour;
-    list.push({ ...cell, ch, set: S.set[p], kind, w: S.inst[p] < 0 ? -1 : loop * S.nWords + S.inst[p], colour, reveal });
+    list.push({ ...cell, ch, set: S.set[p], kind, w: S.inst[p] < 0 ? -1 : loop * S.nWords + S.inst[p], ...tones(cell.b, S.set[p], kind) });
   });
   return list;
+}
+
+/**
+ * One entry per drawn letter, in reading order, over every cell a turn can draw into. Its letter comes from its place
+ * in the stream: the face's k-th cell takes the k-th letter, looping, as the portrait always has, and a cell beside the
+ * face carries its row's words on. Its strength at rest is the grid's, -1 outside the face. A space draws nothing.
+ */
+export function letterList(g: Grid, S: Stream, m: TurnModel, can: Uint8Array = reach(m)): Letter[] {
+  const at = streamPositions(m);
+  const n = S.text.length;
+  const strength = new Float64Array(g.rows * g.cols).fill(-1);
+  for (const { r, c, b } of g.cells) strength[r * g.cols + c] = b;
+  const out: Letter[] = [];
+  for (let i = 0; i < g.rows * g.cols; i++) {
+    if (!can[i] && !m.inFace[i]) continue;
+    const P = at[i];
+    const p = ((P % n) + n) % n;
+    const ch = S.text[p];
+    if (ch === " ") continue;
+    // A word's number: its loop through the stream and its place in it. Above the face's first letter the loop is
+    // negative: those words take numbers past any the face uses, so a word is never mistaken for a separator (-1).
+    let w = S.inst[p] < 0 ? -1 : Math.floor(P / n) * S.nWords + S.inst[p];
+    if (S.inst[p] >= 0 && w < 0) w += 0x40000000;
+    out.push({ r: Math.floor(i / g.cols), c: i % g.cols, b: strength[i], ch, set: S.set[p], kind: S.cat[p], w, ...tones(strength[i], S.set[p], S.cat[p]) });
+  }
+  return out;
 }

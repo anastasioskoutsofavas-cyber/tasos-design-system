@@ -1,0 +1,22 @@
+// The bust, started as the components start it. ?turn=off keeps its head still; ?stop stops it before it can draw.
+import { mountPortrait } from "../../../src/index.js";
+import { bustGrid, bustWords } from "../../fixtures/bust.js";
+
+const query = new URLSearchParams(location.search);
+const canvas = document.querySelector("canvas")!;
+let fills = 0;
+const fill = CanvasRenderingContext2D.prototype.fillRect;
+CanvasRenderingContext2D.prototype.fillRect = function (...a) {
+  if (this.canvas === canvas) fills++;
+  return fill.apply(this, a);
+};
+const stop = mountPortrait(canvas, {
+  grid: bustGrid,
+  words: bustWords,
+  font: "monospace",
+  turn: query.get("turn") !== "off",
+  onFirstDraw: () => (document.body.dataset.drawn = "1"),
+});
+if (query.has("stop")) stop();
+document.body.dataset.ready = "";
+Object.assign(window, { stop, fills: () => fills, pixels: () => canvas.toDataURL() });
