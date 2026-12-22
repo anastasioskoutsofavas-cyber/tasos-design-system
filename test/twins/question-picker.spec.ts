@@ -1,11 +1,13 @@
-// The question picker's keys and clicks, in both frameworks. Each app has a page with two pickers, the second in a
+// The question picker's keys and clicks, in every framework. Each app has a page with two pickers, the second in a
 // form, which writes what it hears into [data-heard], a line each: "<picker> change <value>" (the radios' own
 // change), "<picker> pick <value>", "first enter", and "second sent" when the second's form is sent.
 import { expect, test, type Page } from "@playwright/test";
+import { compiledPages, compiledProbe } from "./helpers.js";
 
 const pages = [
   ["React", "http://localhost:4402/?probe=question-picker"],
   ["Astro", "http://localhost:4403/picker/"],
+  ...compiledPages.map(([framework]) => [framework, compiledProbe(framework, "question-picker")] as const),
 ] as const;
 
 const lines = async (page: Page) =>

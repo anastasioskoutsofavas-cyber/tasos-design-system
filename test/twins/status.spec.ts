@@ -1,7 +1,7 @@
-// The status's spinner, in both frameworks: its star turns while it spins, and under reduced motion it holds still,
+// The status's spinner, in every framework: its star turns while it spins, and under reduced motion it holds still,
 // the word unswept. With Astro's client router, a spinning status on a page swapped in spins too.
 import { expect, test, type Page } from "@playwright/test";
-import { astroPage, reactPage } from "./helpers.js";
+import { astroPage, compiledPages, reactPage } from "./helpers.js";
 
 const glyph = (page: Page) => page.locator("[data-part='status-glyph']");
 
@@ -19,7 +19,7 @@ const turns = (page: Page) =>
     { polling: "raf", timeout: 5000 },
   );
 
-for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as const) {
+for (const [framework, url] of [["React", reactPage], ["Astro", astroPage], ...compiledPages] as const) {
   test.describe(`${framework}: a spinning status`, () => {
     test.use({ reducedMotion: "no-preference" });
 

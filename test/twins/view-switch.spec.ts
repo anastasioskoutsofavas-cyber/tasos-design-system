@@ -2,8 +2,13 @@
 // through its onChange (the page keeps the view), Astro through the tds:view event. Two switches keep to themselves,
 // and with Astro's client router a switch on the page swapped in works too.
 import { expect, test, type Page } from "@playwright/test";
+import { compiledPages, compiledProbe } from "./helpers.js";
 
-const switches = { React: "http://localhost:4402/?probe=view-switch", Astro: "http://localhost:4403/views/" } as const;
+const switches: Record<string, string> = {
+  React: "http://localhost:4402/?probe=view-switch",
+  Astro: "http://localhost:4403/views/",
+  ...Object.fromEntries(compiledPages.map(([framework]) => [framework, compiledProbe(framework, "view-switch")])),
+};
 
 const group = (page: Page, name: string) => page.getByRole("group", { name });
 const pressed = (page: Page, name: string) =>

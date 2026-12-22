@@ -29,11 +29,11 @@
     "typecheck": "ngc -p ."
   },
   "peerDependencies": {
+    "@angular/common": "^22",
+    "@angular/core": "^22",
     "@tasos/behaviour": "*",
     "@tasos/diagram": "*",
-    "@tasos/tokens": "*",
-    "@angular/common": "^22",
-    "@angular/core": "^22"
+    "@tasos/tokens": "*"
   },
   "peerDependenciesMeta": {
     "@tasos/behaviour": {
@@ -52,6 +52,7 @@
     "@angular/compiler-cli": "^22.3.4",
     "@angular/core": "^22.3.4",
     "@angular/platform-browser": "^22.3.4",
+    "@angular/platform-server": "^22.3.4",
     "rxjs": "^7.8.2",
     "typescript": "~6.0.0"
   }

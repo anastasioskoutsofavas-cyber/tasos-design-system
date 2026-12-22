@@ -1,9 +1,10 @@
 <script lang="ts">
   import * as parts from "@tasos/svelte";
-  import "@tasos/svelte/styles.css";
-  import { asked, fieldProps } from "../asked.js";
+  import { fieldProps, type Asked } from "../asked.js";
 
-  const { name, props, text, slots, value, frame } = asked();
+  // One part, drawn; `given` is its settings now, which a test may change.
+  const { one: drawing, given }: { one: Asked; given: () => Record<string, unknown> } = $props();
+  const { name, text, slots, value, frame } = drawing;
   const all = parts as any;
   const Part = all[name];
   const [first, second, third] = Object.entries(slots);
@@ -25,4 +26,4 @@
 {#snippet two()}{@render content(second[1])}{/snippet}
 {#snippet three()}{@render content(third[1])}{/snippet}
 
-<svelte:element this={frame.tag} {...frame.attributes}><Part {...props} {...filled()} /></svelte:element>
+<svelte:element this={frame.tag} {...frame.attributes}><Part {...given()} {...filled()} /></svelte:element>

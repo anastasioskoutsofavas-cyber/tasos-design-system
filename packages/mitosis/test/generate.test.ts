@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { fixAngular } from "../angular-fixups.mjs";
 import { compilePart } from "../generate.mjs";
 import { compiled, pascal } from "../parts.mjs";
+import { stateTypes } from "../state-types.mjs";
 import { angularStyles, styles } from "../styles.mjs";
 import { fixSvelte } from "../svelte-fixups.mjs";
 import { jsxSpaces } from "../spaces.mjs";
@@ -72,6 +73,16 @@ describe("a slot that also takes words", () => {
   it("draws the slot instead of the words, and never the slot's own function, in Svelte", () => {
     const out = fixSvelte('{#if did || $$slots.did}<b>{did}<slot name="did" /></b>{/if}');
     expect(out).toBe('{#if did || $$slots.did}<b>{$$slots.did ? "" : did}<slot name="did" /></b>{/if}');
+  });
+});
+
+describe("the types Mitosis drops", () => {
+  it("are put back: what starts as null holds a function that lets go, and an element is there once it is used", () => {
+    expect(stateTypes("vue", "const stop = ref(null);\nconst star = ref<HTMLElement>(null);")).toBe(
+      "const stop = ref<(() => void) | null>(null);\nconst star = ref<HTMLElement>(null!);",
+    );
+    expect(stateTypes("svelte", "  let star;\n  let stop = null;")).toBe("  let star: any;\n  let stop: (() => void) | null = null;");
+    expect(stateTypes("angular", "  stop = null;\n    this.stop = null;")).toBe("  stop: (() => void) | null = null;\n    this.stop = null;");
   });
 });
 

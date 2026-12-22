@@ -1,9 +1,9 @@
-// The diagram's markup and the way it takes its room, the same in both frameworks: what screen readers hear of it, a
+// The diagram's markup and the way it takes its room, the same in every framework: what screen readers hear of it, a
 // board where there is room for one, and a column of steps where there isn't.
 import { expect, test } from "@playwright/test";
-import { astroPage, reactPage } from "./helpers.js";
+import { astroPage, compiledPages, reactPage } from "./helpers.js";
 
-for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as const) {
+for (const [framework, url] of [["React", reactPage], ["Astro", astroPage], ...compiledPages] as const) {
   test(`${framework}: the diagram is a figure headed by its title, its steps an ordered list, its wires and lane names hidden`, async ({ page }) => {
     await page.goto(url("diagram/lanes"));
     const figure = page.locator("figure[data-part='diagram'][data-drawing='lanes']");
@@ -45,7 +45,7 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
   });
 
   test(`${framework}: a box's tools are read once: as tags while the steps stack, as the bar's list on a wide board`, async ({ page }) => {
-    const tags = page.locator("[data-part='diagram-box'] > div > div > [data-part='tags']").first();
+    const tags = page.locator("[data-part='diagram-box'] > div > div [data-part='tags']").first();
     const tools = page.locator("[data-part='diagram-box'] [data-part='diagram-tools']").first();
     await page.goto(url("diagram/lanes"));
     await expect(tools).toBeVisible();

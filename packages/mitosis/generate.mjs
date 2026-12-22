@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { fixAngular } from "./angular-fixups.mjs";
 import { compiled, pascal } from "./parts.mjs";
 import { jsxSpaces } from "./spaces.mjs";
+import { stateTypes } from "./state-types.mjs";
 import { angularStyles, styles } from "./styles.mjs";
 import { fixSvelte } from "./svelte-fixups.mjs";
 
@@ -17,7 +18,7 @@ export const targets = {
   vue: {
     file: (name) => `${name}.vue`,
     compile: componentToVue({ typescript: true, api: "composition" }),
-    finish: (code, name) => `<!-- ${by(name)} -->\n${code.replace(/^<template>[\s\S]*^<\/template>/m, jsxSpaces)}`,
+    finish: (code, name) => `<!-- ${by(name, ", with one fix-up step")} -->\n${code.replace(/^<template>[\s\S]*^<\/template>/m, jsxSpaces)}`,
     index: (name) => `export { default as ${name} } from "./${name}.vue";`,
   },
   svelte: {
@@ -44,7 +45,7 @@ export function compilePart(framework, name) {
   try {
     const code = compile({ component: parseJsx(readFileSync(path, "utf8"), { typescript: true }), path });
     if (said.length) throw new Error(said.join("\n").slice(0, 600));
-    return finish(code, name);
+    return finish(stateTypes(framework, code), name);
   } catch (error) {
     throw new Error(`Mitosis can't compile ${name} to ${framework}: ${error.message}`, { cause: error });
   } finally {

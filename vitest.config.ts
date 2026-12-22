@@ -1,6 +1,10 @@
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vitest/config";
 
-// The repository's own tests (the packages run theirs): the twin tests' unit checks.
+// The repository's own tests (the packages run theirs): the twin tests' unit checks, and the compiled parts drawn on a
+// server, for which the Vue and Svelte packages, which ship source, are compiled here as an app compiles them.
 export default defineConfig({
-  test: { include: ["test/**/*.test.ts"] },
+  plugins: [vue(), svelte({ configFile: false })],
+  test: { include: ["test/**/*.test.ts"], server: { deps: { inline: [/@tasos\/(vue|svelte|angular)/] } } },
 });

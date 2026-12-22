@@ -19,6 +19,13 @@ export const compiled = [
   "legend",
   "footer",
   "work-list",
+  "theme-switch",
+  "view-switch",
+  "status",
+  "path-title",
+  "question-picker",
+  "nav",
+  "diagram",
 ];
 
 /** A part's name as its framework's component: "status-line" is StatusLine. */

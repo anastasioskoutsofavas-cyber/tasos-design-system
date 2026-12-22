@@ -434,3 +434,113 @@ export function keyOf(spec: Pick<DiagramSpec, "steps" | "lines" | "logged">): Ke
   if (spec.lines.some((l) => l.both)) items.push({ mark: "both", text: "Both ways" });
   return items;
 }
+
+/** Words on or beside a line, as a step shows them: where they sit on the board, and where the line leads. */
+export type DrawnLabel = {
+  part: "diagram-label" | "diagram-note";
+  place: Note["place"];
+  side?: LabelPlace["side"];
+  /** Its place on the board, as custom properties. */
+  at: Record<string, string>;
+  word?: string;
+  /** Read where the steps stack: "to Page", "from Writer". */
+  from?: string;
+  tools?: readonly string[];
+};
+
+/** Everything a drawing draws, worked out: a framework only has to write it down. */
+export type Drawing = {
+  /** The board's size, as custom properties, and as its lines' own. */
+  size: Record<string, string>;
+  box: string;
+  rules: { d: string; outer: boolean }[];
+  lanes: { name: string; at: Record<string, string> }[];
+  wires: { from: number; to: number; join: Join; both: boolean; d: string; heads: string[] }[];
+  steps: {
+    name: string;
+    kind: Kind;
+    /** Its kind in words. */
+    word: string;
+    tone: Tone;
+    subs: string[];
+    detail?: string;
+    tools?: readonly string[];
+    join?: Join | "none";
+    out?: Join | "none";
+    both: boolean;
+    place: Record<string, string>;
+    /** The words of the line into it, drawn before its box; and the words its box holds. */
+    before: DrawnLabel[];
+    inside: DrawnLabel[];
+  }[];
+  /** Any step names its tools. */
+  tags: boolean;
+  key: KeyItem[];
+};
+
+const px = (n: number) => `${n}px`;
+const drawn = new WeakMap<DiagramSpec, Drawing>();
+
+/** The drawing of a spec, worked out once and kept with it: a spec that changes is a new object. */
+export function drawing(spec: DiagramSpec): Drawing {
+  const kept = drawn.get(spec);
+  if (kept) return kept;
+  const { steps, lines } = spec;
+  const L = layout(spec);
+  const join = joins(spec);
+  const owned = notes(spec);
+  const across = spec.lanes ? [0, ...L.lanes.map((l) => l.y + l.h)] : [];
+  const labels = (step: number, place: Note["place"]): DrawnLabel[] =>
+    owned[step]
+      .filter((n) => n.place === place)
+      .map(({ line }) => {
+        const at = labelPlace(spec, line, step, L);
+        const end = place === "out" ? `to ${steps[line.to].name}` : `from ${steps[line.from].name}`;
+        return {
+          part: line.label ? "diagram-label" : "diagram-note",
+          place,
+          side: at?.side,
+          at: at
+            ? { "--ly": px(at.y), "--lh": px(at.h), ...(at.side === "left" ? { "--lr": px(at.right) } : { "--lx": px(at.x) }) }
+            : {},
+          word: line.label,
+          from: place === "join" ? undefined : `${line.label ? ", " : ""}${end}`,
+          tools: line.tools,
+        };
+      });
+  const made: Drawing = {
+    size: { "--w": px(L.width), "--h": px(L.height) },
+    box: `0 0 ${L.width} ${L.height}`,
+    rules: [
+      ...across.map((y, i) => ({ d: `M0 ${y}H${L.width}`, outer: i === 0 || i === across.length - 1 })),
+      ...(spec.lanes ? [{ d: `M${L.label} 0V${L.height}`, outer: true }] : []),
+    ],
+    lanes: (spec.lanes ?? []).map((name, i) => ({ name, at: { "--y": px(L.lanes[i].y), "--lh": px(L.lanes[i].h) } })),
+    wires: lines.map((l) => {
+      const { d, heads } = route(spec, l, L);
+      return { from: l.from, to: l.to, join: l.kind ?? "flow", both: !!l.both, d, heads };
+    }),
+    steps: steps.map((st, i) => {
+      const b = L.boxes[i];
+      return {
+        name: st.name,
+        kind: st.kind,
+        word: st.as ?? KIND_WORDS[st.kind],
+        tone: tone(st),
+        subs: subLines(st),
+        detail: st.detail,
+        tools: st.tools,
+        join: join[i],
+        out: join[i + 1],
+        both: lines.some((l) => l.from === i - 1 && l.to === i && l.both),
+        place: { "--x": px(b.x), "--y": px(b.y), "--bw": px(b.w), "--bh": px(b.h) },
+        before: labels(i, "join"),
+        inside: [...labels(i, "into"), ...labels(i, "out")],
+      };
+    }),
+    tags: !!hasTags(spec),
+    key: keyOf(spec),
+  };
+  drawn.set(spec, made);
+  return made;
+}

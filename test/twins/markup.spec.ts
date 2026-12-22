@@ -2,15 +2,9 @@
 // skip, the cursor skipped too, a key as a <kbd>, a link as an <a>, and a message's dot, a result's hook, a
 // status's star, an input box's ❯ and the dots of a status line drawn but not read.
 import { expect, test } from "@playwright/test";
-import type { Part } from "@tasos/cases";
-import { compiled } from "@tasos/mitosis/parts";
 import { astroPage, compiledPages, reactPage } from "./helpers.js";
 
 for (const [framework, url] of [["React", reactPage], ["Astro", astroPage], ...compiledPages] as const) {
-  /** A part's test, in the frameworks that have the part. */
-  const having = (part: Part) =>
-    framework === "React" || framework === "Astro" || compiled.includes(part) ? test : test.skip;
-
   test(`${framework}: the lights are three <i> in a span screen readers skip`, async ({ page }) => {
     await page.goto(url("lights/light"));
     await expect(page.locator("span[data-part='lights'][aria-hidden='true'] > i")).toHaveCount(3);
@@ -43,7 +37,7 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage], ...c
     await expect(result).toMatchAriaSnapshot("- paragraph: Three pages printed below.");
   });
 
-  having("status")(`${framework}: a status's star is drawn and not read, its word and its note are`, async ({ page }) => {
+  test(`${framework}: a status's star is drawn and not read, its word and its note are`, async ({ page }) => {
     await page.goto(url("status/noted"));
     const status = page.locator("p[data-part='status']");
     await expect(status.locator("[data-part='status-glyph']")).toHaveAttribute("aria-hidden", "true");
@@ -207,7 +201,7 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage], ...c
     expect(margins).toBe("0px");
   });
 
-  having("question-picker")(`${framework}: a question's hint keeps its space on a page that resets paragraph margins`, async ({ page }) => {
+  test(`${framework}: a question's hint keeps its space on a page that resets paragraph margins`, async ({ page }) => {
     await page.goto(url("question-picker/plain"));
     // Measured in the page's own font: a fallback font sets the words a pixel higher or lower.
     await page.evaluate(() => document.fonts.ready);
@@ -265,7 +259,7 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage], ...c
     expect(await padding("footer/room")).toEqual(["32px", "136px"]);
   });
 
-  having("nav")(`${framework}: the nav names its sections, and marks where you are`, async ({ page }) => {
+  test(`${framework}: the nav names its sections, and marks where you are`, async ({ page }) => {
     await page.goto(url("nav/home"));
     const nav = page.locator("header[data-part='nav']").getByRole("navigation", { name: "Main" });
     const links = nav.getByRole("link");
@@ -276,7 +270,7 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage], ...c
     await expect(page.locator("header[data-part='nav']").getByRole("switch", { name: "Dark mode" })).toBeVisible();
   });
 
-  having("nav")(`${framework}: the nav's dark mode switch turns the page dark`, async ({ page }) => {
+  test(`${framework}: the nav's dark mode switch turns the page dark`, async ({ page }) => {
     await page.goto(url("nav/home"));
     const moon = page.locator("header[data-part='nav']").getByRole("switch", { name: "Dark mode" });
     await expect(moon).toHaveAttribute("aria-checked", "false");
@@ -285,14 +279,14 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage], ...c
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   });
 
-  having("nav")(`${framework}: a page inside a section marks it true`, async ({ page }) => {
+  test(`${framework}: a page inside a section marks it true`, async ({ page }) => {
     await page.goto(url("nav/inside"));
     const nav = page.getByRole("navigation", { name: "Main" });
     await expect(nav.getByRole("link", { name: "Work" })).toHaveAttribute("aria-current", "true");
     await expect(nav.locator("[aria-current]")).toHaveCount(1);
   });
 
-  having("nav")(`${framework}: on a page in no section, no link is current`, async ({ page }) => {
+  test(`${framework}: on a page in no section, no link is current`, async ({ page }) => {
     await page.goto(url("nav/nothing-current"));
     const nav = page.getByRole("navigation", { name: "Main" });
     await expect(nav.getByRole("link")).toHaveCount(4);
@@ -303,7 +297,7 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage], ...c
     test.use({ hasTouch: true, isMobile: true });
 
     const title = "a question's own words hold one line inside their underline, whatever a page's box sizing";
-    having("question-picker")(`${framework}: ${title}`, async ({ page }) => {
+    test(`${framework}: ${title}`, async ({ page }) => {
       await page.goto(url("question-picker/other"));
       expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
       // The most common reset on the web: every box sized by its border.
