@@ -52,7 +52,7 @@ jobs:
       # Each package packed and installed as a stranger would get it, then used from Node; and the compiled
       # ones in a small app of each framework.
       - name: Release check
-        run: node scripts/smoke.mjs && node scripts/smoke-apps.mjs
+        run: node scripts/smoke.mjs && node scripts/smoke-apps.mjs && node scripts/smoke-readme.mjs
 
   # The browser tests, a job for each engine: the portrait drawn each way it can be used, every part in every framework,
   # and the website.

@@ -23,14 +23,14 @@ An atomic design system (tokens, atoms, molecules and organisms): 29 parts, hand
 
    ```sh
    npm install \
-     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-tokens-0.11.0.tgz \
-     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-behaviour-0.11.0.tgz \
-     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-diagram-0.11.0.tgz \
-     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-portrait-0.11.0.tgz \
-     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-react-0.11.0.tgz
+     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-tokens-1.0.0.tgz \
+     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-behaviour-1.0.0.tgz \
+     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-diagram-1.0.0.tgz \
+     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-portrait-1.0.0.tgz \
+     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-react-1.0.0.tgz
    ```
 
-   For Astro, the last line is `tasos-astro-0.11.0.tgz`. For Vue, Svelte and Angular, see [the packages](#the-packages).
+   For Astro, the last line is `tasos-astro-1.0.0.tgz`. For Vue, Svelte and Angular, see [the packages](#the-packages).
 
 2. Load the tokens once, at the top of your app. Every part takes its colours, type and spacing from them:
 
@@ -48,7 +48,7 @@ An atomic design system (tokens, atoms, molecules and organisms): 29 parts, hand
    export function Saved() {
      return (
        <>
-         <Message tone="done">Saved your notes</Message>
+         <Message tone="green">Saved your notes</Message>
          <Result>3 files, 12 lines</Result>
        </>
      );
@@ -64,7 +64,7 @@ An atomic design system (tokens, atoms, molecules and organisms): 29 parts, hand
    import Result from "@tasos/astro/Result.astro";
    ---
 
-   <Message tone="done">Saved your notes</Message>
+   <Message tone="green">Saved your notes</Message>
    <Result>3 files, 12 lines</Result>
    ```
 
@@ -123,77 +123,77 @@ Each release attaches its packages as tarballs. Nothing is published to the npm 
 **`@tasos/tokens`**: the design tokens (colour, type, space, shape and motion), as typed TypeScript, CSS custom properties (`@tasos/tokens/tokens.css`) and JSON (`@tasos/tokens/tokens.json`). The atoms are drawn with these custom properties, so a page that uses them loads `tokens.css` once. Motion is one duration and one easing for the move between pages (`--motion-page`, `--motion-ease`); for a visitor who asks for reduced motion, the duration is 0ms.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-tokens-0.11.0.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-tokens-1.0.0.tgz
 ```
 
 **`@tasos/behaviour`**: what the interactive parts do, framework-free: light and dark (the theme switch's state, and `THEME_SCRIPT`, which sets the theme before the first paint), Claude Code's spinner (`startSpinner`), how a question takes its keys and clicks (`letter`, `optionForKey` and `attachChoice`), and the stores behind a window and a terminal (`createWindow`, `createTerminal`). It imports `@tasos/tokens`, so the line installs both.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-tokens-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-behaviour-0.11.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-tokens-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-behaviour-1.0.0.tgz
 ```
 
 **`@tasos/diagram`**: the language the `Diagram` is drawn in, as data and geometry, with no framework: the types a drawing is written in (`DiagramSpec`), where its lanes, boxes, lines and words go (`layout`, `route`, `labelBox`), its key (`keyOf`), and `checkRules`, which lists every rule of the language a drawing breaks, for a test of your own. It imports `@tasos/tokens`, so the line installs both.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-tokens-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-diagram-0.11.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-tokens-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-diagram-1.0.0.tgz
 ```
 
 **`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules and organisms (below). `ThemeSwitch`, `Status`, `QuestionPicker`, `StatusLine`, `PathTitle`, `ViewSwitch`, `Window`, `Printout`, `Terminal` and `WordPortrait` are client components; the others draw on a server. The parts import `@tasos/tokens`, `@tasos/behaviour`, `@tasos/diagram` and `@tasos/portrait`, which npm doesn't install by itself, so the line installs all five.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-tokens-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-behaviour-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-diagram-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-portrait-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-react-0.11.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-tokens-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-behaviour-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-diagram-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-portrait-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-react-1.0.0.tgz
 ```
 
 **`@tasos/astro`**: the same atoms, molecules and organisms in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React parts, they import `@tasos/tokens`, `@tasos/behaviour`, `@tasos/diagram` and `@tasos/portrait`, so the line installs all five.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-tokens-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-behaviour-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-diagram-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-portrait-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-astro-0.11.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-tokens-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-behaviour-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-diagram-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-portrait-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-astro-1.0.0.tgz
 ```
 
 **`@tasos/vue`**, **`@tasos/svelte`** and **`@tasos/angular`**: the same atoms, molecules and organisms but the window, the printout, the terminal and the word portrait, compiled by Mitosis ([how they differ](#in-vue-svelte-and-angular)). Each needs the same three packages as React's.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-tokens-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-behaviour-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-diagram-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-vue-0.11.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-tokens-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-behaviour-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-diagram-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-vue-1.0.0.tgz
 ```
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-tokens-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-behaviour-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-diagram-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-svelte-0.11.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-tokens-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-behaviour-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-diagram-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-svelte-1.0.0.tgz
 ```
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-tokens-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-behaviour-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-diagram-0.11.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-angular-0.11.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-tokens-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-behaviour-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-diagram-1.0.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-angular-1.0.0.tgz
 ```
 
 **`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element. `mountPortrait(canvas, options)` starts one once the page is idle, a step at a time, and returns what stops it. If it can't start, it says why in the console and draws nothing. `pose(turnModel(parseGrid(grid)), yaw, pitch)` gives a grid's strengths with its head turned, for a test of your own that it turns without a tear. The picture is a `grid`: rows of strengths, one base-36 digit a cell. The head turns toward the pointer unless `turn` is false (on the element, `turn="off"`).
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.11.0/tasos-portrait-0.11.0.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.0.0/tasos-portrait-1.0.0.tgz
 ```
 
 ## Molecules
