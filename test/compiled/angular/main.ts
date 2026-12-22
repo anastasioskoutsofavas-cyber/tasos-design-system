@@ -18,6 +18,12 @@ function draw(part: Type<unknown>, inputs: Record<string, unknown>, filled: Reco
     projectableNodes: ngContentSelectors.map((s) => filled[s === "*" ? "default" : s.slice(1, -1)] ?? []),
   });
   for (const [input, x] of Object.entries(inputs)) made.setInput(input, x);
+  // Angular can't tell a part that a slot is filled, so an app does: [slotCommand]="true".
+  const takes = new Set(reflectComponentType(part)!.inputs.map((i) => i.propName));
+  for (const slot of Object.keys(filled)) {
+    const told = `slot${slot[0].toUpperCase()}${slot.slice(1)}`;
+    if (takes.has(told)) made.setInput(told, true);
+  }
   app.attachView(made.hostView);
   return made.location.nativeElement;
 }

@@ -4,8 +4,9 @@ import { describe, expect, it } from "vitest";
 import { fixAngular } from "../angular-fixups.mjs";
 import { compilePart } from "../generate.mjs";
 import { compiled, pascal } from "../parts.mjs";
-import { styles } from "../styles.mjs";
+import { angularStyles, styles } from "../styles.mjs";
 import { fixSvelte } from "../svelte-fixups.mjs";
+import { jsxSpaces } from "../spaces.mjs";
 
 const astro = new URL("../../astro/src/", import.meta.url).pathname;
 
@@ -29,6 +30,12 @@ describe("Angular's fix-up step", () => {
     // Mitosis's own names for what takes attributes: read after the first draw, when a conditional one is there too.
     expect(fixAngular('@ViewChild("elRef0") elRef0')).toBe('@ViewChild("elRef0") elRef0');
     expect(fixAngular("Object.keys(target)")).toBe("Object.keys(target ?? {})");
+  });
+
+  it("sets a textarea's value on the field itself, as the attribute does nothing there, and nothing for none", () => {
+    const out = fixAngular('template: `<textarea [attr.value]="value"></textarea><input [attr.value]="value" />`,');
+    expect(out).toContain(`<textarea [value]="value ?? ''">`);
+    expect(out).toContain('<input [attr.value]="value" />');
   });
 
   it("leaves alone what needs no fix", () => {
@@ -61,12 +68,40 @@ describe("Svelte's fix-up step", () => {
   });
 });
 
+describe("a slot that also takes words", () => {
+  it("draws the slot instead of the words, and never the slot's own function, in Svelte", () => {
+    const out = fixSvelte('{#if did || $$slots.did}<b>{did}<slot name="did" /></b>{/if}');
+    expect(out).toBe('{#if did || $$slots.did}<b>{$$slots.did ? "" : did}<slot name="did" /></b>{/if}');
+  });
+});
+
+describe("spaces", () => {
+  it("are only those a source writes out, as in JSX", () => {
+    expect(jsxSpaces('<p\n  class="a  b"\n>\n  <b>{x}</b>\n  {" "}\n  <i></i>\n</p>')).toBe(
+      '<p\n  class="a  b"\n><b>{x}</b>{" "}<i></i></p>',
+    );
+  });
+
+  it("stay inside a tag and an expression, whatever these hold", () => {
+    const tag = '<a class={x > 1 ? "a > b" : "c"} {href} on:click={(e) => {\n go(e);\n}}>';
+    expect(jsxSpaces(`${tag} {a > b ? "} " : c}`)).toBe(`${tag}{a > b ? "} " : c}`);
+    expect(jsxSpaces("{{ a }} <b></b>")).toBe("{{ a }}<b></b>");
+  });
+});
+
 describe("the shared stylesheet", () => {
   it("is every Astro part's styles, and nothing round them", () => {
     const css = styles(astro);
     expect(css).toContain(":where(.tds-message)");
     expect(css).toContain(":where(.tds-diagram-frame)");
     expect(css).not.toMatch(/<\/?style/);
+  });
+
+  it("reaches through Angular's own elements, where a rule goes by what is next to or inside what", () => {
+    const css = angularStyles(styles(astro));
+    expect(css).toContain(":where(.tds-work-item + .tds-work-item, tds-work-item + tds-work-item > .tds-work-item)");
+    expect(css).toContain(":where(.tds-input-box-place:has(> input, > tds-text-field > input))");
+    expect(() => angularStyles("")).toThrow("tds-work-item");
   });
 });
 

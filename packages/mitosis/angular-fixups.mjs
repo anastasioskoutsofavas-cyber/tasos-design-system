@@ -6,11 +6,13 @@
  * - Attributes that aren't given are none, not an error.
  * - A slot drawn in more than one place (a part that is one element or another) is held in one template and drawn from
  *   it: Angular fills only the last of two <ng-content>.
+ * - A <textarea>'s value is set on the field: as an attribute, it does nothing.
  */
 export function fixAngular(code) {
   let out = code
     .replace(/@ViewChild\("((?!elRef\d)\w+)"\)/g, '@ViewChild("$1", { static: true })')
-    .replaceAll("Object.keys(target)", "Object.keys(target ?? {})");
+    .replaceAll("Object.keys(target)", "Object.keys(target ?? {})")
+    .replace(/(<textarea\b[^>]*?)\[attr\.value\]="(\w+)"/g, "$1[value]=\"$2 ?? ''\"");
   const places = new Map();
   for (const [whole, name = "content"] of out.matchAll(/<ng-content(?:\s+select="\[([\w-]+)\]")?\s*>\s*<\/ng-content\s*>/g)) {
     places.set(name, [...(places.get(name) ?? []), whole]);

@@ -8,6 +8,10 @@ export const vuePage = (id: string) => `http://localhost:4405/vue/?case=${id}`;
 export const sveltePage = (id: string) => `http://localhost:4405/svelte/?case=${id}`;
 export const angularPage = (id: string) => `http://localhost:4405/angular/?case=${id}`;
 
+/** The same pages, drawing a probe: what no case shows. */
+export const compiledProbe = (framework: string, probe: string) =>
+  `http://localhost:4405/${framework.toLowerCase()}/?probe=${probe}`;
+
 /** The frameworks the parts are compiled to, and where each draws a case. */
 export const compiledPages = [
   ["Vue", vuePage],

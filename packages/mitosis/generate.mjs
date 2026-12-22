@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fixAngular } from "./angular-fixups.mjs";
 import { compiled, pascal } from "./parts.mjs";
-import { styles } from "./styles.mjs";
+import { jsxSpaces } from "./spaces.mjs";
+import { angularStyles, styles } from "./styles.mjs";
 import { fixSvelte } from "./svelte-fixups.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -16,19 +17,19 @@ export const targets = {
   vue: {
     file: (name) => `${name}.vue`,
     compile: componentToVue({ typescript: true, api: "composition" }),
-    finish: (code, name) => `<!-- ${by(name)} -->\n${code}`,
+    finish: (code, name) => `<!-- ${by(name)} -->\n${code.replace(/^<template>[\s\S]*^<\/template>/m, jsxSpaces)}`,
     index: (name) => `export { default as ${name} } from "./${name}.vue";`,
   },
   svelte: {
     file: (name) => `${name}.svelte`,
     compile: componentToSvelte({ typescript: true }),
-    finish: (code, name) => `<!-- ${by(name, ", in Svelte 4's syntax, with one fix-up step")} -->\n${fixSvelte(code)}`,
+    finish: (code, name) => `<!-- ${by(name, ", in Svelte 4's syntax, with one fix-up step")} -->\n${fixSvelte(code.replace(/(?<=<\/script>\n)(?![\s\S]*<\/script>)[\s\S]+$/, jsxSpaces))}`,
     index: (name) => `export { default as ${name} } from "./${name}.svelte";`,
   },
   angular: {
     file: (name) => `${name}.ts`,
     compile: componentToAngular({ typescript: true, standalone: true }),
-    finish: (code, name) => `// ${by(name, ", with one fix-up step")}\n${fixAngular(code)}`,
+    finish: (code, name) => `// ${by(name, ", with one fix-up step")}\n${fixAngular(code.replace(/(?<=template: `)[\s\S]*?(?=`,\n\s*styles:)/, jsxSpaces))}`,
     index: (name) => `export { default as ${name} } from "./${name}.js";`,
   },
 };
@@ -60,7 +61,7 @@ export function generate(outDirs) {
     const names = compiled.map(pascal);
     for (const name of names) writeFileSync(join(dir, targets[framework].file(name)), compilePart(framework, name));
     writeFileSync(join(dir, "index.ts"), `${names.map(targets[framework].index).join("\n")}\n`);
-    writeFileSync(join(dir, "styles.css"), css);
+    writeFileSync(join(dir, "styles.css"), framework === "angular" ? angularStyles(css) : css);
   }
   return [...compiled];
 }

@@ -18,8 +18,35 @@ export type Asked = {
   frame: ReturnType<typeof frameOf>;
 };
 
+/** Writes what a part tells its page where a test can read it. */
+const heard = (word: string) => {
+  const pre = document.querySelector("[data-heard]") ?? document.body.appendChild(document.createElement("pre"));
+  pre.setAttribute("data-heard", "");
+  pre.append(`${word}\n`);
+};
+
+/** What no case shows: ?probe= draws one of these. */
+const probes: Record<string, Pick<Asked, "name" | "props"> & Partial<Asked>> = {
+  // Nothing given: what is on by default stays on, though Vue takes a true-or-false prop that isn't given for false.
+  "cursor-default": { name: "Cursor", props: {} },
+  // Words that look like markup or a template's own marks.
+  "chip-marks": { name: "Chip", props: { kind: "<i>" }, text: [`"<b>" & {{x}} {y}`] },
+  // A footer's words as props, in place of its slots.
+  "footer-words": { name: "Footer", props: { command: "git clone notes", comment: " # {{x}} <b>" }, text: ["© 2026"] },
+  "status-line": {
+    name: "StatusLine",
+    props: { label: "Status", items: [{ text: "? to write to me", action: "write" }], onAction: heard },
+  },
+};
+
 export function asked(): Asked {
-  const id = new URLSearchParams(location.search).get("case") ?? "";
+  const query = new URLSearchParams(location.search);
+  const probe = query.get("probe");
+  if (probe) {
+    if (!probes[probe]) throw new Error(`No probe ${probe}`);
+    return { slots: {}, frame: { tag: "div", attributes: { "data-probe": probe } }, ...probes[probe] };
+  }
+  const id = query.get("case") ?? "";
   const [part, name] = id.split("/") as [Part, string];
   const c: Case | undefined = cases[part]?.find((x) => x.name === name);
   if (!c) throw new Error(`No case ${id}`);

@@ -16,3 +16,17 @@ export function styles(astroDir) {
     })
     .join("\n");
 }
+
+/** The rules that go by what is next to or inside what, and how they read where Angular's own elements stand between. */
+const throughHosts = [
+  [".tds-work-item + .tds-work-item", ".tds-work-item + .tds-work-item, tds-work-item + tds-work-item > .tds-work-item"],
+  [".tds-input-box-place:has(> input)", ".tds-input-box-place:has(> input, > tds-text-field > input)"],
+];
+
+/** The stylesheet for Angular, which keeps an element of its own (<tds-work-item>) round every part. */
+export function angularStyles(css) {
+  return throughHosts.reduce((out, [rule, through]) => {
+    if (!out.includes(rule)) throw new Error(`the stylesheet has no rule for ${rule}`);
+    return out.replaceAll(rule, through);
+  }, css);
+}
