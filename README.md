@@ -1,10 +1,10 @@
 # tasos-design-system
 
-An atomic design system (tokens, atoms, molecules and organisms) hand-built in React and Astro, with all but its three largest parts compiled to Vue, Svelte and Angular from one source. It is built in the open: the design is in [docs/design-system.md](docs/design-system.md), the plans in [docs/plans](docs/plans/), and what the first trials found in [docs/findings](docs/findings/).
+An atomic design system (tokens, atoms, molecules and organisms): 29 parts, hand-built in React and Astro, 25 of them compiled to Vue, Svelte and Angular from one source. The window, the printout, the terminal and the word portrait are made by hand only. It is built in the open: the design is in [docs/design-system.md](docs/design-system.md), the plans in [docs/plans](docs/plans/), and what the first trials found in [docs/findings](docs/findings/).
 
 ## See it
 
-- The website: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/>
+- The website: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/>. A map of the parts and what each is made of, a page for each with its code in every framework, and the tokens.
 - One Storybook for all five frameworks, every part each has: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/>
 - The React Storybook, every atom, molecule and organism, case by case: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/react/>
 - The Astro Storybook, the same cases drawn by the Astro parts: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/astro/>. A published Storybook draws an Astro story once, when it is built, so its controls are off.
