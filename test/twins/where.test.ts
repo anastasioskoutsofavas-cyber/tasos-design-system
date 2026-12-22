@@ -57,6 +57,7 @@ describe("reading a stylesheet", () => {
     expect(kind("border-color")).toBe("look");
     expect(kind("border-radius")).toBe("look");
     expect(kind("z-index")).toBe("look");
+    expect(kind("appearance")).toBe("look");
     expect(kind("--kind")).toBe("look");
     // A shorthand that sets both, a border's width and its colour, is written as its longhands.
     expect(kind("border-top")).toBe("mixed");
