@@ -46,6 +46,7 @@ export function tokensToCss(t: TokensShape = defaults): string {
     `--win-field-scale:${Math.min(1, w.size / 16)};`,
   );
   base.push(`--focus-width:${t.focus.width};--focus-offset:${t.focus.offset};--focus-color:${t.focus.color};--focus-color-on-blue:${t.focus.colorOnBlue};`);
+  base.push(`--motion-page:${t.motion.page}ms;--motion-ease:${t.motion.ease};`);
 
   const steps = new Map<number, string[]>();
   const at = (w: number) => {
@@ -82,7 +83,9 @@ export function tokensToCss(t: TokensShape = defaults): string {
     `--focus-color:${t.focus.color};`,
   ].join("");
   // Light until the visitor turns dark mode on (data-theme="dark" on <html>): never the system's setting.
-  return `:root{color-scheme:light;${base.join("")}}${media.join("")}:root[data-theme="dark"]{color-scheme:dark;${dark}}@media print{:root[data-theme="dark"]{color-scheme:light;${paper}}}`;
+  // With reduced motion on, every motion duration is 0: a move still happens, at once.
+  const still = `@media (prefers-reduced-motion:reduce){:root{--motion-page:0ms;}}`;
+  return `:root{color-scheme:light;${base.join("")}}${media.join("")}${still}:root[data-theme="dark"]{color-scheme:dark;${dark}}@media print{:root[data-theme="dark"]{color-scheme:light;${paper}}}`;
 }
 
 /**

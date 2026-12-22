@@ -75,8 +75,8 @@ describe("tokens", () => {
     expect(Object.values(tokens.color)).not.toContain("#ff5f57");
   });
 
-  it("reserves motion for later, with nothing in it yet", () => {
-    expect(tokens.motion).toEqual({});
+  it("times the move between pages: one duration in ms and one easing, the only motion values", () => {
+    expect(tokens.motion).toEqual({ page: 240, ease: "cubic-bezier(0.2, 0, 0, 1)" });
   });
 
 });
@@ -89,6 +89,11 @@ describe("tokensToCss", () => {
     expect(css).toContain("--color-ink:#000000;");
     expect(css).toContain("--color-paper:#ffffff;");
     expect(css).toContain("--color-action:#1d7374;");
+  });
+
+  it("writes motion as custom properties, every duration 0ms under reduced motion", () => {
+    expect(css).toContain("--motion-page:240ms;--motion-ease:cubic-bezier(0.2, 0, 0, 1);");
+    expect(css).toContain("@media (prefers-reduced-motion:reduce){:root{--motion-page:0ms;}}");
   });
 
   it("writes space, radius and weight tokens", () => {
@@ -143,10 +148,6 @@ describe("tokensToCss", () => {
 
   it("writes the window colours", () => {
     expect(css).toContain("--window-close:#ff5f57;--window-minimise:#febc2e;--window-zoom:#28c840;");
-  });
-
-  it("writes no motion properties", () => {
-    expect(css).not.toContain("--motion");
   });
 
 });

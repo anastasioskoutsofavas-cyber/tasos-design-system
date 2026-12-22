@@ -1,6 +1,6 @@
 {
   "name": "@tasos/astro",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "The components of tasos-design-system in Astro, built by hand: props, slots and a scoped style each, shipped as source.",
   "license": "MIT",
   "author": "Anastasios Koutsofavas",
@@ -26,11 +26,15 @@
   },
   "peerDependencies": {
     "@tasos/behaviour": "*",
+    "@tasos/diagram": "*",
     "@tasos/tokens": "*",
     "astro": "^7"
   },
   "peerDependenciesMeta": {
     "@tasos/behaviour": {
+      "optional": true
+    },
+    "@tasos/diagram": {
       "optional": true
     },
     "@tasos/tokens": {

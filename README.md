@@ -12,40 +12,50 @@ An atomic design system (tokens, atoms, molecules and organisms) hand-built in R
 
 Each release attaches its packages as tarballs. Nothing is published to the npm registry: install a package by its release address. To install several, name them all in one command, so npm takes every `@tasos` package from its tarball.
 
-**`@tasos/tokens`**: the design tokens (colour, type, space and shape), as typed TypeScript, CSS custom properties (`@tasos/tokens/tokens.css`) and JSON (`@tasos/tokens/tokens.json`). The atoms are drawn with these custom properties, so a page that uses them loads `tokens.css` once.
+**`@tasos/tokens`**: the design tokens (colour, type, space, shape and motion), as typed TypeScript, CSS custom properties (`@tasos/tokens/tokens.css`) and JSON (`@tasos/tokens/tokens.json`). The atoms are drawn with these custom properties, so a page that uses them loads `tokens.css` once. Motion is one duration and one easing for the move between pages (`--motion-page`, `--motion-ease`); for a visitor who asks for reduced motion, the duration is 0ms.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-tokens-0.7.1.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-tokens-0.8.0.tgz
 ```
 
 **`@tasos/behaviour`**: what the interactive parts do, framework-free: light and dark (the theme switch's state, and `THEME_SCRIPT`, which sets the theme before the first paint), Claude Code's spinner (`startSpinner`), and how a question takes its keys and clicks (`letter`, `optionForKey` and `attachChoice`).
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-behaviour-0.7.1.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-behaviour-0.8.0.tgz
 ```
 
-**`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules and organisms (below). `ThemeSwitch`, `Status`, `QuestionPicker` and `StatusLine` are client components; the others draw on a server. The parts import `@tasos/tokens` and `@tasos/behaviour`, which npm doesn't install by itself, so the line installs all three.
+**`@tasos/diagram`**: the language the `Diagram` is drawn in, as data and geometry, with no framework: the types a drawing is written in (`DiagramSpec`), where its lanes, boxes, lines and words go (`layout`, `route`, `labelBox`), its key (`keyOf`), and `checkRules`, which lists every rule of the language a drawing breaks, for a test of your own. It imports `@tasos/tokens`, so the line installs both.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-tokens-0.7.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-behaviour-0.7.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-react-0.7.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-tokens-0.8.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-diagram-0.8.0.tgz
 ```
 
-**`@tasos/astro`**: the same atoms, molecules and organisms in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React parts, they import `@tasos/tokens` and `@tasos/behaviour`, so the line installs all three.
+**`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules and organisms (below). `ThemeSwitch`, `Status`, `QuestionPicker` and `StatusLine` are client components; the others draw on a server. The parts import `@tasos/tokens`, `@tasos/behaviour` and `@tasos/diagram`, which npm doesn't install by itself, so the line installs all four.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-tokens-0.7.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-behaviour-0.7.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-astro-0.7.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-tokens-0.8.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-behaviour-0.8.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-diagram-0.8.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-react-0.8.0.tgz
+```
+
+**`@tasos/astro`**: the same atoms, molecules and organisms in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React parts, they import `@tasos/tokens`, `@tasos/behaviour` and `@tasos/diagram`, so the line installs all four.
+
+```sh
+npm install \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-tokens-0.8.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-behaviour-0.8.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-diagram-0.8.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-astro-0.8.0.tgz
 ```
 
 **`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-portrait-0.7.1.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-portrait-0.8.0.tgz
 ```
 
 ## Molecules
@@ -68,11 +78,12 @@ What the moving parts do is framework-free, in `@tasos/behaviour`: `startSpinner
 
 ## Organisms
 
-The page's own parts, each put together from the molecules and atoms, in React and in Astro, drawing the same pixels. Slots and data work as the molecules' do. An organism draws the parts it holds as they are and never restyles them: for a part it holds to look otherwise, write a rule of yours with a class in it that finds the part by its `data-part`, such as `.my-bar [data-part="theme-switch"]`.
+The page's own parts, each put together from the molecules and atoms, in React and in Astro, drawing the same pixels. Slots and data work as the molecules' do. An organism draws the parts it holds as they are and never restyles them: for a part it holds to look otherwise, write a rule of yours with a class in it that finds the part by its `data-part`, such as `.my-bar [data-part="theme-switch"]`. Tags over a line or a picture take a ground from `--tags-ground`, set on anything round them; with none set they have none.
 
 - **`Footer`**: a page's last lines, as a Terminal's: a command after Claude Code's ❯ (drawn and not read), its comment in the grey, then the status line in the grey. Slots: `command`, `comment` and the status line; with no command (in React, none, `null`, `false` or `""`, as `command={repo && …}` gives), the footer is its status line. Its links keep their own look: give them your class for another colour. Under its last line it keeps 64px, or the room you set in `--footer-room` and 16px more, for anything resting over the page's end. Its root is a `<footer>`, and every other prop goes to it.
 - **`Nav`**: a site's top bar, drawn as a Terminal window's: the title bar and its lights, where you are as the path title, then the sections and the dark mode switch. Data: `items` (`{ key, href, label }`); `current`, the key of the section you are in; `inside`, when you are inside that section rather than on its own page (a project inside Work), so its link says `aria-current="true"`, not `"page"`; `path` and `reading`, for the path title; and `label`, what screen readers call the sections, "Main" by default. In React, `link`, so a router's link can draw each section. Where the bar sits, the room its title keeps (`--title-room`) and how it fits a phone are yours. Its root is a `<header>`, and every other prop goes to it.
 - **`WorkList`**: a list of work, each piece a `WorkItem`: as rows, or inside an element with `data-work-view="cards"`, as cards, as many to a row as `--cards-columns` gives (from `tokens.css`: two on a phone, up to eight on the widest screens). Data: `items` (`{ key, name, href, symbol, types, did? }`) and `start`, the first item's number. In React, `link`, handed to every item. It keeps no view: the page says which shows, before it is drawn. Its root is a `<ul>`, and every other prop goes to it.
+- **`Diagram`**: a drawing of who does what, from data: a Terminal window whose title bar names it, its steps as boxes whose fill says who acts, and the lines between them. With 960px of room it is a board, its boxes placed in lanes, and a key of the marks it uses. In less, as on a phone, the same steps stack into one column, each with its kind, its tools and where its lines go written out. Data: `spec`, the whole drawing (`DiagramSpec`, from `@tasos/diagram`: its title, steps and lines, and its lanes, frame and caption if it has them), and `heading`, the title's element, `h3` by default. Keep a drawing to the language with a test of your own: `checkRules(spec)` lists every rule it breaks, and `minBoxWidth(step)` is the least width that holds a step's name and sub lines. It draws on a server, with no script. Its root is a `<figure>`, and every other prop goes to it.
 
 ## Styling a part from outside
 

@@ -13,7 +13,7 @@ const { items, class: className } = Astro.props;
 
 <style is:global>
   /* Every rule beneath any caller's class: a row that wraps, 4px apart, each tag the diagram's small
-     type in capitals, in a light outline. */
+     type in capitals, in a light outline, on the ground a caller gives it (--tags-ground, none by default). */
   :where(.tds-tags):not(tds-layout tds-layout) {
     display: flex;
     flex-wrap: wrap;
@@ -39,6 +39,7 @@ const { items, class: className } = Astro.props;
   :where(.tds-tags-item) {
     border-color: var(--color-ink-25);
     border-radius: 2px;
+    background: var(--tags-ground, transparent);
     color: var(--color-ink);
   }
 </style>

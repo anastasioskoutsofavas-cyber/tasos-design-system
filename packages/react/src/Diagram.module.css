@@ -1,0 +1,558 @@
+/*
+ * A diagram's own rules, its layout beneath any caller's class and its looks beneath anything. Where the drawing has
+ * 960px of room, a board: boxes placed in lanes, their lines in an SVG behind them. In less, the same list of steps
+ * in one column, its lines drawn here. Each rule is written after those it beats, as they all weigh the same. No motion.
+ */
+/* ---------- The figure: the window, then its key and its caption ---------- */
+
+/* The key goes with the board, so the figure says how wide the window is: the window fills it. */
+:where(.diagram):not(tds-layout tds-layout) {
+  display: grid;
+  gap: var(--space-6);
+  margin: 0;
+  container: diagram-figure / inline-size;
+}
+
+/* A drawing is a Terminal window. Its outline is a shadow, so it takes no width from the board. */
+:where(.window):not(tds-layout tds-layout) {
+  container: diagram-window / inline-size;
+}
+
+:where(.window) {
+  border-radius: var(--term-radius, 10px);
+  background: var(--color-white);
+  box-shadow: 0 0 0 1px var(--color-ink);
+}
+
+/* The board's room: a board where it is 960px and up, else the steps in one column. */
+:where(.room):not(tds-layout tds-layout) {
+  position: relative;
+  padding: var(--space-6) var(--space-4);
+  container: diagram-room / inline-size;
+}
+
+/* The stacked lines are drawn behind their boxes and over the window's ground. */
+:where(.room) {
+  isolation: isolate;
+}
+
+:where(.caption):not(tds-layout tds-layout) {
+  margin: 0;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+:where(.caption) {
+  color: var(--color-ink-60);
+}
+
+/* ---------- Labels, lane names and kinds: small mono capitals ---------- */
+
+:where(.label, .lane, .frame, .kind):not(tds-layout tds-layout) {
+  font-family: var(--font-mono);
+  font-size: var(--diagram-label-size);
+  line-height: var(--diagram-label-line);
+  font-weight: var(--weight-regular);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+:where(.frame) {
+  color: var(--color-ink);
+}
+
+:where(.kind, .lane, .label) {
+  color: var(--color-muted);
+}
+
+:where(.box[data-tone="outcome"] .kind) {
+  color: var(--color-action);
+}
+
+/* A label masks whatever line runs behind it: its words, and its tags through the ground they take. */
+:where(.step > .label) {
+  --tags-ground: var(--color-paper);
+}
+
+:where(.step > .label > .word, .step > .label > .from) {
+  background: var(--color-paper);
+}
+
+:where(.labelTags):not(tds-layout tds-layout) {
+  display: inline-flex;
+  margin-left: var(--space-1);
+  vertical-align: top;
+}
+
+/* ---------- Boxes: the fill says who acts, a tint as a flat shadow over the paper, as the chip's ---------- */
+
+:where(.box) {
+  --bd: var(--diagram-hairline);
+  border-color: var(--color-ink);
+  border-radius: var(--diagram-radius);
+  background: var(--color-white);
+  color: var(--color-ink);
+}
+
+:where(.box[data-tone="person"]) {
+  border-color: var(--color-ink-60);
+  background: var(--color-paper);
+  box-shadow: inset 0 0 0 100vmax var(--color-ink-5);
+}
+
+:where(.box[data-tone="focus"]) {
+  --bd: 1.5px;
+  border-color: var(--color-blue);
+  background: var(--color-paper);
+  box-shadow: inset 0 0 0 100vmax var(--color-blue-5);
+}
+
+/* What it makes: the main colour in its letters and its line, never a fill. */
+:where(.box[data-tone="outcome"]) {
+  --bd: 1.5px;
+  border-color: var(--color-action);
+  color: var(--color-action);
+}
+
+:where(.box):not(tds-layout tds-layout) {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-width: var(--bd);
+  border-style: solid;
+}
+
+:where(.top):not(tds-layout tds-layout) {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* 13px names and 12px sub lines: the sizes minBoxWidth (@tasos/diagram) measures boxes by. */
+:where(.name):not(tds-layout tds-layout) {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: var(--weight-bold);
+}
+
+:where(.sub):not(tds-layout tds-layout) {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+:where(.detail):not(tds-layout tds-layout) {
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+:where(.sub, .detail) {
+  color: var(--color-muted);
+}
+
+/* The arrow tips and the bar's own tools: each is shown where it is drawn, below. */
+:where(.tip, .back, .tools):not(tds-layout tds-layout) {
+  display: none;
+}
+
+/* ---------- Lines: muted ink, solid for the flow, dashed for a record ---------- */
+
+:where(.flow, .logged) {
+  fill: none;
+  stroke: var(--color-muted);
+  stroke-width: var(--diagram-line);
+  stroke-linecap: butt;
+}
+
+:where(.logged) {
+  stroke-dasharray: var(--diagram-dash);
+}
+
+:where(.head) {
+  fill: var(--color-muted);
+  stroke: none;
+}
+
+:where(.rule) {
+  stroke: var(--color-ink-25);
+  stroke-width: var(--diagram-hairline);
+  stroke-opacity: 0.5;
+  shape-rendering: crispEdges;
+}
+
+:where(.rule[data-outer]) {
+  stroke-opacity: 1;
+}
+
+/* ---------- The board, shared ---------- */
+
+:where(.board):not(tds-layout tds-layout) {
+  margin-inline: auto;
+}
+
+:where(.board[data-framed]):not(tds-layout tds-layout) {
+  padding: 15px;
+  border-width: var(--diagram-hairline);
+  border-style: dashed;
+}
+
+:where(.board[data-framed]) {
+  border-color: var(--color-ink-25);
+  border-radius: var(--diagram-radius);
+}
+
+:where(.frame):not(tds-layout tds-layout) {
+  margin: 0 0 var(--space-3);
+}
+
+:where(.wires, .lane):not(tds-layout tds-layout) {
+  display: none;
+}
+
+:where(.steps):not(tds-layout tds-layout) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------- Narrow: one column of boxes going down ---------- */
+
+@container diagram-room (width < 960px) {
+  :where(.step):not(tds-layout tds-layout) {
+    position: relative;
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+    padding-top: var(--space-6);
+    overflow: hidden;
+    overflow: clip;
+  }
+
+  :where(.step:first-child):not(tds-layout tds-layout) {
+    padding-top: 0;
+  }
+
+  :where(.step:is([data-join="flow"], [data-join="logged"])):not(tds-layout tds-layout) {
+    padding-top: var(--space-8);
+  }
+
+  :where(.box):not(tds-layout tds-layout) {
+    width: 100%;
+    max-width: 36rem;
+    gap: 2px;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  /* A step's detail says what its sub lines do, in full: a step with no detail keeps them. */
+  :where(.sub[aria-hidden="true"]):not(tds-layout tds-layout) {
+    display: none;
+  }
+
+  /* The words of the line that joins two boxes sit right of it; any other line's words are the box's last row. */
+  :where(.step > .label):not(tds-layout tds-layout) {
+    margin-left: 40px;
+  }
+
+  :where(.box > .label):not(tds-layout tds-layout) {
+    margin-top: var(--space-1);
+  }
+
+  /* The line in, from the step above, and the line out, to the step below: clipped to the step's own box. */
+  :where(.step:is([data-join="flow"], [data-join="logged"]) > .box):not(tds-layout tds-layout)::before {
+    content: "";
+    position: absolute;
+    bottom: calc(100% + 2px);
+    left: 23px;
+    width: var(--diagram-line);
+    height: 100vh;
+  }
+
+  :where(.step:is([data-out="flow"], [data-out="logged"]) > .box):not(tds-layout tds-layout)::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 23px;
+    width: var(--diagram-line);
+    height: 100vh;
+  }
+
+  :where(.step > .box)::before,
+  :where(.step > .box)::after {
+    z-index: -1;
+    background: var(--color-muted);
+  }
+
+  :where(.step[data-join="logged"] > .box)::before,
+  :where(.step[data-out="logged"] > .box)::after {
+    background: repeating-linear-gradient(to bottom, var(--color-muted) 0 5px, transparent 5px 9px);
+  }
+
+  :where(.step:is([data-join="flow"], [data-join="logged"]) .tip):not(tds-layout tds-layout) {
+    display: block;
+    position: absolute;
+    top: -10px;
+    left: 19px;
+    width: 9px;
+    height: 8px;
+  }
+
+  /* A two-way line also points back up, just under the box above. */
+  :where(.step[data-both] > .back):not(tds-layout tds-layout) {
+    display: block;
+    position: absolute;
+    top: 2px;
+    left: 20px;
+    width: 9px;
+    height: 8px;
+  }
+
+  :where(.tip, .back) {
+    background: var(--color-muted);
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+  }
+
+  :where(.back) {
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+}
+
+/* ---------- Wide: the board ---------- */
+
+@container diagram-room (width >= 960px) {
+  :where(.board):not(tds-layout tds-layout) {
+    position: relative;
+    box-sizing: content-box;
+    width: var(--w);
+    height: var(--h);
+  }
+
+  :where(.wires):not(tds-layout tds-layout) {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--w);
+    height: var(--h);
+    overflow: visible;
+  }
+
+  :where(.board[data-framed] > .wires):not(tds-layout tds-layout) {
+    top: 15px;
+    left: 15px;
+  }
+
+  /* On the frame's dashed line, from where what it holds starts: the board, --w wide, is in the room's middle. */
+  :where(.frame):not(tds-layout tds-layout) {
+    box-sizing: border-box;
+    position: absolute;
+    top: calc(var(--space-6) - 8px);
+    left: calc(50% - var(--w) / 2);
+    margin: 0;
+    padding-inline: var(--space-2);
+  }
+
+  :where(.frame) {
+    z-index: 1;
+    background: var(--color-paper);
+  }
+
+  /* The lane names keep off the window's edge, even when the board fills it. */
+  :where(.lane):not(tds-layout tds-layout) {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    position: absolute;
+    left: 0;
+    top: var(--y);
+    width: calc(var(--diagram-lane) - 12px);
+    height: var(--lh);
+    padding-inline-start: var(--space-2);
+    white-space: pre-line;
+  }
+
+  :where(.steps):not(tds-layout tds-layout) {
+    position: absolute;
+    inset: 0;
+  }
+
+  :where(.board[data-framed] > .steps):not(tds-layout tds-layout) {
+    inset: 15px;
+  }
+
+  :where(.step):not(tds-layout tds-layout) {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--bw);
+    height: var(--bh);
+  }
+
+  /* Each box is a small window: its title bar, then its name and its sub lines in its middle. */
+  :where(.box):not(tds-layout tds-layout) {
+    position: absolute;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 12px 0;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  :where(.top):not(tds-layout tds-layout) {
+    position: absolute;
+    inset: 0 0 auto;
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: var(--space-1);
+    height: 20px;
+    padding-inline: 32px 8px;
+    border-bottom-width: var(--diagram-hairline);
+    border-bottom-style: solid;
+  }
+
+  :where(.top) {
+    border-bottom-color: var(--color-ink);
+  }
+
+  /* In a drawing with tools, every bar has its line in the ink; with none, a person's has it in their grey. */
+  :where(.box[data-tone="person"] > .top:not([data-tags])) {
+    border-bottom-color: var(--color-ink-60);
+  }
+
+  :where(.box[data-tone="focus"] > .top) {
+    border-bottom-color: var(--color-blue);
+  }
+
+  /* The bar's three lights, grey as an inactive window's: a drawing's close nothing. */
+  :where(.top):not(tds-layout tds-layout)::before {
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: 7px;
+    width: 6px;
+    height: 6px;
+  }
+
+  :where(.top)::before {
+    border-radius: 50%;
+    background: var(--color-ink-25);
+    box-shadow:
+      9px 0 0 var(--color-ink-25),
+      18px 0 0 var(--color-ink-25);
+  }
+
+  /* A box's tools are its bar's title here: plain grey words, parted by dots. The tags are the stacked steps'. */
+  :where(.tags):not(tds-layout tds-layout) {
+    display: none;
+  }
+
+  :where(.tools):not(tds-layout tds-layout) {
+    display: flex;
+    gap: 0 0.6ch;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  :where(.tool):not(tds-layout tds-layout) {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 14px;
+    font-weight: var(--weight-regular);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  :where(.tool) {
+    color: var(--color-muted);
+  }
+
+  :where(.box[data-tone="outcome"] .tool) {
+    color: var(--color-ink);
+  }
+
+  :where(.tool + .tool):not(tds-layout tds-layout)::before {
+    content: "· " / "";
+  }
+
+  /* A line's words beside it, placed from the corner of the box that carries them. */
+  :where(.label):not(tds-layout tds-layout) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    position: absolute;
+    top: var(--ly);
+    left: var(--lx);
+    height: var(--lh);
+    white-space: nowrap;
+  }
+
+  :where(.label) {
+    --tags-ground: var(--color-paper);
+    z-index: 1;
+  }
+
+  :where(.label[data-side="left"]):not(tds-layout tds-layout) {
+    left: auto;
+    right: var(--lr);
+  }
+
+  /* From the box's outer edge, not from inside its border. */
+  :where(.box > .label):not(tds-layout tds-layout) {
+    top: calc(var(--ly) - var(--bd));
+    left: calc(var(--lx) - var(--bd));
+  }
+
+  :where(.box > .label[data-side="left"]):not(tds-layout tds-layout) {
+    left: auto;
+    right: calc(var(--lr) - var(--bd));
+  }
+
+  :where(.label[data-side="above"]) {
+    transform: translateX(-50%);
+  }
+
+  :where(.word):not(tds-layout tds-layout) {
+    padding-inline: 4px;
+  }
+
+  :where(.label > .word, .label > .from) {
+    background: var(--color-paper);
+  }
+
+  :where(.labelTags):not(tds-layout tds-layout) {
+    margin-left: 0;
+  }
+
+  /* What the board says by where things are, screen readers still hear in words. */
+  :where(.detail, .kind, .from, .label[data-part="diagram-note"]):not(tds-layout tds-layout) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  :where(.detail, .kind, .from, .label[data-part="diagram-note"]) {
+    clip-path: inset(50%);
+  }
+}
+
+/* Just wide enough for the board (a 1024px screen's column is 960px): the sides give up their room, not the board. */
+@container diagram-window (960px <= width < 992px) {
+  :where(.room):not(tds-layout tds-layout) {
+    padding-inline: calc((100cqw - 960px) / 2);
+  }
+}
+
+/* ---------- The key ---------- */
+
+/* The key names the board's marks. Stacked, the drawing writes out what each box is, its tools and where its lines go,
+   and draws none of those marks, so the key goes with the board. */
+@container diagram-figure (width < 960px) {
+  :where(.key):not(tds-layout tds-layout) {
+    display: none;
+  }
+}

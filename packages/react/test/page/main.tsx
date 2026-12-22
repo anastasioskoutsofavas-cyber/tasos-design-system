@@ -5,6 +5,7 @@ import { cases, frameOf, runs, type Case, type Content, type Part } from "@tasos
 import {
   Chip,
   Cursor,
+  Diagram,
   Glyph,
   InputBox,
   Flow,
@@ -57,6 +58,7 @@ const parts: Record<Part, unknown> = {
   footer: Footer,
   nav: Nav,
   "work-list": WorkList,
+  diagram: Diagram,
 };
 
 /** Whether a case's content holds a field: its value is then the field's, not the part's. */

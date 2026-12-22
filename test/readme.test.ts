@@ -1,5 +1,5 @@
 // The README's install line for each framework's package installs every package its components import. The
-// framework packages keep @tasos/tokens and @tasos/behaviour as optional peers, so npm never fetches a name of ours
+// framework packages keep the packages of ours they import as optional peers, so npm never fetches a name of ours
 // from the public registry: npm leaves optional peers out, and a line with the framework's package alone gives a site
 // that can't build.
 import { readFileSync, readdirSync } from "node:fs";
@@ -24,7 +24,7 @@ function imported(dir: string): string[] {
 }
 
 describe("the README's install lines", () => {
-  it.each(["react", "astro"])("@tasos/%s's line installs it with every package its components import", (dir) => {
+  it.each(["react", "astro", "diagram"])("@tasos/%s's line installs it with every package its components import", (dir) => {
     const name = `@tasos/${dir}`;
     expect(imported(dir).length).toBeGreaterThan(0);
     expect(installed(name)).toEqual(expect.arrayContaining([name, ...imported(dir)]));
