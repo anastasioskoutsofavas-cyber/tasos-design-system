@@ -1,3 +1,5 @@
+"use client";
+
 import { linkOf, type Bit, type Block, type LinkLine, type PrintoutSpec } from "@tasos/behaviour";
 import { Fragment, type ComponentProps, type ElementType, type MouseEvent, type ReactNode } from "react";
 import { cx } from "./cx.js";

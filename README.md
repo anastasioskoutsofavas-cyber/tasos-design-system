@@ -1,11 +1,11 @@
 # tasos-design-system
 
-An atomic design system (tokens, atoms, molecules and organisms) hand-built in React and Astro, and compiled to Vue, Svelte and Angular from one source. It is built in the open: the design is in [docs/design-system.md](docs/design-system.md), the plans in [docs/plans](docs/plans/), and what the first trials found in [docs/findings](docs/findings/).
+An atomic design system (tokens, atoms, molecules and organisms) hand-built in React and Astro, with all but its three largest parts compiled to Vue, Svelte and Angular from one source. It is built in the open: the design is in [docs/design-system.md](docs/design-system.md), the plans in [docs/plans](docs/plans/), and what the first trials found in [docs/findings](docs/findings/).
 
 ## See it
 
 - The website: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/>
-- One Storybook for all five frameworks, every part in each: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/>
+- One Storybook for all five frameworks, every part each has: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/>
 - The React Storybook, every atom, molecule and organism, case by case: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/react/>
 - The Astro Storybook, the same cases drawn by the Astro parts: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/astro/>. A published Storybook draws an Astro story once, when it is built, so its controls are off.
 - The compiled ones, the same cases: [Vue](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/vue/), [Svelte](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/svelte/) and [Angular](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/angular/)
@@ -17,73 +17,75 @@ Each release attaches its packages as tarballs. Nothing is published to the npm 
 **`@tasos/tokens`**: the design tokens (colour, type, space, shape and motion), as typed TypeScript, CSS custom properties (`@tasos/tokens/tokens.css`) and JSON (`@tasos/tokens/tokens.json`). The atoms are drawn with these custom properties, so a page that uses them loads `tokens.css` once. Motion is one duration and one easing for the move between pages (`--motion-page`, `--motion-ease`); for a visitor who asks for reduced motion, the duration is 0ms.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-tokens-0.9.0.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-tokens-0.10.0.tgz
 ```
 
-**`@tasos/behaviour`**: what the interactive parts do, framework-free: light and dark (the theme switch's state, and `THEME_SCRIPT`, which sets the theme before the first paint), Claude Code's spinner (`startSpinner`), and how a question takes its keys and clicks (`letter`, `optionForKey` and `attachChoice`).
+**`@tasos/behaviour`**: what the interactive parts do, framework-free: light and dark (the theme switch's state, and `THEME_SCRIPT`, which sets the theme before the first paint), Claude Code's spinner (`startSpinner`), how a question takes its keys and clicks (`letter`, `optionForKey` and `attachChoice`), and the stores behind a window and a terminal (`createWindow`, `createTerminal`). It imports `@tasos/tokens`, so the line installs both.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-behaviour-0.9.0.tgz
+npm install \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-tokens-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-behaviour-0.10.0.tgz
 ```
 
 **`@tasos/diagram`**: the language the `Diagram` is drawn in, as data and geometry, with no framework: the types a drawing is written in (`DiagramSpec`), where its lanes, boxes, lines and words go (`layout`, `route`, `labelBox`), its key (`keyOf`), and `checkRules`, which lists every rule of the language a drawing breaks, for a test of your own. It imports `@tasos/tokens`, so the line installs both.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-tokens-0.9.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-diagram-0.9.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-tokens-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-diagram-0.10.0.tgz
 ```
 
-**`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules and organisms (below). `ThemeSwitch`, `Status`, `QuestionPicker` and `StatusLine` are client components; the others draw on a server. The parts import `@tasos/tokens`, `@tasos/behaviour` and `@tasos/diagram`, which npm doesn't install by itself, so the line installs all four.
+**`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules and organisms (below). `ThemeSwitch`, `Status`, `QuestionPicker`, `StatusLine`, `PathTitle`, `ViewSwitch`, `Window`, `Printout` and `Terminal` are client components; the others draw on a server. The parts import `@tasos/tokens`, `@tasos/behaviour` and `@tasos/diagram`, which npm doesn't install by itself, so the line installs all four.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-tokens-0.9.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-behaviour-0.9.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-diagram-0.9.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-react-0.9.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-tokens-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-behaviour-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-diagram-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-react-0.10.0.tgz
 ```
 
 **`@tasos/astro`**: the same atoms, molecules and organisms in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React parts, they import `@tasos/tokens`, `@tasos/behaviour` and `@tasos/diagram`, so the line installs all four.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-tokens-0.9.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-behaviour-0.9.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-diagram-0.9.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-astro-0.9.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-tokens-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-behaviour-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-diagram-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-astro-0.10.0.tgz
 ```
 
-**`@tasos/vue`**, **`@tasos/svelte`** and **`@tasos/angular`**: the same atoms, molecules and organisms, compiled by Mitosis ([how they differ](#in-vue-svelte-and-angular)). Each needs the same three packages as React's.
+**`@tasos/vue`**, **`@tasos/svelte`** and **`@tasos/angular`**: the same atoms, molecules and organisms but the window, the printout and the terminal, compiled by Mitosis ([how they differ](#in-vue-svelte-and-angular)). Each needs the same three packages as React's.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-tokens-0.9.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-behaviour-0.9.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-diagram-0.9.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-vue-0.9.0.tgz
-```
-
-```sh
-npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-tokens-0.9.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-behaviour-0.9.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-diagram-0.9.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-svelte-0.9.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-tokens-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-behaviour-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-diagram-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-vue-0.10.0.tgz
 ```
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-tokens-0.9.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-behaviour-0.9.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-diagram-0.9.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-angular-0.9.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-tokens-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-behaviour-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-diagram-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-svelte-0.10.0.tgz
+```
+
+```sh
+npm install \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-tokens-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-behaviour-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-diagram-0.10.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-angular-0.10.0.tgz
 ```
 
 **`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-portrait-0.9.0.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.10.0/tasos-portrait-0.10.0.tgz
 ```
 
 ## Molecules
@@ -113,9 +115,39 @@ The page's own parts, each put together from the molecules and atoms, in React a
 - **`WorkList`**: a list of work, each piece a `WorkItem`: as rows, or inside an element with `data-work-view="cards"`, as cards, as many to a row as `--cards-columns` gives (from `tokens.css`: two on a phone, up to eight on the widest screens). Data: `items` (`{ key, name, href, symbol, types, did? }`) and `start`, the first item's number. In React, `link`, handed to every item. It keeps no view: the page says which shows, before it is drawn. Its root is a `<ul>`, and every other prop goes to it.
 - **`Diagram`**: a drawing of who does what, from data: a Terminal window whose title bar names it, its steps as boxes whose fill says who acts, and the lines between them. With 960px of room it is a board, its boxes placed in lanes, and a key of the marks it uses. In less, as on a phone, the same steps stack into one column, each with its kind, its tools and where its lines go written out. Data: `spec`, the whole drawing (`DiagramSpec`, from `@tasos/diagram`: its title, steps and lines, and its lanes, frame and caption if it has them), and `heading`, the title's element, `h3` by default. Keep a drawing to the language with a test of your own: `checkRules(spec)` lists every rule it breaks, and `minBoxWidth(step)` is the least width that holds a step's name and sub lines. It draws on a server, with no script. Its root is a `<figure>`, and every other prop goes to it.
 
+### A window, a printout and a terminal
+
+These three are in React and Astro only, for now.
+
+- **`Window`**: a Terminal window on a page. Its three lights close it to a tab, fold it to its bar and fill the screen with it; its bar drags it, and its edges and corners resize it, never off the screen. On a phone it rests at the foot of the screen, as wide as that allows; its bar moves it up and down, and it isn't resized. Slots: `title`, `end` (after the title), `tab` (the closed window's icon) and what it holds. Data: `mode` (`open`, `folded`, `zoomed` or `closed`), `size` in letters and lines (`{ cols, rows }`), `tabTitle` and `tabLabel`, `corner`, where it starts, and `phoneStart`, its mode on a phone. In React, `store`, made with `createWindow()`, lets the page read it, move it and put a kept one back; in Astro, each change is told as a bubbling `tds:window` event. Colours: `--window-bg`, `--window-rule` and `--window-title`.
+- **`Printout`**: a page printed as terminal text, from one prop, `spec` (`PrintoutSpec`, from `@tasos/behaviour`): its title and where it links, a line under it, then headings, text, lists, terms, links and names. In a log, a screen reader hears the title and leaves the rest to be read. A name (`show`) asks for another page to be printed: React tells `onShow(page, label, event)`, and Astro a cancelable `tds:show` event whose detail is `{ page, label }`. When nothing takes it, the name goes to its page. A link whose address would run a script loses its address. In React, `link` draws links to the site's own pages.
+- **`Terminal`**: a conversation: each question in the grey, the moment it thinks, the ● answer, then the prompt and a last line. Enter sends and Shift+Enter is a new line; `history` lets ↑ and ↓ bring back what was sent, and `suggestions` type themselves in the empty field. The view follows its own end. Slots: `intro`, `instead`, which takes the prompt's place, and `status`. What is asked and answered is only ever drawn as text.
+
+In React the conversation is a store, and a reply is whatever you say it is: plain data (`{ text, tone?, links? }`), or your own, drawn by `drawReply`.
+
+```tsx
+const store = createTerminal({
+  ask: async (line) => ({ text: await answer(line) }),
+  lost: { text: "The answer didn’t come. Ask again." },
+});
+
+<Window title="~/garden — zsh" tabTitle="Garden">
+  <Terminal store={store} suggestions={["what grows in the shade?"]} />
+</Window>;
+```
+
+In Astro a line sent is told to the page, whose listener answers it, now or with a promise. `null`, or no answer, draws nothing.
+
+```ts
+document.addEventListener("tds:ask", (e) => {
+  const { line, reply } = (e as CustomEvent<AskDetail>).detail;
+  reply({ text: `You said ${line}.` });
+});
+```
+
 ## In Vue, Svelte and Angular
 
-Every part above is also written once in [Mitosis](https://mitosis.builder.io)'s format and compiled to these three. Nothing compiled is edited by hand: each file's first line says it is compiled, from what, and that it went through one fix-up step, the same for every part (Svelte's is in Svelte 4's syntax, which Svelte 5 runs). Each case is held to React's pixels in Chromium and WebKit, and to the same markup and behaviour. Vue and Svelte ship as source, which your build compiles; Angular ships as Angular's own library format.
+Every part above but the window, the printout and the terminal is also written once in [Mitosis](https://mitosis.builder.io)'s format and compiled to these three. Nothing compiled is edited by hand: each file's first line says it is compiled, from what, and that it went through one fix-up step, the same for every part (Svelte's is in Svelte 4's syntax, which Svelte 5 runs). Each case is held to React's pixels in Chromium and WebKit, and to the same markup and behaviour. Vue and Svelte ship as source, which your build compiles; Angular ships as Angular's own library format.
 
 Load the styles once, after the tokens, from the package of your framework: Angular's has two rules of its own.
 

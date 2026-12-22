@@ -19,12 +19,13 @@ function installed(name: string): string[] {
 /** The @tasos packages a package's own source imports. */
 function imported(dir: string): string[] {
   const src = join(root, "packages", dir, "src");
-  const text = readdirSync(src).map((f) => readFileSync(join(src, f), "utf8")).join("\n");
+  const files = readdirSync(src, { recursive: true, withFileTypes: true }).filter((f) => f.isFile());
+  const text = files.map((f) => readFileSync(join(f.parentPath, f.name), "utf8")).join("\n");
   return [...new Set([...text.matchAll(/["'](@tasos\/[a-z]+)(?:\/[^"']*)?["']/g)].map((m) => m[1]))];
 }
 
 describe("the README's install lines", () => {
-  it.each(["react", "astro", "diagram"])("@tasos/%s's line installs it with every package its components import", (dir) => {
+  it.each(["react", "astro", "diagram", "behaviour"])("@tasos/%s's line installs it with every package its components import", (dir) => {
     const name = `@tasos/${dir}`;
     expect(imported(dir).length).toBeGreaterThan(0);
     expect(installed(name)).toEqual(expect.arrayContaining([name, ...imported(dir)]));
