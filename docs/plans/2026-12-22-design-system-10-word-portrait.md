@@ -5,9 +5,10 @@
 **Goal:** Bring the portfolio's grown engine (the turn, the rest within five seconds, the light start) into `@tasos/portrait`, and draw it with a `WordPortrait` component in React and in Astro. Release v0.11.0, then switch the live site's hero to it with nothing changed to the eye.
 
 **Architecture:**
-- **One engine.** `@tasos/portrait` keeps what it has that the site lacks (any CSS colour, a chosen font, checks on its data) and takes what the site has grown since (the turn, `SETTLE`, columns off the screen left undrawn, the opening drawn first). The site's own engine then goes.
+- **One engine.** `@tasos/portrait` keeps what it has that the site lacks (any CSS colour, a chosen font, checks on its data) and takes what the site has grown since (the turn, `SETTLE`, columns off the screen left undrawn, the opening drawn first). The merge starts from the site's file, the one people see, and puts the package's extras on it. The site's own engine then goes.
 - **One way to start it.** `mountPortrait` waits for an idle page, works the letters out in short steps, then draws. React, Astro and `<word-portrait>` all start through it.
-- **The component is a figure:** a still picture the page gives, a canvas over it, and the styles that map the tokens to the engine's properties. Its place on the page is the caller's.
+- **The component is a figure:** a still picture the page gives, a canvas over it, and the styles that map the tokens to the engine's properties. Its place on the page is the caller's, and so is any motion of the whole. It keeps its room before it draws: a ratio worked out from the grid, passed as `--portrait-ratio` and read in a `:where()` rule, so a caller's own ratio wins.
+- **The still is a frame of the canvas on a light page.** The component multiplies it into the page and, in dark mode, turns it negative and screens it, so it looks as the canvas will.
 
 **Tech Stack:** as plan 8, with no new dependency. `@tasos/portrait` becomes an optional peer of `@tasos/react` and `@tasos/astro`, as `@tasos/diagram` is.
 
@@ -51,8 +52,8 @@ function mountPortrait(canvas: HTMLCanvasElement, options: PortraitOptions): () 
 ```
 
 - [ ] Port the portfolio's unit tests of the turn, the stream positions, the stepped preparation and `ambient` onto the ring and the bust; add the single row. Run `npx vitest run --root packages/portrait`. Expected: FAIL, no such exports.
-- [ ] Port `turn.ts` and the letters; `layout` is the letters the grid holds, unchanged. Expected: PASS, golden included.
-- [ ] Browser tests, with motion on: the bust turns toward the pointer, right and left, and faces front when it leaves; it is still by `SETTLE` and draws nothing after; `turn: false` never turns; reduced motion draws one frame; `mountPortrait` stopped at once draws nothing. Expected: FAIL, then PASS once the engine is ported. The element starts through `mountPortrait`; its tests pass unchanged. Commit.
+- [ ] Port `turn.ts` and the letters; `layout` is the letters the grid holds, unchanged. A test holds the two to each other: the letters over every cell a turn reaches, less those outside the face, are `layout`'s. Expected: PASS, golden included.
+- [ ] Browser tests, with motion on: the bust turns toward the pointer, right and left, and faces front when it leaves; it is still by `SETTLE` and draws nothing after; `turn: false` never turns, nor sways on a touch screen; reduced motion draws one frame; `mountPortrait` stopped at once draws nothing. Expected: FAIL, then PASS once the engine is ported. The element starts through `mountPortrait`; its tests pass unchanged. Commit.
 
 ### Task 2: WordPortrait, in React and Astro
 
@@ -73,9 +74,9 @@ type WordPortraitProps = {
 ```
 Parts: `word-portrait` (the figure, `data-drawn` after the first frame), `word-portrait-still`, `word-portrait-canvas`. The letters' weight: `--weight-regular`, and `--weight-light` in dark.
 
-- [ ] Cases: the ring, and the bust at `light` 0.6. Twins and resets see them. Expected: FAIL, no such part.
-- [ ] Build both. Expected: the same pixels in each.
-- [ ] `portrait.spec.ts`, each in both: the still shows until the first frame; the page turning dark draws it again; `within` lights the words from the ancestor; two on a page are independent; Astro's router leaves none behind. Commit.
+- [ ] Cases: the ring, and the bust at `light` 0.6. Twins and resets see them, once `[data-drawn]` is there, and a canvas with nothing on it fails: two undrawn portraits must not count as the same pixels. Expected: FAIL, no such part.
+- [ ] Build both. Astro carries the grid and the words in escaped `data-` attributes, never in a script. React starts again only when the grid's or the words' content changes. Expected: the same pixels in each.
+- [ ] `portrait.spec.ts`, each in both: the still shows until the first frame; the page turning dark draws it again; `within` lights the words from the ancestor; two on a page are independent; a word holding `</script>` is drawn as a word; a parent drawn again doesn't replay the opening (React); Astro's router leaves none behind. Commit.
 
 ### Task 3: Release v0.11.0
 
@@ -84,5 +85,5 @@ Parts: `word-portrait` (the figure, `data-drawn` after the first frame), `word-p
 
 ### Task 4: The site
 
-- [ ] In the portfolio: the 0.11.0 packages; `AsciiPortrait` becomes the site's data and place around `WordPortrait`; `ascii-portrait.ts` and `portrait-turn.ts` go. The tests about the owner's own grid and words stay, on the package's functions; the rest live here now. `render-portrait-stills.mjs` draws the same bytes.
-- [ ] Every picture identical; full browser and unit suites; home page speed no worse. Pull request, checks, merge, deploy, live check.
+- [ ] In the portfolio: the 0.11.0 packages; `AsciiPortrait` becomes the site's data and place around `WordPortrait`; `ascii-portrait.ts` and `portrait-turn.ts` go. The tests about the owner's own grid and words stay, on the package's functions; the rest live here now. `render-portrait-stills.mjs` draws the same bytes. The site's wrapper stays a client component that imports its own data, so the grid isn't written into the page's HTML, and holds the scroll's motion in an element of its own.
+- [ ] Every picture identical; full browser and unit suites; the home page the same with JavaScript off, light and dark, phone and wide; the engine's code on the home page only; home page speed no worse. Pull request, checks, merge, deploy, live check.
