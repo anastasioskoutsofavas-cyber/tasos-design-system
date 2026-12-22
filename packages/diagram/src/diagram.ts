@@ -269,15 +269,15 @@ export function labelBox(spec: DiagramSpec, line: Line, L: Layout = layout(spec)
 }
 
 /**
- * Where a line's words sit, measured from the corner of the box of the step that carries them (`owner`): how far down
+ * Where a line's words sit, measured from the corner of the box of the step that carries them (`step`, its place in the list): how far down
  * and how tall, and across by their left edge, their middle (`above` a line), or, left of a line, how far their right
  * edge is from the box's own. Nothing for a line with no words.
  */
 export type LabelPlace = { y: number; h: number } & ({ side: "right" | "above"; x: number } | { side: "left"; right: number });
-export function labelPlace(spec: DiagramSpec, line: Line, owner: number, L: Layout = layout(spec)): LabelPlace | undefined {
+export function labelPlace(spec: DiagramSpec, line: Line, step: number, L: Layout = layout(spec)): LabelPlace | undefined {
   const r = labelBox(spec, line, L);
   if (!r) return undefined;
-  const box = L.boxes[owner];
+  const box = L.boxes[step];
   const at = { y: r.y - box.y, h: r.h };
   if (r.side === "left") return { ...at, side: "left", right: box.x + box.w - (r.x + r.w) };
   return { ...at, side: r.side, x: (r.side === "above" ? r.x + r.w / 2 : r.x) - box.x };

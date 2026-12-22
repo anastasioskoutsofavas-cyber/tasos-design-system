@@ -39,11 +39,11 @@ const { steps, lines } = spec;
 const rules = spec.lanes ? [0, ...L.lanes.map((l) => l.y + l.h)] : [];
 
 /** A step's words for one kind of line: each line's words, where they lead, and where they sit from the step's box. */
-const labels = (owner: number, place: Note["place"]) =>
-  owned[owner]
+const labels = (step: number, place: Note["place"]) =>
+  owned[step]
     .filter((n) => n.place === place)
     .map(({ line }) => {
-      const at = labelPlace(spec, line, owner, L);
+      const at = labelPlace(spec, line, step, L);
       const across = at && (at.side === "left" ? `--lr:${px(at.right)}` : `--lx:${px(at.x)}`);
       const end = place === "out" ? `to ${steps[line.to].name}` : `from ${steps[line.from].name}`;
       return {
@@ -75,7 +75,7 @@ const labels = (owner: number, place: Note["place"]) =>
           ))}{spec.lanes && <path class="tds-diagram-rule" data-outer="" d={`M${L.label} 0V${L.height}`} />}{lines.map((l) => {
             const r = route(spec, l, L);
             return (
-              <g data-from={l.from} data-to={l.to} data-both={l.both ? "" : undefined}
+              <g data-from={l.from} data-to={l.to} data-join={l.kind ?? "flow"} data-both={l.both ? "" : undefined}
                 ><path class={l.kind === "logged" ? "tds-diagram-logged" : "tds-diagram-flow"} d={r.d} />{r.heads.map((h) => (
                   <path class="tds-diagram-head" d={h} />
                 ))}</g

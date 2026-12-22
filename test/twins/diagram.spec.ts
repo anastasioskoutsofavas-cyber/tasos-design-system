@@ -12,6 +12,7 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     await expect(figure.getByRole("list").first().getByRole("listitem").first()).toBeVisible();
     await expect(figure.locator("svg[data-part='diagram-wires'][aria-hidden='true']")).toHaveCount(1);
     await expect(figure.locator("svg[data-part='diagram-wires'] > g")).toHaveCount(7);
+    await expect(figure.locator("svg[data-part='diagram-wires'] > g[data-join='logged']")).toHaveCount(1);
     await expect(figure.locator("[data-part='diagram-lane']")).toHaveCount(3);
     await expect(figure.locator("[data-part='diagram-lane'][aria-hidden='true']")).toHaveCount(3);
   });

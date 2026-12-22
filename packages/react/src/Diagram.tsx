@@ -32,9 +32,9 @@ const vars = (v: Record<string, string>) => v as CSSProperties;
 const px = (n: number) => `${n}px`;
 
 /** A line's words: beside its line on a board; above its step, or as the step's last row, when the steps stack. */
-function Label({ spec, note, owner, L }: { spec: DiagramSpec; note: Note; owner: number; L: Layout }) {
+function Label({ spec, note, step, L }: { spec: DiagramSpec; note: Note; step: number; L: Layout }) {
   const { line, place } = note;
-  const at = labelPlace(spec, line, owner, L);
+  const at = labelPlace(spec, line, step, L);
   const style = at && {
     "--ly": px(at.y),
     "--lh": px(at.h),
@@ -75,8 +75,8 @@ export function Diagram({ spec, heading = "h3", className, ...rest }: DiagramPro
   const tags = hasTags(spec);
   const { steps, lines } = spec;
   const rules = spec.lanes ? [0, ...L.lanes.map((l) => l.y + l.h)] : [];
-  const labels = (owner: number, place: Note["place"]) =>
-    owned[owner].filter((n) => n.place === place).map((n, k) => <Label key={k} spec={spec} note={n} owner={owner} L={L} />);
+  const labels = (step: number, place: Note["place"]) =>
+    owned[step].filter((n) => n.place === place).map((n, k) => <Label key={k} spec={spec} note={n} step={step} L={L} />);
   return (
     <figure {...rest} className={cx(s.diagram, className)} data-part="diagram" data-drawing={spec.name}>
       <div className={s.window} data-part="diagram-window">
@@ -113,7 +113,7 @@ export function Diagram({ spec, heading = "h3", className, ...rest }: DiagramPro
               {lines.map((l, i) => {
                 const r = route(spec, l, L);
                 return (
-                  <g key={i} data-from={l.from} data-to={l.to} data-both={l.both ? "" : undefined}>
+                  <g key={i} data-from={l.from} data-to={l.to} data-join={l.kind ?? "flow"} data-both={l.both ? "" : undefined}>
                     <path className={l.kind === "logged" ? s.logged : s.flow} d={r.d} />
                     {r.heads.map((h, k) => (
                       <path key={k} className={s.head} d={h} />
