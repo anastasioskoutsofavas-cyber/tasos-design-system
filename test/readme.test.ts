@@ -40,7 +40,7 @@ describe("the README's table of parts", () => {
     const pascal = (part: string) => part.replace(/(^|-)(\w)/g, (_, __, c: string) => c.toUpperCase());
     expect(rows.map(([, name, part, level, marks]) => [name, part, `${level}s`, marks])).toEqual(
       Object.entries(levels).map(([part, level]) => {
-        const rest = compiled.includes(part) ? "●" : "–";
+        const rest = compiled.some((name) => name === part) ? "●" : "–";
         return [pascal(part), part, level, ["●", "●", rest, rest, rest].join(" | ")];
       }),
     );
