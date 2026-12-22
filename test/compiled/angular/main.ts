@@ -1,0 +1,38 @@
+import "@angular/compiler";
+import { createComponent, provideZonelessChangeDetection, reflectComponentType, type Type } from "@angular/core";
+import { createApplication } from "@angular/platform-browser";
+import * as parts from "@tasos/angular";
+import "@tasos/angular/styles.css";
+import type { Run } from "@tasos/cases";
+import { asked, fieldProps } from "../asked.js";
+
+const { name, props, text, slots, value, frame } = asked();
+const all = parts as unknown as Record<string, Type<unknown>>;
+const app = await createApplication({ providers: [provideZonelessChangeDetection()] });
+
+/** Draws a part with its slots filled, each by the attribute it is chosen by, and returns its own element. */
+function draw(part: Type<unknown>, inputs: Record<string, unknown>, filled: Record<string, Node[]>): Node {
+  const { ngContentSelectors } = reflectComponentType(part)!;
+  const made = createComponent(part, {
+    environmentInjector: app.injector,
+    projectableNodes: ngContentSelectors.map((s) => filled[s === "*" ? "default" : s.slice(1, -1)] ?? []),
+  });
+  for (const [input, x] of Object.entries(inputs)) made.setInput(input, x);
+  app.attachView(made.hostView);
+  return made.location.nativeElement;
+}
+const content = (runs: readonly Run[]): Node[] =>
+  runs.map((run) =>
+    typeof run === "string"
+      ? document.createTextNode(run)
+      : "href" in run
+        ? draw(all.Link, { href: run.href }, { default: [document.createTextNode(run.text)] })
+        : draw(all.TextField, fieldProps(run.field, value), {}),
+  );
+
+const filled = Object.fromEntries(Object.entries(slots).map(([slot, runs]) => [slot, content(runs)]));
+const holder = document.createElement(frame.tag);
+for (const [attribute, x] of Object.entries(frame.attributes)) holder.setAttribute(attribute, x);
+holder.append(draw(all[name], props, { ...filled, ...(text ? { default: content(text) } : {}) }));
+document.getElementById("root")!.append(holder);
+app.tick();

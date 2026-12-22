@@ -4,6 +4,16 @@ import type { Case } from "@tasos/cases";
 
 export const reactPage = (id: string) => `http://localhost:4402/?case=${id}`;
 export const astroPage = (id: string) => `http://localhost:4403/cases/${id}/`;
+export const vuePage = (id: string) => `http://localhost:4405/vue/?case=${id}`;
+export const sveltePage = (id: string) => `http://localhost:4405/svelte/?case=${id}`;
+export const angularPage = (id: string) => `http://localhost:4405/angular/?case=${id}`;
+
+/** The frameworks the parts are compiled to, and where each draws a case. */
+export const compiledPages = [
+  ["Vue", vuePage],
+  ["Svelte", sveltePage],
+  ["Angular", angularPage],
+] as const;
 
 /**
  * Opens a case's page and puts its part in the case's state; returns the case's frame. `drawn`, if given, runs once the

@@ -50,7 +50,7 @@ test("a workspace pattern ending in /* takes every folder under it", () => {
   }
 });
 
-test("this repository releases its six packages", () => {
+test("this repository releases its nine packages", () => {
   const root = fileURLToPath(new URL("..", import.meta.url));
   assert.deepEqual(publicPackages(root).map((p) => p.name), [
     "@tasos/tokens",
@@ -59,5 +59,8 @@ test("this repository releases its six packages", () => {
     "@tasos/portrait",
     "@tasos/react",
     "@tasos/astro",
+    "@tasos/vue",
+    "@tasos/svelte",
+    "@tasos/angular",
   ]);
 });

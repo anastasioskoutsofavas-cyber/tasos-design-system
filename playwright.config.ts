@@ -36,6 +36,12 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 180_000,
     },
+    {
+      command: "npx vite build --config test/compiled/vite.config.ts && npx vite preview --config test/compiled/vite.config.ts",
+      url: "http://localhost:4405/vue/",
+      reuseExistingServer: false,
+      timeout: 180_000,
+    },
   ],
   projects: [
     { name: "portrait-chromium", ...portrait, use: { ...devices["Desktop Chrome"], ...still, baseURL: "http://localhost:4400" } },
