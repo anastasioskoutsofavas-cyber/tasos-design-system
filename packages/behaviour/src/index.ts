@@ -18,3 +18,18 @@ export {
   type WindowStore,
 } from "./window.js";
 export { isPage, linkOf, type Bit, type Block, type LinkLine, type PrintoutSpec } from "./printout.js";
+export {
+  attachPrompt,
+  createTerminal,
+  followLog,
+  growField,
+  promptMemory,
+  typeSuggestions,
+  type Ask,
+  type PromptMemory,
+  type PromptOptions,
+  type TerminalReply,
+  type TerminalStore,
+  type Turn,
+} from "./terminal.js";
+export { drawTerminal, type AskDetail } from "./draw-terminal.js";

@@ -122,8 +122,8 @@ ul[data-case="work-item/card-long-name"][data-work-view] {
   contain: layout;
 }
 
-/* A printout is drawn as wide as a terminal's 64 letters. */
-[data-case]:has(> [data-part="printout"]) {
+/* A printout or a terminal is drawn as wide as a terminal's 64 letters. */
+[data-case]:has(> :is([data-part="printout"], [data-part="terminal"])) {
   box-sizing: border-box;
   display: block;
   width: 64ch;

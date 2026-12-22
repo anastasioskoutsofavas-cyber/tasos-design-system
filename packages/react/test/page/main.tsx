@@ -1,7 +1,8 @@
 // The React twin page: draws the case named in ?case=<component>/<case> with the package's component, or a probe named in
 // ?probe=, which checks what a component does with its props.
 import "@tasos/cases/frame.css";
-import { cases, frameOf, runs, type Case, type Content, type Part } from "@tasos/cases";
+import { createTerminal, type TerminalReply } from "@tasos/behaviour";
+import { cases, frameOf, gardener, runs, type Case, type Content, type Part } from "@tasos/cases";
 import {
   Chip,
   Cursor,
@@ -23,6 +24,7 @@ import {
   Status,
   StatusLine,
   Tags,
+  Terminal,
   TitleBar,
   TextField,
   ThemeSwitch,
@@ -64,6 +66,7 @@ const parts: Record<Part, unknown> = {
   diagram: Diagram,
   window: Window,
   printout: Printout,
+  terminal: Terminal,
 };
 
 /** Whether a case's content holds a field: its value is then the field's, not the part's. */
@@ -244,9 +247,45 @@ function Shown() {
   );
 }
 
+/**
+ * A terminal in a window, answered by the made-up gardener, on a page that counts what it was asked. Two lines are the
+ * React page's own: "print" prints a tall page, and "question" puts something else in the prompt's place.
+ */
+const spoken = createTerminal<TerminalReply | "print">({
+  ask(line) {
+    document.documentElement.dataset.asked = `${document.documentElement.dataset.asked ?? ""}[${line}]`;
+    return line === "print" ? "print" : gardener(line);
+  },
+  lost: { text: "Lost." },
+  word: () => "Reading",
+});
+function Talking() {
+  const [instead, setInstead] = useState(false);
+  const { spec } = cases.printout.find((c) => c.name === "plain")!.props as { spec: PrintoutProps["spec"] };
+  const tall = { ...spec, body: [...spec.body, ...spec.body, ...spec.body] };
+  return (
+    <>
+      <button type="button" onClick={() => setInstead((i) => !i)}>
+        Swap
+      </button>
+      <Window title="~/garden — zsh" tabTitle="Garden">
+        <Terminal
+          store={spoken}
+          drawReply={(r) => (r === "print" ? <Printout spec={tall} /> : <Message>{r.text}</Message>)}
+          intro="Ask about the garden."
+          suggestions={["what grows in the shade?", "when is the shed open?"]}
+          history
+          instead={instead && <p>Something else</p>}
+        />
+      </Window>
+    </>
+  );
+}
+
 const probes: Record<string, () => ReactNode> = {
   windows: () => <Windows />,
   printout: () => <Shown />,
+  terminal: () => <Talking />,
   "link-component": () => (
     <Link component={Fake} href="/x" aria-current="page" prefetch={false}>
       Read the notes

@@ -19,6 +19,7 @@ export { Status, type StatusProps } from "./Status.js";
 export { StatusLine, type StatusItem, type StatusLineProps } from "./StatusLine.js";
 export { Tags, type TagsProps } from "./Tags.js";
 export { ThemeSwitch, type ThemeSwitchProps } from "./ThemeSwitch.js";
+export { Terminal, type TerminalProps } from "./Terminal.js";
 export { TextField, type TextFieldKind, type TextFieldProps } from "./TextField.js";
 export { TitleBar, type TitleBarProps } from "./TitleBar.js";
 export { ViewSwitch, type View, type ViewSwitchProps } from "./ViewSwitch.js";

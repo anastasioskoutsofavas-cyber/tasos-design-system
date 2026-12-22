@@ -24,6 +24,7 @@ import Result from "@tasos/astro/Result.astro";
 import Status from "@tasos/astro/Status.astro";
 import StatusLine from "@tasos/astro/StatusLine.astro";
 import Tags from "@tasos/astro/Tags.astro";
+import Terminal from "@tasos/astro/Terminal.astro";
 import TextField from "@tasos/astro/TextField.astro";
 import PathTitle from "@tasos/astro/PathTitle.astro";
 import ThemeSwitch from "@tasos/astro/ThemeSwitch.astro";
@@ -72,6 +73,7 @@ const parts = {
   diagram: Diagram,
   window: Window,
   printout: Printout,
+  terminal: Terminal,
 } satisfies Record<Part, unknown>;
 
 const { part, name, frame = false } = Astro.props;
