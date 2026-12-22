@@ -28,8 +28,8 @@ of its own, so the switch between them is five links.
    About 133 pages. A visitor can link to one; it works without JavaScript; and a framework's code loads only on its own pages.
    *If wrong:* the switch reloads the page, which a client-side switch would not.
 2. **What is made of what is read from the code:** a part's imports in `packages/astro/src`, through `pieces/`, and the token
-   names its styles use. Seven parts are made of no other part and used in none (`Footer`, `Key`, `ViewSwitch`, `Window` and
-   `WordPortrait` among them); their chain is their tokens and the live site, if it uses them. No line is made up. The level (atom, molecule, organism) is a list in `packages/cases`, which a test holds to the parts that have cases.
+   names its styles use. Five parts are made of no other part and used in none (`Footer`, `Key`, `ViewSwitch`, `Window` and
+   `WordPortrait`); their chain is their tokens and the live site, if it uses them. No line is made up. The level (atom, molecule, organism) is a list in `packages/cases`, which a test holds to the parts that have cases.
    *If wrong:* a part that draws another's look without importing it, as `Window` draws its own lights, shows no line. That is
    the truth of the code.
    **The live site is another repository,** so what it uses is a short list kept here, written by a script from the site's
