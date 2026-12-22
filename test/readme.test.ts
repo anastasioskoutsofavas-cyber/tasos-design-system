@@ -4,7 +4,9 @@
 // that can't build.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { levels } from "@tasos/cases";
 import { describe, expect, it } from "vitest";
+import { compiled } from "../packages/mitosis/parts.mjs";
 
 const root = join(import.meta.dirname, "..");
 const readme = readFileSync(join(root, "README.md"), "utf8");
@@ -29,5 +31,18 @@ describe("the README's install lines", () => {
     const name = `@tasos/${dir}`;
     expect(imported(dir).length).toBeGreaterThan(0);
     expect(installed(name)).toEqual(expect.arrayContaining([name, ...imported(dir)]));
+  });
+});
+
+describe("the README's table of parts", () => {
+  it("has every part, at its level, in the frameworks it is made for", () => {
+    const rows = [...readme.matchAll(/^\| \[(\w+)\]\(\S+\/([\w-]+)\/\) \| (\w+) \| (.+) \|$/gm)];
+    const pascal = (part: string) => part.replace(/(^|-)(\w)/g, (_, __, c: string) => c.toUpperCase());
+    expect(rows.map(([, name, part, level, marks]) => [name, part, `${level}s`, marks])).toEqual(
+      Object.entries(levels).map(([part, level]) => {
+        const rest = compiled.some((name) => name === part) ? "●" : "–";
+        return [pascal(part), part, level, ["●", "●", rest, rest, rest].join(" | ")];
+      }),
+    );
   });
 });

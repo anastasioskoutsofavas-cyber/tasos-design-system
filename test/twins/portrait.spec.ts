@@ -50,6 +50,8 @@ for (const [framework, url] of pages) {
       await page.goto(url);
       const still = one(page).locator('[data-part="word-portrait-still"]');
       await expect(still).toBeVisible();
+      // The canvas has the name: the picture is never read beside it, whatever its alt says.
+      await expect(still).toHaveAttribute("aria-hidden", "true");
       await expect(one(page)).not.toHaveAttribute("data-drawn");
       const room = await one(page).boundingBox();
       const picture = await still.locator("img").boundingBox();

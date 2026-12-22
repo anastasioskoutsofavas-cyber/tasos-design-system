@@ -29,6 +29,40 @@ for (const [framework] of compiledPages) {
     await expect(page.locator("[data-heard]")).toHaveText("write\nwrite");
   });
 
+  test(`${framework}: a page's attributes can't replace what makes a part that part`, async ({ page }) => {
+    await page.goto(compiledProbe(framework, "own"));
+    const moon = page.locator("[data-part='theme-switch']").first();
+    for (const [name, value] of [["role", "switch"], ["type", "button"], ["aria-label", "Dark mode"], ["title", "a"]]) await expect(moon).toHaveAttribute(name!, value!);
+    // Hidden from a screen reader unless the page says otherwise, as in React.
+    await expect(page.locator("[data-part='lights']").first()).toHaveAttribute("aria-hidden", "false");
+    await expect(page.locator("[data-part='nav']").first()).toHaveAttribute("id", "top");
+    await expect(page.locator("[data-part='link']").filter({ hasText: "There" })).toHaveAttribute("href", "#there");
+    await page.evaluate(() => window.drawn.set(0, { attributes: { role: "link", title: "b" } }));
+    await expect(moon).toHaveAttribute("title", "b");
+    await expect(moon).toHaveAttribute("role", "switch");
+    await page.evaluate(() => window.drawn.set(0, { attributes: undefined }));
+    await expect(moon).not.toHaveAttribute("title");
+    await expect(moon).toHaveAttribute("role", "switch");
+  });
+
+  test(`${framework}: a question's hint is followed when its name has spaces, and is its own`, async ({ page }) => {
+    await page.goto(compiledProbe(framework, "question-names"));
+    const pickers = page.locator("[data-part='question-picker']");
+    await expect(pickers).toHaveCount(6);
+    const ids = await pickers.evaluateAll((all) => all.map((p) => [p.getAttribute("aria-describedby"), p.querySelector("[data-part='question-picker-hint']")!.id]));
+    for (const [described, id] of ids) expect(described).toBe(id);
+    expect(ids.every(([, id]) => id && !/\s/.test(id))).toBe(true);
+    expect(new Set(ids.map(([, id]) => id)).size).toBe(6);
+  });
+
+  test(`${framework}: a field keeps the style a page gives it, beside its own`, async ({ page }) => {
+    await page.goto(compiledProbe(framework, "field-style"));
+    const fields = page.locator("[data-part='text-field']");
+    await expect(fields).toHaveCount(2);
+    for (const field of await fields.all()) expect(await field.evaluate((e) => (e as HTMLElement).style.width)).toBe("123px");
+    if (framework !== "Angular") expect(await fields.last().evaluate((e) => (e as HTMLElement).style.getPropertyValue("--field-max-lines"))).toBe("3");
+  });
+
   test.describe(`${framework}, with motion`, () => {
     test.use({ reducedMotion: "no-preference" });
     const star = "[data-part='status-glyph']";

@@ -593,6 +593,9 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     kick();
   };
   const offTheme = (opts.watchTheme ?? watchPageTheme)(restyle);
+  // So can a high-contrast theme, and which one: the browser's own doing, whatever tells the page's light from its dark.
+  const contrast = [window.matchMedia("(forced-colors: active)"), window.matchMedia("(prefers-color-scheme: dark)")];
+  for (const m of contrast) m.addEventListener("change", restyle);
 
   W = canvas.getBoundingClientRect().width || canvas.width;
   cw = W / C;
@@ -615,6 +618,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
       document.removeEventListener("visibilitychange", kick);
       mq.removeEventListener("change", replay);
       offTheme();
+      for (const m of contrast) m.removeEventListener("change", restyle);
       target.removeEventListener("pointermove", onMove);
       target.removeEventListener("pointerdown", onMove);
       target.removeEventListener("pointerleave", onLeave);

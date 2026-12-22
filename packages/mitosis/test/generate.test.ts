@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fixAngular } from "../angular-fixups.mjs";
 import { compilePart } from "../generate.mjs";
+import { inOrder, ownership } from "../own.mjs";
 import { compiled, pascal } from "../parts.mjs";
 import { stateTypes } from "../state-types.mjs";
 import { angularStyles, styles } from "../styles.mjs";
@@ -11,6 +12,30 @@ import { jsxSpaces } from "../spaces.mjs";
 import { fixVue } from "../vue-fixups.mjs";
 
 const astro = new URL("../../astro/src/", import.meta.url).pathname;
+
+describe("whose word is last", () => {
+  const source = `<a role="link" title={props.title} {...props.attributes} class={a > b ? "x" : "y"} href={props.href} aria-label={props.label || "Go"} data-part="link">`;
+
+  it("goes by the source's order, and what a part only hands on is the page's", () => {
+    expect(ownership(source)).toEqual([
+      { tag: "a", replaceable: ["role", "title", "href"], own: ["aria-label", "data-part"] },
+    ]);
+  });
+
+  it("refuses a source it would read wrong", () => {
+    expect(() => ownership(`<a {...(props.attributes ?? {})}>`)).toThrow("nowhere else");
+    expect(() => ownership(`<a {...props.attributes}></a><a {...props.attributes}></a>`)).toThrow("one tag");
+  });
+
+  it("is put back however a framework writes an attribute", () => {
+    const names = (tag: string) => [...tag.matchAll(/\n {4}(\S+?)(?==|\n)/g)].map(([, name]) => name);
+    const vue = `<b></b><a role="link" data-part="link" :title="title" :aria-label="label || 'a > b'" :href="href" v-bind="attributes">`;
+    expect(names(inOrder(vue, source, 'v-bind="attributes"'))).toEqual(["role", ":title", ":href", "v-bind", "data-part", ":aria-label"]);
+    const svelte = `<a role="link" data-part="link" {title} {href} {...attributes} aria-label={label || "Go"}>`;
+    expect(names(inOrder(svelte, source, "{...attributes}"))).toEqual(["role", "{title}", "{href}", "{...attributes}", "data-part", "aria-label"]);
+    expect(() => inOrder("<i>", source, "{...attributes}")).toThrow("no <a>");
+  });
+});
 
 describe("Angular's fix-up step", () => {
   it("gives a slot drawn twice one template", () => {

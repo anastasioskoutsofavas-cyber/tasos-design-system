@@ -316,6 +316,38 @@
   :where(.back) {
     clip-path: polygon(50% 0, 100% 100%, 0 100%);
   }
+
+  /* A high-contrast theme repaints every ground, and print leaves grounds out: the lines and tips are drawn all the same. */
+  :where(.step > .box)::before,
+  :where(.step > .box)::after,
+  :where(.tip, .back) {
+    print-color-adjust: exact;
+  }
+}
+
+/* A high-contrast theme repaints every ground, and a stacked drawing's lines and tips are grounds: they take the theme's own colour, as the board's do. */
+@media (forced-colors: active) {
+  :where(.flow, .logged) {
+    stroke: CanvasText;
+  }
+
+  :where(.head) {
+    fill: CanvasText;
+  }
+
+  @container diagram-room (width < 960px) {
+    :where(.step > .box)::before,
+    :where(.step > .box)::after,
+    :where(.tip, .back) {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+
+    :where(.step[data-join="logged"] > .box)::before,
+    :where(.step[data-out="logged"] > .box)::after {
+      background: repeating-linear-gradient(to bottom, CanvasText 0 5px, transparent 5px 9px);
+    }
+  }
 }
 
 /* ---------- Wide: the board ---------- */

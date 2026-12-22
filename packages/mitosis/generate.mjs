@@ -19,13 +19,13 @@ export const targets = {
   vue: {
     file: (name) => `${name}.vue`,
     compile: componentToVue({ typescript: true, api: "composition" }),
-    finish: (code, name) => `<!-- ${by(name, ", with one fix-up step")} -->\n${fixVue(code.replace(/^<template>[\s\S]*^<\/template>/m, jsxSpaces))}`,
+    finish: (code, name, source) => `<!-- ${by(name, ", with one fix-up step")} -->\n${fixVue(code.replace(/^<template>[\s\S]*^<\/template>/m, jsxSpaces), source)}`,
     index: (name) => `export { default as ${name} } from "./${name}.vue";`,
   },
   svelte: {
     file: (name) => `${name}.svelte`,
     compile: componentToSvelte({ typescript: true }),
-    finish: (code, name) => `<!-- ${by(name, ", in Svelte 4's syntax, with one fix-up step")} -->\n${fixSvelte(code.replace(/(?<=<\/script>\n)(?![\s\S]*<\/script>)[\s\S]+$/, jsxSpaces))}`,
+    finish: (code, name, source) => `<!-- ${by(name, ", in Svelte 4's syntax, with one fix-up step")} -->\n${fixSvelte(code.replace(/(?<=<\/script>\n)(?![\s\S]*<\/script>)[\s\S]+$/, jsxSpaces), source)}`,
     index: (name) => `export { default as ${name} } from "./${name}.svelte";`,
   },
   angular: {

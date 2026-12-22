@@ -458,6 +458,38 @@ const labels = (step: number, place: Note["place"]) =>
     :where(.tds-diagram-back) {
       clip-path: polygon(50% 0, 100% 100%, 0 100%);
     }
+
+    /* A high-contrast theme repaints every ground, and print leaves grounds out: the lines and tips are drawn all the same. */
+    :where(.tds-diagram-step > .tds-diagram-box)::before,
+    :where(.tds-diagram-step > .tds-diagram-box)::after,
+    :where(.tds-diagram-tip, .tds-diagram-back) {
+      print-color-adjust: exact;
+    }
+  }
+
+  /* A high-contrast theme repaints every ground, and a stacked drawing's lines and tips are grounds: they take the theme's own colour, as the board's do. */
+  @media (forced-colors: active) {
+    :where(.tds-diagram-flow, .tds-diagram-logged) {
+      stroke: CanvasText;
+    }
+
+    :where(.tds-diagram-head) {
+      fill: CanvasText;
+    }
+
+    @container diagram-room (width < 960px) {
+      :where(.tds-diagram-step > .tds-diagram-box)::before,
+      :where(.tds-diagram-step > .tds-diagram-box)::after,
+      :where(.tds-diagram-tip, .tds-diagram-back) {
+        forced-color-adjust: none;
+        background: CanvasText;
+      }
+
+      :where(.tds-diagram-step[data-join="logged"] > .tds-diagram-box)::before,
+      :where(.tds-diagram-step[data-out="logged"] > .tds-diagram-box)::after {
+        background: repeating-linear-gradient(to bottom, CanvasText 0 5px, transparent 5px 9px);
+      }
+    }
   }
 
   /* ---------- Wide: the board ---------- */
