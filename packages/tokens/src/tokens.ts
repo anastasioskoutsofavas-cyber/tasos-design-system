@@ -245,8 +245,11 @@ export const tokens = {
   },
   /** The hero is the window's height, up to `max` px; the portrait always fills it. */
   hero: { max: 840 },
-  /** Reserved: motion comes later. Durations and easings go here, so they can be switched off as one. */
-  motion: {},
+  /**
+   * How long the move from one page to the next takes, in ms, and its easing. Reduced motion sets every duration here
+   * to 0, so they switch off as one.
+   */
+  motion: { page: 240, ease: "cubic-bezier(0.2, 0, 0, 1)" },
 } as const;
 
 export type Tokens = typeof tokens;
