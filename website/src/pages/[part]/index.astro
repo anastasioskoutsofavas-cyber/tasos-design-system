@@ -1,0 +1,55 @@
+---
+// A part's page: what it is, what it is made of, where it is used, and its versions.
+import Link from "@tasos/astro/Link.astro";
+import Page from "../../layouts/Page.astro";
+import { groups, system, type Node } from "../../system.js";
+
+export function getStaticPaths() {
+  return system.map((node) => ({ params: { part: node.part }, props: { node } }));
+}
+const { node } = Astro.props as { node: Node };
+const base = import.meta.env.BASE_URL;
+const named = { astro: "Astro", react: "React", vue: "Vue", svelte: "Svelte", angular: "Angular" };
+const link = (part: string) => ({ href: `${base}${part}/`, text: system.find((x) => x.part === part)!.name });
+const lists = [
+  { name: "Made of", none: "No other part.", items: node.madeOf.map(link) },
+  {
+    name: "Used in",
+    none: "No other part, and not on the live site.",
+    items: [...node.usedIn.map(link), ...(node.onSite ? [{ href: "https://tasos.outboxed.net/", text: "the live site" }] : [])],
+  },
+  { name: "Tokens", none: "None of its own.", items: node.tokens.map((id) => ({ href: `${base}tokens/#${id}`, text: groups.find((g) => g.id === id)!.name })) },
+  {
+    name: "Versions",
+    none: "",
+    items: node.frameworks.map((f) => ({ href: `${base}storybook/${f}/?path=/docs/${node.docs}`, text: named[f], note: f === "astro" || f === "react" ? "by hand" : "compiled" })),
+  },
+] as { name: string; none: string; items: { href: string; text: string; note?: string }[] }[];
+---
+<Page title={`${node.name} — ~/system`} description={node.about} path={`~/system/${node.level}/${node.part}`}>
+  <h1>{node.name}</h1>
+  <p>{node.about}</p>
+  {lists.map(({ name, none, items }) => {
+    const id = name.toLowerCase().replace(" ", "-");
+    return (
+      <Fragment>
+        <h2 id={id}>{name}</h2>
+        {items.length === 0 ? <p class="none">{none}</p> : (
+          <ul role="list" aria-labelledby={id}>
+            {items.map(({ href, text, note }) => <li><Link href={href}>{text}</Link>{note && <span class="none"> {note}</span>}</li>)}
+          </ul>
+        )}
+      </Fragment>
+    );
+  })}
+</Page>
+<style>
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .none {
+    color: var(--color-muted);
+  }
+</style>

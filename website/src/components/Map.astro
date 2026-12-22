@@ -1,0 +1,158 @@
+---
+// The whole system in five columns, tokens to the live site. Every thing is a link to its page; pointing at one, or
+// coming to it from the keyboard, lights all it is made of and all it is used in. No script: the lines are placed when
+// the site is built and the lighting is CSS. With less room the columns are lists, with no lines.
+import Chip from "@tasos/astro/Chip.astro";
+import TitleBar from "@tasos/astro/TitleBar.astro";
+import { ACROSS, COLUMN, HEIGHT, ROW, columns, curves, lighting, litBy } from "../map.js";
+---
+<section class="map" aria-label="The map" style={`--row:${ROW}px;--board:${HEIGHT}px;--column:${(100 * COLUMN) / ACROSS}%`}>
+  <TitleBar as="h2">The map</TitleBar>
+  <div class="room">
+    <div class="columns">
+      {columns.map(({ name, kind, things }) => (
+        <div class="column">
+          <h3 id={`map-${name}`}>{name}</h3>
+          <ul role="list" aria-labelledby={`map-${name}`}>
+            {things.map(({ id, name, href }) => (
+              <li><a href={href} data-id={id} data-in={litBy(id).join(" ")}><Chip kind={kind}>{name}</Chip></a></li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <svg aria-hidden="true" viewBox={`0 0 ${ACROSS} ${HEIGHT}`} preserveAspectRatio="none">
+        {curves.map(({ line, d, litBy }) => <path data-line={line} data-in={litBy.join(" ")} d={d} />)}
+      </svg>
+    </div>
+    <div class="about">
+      <p class="hint">Point at anything, or tab to it, to see what it is made of and where it is used.</p>
+      <div aria-hidden="true">
+        {columns.flatMap(({ things }) => things.map(({ id, name, about }) => <p data-about={id}><b>{name}</b> {about}</p>))}
+      </div>
+    </div>
+  </div>
+</section>
+<style is:inline set:html={lighting}></style>
+<style>
+  .map {
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-card);
+    background: var(--color-paper);
+  }
+  .room {
+    padding: var(--space-4);
+  }
+  h3 {
+    margin: 0 0 var(--space-2);
+    font-size: inherit;
+    line-height: inherit;
+    font-weight: var(--weight-regular);
+    color: var(--color-muted);
+  }
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .column + .column {
+    margin-block-start: var(--space-4);
+  }
+  a {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+  }
+  a :global([data-part="chip"]) {
+    border-color: var(--lit, var(--color-ink));
+    color: var(--lit, var(--color-ink));
+  }
+  svg,
+  .about,
+  [data-about] {
+    display: none;
+  }
+
+  /* The board: room for five columns of the longest names, with space between for the lines. */
+  @media (min-width: 1120px) {
+    .columns {
+      position: relative;
+      display: flex;
+      justify-content: space-between;
+    }
+    .column {
+      width: var(--column);
+    }
+    .column + .column {
+      margin-block-start: 0;
+    }
+    ul {
+      flex-flow: column;
+      gap: 0;
+      justify-content: center;
+      height: var(--board);
+    }
+    li {
+      display: flex;
+      align-items: center;
+      height: var(--row);
+    }
+    a {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      background: var(--color-paper);
+    }
+    a :global([data-part="chip"]) {
+      width: 100%;
+    }
+    /* What steps back is the chip, not the paper under it: a lit line passes behind. The pointer and the keyboard are
+       told apart, not put in one :is(): inside :has(), WebKit misses the first of them. */
+    .map:has([data-id]:hover) a :global([data-part="chip"]),
+    .map:has([data-id]:hover) path,
+    .map:has([data-id]:focus-visible) a :global([data-part="chip"]),
+    .map:has([data-id]:focus-visible) path {
+      opacity: var(--shown, 0.35);
+    }
+    svg {
+      position: absolute;
+      inset: auto 0 0;
+      display: block;
+      width: 100%;
+      height: var(--board);
+      overflow: visible;
+    }
+    path {
+      fill: none;
+      stroke: var(--lit, var(--color-ink-25));
+      stroke-width: 1px;
+      vector-effect: non-scaling-stroke;
+    }
+    .about {
+      display: block;
+      min-height: var(--type-body-line);
+      margin-block-start: var(--space-4);
+      padding-block-start: var(--space-4);
+      border-block-start: 1px solid var(--color-rule);
+    }
+    .about p {
+      max-width: none;
+      margin: 0;
+    }
+    .hint {
+      color: var(--color-muted);
+    }
+    .map:has([data-id]:hover) .hint,
+    .map:has([data-id]:focus-visible) .hint {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    a :global([data-part="chip"]),
+    path {
+      transition: opacity 120ms;
+    }
+  }
+</style>

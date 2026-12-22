@@ -40,6 +40,8 @@ export interface Node {
   tokens: Group[];
   onSite: boolean;
   frameworks: readonly Framework[];
+  /** Its page in each framework's Storybook. */
+  docs: string;
 }
 
 const sources: Record<string, string> = import.meta.glob("../../packages/astro/src/**/*.astro", {
@@ -81,6 +83,15 @@ const tokensIn = (text: string): Group[] => {
     .map((g) => g.id);
 };
 
+const stories: Record<string, string> = import.meta.glob("../../storybook/astro/stories/*.stories.ts", { query: "?raw", import: "default", eager: true });
+/** Each part's page in a Storybook, from its story's title: "Atoms/Text Field" is atoms-text-field--docs. */
+const docs = new Map(
+  Object.values(stories).map((text) => {
+    const title = text.match(/title: "([^"]+)"/)![1];
+    return [title.split("/")[1].replaceAll(" ", ""), `${title.toLowerCase().replace(/[^a-z]+/g, "-")}--docs`];
+  }),
+);
+
 const parts = Object.keys(levels) as Part[];
 const files = new Map(parts.map((part) => [part, read(`${pascal(part)}.astro`)]));
 
@@ -94,6 +105,7 @@ export const system: Node[] = parts.map((part) => ({
   tokens: tokensIn(files.get(part)!.text),
   onSite: site.parts.includes(part),
   frameworks: handBuiltOnly.includes(part) ? frameworks.slice(0, 2) : frameworks,
+  docs: docs.get(pascal(part))!,
 }));
 
 /** Every line of the map, from what is used to what uses it. */

@@ -1,0 +1,70 @@
+---
+// Every token, in the groups the map has them in: its name in the stylesheet, its value, and its value in the dark.
+import { cssFile } from "@tasos/tokens";
+import Page from "../layouts/Page.astro";
+import { groups } from "../system.js";
+
+const css = cssFile();
+const read = (block: string) => new Map([...block.matchAll(/--([a-z0-9-]+):([^;}]+)/gi)].map(([, name, value]) => [name, value.trim()]));
+const light = read(css.match(/:root\s*\{([^}]*)\}/)![1]);
+const dark = read(css.match(/:root\[data-theme="?dark"?\]\s*\{([^}]*)\}/)![1]);
+const colour = (value: string) => /^(#|rgb|hsl|color)/.test(value);
+// A colour that lets the page through is shown on the page it is for.
+const [paper, night] = [light, dark].map((of) => of.get("color-paper")!);
+const over = (value: string, under: string) => `background:linear-gradient(${value},${value}) ${under}`;
+const rows = (g: (typeof groups)[number]) =>
+  [...light].filter(([name]) => (g.css as readonly string[]).includes(name.split("-")[0])).map(([name, value]) => ({ name, value, dark: dark.get(name) }));
+---
+<Page title="Tokens — ~/system" description="The design system's tokens: colours, type, space and the rest, each with its value." path="~/system/tokens" current="tokens">
+  <h1>Tokens</h1>
+  <p>The values everything else is drawn from. They come from one file, as CSS custom properties, TypeScript and JSON.</p>
+  {groups.map((g) => (
+    <section aria-labelledby={g.id}>
+      <h2 id={g.id}>{g.name}</h2>
+      {rows(g).length === 0 ? <p>In the script's tokens only.</p> : (
+        <table>
+          <thead><tr><th scope="col">Name</th><th scope="col">Value</th></tr></thead>
+          <tbody>
+            {rows(g).map(({ name, value, dark }) => (
+              <tr>
+                <th scope="row">--{name}</th>
+                <td>{colour(value) && <i style={over(value, paper)}></i>}{value}{dark && dark !== value && <span> in the dark {colour(dark) && <i style={over(dark, night)}></i>}{dark}</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  ))}
+</Page>
+<style>
+  section {
+    scroll-margin-block-start: var(--space-16);
+  }
+  h2 {
+    scroll-margin-block-start: var(--space-16);
+  }
+  table {
+    border-collapse: collapse;
+  }
+  thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  th,
+  td {
+    padding: 0 var(--space-6) 0 0;
+    font-weight: inherit;
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  i {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-inline-end: 1ch;
+    border: 1px solid var(--color-muted);
+    vertical-align: -0.1em;
+  }
+</style>
