@@ -24,21 +24,31 @@ npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/r
 npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-behaviour-0.7.1.tgz
 ```
 
-**`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules and organisms (below). `ThemeSwitch`, `Status`, `QuestionPicker` and `StatusLine` are client components; the others draw on a server. The parts import `@tasos/tokens` and `@tasos/behaviour`, which npm doesn't install by itself, so the line installs all three.
+**`@tasos/diagram`**: the language the `Diagram` is drawn in, as data and geometry, with no framework: the types a drawing is written in (`DiagramSpec`), where its lanes, boxes, lines and words go (`layout`, `route`, `labelBox`), its key (`keyOf`), and `checkRules`, which lists every rule of the language a drawing breaks, for a test of your own. It imports `@tasos/tokens`, so the line installs both.
+
+```sh
+npm install \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-tokens-0.7.1.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-diagram-0.7.1.tgz
+```
+
+**`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules and organisms (below). `ThemeSwitch`, `Status`, `QuestionPicker` and `StatusLine` are client components; the others draw on a server. The parts import `@tasos/tokens`, `@tasos/behaviour` and `@tasos/diagram`, which npm doesn't install by itself, so the line installs all four.
 
 ```sh
 npm install \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-tokens-0.7.1.tgz \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-behaviour-0.7.1.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-diagram-0.7.1.tgz \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-react-0.7.1.tgz
 ```
 
-**`@tasos/astro`**: the same atoms, molecules and organisms in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React parts, they import `@tasos/tokens` and `@tasos/behaviour`, so the line installs all three.
+**`@tasos/astro`**: the same atoms, molecules and organisms in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React parts, they import `@tasos/tokens`, `@tasos/behaviour` and `@tasos/diagram`, so the line installs all four.
 
 ```sh
 npm install \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-tokens-0.7.1.tgz \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-behaviour-0.7.1.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-diagram-0.7.1.tgz \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.7.1/tasos-astro-0.7.1.tgz
 ```
 

@@ -12,6 +12,7 @@
     "@tasos/astro": "*",
     "@tasos/behaviour": "*",
     "@tasos/cases": "*",
+    "@tasos/diagram": "*",
     "@tasos/tokens": "*",
     "astro": "7.5.2"
   },

@@ -29,11 +29,15 @@
   },
   "peerDependencies": {
     "@tasos/behaviour": "*",
+    "@tasos/diagram": "*",
     "@tasos/tokens": "*",
     "react": "^19"
   },
   "peerDependenciesMeta": {
     "@tasos/behaviour": {
+      "optional": true
+    },
+    "@tasos/diagram": {
       "optional": true
     },
     "@tasos/tokens": {

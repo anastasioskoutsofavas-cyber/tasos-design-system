@@ -7,6 +7,7 @@
   "workspaces": [
     "packages/tokens",
     "packages/behaviour",
+    "packages/diagram",
     "packages/cases",
     "packages/portrait",
     "packages/react",
