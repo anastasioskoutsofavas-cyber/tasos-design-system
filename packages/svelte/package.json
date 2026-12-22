@@ -1,0 +1,53 @@
+{
+  "name": "@tasos/svelte",
+  "version": "0.9.0",
+  "description": "The components of tasos-design-system in Svelte, compiled by Mitosis from one source and held to the React versions' pixels.",
+  "license": "MIT",
+  "author": "Anastasios Koutsofavas",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anastasioskoutsofavas-cyber/tasos-design-system.git",
+    "directory": "packages/svelte"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "svelte": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "build": "node ../mitosis/pack.mjs svelte",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --threshold error"
+  },
+  "peerDependencies": {
+    "@tasos/behaviour": "*",
+    "@tasos/diagram": "*",
+    "@tasos/tokens": "*",
+    "svelte": "^5"
+  },
+  "peerDependenciesMeta": {
+    "@tasos/behaviour": {
+      "optional": true
+    },
+    "@tasos/diagram": {
+      "optional": true
+    },
+    "@tasos/tokens": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "svelte": "^5.62.0",
+    "svelte-check": "^4.8.2"
+  }
+}

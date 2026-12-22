@@ -19,7 +19,8 @@ export default defineConfig({
     },
     {
       // Astro's preview steps into the background when an agent runs it; --ignore-lock keeps it in the foreground.
-      command: "npm run build && npx astro preview --root website --port 4401 --ignore-lock",
+      // The checks build everything a step earlier.
+      command: `${process.env.CI ? "" : "npm run build && "}npx astro preview --root website --port 4401 --ignore-lock`,
       url: "http://localhost:4401/tasos-design-system/",
       reuseExistingServer: false,
       timeout: 180_000,
@@ -33,6 +34,12 @@ export default defineConfig({
     {
       command: "npx astro build --root packages/astro/test/app && npx astro preview --root packages/astro/test/app --port 4403 --ignore-lock",
       url: "http://localhost:4403/cases/glyph/message/",
+      reuseExistingServer: false,
+      timeout: 180_000,
+    },
+    {
+      command: "npx vite build --config test/compiled/vite.config.ts && npx vite preview --config test/compiled/vite.config.ts",
+      url: "http://localhost:4405/vue/",
       reuseExistingServer: false,
       timeout: 180_000,
     },

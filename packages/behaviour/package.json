@@ -1,6 +1,6 @@
 {
   "name": "@tasos/behaviour",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "The framework-free behaviour of tasos-design-system's interactive parts: for now, light and dark.",
   "license": "MIT",
   "author": "Anastasios Koutsofavas",

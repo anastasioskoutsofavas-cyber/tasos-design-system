@@ -5,3 +5,13 @@ playwright-report
 .astro
 *.tgz
 website/public/storybook
+
+# What Mitosis writes, from packages/mitosis/src.
+packages/vue/src
+packages/svelte/src
+packages/angular/src
+
+# The compiled Storybooks' stories, written from React's when they are built.
+storybook/vue/stories
+storybook/svelte/stories
+storybook/angular/stories

@@ -2,7 +2,7 @@
 // key lists and which drawings break the rules. Moved from the portfolio with its assertions; the drawings themselves
 // are tested in real browsers (test/twins/diagram.spec.ts).
 import { describe, expect, it } from "vitest";
-import { checkRules, keyOf, labelBox, labelPlace, layout, minBoxWidth, route, tone, type DiagramSpec, type Line, type Step } from "../src/index.js";
+import { checkRules, drawing, keyOf, labelBox, labelPlace, layout, minBoxWidth, route, tone, type DiagramSpec, type Line, type Step } from "../src/index.js";
 
 const box = (lane: number, x: number, w = 120, extra: Partial<Step> = {}): Step => ({ name: `b${lane}-${x}`, kind: "agent", lane, x, w, ...extra });
 const spec = (steps: Step[], lines: Line[] = [], extra: Partial<DiagramSpec> = {}): DiagramSpec => ({
@@ -274,5 +274,44 @@ describe("labelPlace", () => {
 
   it("places nothing for a line with no words", () => {
     expect(labelPlace(s, lines[3], 1, L)).toBeUndefined();
+  });
+});
+
+describe("drawing", () => {
+  const s = spec(
+    [box(0, 12, 160, { tools: ["Mail"], detail: "Reads it", sub: "reads" }), box(0, 240, 160), box(1, 240, 160, { kind: "person" })],
+    [{ from: 0, to: 1, label: "note", both: true }, { from: 2, to: 0, kind: "logged", label: "keeps" }],
+    { frame: "The desk", caption: "A desk." },
+  );
+  const d = drawing(s);
+
+  it("is everything a framework draws, worked out once", () => {
+    expect(drawing(s)).toBe(d);
+    const L = layout(s);
+    expect(d.size).toEqual({ "--w": `${L.width}px`, "--h": `${L.height}px` });
+    expect(d.box).toBe(`0 0 ${L.width} ${L.height}`);
+    // A rule over the first lane and under each, and the one beside their names.
+    expect(d.rules.map((r) => r.outer)).toEqual([true, false, false, true, true]);
+    expect(d.lanes.map((l) => l.name)).toEqual(["One", "Two", "Three"]);
+    expect(d.wires.map((w) => [w.join, w.both, w.d])).toEqual(s.lines.map((l) => [l.kind ?? "flow", !!l.both, route(s, l, L).d]));
+    expect(d.key).toEqual(keyOf(s));
+    expect(d.tags).toBe(true);
+  });
+
+  it("gives each step its box, its words and the lines' words that go with it", () => {
+    const [first, second, third] = d.steps;
+    expect(first).toMatchObject({ name: "b0-12", kind: "agent", word: "Agent", tone: "step", subs: ["reads"], detail: "Reads it", tools: ["Mail"], both: false });
+    expect(first.place["--bw"]).toBe("160px");
+    expect(second).toMatchObject({ both: true, join: "flow" });
+    expect(second.before.map((l) => [l.word, l.place, l.from])).toEqual([["note", "join", undefined]]);
+    const others = d.steps.flatMap((st) => st.inside.map((l) => [st.name, l.word, l.place, l.from]));
+    expect(others).toEqual([[third.name, "keeps", "out", ", to b0-12"]].filter(() => others[0][2] === "out").concat(others[0][2] === "out" ? [] : [["b0-12", "keeps", "into", ", from b1-240"]]));
+    // Only the side a label is on is said: an unset one would be drawn as the word "undefined".
+    for (const l of d.steps.flatMap((st) => [...st.before, ...st.inside])) expect(Object.values(l.at).every((v) => /^-?[\d.]+px$/.test(v))).toBe(true);
+  });
+
+  it("has no lanes and no rules where the drawing names none", () => {
+    const plain = drawing({ ...s, lanes: undefined });
+    expect([plain.rules, plain.lanes]).toEqual([[], []]);
   });
 });

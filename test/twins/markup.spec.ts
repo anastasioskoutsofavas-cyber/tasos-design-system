@@ -1,10 +1,10 @@
-// The markup sites find the parts by, the same in both frameworks: the lights as three <i> in a span screen readers
+// The markup sites find the parts by, the same in every framework: the lights as three <i> in a span screen readers
 // skip, the cursor skipped too, a key as a <kbd>, a link as an <a>, and a message's dot, a result's hook, a
 // status's star, an input box's ❯ and the dots of a status line drawn but not read.
 import { expect, test } from "@playwright/test";
-import { astroPage, reactPage } from "./helpers.js";
+import { astroPage, compiledPages, reactPage } from "./helpers.js";
 
-for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as const) {
+for (const [framework, url] of [["React", reactPage], ["Astro", astroPage], ...compiledPages] as const) {
   test(`${framework}: the lights are three <i> in a span screen readers skip`, async ({ page }) => {
     await page.goto(url("lights/light"));
     await expect(page.locator("span[data-part='lights'][aria-hidden='true'] > i")).toHaveCount(3);
@@ -51,7 +51,7 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     const box = page.locator("form[data-part='input-box']");
     expect(await box.evaluate((e) => getComputedStyle(e, "::before").content)).toContain("❯");
     const place = box.locator("> span[data-part='input-box-place']");
-    await expect(place.locator("> [data-part='text-field']")).toHaveCount(1);
+    await expect(place.locator("[data-part='text-field']")).toHaveCount(1);
     await expect(place.locator("> span[data-part='input-box-suggestion']")).toHaveAttribute("aria-hidden", "true");
     await expect(box).toMatchAriaSnapshot("- textbox");
   });
@@ -95,7 +95,7 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
 
   test(`${framework}: an external item opens in a new tab, safely`, async ({ page }) => {
     await page.goto(url("status-line/link"));
-    const link = page.locator("ul[data-part='status-line'] > li > a[data-part='link']");
+    const link = page.locator("ul[data-part='status-line'] > li a[data-part='link']");
     await expect(link).toHaveAttribute("href", "https://example.com/source");
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", "noopener noreferrer");
@@ -120,7 +120,7 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
 
   test(`${framework}: a work item's number and symbol are for the eye; its name links; its types are written out`, async ({ page }) => {
     await page.goto(url("work-item/row"));
-    const item = page.locator("ul[role='list'] > li[data-part='work-item']");
+    const item = page.locator("ul[role='list'] li[data-part='work-item']");
     await expect(item).toHaveAttribute("data-kind", "product");
     await expect(item).toMatchAriaSnapshot(`
       - listitem:
@@ -132,7 +132,7 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
 
   test(`${framework}: a work card is square, and the whole card opens the item`, async ({ page }) => {
     await page.goto(url("work-item/card"));
-    const card = page.locator("[data-work-view='cards'] > li[data-part='work-item']");
+    const card = page.locator("[data-work-view='cards'] li[data-part='work-item']");
     const box = (await card.boundingBox())!;
     expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1);
     // Near the card's foot, far from its name.
@@ -163,7 +163,7 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
         - listitem: Check Checks the facts
         - listitem: Tool Files it
     `);
-    await expect(page.locator("[data-part='flow'] > li > [data-part='chip']")).toHaveCount(3);
+    await expect(page.locator("[data-part='flow'] > li [data-part='chip']")).toHaveCount(3);
   });
 
   test(`${framework}: tags are a list, one item a tag`, async ({ page }) => {

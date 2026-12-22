@@ -1,13 +1,16 @@
-// The path title follows how far you've read, in both frameworks: less and how far while you read, (END) at the end,
+// The path title follows how far you've read, in every framework: less and how far while you read, (END) at the end,
 // and the shell again at the top. A page that fits says the shell; a title that isn't drawn reads nothing until it is.
 // With Astro's client router, every page move leaves one reader. A long path gives way; the words after it don't.
 import { expect, test, type Page } from "@playwright/test";
-import { astroPage, reactPage } from "./helpers.js";
+import { astroPage, compiledPages, compiledProbe, reactPage } from "./helpers.js";
 
-const reading = {
+const reading: Record<string, (page: string) => string> = {
   React: (page: string) => `http://localhost:4402/?probe=reading-${page}`,
   Astro: (page: string) => `http://localhost:4403/reading/${page}/`,
-} as const;
+  ...Object.fromEntries(compiledPages.map(([framework]) => [framework, (page: string) => compiledProbe(framework, `reading-${page}`)])),
+};
+/** Where each framework draws a case. */
+const cased = Object.fromEntries([["React", reactPage], ["Astro", astroPage], ...compiledPages]);
 
 const status = (page: Page) => page.locator("[data-part='path-title-status']");
 const words = (page: Page) => status(page).evaluate((e) => e.textContent);
@@ -45,7 +48,7 @@ const errors = (page: Page) => page.evaluate(() => (window as unknown as { error
 
 const scrollListeners = (page: Page) => page.evaluate(() => (window as unknown as { scrolls: Set<unknown> }).scrolls.size);
 
-for (const [framework, url] of Object.entries(reading) as [keyof typeof reading, (page: string) => string][]) {
+for (const [framework, url] of Object.entries(reading)) {
   test(`${framework}: while you read, the title says less and how far, then (END), and zsh again at the top`, async ({ page }) => {
     await page.addInitScript(keepErrors);
     await page.goto(url("tall"));
@@ -88,7 +91,7 @@ for (const [framework, url] of Object.entries(reading) as [keyof typeof reading,
   });
 
   test(`${framework}: a long path gives way and the words after it stay whole`, async ({ page }) => {
-    await page.goto((framework === "React" ? reactPage : astroPage)("path-title/long"));
+    await page.goto(cased[framework]("path-title/long"));
     const path = page.locator("[data-part='path-title-path']");
     expect(await path.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
     expect(await status(page).evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);

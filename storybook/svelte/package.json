@@ -1,0 +1,25 @@
+{
+  "name": "@tasos/storybook-svelte",
+  "private": true,
+  "description": "The Svelte Storybook: every part's cases, compiled to Svelte, published on the website.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node ../compiled/stories.mjs svelte && storybook build --quiet --disable-telemetry -o ../../website/public/storybook/svelte",
+    "dev": "node ../compiled/stories.mjs svelte && storybook dev --port 4408 --disable-telemetry --no-open"
+  },
+  "dependencies": {
+    "@tasos/behaviour": "*",
+    "@tasos/cases": "*",
+    "@tasos/diagram": "*",
+    "@tasos/svelte": "*",
+    "@tasos/tokens": "*",
+    "svelte": "^5.62.0"
+  },
+  "devDependencies": {
+    "@storybook/addon-docs": "11.0.7",
+    "@storybook/svelte-vite": "11.0.7",
+    "@sveltejs/vite-plugin-svelte": "^7.0.0",
+    "storybook": "11.0.7"
+  }
+}

@@ -1,12 +1,14 @@
 # tasos-design-system
 
-An atomic design system (tokens, atoms, molecules and organisms) hand-built in React and Astro. The simpler parts will also be compiled to Vue, Svelte and Angular. It is built in the open: the design is in [docs/design-system.md](docs/design-system.md), the plans in [docs/plans](docs/plans/), and what the first trials found in [docs/findings](docs/findings/).
+An atomic design system (tokens, atoms, molecules and organisms) hand-built in React and Astro, and compiled to Vue, Svelte and Angular from one source. It is built in the open: the design is in [docs/design-system.md](docs/design-system.md), the plans in [docs/plans](docs/plans/), and what the first trials found in [docs/findings](docs/findings/).
 
 ## See it
 
 - The website: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/>
+- One Storybook for all five frameworks, every part in each: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/>
 - The React Storybook, every atom, molecule and organism, case by case: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/react/>
 - The Astro Storybook, the same cases drawn by the Astro parts: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/astro/>. A published Storybook draws an Astro story once, when it is built, so its controls are off.
+- The compiled ones, the same cases: [Vue](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/vue/), [Svelte](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/svelte/) and [Angular](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/angular/)
 
 ## The packages
 
@@ -15,47 +17,73 @@ Each release attaches its packages as tarballs. Nothing is published to the npm 
 **`@tasos/tokens`**: the design tokens (colour, type, space, shape and motion), as typed TypeScript, CSS custom properties (`@tasos/tokens/tokens.css`) and JSON (`@tasos/tokens/tokens.json`). The atoms are drawn with these custom properties, so a page that uses them loads `tokens.css` once. Motion is one duration and one easing for the move between pages (`--motion-page`, `--motion-ease`); for a visitor who asks for reduced motion, the duration is 0ms.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-tokens-0.8.0.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-tokens-0.9.0.tgz
 ```
 
 **`@tasos/behaviour`**: what the interactive parts do, framework-free: light and dark (the theme switch's state, and `THEME_SCRIPT`, which sets the theme before the first paint), Claude Code's spinner (`startSpinner`), and how a question takes its keys and clicks (`letter`, `optionForKey` and `attachChoice`).
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-behaviour-0.8.0.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-behaviour-0.9.0.tgz
 ```
 
 **`@tasos/diagram`**: the language the `Diagram` is drawn in, as data and geometry, with no framework: the types a drawing is written in (`DiagramSpec`), where its lanes, boxes, lines and words go (`layout`, `route`, `labelBox`), its key (`keyOf`), and `checkRules`, which lists every rule of the language a drawing breaks, for a test of your own. It imports `@tasos/tokens`, so the line installs both.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-tokens-0.8.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-diagram-0.8.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-tokens-0.9.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-diagram-0.9.0.tgz
 ```
 
 **`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules and organisms (below). `ThemeSwitch`, `Status`, `QuestionPicker` and `StatusLine` are client components; the others draw on a server. The parts import `@tasos/tokens`, `@tasos/behaviour` and `@tasos/diagram`, which npm doesn't install by itself, so the line installs all four.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-tokens-0.8.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-behaviour-0.8.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-diagram-0.8.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-react-0.8.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-tokens-0.9.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-behaviour-0.9.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-diagram-0.9.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-react-0.9.0.tgz
 ```
 
 **`@tasos/astro`**: the same atoms, molecules and organisms in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React parts, they import `@tasos/tokens`, `@tasos/behaviour` and `@tasos/diagram`, so the line installs all four.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-tokens-0.8.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-behaviour-0.8.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-diagram-0.8.0.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-astro-0.8.0.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-tokens-0.9.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-behaviour-0.9.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-diagram-0.9.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-astro-0.9.0.tgz
+```
+
+**`@tasos/vue`**, **`@tasos/svelte`** and **`@tasos/angular`**: the same atoms, molecules and organisms, compiled by Mitosis ([how they differ](#in-vue-svelte-and-angular)). Each needs the same three packages as React's.
+
+```sh
+npm install \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-tokens-0.9.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-behaviour-0.9.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-diagram-0.9.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-vue-0.9.0.tgz
+```
+
+```sh
+npm install \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-tokens-0.9.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-behaviour-0.9.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-diagram-0.9.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-svelte-0.9.0.tgz
+```
+
+```sh
+npm install \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-tokens-0.9.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-behaviour-0.9.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-diagram-0.9.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-angular-0.9.0.tgz
 ```
 
 **`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.8.0/tasos-portrait-0.8.0.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v0.9.0/tasos-portrait-0.9.0.tgz
 ```
 
 ## Molecules
@@ -85,9 +113,54 @@ The page's own parts, each put together from the molecules and atoms, in React a
 - **`WorkList`**: a list of work, each piece a `WorkItem`: as rows, or inside an element with `data-work-view="cards"`, as cards, as many to a row as `--cards-columns` gives (from `tokens.css`: two on a phone, up to eight on the widest screens). Data: `items` (`{ key, name, href, symbol, types, did? }`) and `start`, the first item's number. In React, `link`, handed to every item. It keeps no view: the page says which shows, before it is drawn. Its root is a `<ul>`, and every other prop goes to it.
 - **`Diagram`**: a drawing of who does what, from data: a Terminal window whose title bar names it, its steps as boxes whose fill says who acts, and the lines between them. With 960px of room it is a board, its boxes placed in lanes, and a key of the marks it uses. In less, as on a phone, the same steps stack into one column, each with its kind, its tools and where its lines go written out. Data: `spec`, the whole drawing (`DiagramSpec`, from `@tasos/diagram`: its title, steps and lines, and its lanes, frame and caption if it has them), and `heading`, the title's element, `h3` by default. Keep a drawing to the language with a test of your own: `checkRules(spec)` lists every rule it breaks, and `minBoxWidth(step)` is the least width that holds a step's name and sub lines. It draws on a server, with no script. Its root is a `<figure>`, and every other prop goes to it.
 
+## In Vue, Svelte and Angular
+
+Every part above is also written once in [Mitosis](https://mitosis.builder.io)'s format and compiled to these three. Nothing compiled is edited by hand: each file's first line says it is compiled, from what, and that it went through one fix-up step, the same for every part (Svelte's is in Svelte 4's syntax, which Svelte 5 runs). Each case is held to React's pixels in Chromium and WebKit, and to the same markup and behaviour. Vue and Svelte ship as source, which your build compiles; Angular ships as Angular's own library format.
+
+Load the styles once, after the tokens, from the package of your framework: Angular's has two rules of its own.
+
+```ts
+import "@tasos/tokens/tokens.css";
+import "@tasos/vue/styles.css";
+```
+
+```vue
+<QuestionPicker name="talk" question="Which talk?" :options="options" @pick="answer" />
+```
+
+```svelte
+<QuestionPicker name="talk" question="Which talk?" {options} onPick={answer} />
+```
+
+```html
+<tds-question-picker name="talk" question="Which talk?" [options]="options" [onPick]="answer" />
+```
+
+In Angular a callback is an input, so give it an arrow function, which keeps your component as its `this`, and keep what it tells you in a signal, so the page is drawn again:
+
+```ts
+picked = signal("");
+answer = (value: string) => this.picked.set(value);
+```
+
+Drawn on a server, the Vue parts need your build to compile them there too, as they ship as `.vue` files: in Vite, `ssr: { noExternal: [/^@tasos\//] }`; in Nuxt, `build: { transpile: [/^@tasos\//] }`. Svelte and Angular need nothing.
+
+The props are React's, but for these:
+
+- **`tag`**, not `as`, names a part's element (`<Message tag="li">`), and **`className`** gives it your class.
+- **`attributes`** takes any other attribute a part would pass on, and listeners by their names in HTML: `{ id: "top", onclick: … }`. One that is `false` or missing is off. For a class, use `className`.
+- **`otherInput`**, more for the field a question gives the visitor's own words, isn't offered.
+- **`value`** is what a field holds, or which option is picked, to begin with.
+- **Callbacks** are React's: `onAction`, `onChange`, `onPick`, `onEnter`, and `onInput` on a text field. In Vue, `@pick` is `onPick`; in Angular they are inputs, `[onPick]`.
+- **A named slot** (`question`, `note`, `command`, `comment`, `suggestion`, `did`) also takes plain words, as a prop of its name. Filled as a slot, it is Vue's `#command`, Svelte's `slot="command"` or snippet, and in Angular an element with the attribute `command`. An Angular part can't tell that a slot is filled: say so with `[slotCommand]="true"`. The title bar's `end` is a slot only, and needs no telling. A question's `hint` takes words only.
+- **`link`**, a router's own link, isn't offered: the work item, the work list and the nav draw plain anchors.
+- **A question's `name`** also makes its hint's id. Two questions of one name on a page need a `hintId` each.
+
+In Angular every part is an element named `tds-…` that draws nothing itself. To lay out a list of work, use `<tds-work-list>`: it keeps each `<li>` directly in its `<ul>`.
+
 ## Styling a part from outside
 
-Every part writes two kinds of rule, in React and in Astro alike. Its layout, whatever moves a box or sizes it (display, spacing, alignment, width and height, the text's face and size), weighs two element names: `:where(…):not(tds-layout tds-layout)`, a negation that matches every element. A reset's rule for an element, such as `ul { padding-left }` or `legend { float }`, weighs one, so it no longer moves a part, whichever stylesheet loads last; nor does a rule for every element (`* { … }`). The class you pass (`className` in React, `class` in Astro) still wins whatever order the stylesheets load in, and so does any rule of yours with a class, an attribute or a state such as `:hover` in it, or with three element names or more, such as `nav ul a`. A rule with two element names, such as `nav a`, ties with a part's layout, and the one loaded last wins. A rule of yours for an element alone, such as `kbd { padding }`, no longer reaches a part's layout or type, as it did before 0.6.0: give the part your class instead.
+Every part writes two kinds of rule, in React and in Astro alike. Its layout, whatever moves a box or sizes it (display, spacing, alignment, width and height, the text's face and size), weighs two element names: `:where(…):not(tds-layout tds-layout)`, a negation that matches every element. A reset's rule for an element, such as `ul { padding-left }` or `legend { float }`, weighs one, so it no longer moves a part, whichever stylesheet loads last; nor does a rule for every element (`* { … }`). The class you pass (`className` in React and the compiled versions, `class` in Astro) still wins whatever order the stylesheets load in, and so does any rule of yours with a class, an attribute or a state such as `:hover` in it, or with three element names or more, such as `nav ul a`. A rule with two element names, such as `nav a`, ties with a part's layout, and the one loaded last wins. A rule of yours for an element alone, such as `kbd { padding }`, no longer reaches a part's layout or type, as it did before 0.6.0: give the part your class instead.
 
 Its looks, whatever is only painted (colours, a border's colour and corners, shadows, lines under text) and how the pointer meets it, weigh nothing, as before: a reset's link colour or square buttons still reach a part, and so does your site's own rule for an element, such as `a { color }`: under Bootstrap, a key keeps its size but takes Reboot's dark `kbd` colours and corners. A rule for every element (`* { … }`) ties with a part's looks, so for those the stylesheet loaded last wins: load the parts after a reset. Give the part your class to set them. One rule weighs a class: a visited work item's, as Safari never matches `:visited` inside `:where()`. It stands aside under the pointer and from the keyboard, and a rule of yours for `:visited` with your class in it wins over it.
 

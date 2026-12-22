@@ -69,7 +69,7 @@ try {
   }
 
   // Every export target exists, for the packages Node can't import (their components carry CSS or are .astro).
-  for (const name of ["@tasos/react", "@tasos/astro"]) {
+  for (const name of ["@tasos/react", "@tasos/astro", "@tasos/vue", "@tasos/svelte", "@tasos/angular"]) {
     const dir = join(app, "node_modules", name);
     if (!existsSync(dir)) {
       failures.push(`every export target exists: ${name} is not installed`);

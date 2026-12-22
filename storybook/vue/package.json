@@ -1,0 +1,25 @@
+{
+  "name": "@tasos/storybook-vue",
+  "private": true,
+  "description": "The Vue Storybook: every part's cases, compiled to Vue, published on the website.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node ../compiled/stories.mjs vue && storybook build --quiet --disable-telemetry -o ../../website/public/storybook/vue",
+    "dev": "node ../compiled/stories.mjs vue && storybook dev --port 4407 --disable-telemetry --no-open"
+  },
+  "dependencies": {
+    "@tasos/behaviour": "*",
+    "@tasos/cases": "*",
+    "@tasos/diagram": "*",
+    "@tasos/tokens": "*",
+    "@tasos/vue": "*",
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@storybook/addon-docs": "11.0.7",
+    "@storybook/vue3-vite": "11.0.7",
+    "@vitejs/plugin-vue": "^6.0.0",
+    "storybook": "11.0.7"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": { "rootDir": "test/types", "noEmit": true },
+  "angularCompilerOptions": { "compilationMode": "full", "strictTemplates": true },
+  "files": ["test/types/app.ts"]
+}

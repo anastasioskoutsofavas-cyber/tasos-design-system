@@ -1,0 +1,59 @@
+{
+  "name": "@tasos/angular",
+  "version": "0.9.0",
+  "description": "The components of tasos-design-system in Angular, compiled by Mitosis from one source and held to the React versions' pixels.",
+  "license": "MIT",
+  "author": "Anastasios Koutsofavas",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anastasioskoutsofavas-cyber/tasos-design-system.git",
+    "directory": "packages/angular"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "build": "ngc -p tsconfig.build.json && node ../../scripts/copy-assets.mjs src dist .css",
+    "typecheck": "ngc -p ."
+  },
+  "peerDependencies": {
+    "@angular/common": "^22",
+    "@angular/core": "^22",
+    "@tasos/behaviour": "*",
+    "@tasos/diagram": "*",
+    "@tasos/tokens": "*"
+  },
+  "peerDependenciesMeta": {
+    "@tasos/behaviour": {
+      "optional": true
+    },
+    "@tasos/diagram": {
+      "optional": true
+    },
+    "@tasos/tokens": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/compiler-cli": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/platform-browser": "^22.3.4",
+    "@angular/platform-server": "^22.3.4",
+    "rxjs": "^7.8.2",
+    "typescript": "~6.0.0"
+  }
+}

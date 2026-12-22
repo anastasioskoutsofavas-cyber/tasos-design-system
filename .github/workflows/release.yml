@@ -35,7 +35,7 @@ jobs:
         run: npm run build
 
       - name: Release check
-        run: node scripts/smoke.mjs
+        run: node scripts/smoke.mjs && node scripts/smoke-apps.mjs
 
       - name: Pack
         run: |

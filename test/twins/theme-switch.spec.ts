@@ -1,9 +1,11 @@
-// The dark mode switch, in both frameworks, on a page that keeps the visitor's choice as a site does.
+// The dark mode switch, in every framework, on a page that keeps the visitor's choice as a site does.
 import { expect, test, type Page } from "@playwright/test";
+import { compiledPages, compiledProbe } from "./helpers.js";
 
 const pages = [
   ["React", "http://localhost:4402/theme.html"],
   ["Astro", "http://localhost:4403/theme/"],
+  ...compiledPages.map(([framework]) => [framework, compiledProbe(framework, "theme")] as const),
 ] as const;
 
 const theme = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme ?? "light");
