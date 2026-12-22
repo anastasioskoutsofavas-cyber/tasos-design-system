@@ -1,5 +1,5 @@
 /** What Mitosis writes to put a part's attributes on it, and what takes its place. */
-const MITOSIS_SETS = /    const target = typeof changes === "undefined" \? value : changes;\n    Object\.keys\(target\)\.forEach\(\(key\) => \{[\s\S]*?\n    \}\);\n/;
+const MITOSIS_SETS = / {4}const target = typeof changes === "undefined" \? value : changes;\n {4}Object\.keys\(target\)\.forEach\(\(key\) => \{[\s\S]*?\n {4}\}\);\n/;
 const SETS = `    const given: Record<string, any> = (typeof changes === "undefined" ? value : changes) ?? {};
     const off = (key: string) =>
       given[key] == null || (given[key] === false && !/^(aria-|data-|draggable$|spellcheck$|contenteditable$)/i.test(key));
