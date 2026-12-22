@@ -243,6 +243,16 @@ describe("checkRules, on names", () => {
   });
 });
 
+describe("a board's width", () => {
+  it("names a box past the board with no lanes too, and in a frame, which takes room of its own", () => {
+    const wide = (w: number, extra: Partial<DiagramSpec> = {}) => checkRules(spec([box(0, 0, w)], [], { lanes: undefined, ...extra }));
+    expect(wide(960)).toEqual([]);
+    expect(wide(964)).toEqual(["b0-0 runs past the board"]);
+    expect(wide(928, { frame: "F" })).toEqual([]);
+    expect(wide(932, { frame: "F" })).toEqual(["b0-0 runs past the board"]);
+  });
+});
+
 describe("labelPlace", () => {
   const steps = [box(0, 108, 120), box(1, 108, 120), box(1, 400, 120)];
   const lines: Line[] = [

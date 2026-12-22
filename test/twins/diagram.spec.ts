@@ -37,6 +37,13 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     await expect(reader.locator("[data-part='diagram-sub']")).not.toHaveAttribute("aria-hidden");
   });
 
+  test(`${framework}: stacked, a step's detail stands for its sub lines, and a step with none keeps them`, async ({ page }) => {
+    await page.goto(url("diagram/stacked"));
+    await expect(page.getByText("what was changed")).toBeVisible();
+    await expect(page.getByText("writes back")).toBeVisible();
+    await expect(page.getByText("in plain words", { exact: true })).toBeHidden();
+  });
+
   test(`${framework}: a box's tools are read once: as tags while the steps stack, as the bar's list on a wide board`, async ({ page }) => {
     const tags = page.locator("[data-part='diagram-box'] > div > div > [data-part='tags']").first();
     const tools = page.locator("[data-part='diagram-box'] [data-part='diagram-tools']").first();
@@ -58,6 +65,14 @@ for (const [framework, url] of [["React", reactPage], ["Astro", astroPage]] as c
     await page.goto(url("diagram/framed"));
     await expect(page.locator("p[data-part='diagram-frame']")).toHaveText("One desk");
     await expect(page.locator("p[data-part='diagram-caption']")).toHaveText("Every page starts as a line, and every change is kept.");
+  });
+
+  test(`${framework}: a frame's label sits on the frame's own dashed line`, async ({ page }) => {
+    await page.goto(url("diagram/framed"));
+    const label = (await page.locator("[data-part='diagram-frame']").boundingBox())!;
+    const board = (await page.locator("[data-part='diagram-board']").boundingBox())!;
+    expect(Math.abs(label.y + label.height / 2 - board.y)).toBeLessThanOrEqual(1);
+    expect(label.x).toBeCloseTo(board.x + 16, 0);
   });
 
   test(`${framework}: the key goes with the board, and names a line both ways once`, async ({ page }) => {

@@ -319,6 +319,8 @@ export function checkRules(spec: DiagramSpec): string[] {
   const problems: string[] = [];
   const L = layout(spec);
   const { steps, lines } = spec;
+  /** The most a board can be: with no lanes it is as wide as its boxes, which the window must still hold. */
+  const room = D.width - (spec.frame ? 2 * FRAME : 0);
   if (steps.length > 9) problems.push("more than nine boxes");
   if (lines.length > 12) problems.push("more than twelve lines");
   if (steps.filter((s) => s.focal).length > 2) problems.push("more than two highlights");
@@ -330,7 +332,7 @@ export function checkRules(spec: DiagramSpec): string[] {
   steps.forEach((s, i) => {
     if (s.lane < 0 || s.lane >= L.lanes.length) problems.push(`${s.name} is in no lane`);
     if (s.x % 4 || s.w % 4) problems.push(`${s.name} is off the 4px grid`);
-    if (s.x < 0 || s.x + s.w > L.width) problems.push(`${s.name} runs past the board`);
+    if (s.x < 0 || s.x + s.w > room) problems.push(`${s.name} runs past the board`);
     if (spec.lanes && s.x < L.label + INSET) problems.push(`${s.name} sits in the lane names`);
     for (let j = i + 1; j < steps.length; j++) {
       const t = steps[j];

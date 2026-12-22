@@ -58,7 +58,7 @@ const labels = (step: number, place: Note["place"]) =>
 <figure {...rest} class:list={["tds-diagram", className]} data-part="diagram" data-drawing={spec.name}
   ><div class="tds-diagram-window" data-part="diagram-window"
     ><TitleBar as={heading}>{spec.title}</TitleBar><div class="tds-diagram-room"
-      >{spec.frame && <p class="tds-diagram-frame" data-part="diagram-frame">{spec.frame}</p>}<div
+      >{spec.frame && <p class="tds-diagram-frame" data-part="diagram-frame" style={`--w:${px(L.width)}`}>{spec.frame}</p>}<div
         class="tds-diagram-board"
         data-part="diagram-board"
         data-framed={spec.frame ? "" : undefined}
@@ -387,7 +387,8 @@ const labels = (step: number, place: Note["place"]) =>
       padding: var(--space-3) var(--space-4);
     }
 
-    :where(.tds-diagram-sub):not(tds-layout tds-layout) {
+    /* A step's detail says what its sub lines do, in full: a step with no detail keeps them. */
+    :where(.tds-diagram-sub[aria-hidden="true"]):not(tds-layout tds-layout) {
       display: none;
     }
 
@@ -484,11 +485,12 @@ const labels = (step: number, place: Note["place"]) =>
       left: 15px;
     }
 
+    /* On the frame's dashed line, from where what it holds starts: the board, --w wide, is in the room's middle. */
     :where(.tds-diagram-frame):not(tds-layout tds-layout) {
       box-sizing: border-box;
       position: absolute;
-      top: -8px;
-      left: var(--space-4);
+      top: calc(var(--space-6) - 8px);
+      left: calc(50% - var(--w) / 2);
       margin: 0;
       padding-inline: var(--space-2);
     }

@@ -83,7 +83,7 @@ export function Diagram({ spec, heading = "h3", className, ...rest }: DiagramPro
         <TitleBar as={heading}>{spec.title}</TitleBar>
         <div className={s.room}>
           {spec.frame && (
-            <p className={s.frame} data-part="diagram-frame">
+            <p className={s.frame} data-part="diagram-frame" style={vars({ "--w": px(L.width) })}>
               {spec.frame}
             </p>
           )}

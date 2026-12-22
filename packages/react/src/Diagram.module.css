@@ -245,7 +245,8 @@
     padding: var(--space-3) var(--space-4);
   }
 
-  :where(.sub):not(tds-layout tds-layout) {
+  /* A step's detail says what its sub lines do, in full: a step with no detail keeps them. */
+  :where(.sub[aria-hidden="true"]):not(tds-layout tds-layout) {
     display: none;
   }
 
@@ -342,11 +343,12 @@
     left: 15px;
   }
 
+  /* On the frame's dashed line, from where what it holds starts: the board, --w wide, is in the room's middle. */
   :where(.frame):not(tds-layout tds-layout) {
     box-sizing: border-box;
     position: absolute;
-    top: -8px;
-    left: var(--space-4);
+    top: calc(var(--space-6) - 8px);
+    left: calc(50% - var(--w) / 2);
     margin: 0;
     padding-inline: var(--space-2);
   }
