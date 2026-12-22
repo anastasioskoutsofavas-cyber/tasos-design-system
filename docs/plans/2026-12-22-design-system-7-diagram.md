@@ -21,22 +21,20 @@ tokens. Release v0.8.0, then switch the live site's drawings to it with nothing 
     passes any more. It isn't built here, and the site deletes it in Task 5.
 - **Held parts, unchanged.** The diagram holds `TitleBar`, `Tags` and `Legend`. Today the site's diagram reaches into
   two of them:
-  - it lays out its tags inline, keeps them on one line in a box's bar, and masks each tag's ground over the lines;
+  - its labels lay their tags out inline and mask each tag's ground over the lines;
+  - on a wide board, a box's tools are its bar's title: plain grey words parted by dots, with no outline and no
+    capitals. That is a second look (about ten values), not a setting of the tags';
   - it hides the key below the board's width.
 
   In the system:
-  - **`Tags` offers four custom properties.** The diagram sets them on its own elements, as `--title-room` and
-    `--footer-room` are set:
-
-    | Property | Default (today's look) |
-    |---|---|
-    | `--tags-display` | `flex` |
-    | `--tags-wrap` | `wrap` |
-    | `--tags-gap` | `var(--space-1)` |
-    | `--tags-ground` | transparent |
-
-  - **Where a held part must sit,** the diagram wraps it in an element of its own: the label's tags, and the key
-    (`diagram-key`, hidden below the board's width).
+  - **`Tags` offers one custom property, `--tags-ground`** (each tag's ground; transparent by default, so every tags
+    case stays as it is). The diagram sets it on a label of its own, as `--title-room` and `--footer-room` are set.
+  - **A box's tools are drawn twice, one at a time:** as `Tags` while the steps stack (as today), and on a wide board
+    as the box bar's own list (`diagram-tools`: a `<ul>` of `<li>`, so it reads as a list as the tags do). Below the
+    board's width the list is `display: none`, and from it the tags' wrapper is. One is ever in the accessibility
+    tree, so nothing is read twice.
+  - **Where a held part must sit,** the diagram wraps it in an element of its own: a label's tags (inline, beside the
+    words), a box's tags, and the key (`diagram-key`, hidden below the board's width).
   - **The title's size against the site's own heading rules** is the site's to keep (Task 5), as plan 6's nav left
     the bar's phone rules to it.
 - **A drawing is data.** The spec is one prop. Its words are its data: the title, the steps, the labels, the frame,
@@ -89,7 +87,11 @@ tokens. Release v0.8.0, then switch the live site's drawings to it with nothing 
   - the drawings' data and their tests ("the site's diagrams" block of its `diagram.test.ts`);
   - the case-study page round a drawing;
   - the other drawings that only use parts (the skills terminal, the plugin panel, the issue card);
-  - the `.drawing` and `.caption` rules those other drawings share.
+  - the `.drawing` and `.caption` rules those other drawings share;
+  - the window rules the plugin panel draws with (`.window`, `.windowBar`, `.windowBody`) and the issue card's `.tag`,
+    which live in the site's `diagram.module.css` today and stay there.
+- **No children.** The site's `Diagram` takes children between its title bar and its board; no drawing passes any, so
+  the organism has no such slot.
 - **The site's screenshots stay identical,** in both engines, at every width, light and dark.
 
 ## Review Focus
@@ -169,7 +171,7 @@ Expected: PASS, and every existing case still byte-equal. No part reads motion y
 **Interfaces:**
 - Consumes: `tokens` from `@tasos/tokens`.
 - Produces: every export the site's `src/lib/diagram.ts` has, with the same names and types, plus:
-  - `type KeyItem = { mark: Tone | "tag" | "flow" | "logged" | "both"; text: string; tag?: string }`;
+  - `type KeyItem = { mark: Tone | "flow" | "logged" | "both"; text: string } | { mark: "tag"; tag: string; text: string }`;
   - `keyOf(spec: Pick<DiagramSpec, "steps" | "lines" | "logged">): KeyItem[]`, which the site's `Diagram.tsx` holds
     today, as it is. Its items fit `Legend`'s `items`.
 - `checkRules` gains one rule: "two steps named <name>".
@@ -219,8 +221,7 @@ Expected: all pass.
       `margin-left`, `padding-top`;
     - look: `stroke-opacity`;
     - and any other property the twin test reports unsorted;
-  - `packages/react/src/Tags.module.css`, `packages/astro/src/Tags.astro`: the four custom properties, with today's
-    look as their defaults.
+  - `packages/react/src/Tags.module.css`, `packages/astro/src/Tags.astro`: `--tags-ground`, transparent by default.
 
 **Interfaces:**
 - Consumes: `@tasos/diagram`; `TitleBar` (`as`), `Tags`, `Legend` (v0.7.1).
@@ -236,8 +237,9 @@ Expected: all pass.
     - `diagram-box`, `diagram-kind`, `diagram-name`, `diagram-sub`, `diagram-detail`;
     - `diagram-label` and `diagram-note`, which today are `data-part="label"` and `"note"`;
     - `diagram-from`, `diagram-caption`, `diagram-key`;
-  - the classes it gave held parts (`windowBar`, `tags`, `legend`) are gone. The key and a label's tags sit in a
-    wrapper of the diagram's own, and the tags take the diagram's settings through their custom properties;
+  - the classes it gave held parts (`windowBar`, `tags`, `legend`) are gone. The key, a label's tags and a box's
+    tags sit in wrappers of the diagram's own; a label sets `--tags-ground`;
+  - a box's top holds its own `diagram-tools` list after the tags' wrapper, shown only on a wide board;
   - steps keyed by index;
   - the caption is a `<p>` only when the spec has one.
 - Rules:
@@ -270,7 +272,8 @@ Expected: all pass.
   - "with less room than the board, the steps stack": in `stacked`, the steps' boxes share one left edge, and the
     page's scroll width is its width;
   - "the key goes with the board: it shows from the board's width, and not below it";
-  - "tags keep today's look when nothing sets their custom properties" (the existing tags cases stay byte-equal);
+  - "tags keep today's look when nothing sets their ground" (the existing tags cases stay byte-equal);
+  - "a box's tools are read once: as tags while the steps stack, as the bar's list on a wide board";
   - "the Astro diagram ships no script".
 - In `@tasos/cases`' unit tests: "every diagram case keeps the diagram's rules".
 - Add `diagram` to `resets.spec.ts`'s phone list.
@@ -278,7 +281,7 @@ Expected: all pass.
 Run: `npx playwright test test/twins -g "diagram"`
 Expected: FAIL, as the parts don't exist.
 
-- [ ] **Step 2: Write the diagram in both frameworks, the tags' custom properties, the frames and the stories**
+- [ ] **Step 2: Write the diagram in both frameworks, the tags' ground, the frames and the stories**
 
 The Astro twin builds the same markup from the same engine calls: a byte-for-byte match is what the twin test checks.
 
@@ -301,7 +304,7 @@ Expected: all pass. Every case is byte-equal between React and Astro in both eng
   - `@tasos/diagram` gets its own paragraph and install line;
   - the React and Astro install lines gain its tarball;
   - the organisms list gains `Diagram`;
-  - "Styling a part from outside" names the tags' four custom properties;
+  - "Styling a part from outside" names `--tags-ground`;
   - the tokens paragraph names motion.
 - **The notes:**
   - what the diagram is, and that a drawing is one prop of data;
