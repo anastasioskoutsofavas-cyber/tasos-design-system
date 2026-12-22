@@ -1,0 +1,31 @@
+---
+// A terminal in a window, answered by the made-up gardener, on a page that writes down what it was asked.
+import "@tasos/cases/frame.css";
+import Terminal from "@tasos/astro/Terminal.astro";
+import Window from "@tasos/astro/Window.astro";
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A terminal, in Astro</title>
+  </head>
+  <body>
+    <Window title="~/garden — zsh" tabTitle="Garden">
+      <Terminal suggestions={["what grows in the shade?", "when is the shed open?"]} history words={["Reading"]} lost="Lost.">
+        <Fragment slot="intro">Ask about the garden.</Fragment>
+      </Terminal>
+    </Window>
+    <script>
+      import type { AskDetail } from "@tasos/behaviour";
+      import { gardener } from "@tasos/cases";
+      document.addEventListener("tds:ask", (e) => {
+        const { line, reply } = (e as CustomEvent<AskDetail>).detail;
+        const page = document.documentElement;
+        page.dataset.asked = `${page.dataset.asked ?? ""}[${line}]`;
+        reply(gardener(line));
+      });
+    </script>
+  </body>
+</html>

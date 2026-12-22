@@ -9,6 +9,7 @@ import QuestionPicker from "@tasos/astro/QuestionPicker.astro";
 import Status from "@tasos/astro/Status.astro";
 import ThemeSwitch from "@tasos/astro/ThemeSwitch.astro";
 import ViewSwitch from "@tasos/astro/ViewSwitch.astro";
+import Window from "@tasos/astro/Window.astro";
 ---
 <!doctype html>
 <html lang="en">
@@ -27,5 +28,6 @@ import ViewSwitch from "@tasos/astro/ViewSwitch.astro";
     </QuestionPicker>
     <ViewSwitch views={[{ value: "list", label: "List" }, { value: "grid", label: "Grid" }]} value="list" />
     <a href="/router/two/">The second page</a>
+    <Window title="one" tabTitle="One" size={{ cols: 32, rows: 8 }}>Page one.</Window>
   </body>
 </html>

@@ -3,7 +3,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { cases, type Part } from "@tasos/cases";
+import { cases, handBuiltOnly, type Part } from "@tasos/cases";
+import { compiled } from "@tasos/mitosis/parts";
 import { drawn, story as astroStory } from "../../storybook/astro/stories/case.js";
 import { names, storyFile } from "../../storybook/compiled/stories.mjs";
 import { story as angularStory } from "../../storybook/angular/case.js";
@@ -43,10 +44,17 @@ describe("every case has a story in both Storybooks", () => {
   }
 });
 
+/** Every part Mitosis compiles, with its cases: the ones built by hand only have no story in Vue, Svelte or Angular. */
+const compiledCases = (Object.entries(cases) as [Part, (typeof cases)[Part]][]).filter(([part]) => !handBuiltOnly.includes(part));
+
 describe("the compiled Storybooks tell React's stories", () => {
+  it("a part is compiled, or built by hand only, never both or neither", () => {
+    expect([...compiled, ...handBuiltOnly].sort()).toEqual(Object.keys(cases).sort());
+  });
+
   it("every part, every case", () => {
-    expect([...names].sort()).toEqual(Object.keys(cases).map(pascal).sort());
-    for (const [part, list] of Object.entries(cases)) {
+    expect([...names].sort()).toEqual(compiledCases.map(([part]) => pascal(part)).sort());
+    for (const [part, list] of compiledCases) {
       const exported = [...storyFile(pascal(part)).matchAll(/^export const (\w+) = story\("([a-z-]+)", "([a-z0-9-]+)"\);$/gm)];
       expect(exported.map((m) => m.slice(1))).toEqual(list.map((c) => [pascal(c.name), part, c.name]));
     }
@@ -54,7 +62,7 @@ describe("the compiled Storybooks tell React's stories", () => {
 
   for (const [framework, story] of [["Vue", vueStory], ["Svelte", svelteStory], ["Angular", angularStory]] as const) {
     it(`${framework}: each says it is compiled, and how it is shown`, () => {
-      for (const [part, list] of Object.entries(cases) as [Part, (typeof cases)[Part]][]) {
+      for (const [part, list] of compiledCases) {
         for (const c of list) {
           const { parameters } = story(part, c.name);
           expect(parameters.docs.description.story).toMatch(new RegExp(`^Compiled by Mitosis to ${framework}\\b`));

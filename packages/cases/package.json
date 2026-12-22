@@ -1,6 +1,6 @@
 {
   "name": "@tasos/cases",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "Every component's example cases, written once and drawn by each framework's version, and the frame the pixel tests draw them in.",
   "license": "MIT",
@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
+    "@tasos/behaviour": "*",
     "@tasos/diagram": "*",
     "@tasos/tokens": "*"
   }

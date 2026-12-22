@@ -1,0 +1,193 @@
+/*
+ * A page printed as terminal text, in the size and line of the text round it. A printout of a kind wears its colour
+ * (--kind, from the tokens' stylesheet): its dot and its dashes. Headings are its words in bold, as Claude Code prints
+ * them: a blank line before each, half a line between the rest. Every rule is beneath any caller's class.
+ */
+:where(.printout):not(tds-layout tds-layout) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:where(.printout) {
+  --tone: var(--kind, var(--color-ink));
+}
+
+:where(.line):not(tds-layout tds-layout) {
+  margin: 0;
+}
+
+:where(.name):not(tds-layout tds-layout) {
+  margin: 0;
+  font-weight: var(--weight-bold);
+}
+
+:where(.muted) {
+  color: var(--color-muted);
+}
+
+:where(.strong):not(tds-layout tds-layout) {
+  font-weight: var(--weight-bold);
+}
+
+:where(.code):not(tds-layout tds-layout) {
+  font: inherit;
+}
+
+:where(.body):not(tds-layout tds-layout) {
+  margin-block-start: 0.5lh;
+}
+
+:where(.body > *):not(tds-layout tds-layout) {
+  margin-block: 0;
+}
+
+:where(.body > * + *):not(tds-layout tds-layout) {
+  margin-block-start: 0.5lh;
+}
+
+/* A part that keeps to the one before it, as the lines of one entry do. */
+:where(.body > .tight):not(tds-layout tds-layout) {
+  margin-block-start: 0;
+}
+
+:where(.body > .heading):not(tds-layout tds-layout) {
+  margin-block-start: 1lh;
+  font-weight: var(--weight-bold);
+}
+
+/* A heading within a heading's part, told apart by weight and colour, never size. */
+:where(.body > .subheading):not(tds-layout tds-layout) {
+  font-weight: var(--weight-bold);
+}
+
+:where(.body > .subheading) {
+  color: var(--color-muted);
+}
+
+:where(.list):not(tds-layout tds-layout) {
+  display: grid;
+  margin-inline: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A dash in the colour the list wears, its lines hanging under its first word. */
+:where(.item):not(tds-layout tds-layout) {
+  position: relative;
+  padding-inline-start: 2ch;
+}
+
+:where(.item):not(tds-layout tds-layout)::before {
+  content: "-" / "";
+  position: absolute;
+  inset-inline-start: 0;
+}
+
+:where(.item)::before {
+  color: var(--kind, var(--color-muted));
+}
+
+/* Numbered, the number in the grey, half a line between. */
+:where(.numbered):not(tds-layout tds-layout) {
+  gap: 0.5lh;
+}
+
+:where(.numbered) {
+  counter-reset: printout;
+}
+
+:where(.numbered > .item):not(tds-layout tds-layout) {
+  padding-inline-start: 4ch;
+}
+
+:where(.numbered > .item) {
+  counter-increment: printout;
+}
+
+:where(.numbered > .item):not(tds-layout tds-layout)::before {
+  content: counter(printout) / "";
+  width: 3ch;
+  text-align: end;
+}
+
+:where(.numbered > .item)::before {
+  color: var(--color-muted);
+}
+
+/* Links, each on a line of its own after └, as Claude Code hangs a result under a message. */
+:where(.links > .item):not(tds-layout tds-layout)::before {
+  content: var(--glyph-result) / "";
+}
+
+:where(.links > .item)::before {
+  color: var(--color-muted);
+}
+
+/* Terms in the grey, each with its value beside it. */
+:where(.terms):not(tds-layout tds-layout) {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 2ch;
+}
+
+:where(.pair):not(tds-layout tds-layout) {
+  display: contents;
+}
+
+:where(.term):not(tds-layout tds-layout) {
+  margin: 0;
+  font-weight: inherit;
+}
+
+:where(.term) {
+  color: var(--color-muted);
+}
+
+:where(.value):not(tds-layout tds-layout) {
+  margin: 0;
+}
+
+/* A link is in the action colour, and so is a name that acts. */
+:where(.to) {
+  color: var(--color-action);
+  text-underline-offset: 2px;
+}
+
+:where(.pick):not(tds-layout tds-layout) {
+  padding: 0;
+  border-width: 0;
+  border-style: none;
+  font: inherit;
+  text-align: start;
+}
+
+:where(.pick) {
+  background: none;
+  color: var(--color-action);
+  text-decoration-line: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+:where(.pick:hover, .pick:focus-visible) {
+  text-decoration-line: none;
+}
+
+:where(.pick:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+/* Read, not drawn: that a link opens a new tab. */
+:where(.read):not(tds-layout tds-layout) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+:where(.read) {
+  clip-path: inset(50%);
+}

@@ -1,14 +1,16 @@
 ---
 // The dark mode switch on a site that moves between its pages with Astro's client router, which swaps each page in
 // without loading it: the moon on the page it brings in must work too, a spinning status must spin, a question
-// picker must pick, and a view switch must switch.
+// picker must pick, a view switch must switch, and a terminal must answer.
 import "@tasos/cases/frame.css";
 import { ClientRouter } from "astro:transitions";
 import { THEME_SCRIPT } from "@tasos/behaviour";
 import QuestionPicker from "@tasos/astro/QuestionPicker.astro";
 import Status from "@tasos/astro/Status.astro";
+import Terminal from "@tasos/astro/Terminal.astro";
 import ThemeSwitch from "@tasos/astro/ThemeSwitch.astro";
 import ViewSwitch from "@tasos/astro/ViewSwitch.astro";
+import Window from "@tasos/astro/Window.astro";
 ---
 <!doctype html>
 <html lang="en">
@@ -27,5 +29,14 @@ import ViewSwitch from "@tasos/astro/ViewSwitch.astro";
     </QuestionPicker>
     <ViewSwitch views={[{ value: "list", label: "List" }, { value: "grid", label: "Grid" }]} value="list" />
     <a href="/router/one/">The first page</a>
+    <Window title="two" tabTitle="Two" size={{ cols: 32, rows: 8 }}>Page two.</Window>
+    <Terminal words={["Reading"]} />
+    <script>
+      import type { AskDetail } from "@tasos/behaviour";
+      document.addEventListener("tds:ask", (e) => {
+        const { line, reply } = (e as CustomEvent<AskDetail>).detail;
+        reply({ text: `Page two heard ${line}.` });
+      });
+    </script>
   </body>
 </html>

@@ -2,6 +2,7 @@
 // Storybook reads the names from files, and git keeps none of these. Usage: node stories.mjs <vue|svelte|angular>
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { compiled, pascal } from "../../packages/mitosis/parts.mjs";
 
 const react = new URL("../react/stories/", import.meta.url);
 
@@ -21,9 +22,13 @@ export function storyFile(name) {
   ].join("\n");
 }
 
+const drawn = new Set(compiled.map(pascal));
+
+/** The parts Mitosis compiles that React has stories for. A part built by hand only has none here. */
 export const names = readdirSync(react)
   .filter((f) => f.endsWith(".stories.tsx"))
-  .map((f) => f.replace(".stories.tsx", ""));
+  .map((f) => f.replace(".stories.tsx", ""))
+  .filter((name) => drawn.has(name));
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const framework = process.argv[2];

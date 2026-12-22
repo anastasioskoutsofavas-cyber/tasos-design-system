@@ -1,0 +1,167 @@
+---
+// A terminal's session, as Claude Code draws one: each question echoed in the grey, the moment it thinks, then the ●
+// answer; under them the prompt, and a status line. Enter sends, and Shift+Enter is a new line. A line sent is told to
+// the page as `tds:ask`, a bubbling event: its listener answers with `detail.reply({ text, tone, links })`, given now
+// or as a promise, or null for a line that only did something. Slots: `intro` opens the session, `instead` takes the
+// prompt's place, `status` is the last line (a StatusLine, usually).
+import type { TerminalReply, Turn } from "@tasos/behaviour";
+import type { HTMLAttributes } from "astro/types";
+import Cursor from "./Cursor.astro";
+import InputBox from "./InputBox.astro";
+import Message from "./Message.astro";
+import Link from "./Link.astro";
+import Result from "./Result.astro";
+import Status from "./Status.astro";
+import TextField from "./TextField.astro";
+import { linkOf } from "@tasos/behaviour";
+
+interface Props extends Omit<HTMLAttributes<"div">, "children"> {
+  /** The conversation it opens with. */
+  turns?: readonly Turn<TerminalReply>[];
+  /** The conversation's name, the prompt's and its field's, as screen readers hear them. */
+  logLabel?: string;
+  label?: string;
+  prompt?: string;
+  /** Typed in the empty field, one after another, while nobody is in it. */
+  suggestions?: readonly string[];
+  /** Whether ↑ and ↓ bring back what was sent before. */
+  history?: boolean;
+  /** What it says while it thinks, in turn, and when an answer fails. */
+  words?: readonly string[];
+  lost?: string;
+  /** What a screen reader hears after a link that opens a new tab. */
+  newTabNote?: string;
+}
+
+const {
+  turns = [],
+  logLabel = "Answers",
+  label = "Command line",
+  prompt = "Ask a question",
+  suggestions,
+  history = false,
+  words = ["Thinking"],
+  lost = "The answer didn’t come. Ask again.",
+  newTabNote = "(opens in a new tab)",
+  class: className,
+  ...rest
+} = Astro.props;
+---
+<div
+  {...rest}
+  class:list={["tds-terminal", className]}
+  data-part="terminal"
+  data-history={history ? "" : undefined}
+  data-lost={lost}
+  data-words={JSON.stringify(words)}
+  data-suggestions={suggestions && JSON.stringify(suggestions)}
+  data-turns={turns.length ? JSON.stringify(turns) : undefined}
+  >{Astro.slots.has("intro") && <div data-part="terminal-intro"><slot name="intro" /></div>}<div class="tds-terminal-log" data-part="terminal-log" role="log" aria-live="polite" aria-label={logLabel}
+    >{turns.map(({ question, word, reply }) => <div class="tds-terminal-turn" data-part="terminal-turn"
+      >{question && <p class="tds-terminal-asked" data-part="terminal-asked">{question}</p>}{reply
+        ? <Fragment><Message tone={reply.tone}><p class="tds-terminal-reply">{reply.text}</p></Message>{reply.links?.map((l) => {
+            const { attributes, newTab } = linkOf(l);
+            return <Result><Link {...attributes}>{l.label}{newTab && <span class="tds-terminal-read">{` ${newTabNote}`}</span>}</Link></Result>;
+          })}</Fragment>
+        : word && <Status spin>{`${word}…`}</Status>}</div>)}</div
+  >{Astro.slots.has("instead")
+    ? <div data-part="terminal-instead"><slot name="instead" /></div>
+    : <InputBox class="tds-terminal-prompt" role="search" aria-label={label}
+        ><TextField multiline lines={[2, 4]} rows={2} aria-label={prompt} autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" />{suggestions && <Fragment slot="suggestion"><span data-typed></span><Cursor /></Fragment>}</InputBox>}{Astro.slots.has("status") && <div data-part="terminal-status"><slot name="status" /></div>}<template data-draws="turn"><div class="tds-terminal-turn" data-part="terminal-turn"><p class="tds-terminal-asked" data-part="terminal-asked"></p></div></template
+  ><template data-draws="thinking"><Status spin>…</Status></template
+  ><template data-draws="message"><Message><p class="tds-terminal-reply"></p></Message></template
+  ><template data-draws="link"><Result><Link><span class="tds-terminal-read">{` ${newTabNote}`}</span></Link></Result></template
+></div>
+
+<script>
+  import { drawTerminal } from "@tasos/behaviour";
+
+  // Every terminal this component drew on the page; one running already keeps its one conversation.
+  const running = new Map<HTMLElement, () => void>();
+  const drawAll = () => {
+    for (const [root, stop] of running) {
+      if (root.isConnected) continue;
+      stop();
+      running.delete(root);
+    }
+    for (const root of document.querySelectorAll<HTMLElement>("div.tds-terminal")) running.set(root, drawTerminal(root).stop);
+  };
+  drawAll();
+  // On a site with Astro's client router, the next page is swapped in without loading and this script doesn't run
+  // again: the terminals it brings are run as it lands.
+  document.addEventListener("astro:page-load", drawAll);
+</script>
+
+<style is:global>
+  /*
+   * A terminal's session, as Claude Code draws one, in the terminal's type: what opens it, the conversation, the prompt
+   * and the status line, a line apart. The prompt is the system's input box, its field set in the same type. Every rule
+   * is beneath any caller's class.
+   */
+  :where(.tds-terminal):not(tds-layout tds-layout) {
+    display: grid;
+    gap: var(--win-line);
+    font: 400 var(--win-size) / var(--win-line) var(--win-font);
+  }
+
+  :where(.tds-terminal > *):not(tds-layout tds-layout) {
+    min-width: 0;
+  }
+
+  :where(.tds-terminal-log):not(tds-layout tds-layout) {
+    display: grid;
+    gap: var(--win-line);
+  }
+
+  :where(.tds-terminal-log:empty):not(tds-layout tds-layout) {
+    display: none;
+  }
+
+  :where(.tds-terminal-turn):not(tds-layout tds-layout) {
+    display: grid;
+  }
+
+  :where(.tds-terminal-turn > *):not(tds-layout tds-layout) {
+    min-width: 0;
+  }
+
+  /* What was asked, as Claude Code echoes it: "> " and the words, in the grey. */
+  :where(.tds-terminal-asked):not(tds-layout tds-layout) {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  :where(.tds-terminal-asked) {
+    color: var(--color-muted);
+  }
+
+  :where(.tds-terminal-asked):not(tds-layout tds-layout)::before {
+    content: "> " / "";
+  }
+
+  :where(.tds-terminal-reply):not(tds-layout tds-layout) {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* On a touch screen the field is set larger than it is drawn, so typing doesn't zoom the page. */
+  :where(.tds-terminal-prompt) {
+    --field-line: var(--win-line);
+    --field-size: var(--win-size);
+    --field-scale: var(--win-field-scale);
+  }
+
+  /* Read, not drawn: that a link opens a new tab. */
+  :where(.tds-terminal-read):not(tds-layout tds-layout) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  :where(.tds-terminal-read) {
+    clip-path: inset(50%);
+  }
+</style>

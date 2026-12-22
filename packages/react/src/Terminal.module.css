@@ -1,0 +1,71 @@
+/*
+ * A terminal's session, as Claude Code draws one, in the terminal's type: what opens it, the conversation, the prompt
+ * and the status line, a line apart. The prompt is the system's input box, its field set in the same type. Every rule
+ * is beneath any caller's class.
+ */
+:where(.terminal):not(tds-layout tds-layout) {
+  display: grid;
+  gap: var(--win-line);
+  font: 400 var(--win-size) / var(--win-line) var(--win-font);
+}
+
+:where(.terminal > *):not(tds-layout tds-layout) {
+  min-width: 0;
+}
+
+:where(.log):not(tds-layout tds-layout) {
+  display: grid;
+  gap: var(--win-line);
+}
+
+:where(.log:empty):not(tds-layout tds-layout) {
+  display: none;
+}
+
+:where(.turn):not(tds-layout tds-layout) {
+  display: grid;
+}
+
+:where(.turn > *):not(tds-layout tds-layout) {
+  min-width: 0;
+}
+
+/* What was asked, as Claude Code echoes it: "> " and the words, in the grey. */
+:where(.asked):not(tds-layout tds-layout) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+:where(.asked) {
+  color: var(--color-muted);
+}
+
+:where(.asked):not(tds-layout tds-layout)::before {
+  content: "> " / "";
+}
+
+:where(.reply):not(tds-layout tds-layout) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* On a touch screen the field is set larger than it is drawn, so typing doesn't zoom the page. */
+:where(.prompt) {
+  --field-line: var(--win-line);
+  --field-size: var(--win-size);
+  --field-scale: var(--win-field-scale);
+}
+
+/* Read, not drawn: that a link opens a new tab. */
+:where(.read):not(tds-layout tds-layout) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+:where(.read) {
+  clip-path: inset(50%);
+}

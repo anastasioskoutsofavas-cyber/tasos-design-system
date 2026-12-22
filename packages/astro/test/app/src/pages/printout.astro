@@ -1,0 +1,32 @@
+---
+// A printout whose names print a page: the page takes each name picked and writes it into [data-heard]. A name in the
+// second is left to the browser, which goes to its page.
+import { cases } from "@tasos/cases";
+import Printout from "@tasos/astro/Printout.astro";
+import "@tasos/cases/frame.css";
+
+const { spec } = cases.printout.find((c) => c.name === "picks")!.props as any;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A printout, in Astro</title>
+  </head>
+  <body>
+    <Printout spec={spec} data-mine="" />
+    <pre data-heard></pre>
+    <Printout spec={spec} data-left="" />
+    <Printout
+      spec={{ page: "/x/", title: "Hostile", sub: [], body: [{ p: [{ show: "java\nscript:void(document.title='RAN')", label: "The trap" }] }] }}
+      data-hostile=""
+    />
+    <script>
+      document.querySelector("[data-mine]")!.addEventListener("tds:show", (e) => {
+        e.preventDefault();
+        const { page, label } = (e as CustomEvent).detail;
+        document.querySelector("[data-heard]")!.textContent = `${label} ${page}`;
+      });
+    </script>
+  </body>
+</html>

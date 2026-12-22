@@ -111,3 +111,21 @@ ul[data-case="work-item/card-long-name"][data-work-view] {
   width: 375px;
   max-width: 100%;
 }
+
+/* A window is fixed to the screen: its frame stands for one, 700 by 440px, and holds it. */
+[data-case][data-screen] {
+  box-sizing: border-box;
+  display: block;
+  width: 700px;
+  max-width: 100%;
+  height: 440px;
+  contain: layout;
+}
+
+/* A printout or a terminal is drawn as wide as a terminal's 64 letters. */
+[data-case]:has(> :is([data-part="printout"], [data-part="terminal"])) {
+  box-sizing: border-box;
+  display: block;
+  width: 64ch;
+  max-width: 100%;
+}

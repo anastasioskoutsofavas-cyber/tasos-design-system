@@ -1,0 +1,608 @@
+---
+// A window over the page, as macOS draws one. It drags by its bar and resizes from any edge or corner, to whole
+// character cells. Its lights work as a Mac's do: green fills the screen (green again, or Esc, puts it back), yellow
+// folds it up under its bar, and red closes it into a tab at the bottom of the screen, which opens it again. Each
+// change is told to the page as `tds:window`, a bubbling event whose detail is the state; `drawWindow(element)` from
+// @tasos/behaviour returns its store, for a page that moves, saves or restores it.
+import { tokens } from "@tasos/tokens";
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"div">, "title" | "hidden" | "style"> {
+  /** How it starts, and its size in cells. */
+  mode?: "open" | "folded" | "zoomed" | "closed";
+  size?: { cols: number; rows: number };
+  /** The bar's title, which gives way with an ellipsis; the slot `title` lays out elements in a row. Not read out. */
+  title?: string;
+  /** The tab's words, and its name for assistive tech. The slot `tab` is its icon, 32px square. */
+  tabTitle: string;
+  tabLabel?: string;
+  tabClass?: string;
+  /** The bottom corner it starts in. */
+  corner?: "left" | "right";
+  /** Whether a phone starts it as a window or in its tab. */
+  phoneStart?: "window" | "tab";
+}
+
+const { cols, rows } = tokens.terminal.window;
+const {
+  mode = "open",
+  size = { cols, rows },
+  title,
+  tabTitle,
+  tabLabel = `Open ${tabTitle}`,
+  tabClass,
+  corner = "left",
+  phoneStart = "window",
+  class: className,
+  ...rest
+} = Astro.props;
+const start = phoneStart === "tab" && mode !== "closed" ? "tab" : undefined;
+const edges = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
+---
+<div
+  {...rest}
+  class:list={["tds-window", className]}
+  style={`--cols:${size.cols};--rows:${size.rows}`}
+  data-part="window"
+  data-mode={mode}
+  data-corner={corner}
+  data-start={start}
+  hidden={mode === "closed"}
+  ><div class="tds-window-bar" data-part="window-bar"
+    ><span class="tds-window-lights"
+      ><button type="button" class="tds-window-light" data-part="window-light" data-light="close" aria-label="Close"></button
+      ><button type="button" class="tds-window-light" data-part="window-light" data-light="minimise" aria-label={mode === "folded" ? "Unfold" : "Minimise"}></button
+      ><button type="button" class="tds-window-light" data-part="window-light" data-light="zoom" aria-label={mode === "zoomed" ? "Exit full screen" : "Full screen"}></button
+    ></span
+    >{Astro.slots.has("end") && <span class="tds-window-end"><slot name="end" /></span>}<span class="tds-window-title" data-part="window-title" aria-hidden="true"
+      >{title === undefined ? <slot name="title" /> : <span class="tds-window-words">{title}</span>}</span
+  ></div
+  ><div class="tds-window-body" data-part="window-body"><slot /></div
+  >{edges.map((edge) => <span class="tds-window-grip" data-part="window-grip" data-grip={edge} aria-hidden="true"></span>)}<span class="tds-window-cell" data-part="window-cell" aria-hidden="true">0000000000</span
+></div
+><button
+  type="button"
+  class:list={["tds-window-tab", tabClass]}
+  data-part="window-tab"
+  data-start={start}
+  aria-label={tabLabel}
+  hidden={mode !== "closed" && !start}
+  >{Astro.slots.has("tab") && <span class="tds-window-icon"><slot name="tab" /></span>}<span class="tds-window-name" aria-hidden="true">{tabTitle}</span
+></button>
+
+<script>
+  import { drawWindow, type WindowStore } from "@tasos/behaviour";
+
+  // Every window this component drew on the page; one drawn already keeps its one store.
+  const stores = new Map<HTMLElement, WindowStore>();
+  const drawAll = () => {
+    // On a site with Astro's client router, the windows of the page that has gone let the screen and the keyboard go.
+    for (const [root, store] of stores) {
+      if (root.isConnected) continue;
+      store.attach(root)();
+      stores.delete(root);
+    }
+    for (const root of document.querySelectorAll<HTMLElement>("div.tds-window")) stores.set(root, drawWindow(root));
+  };
+  drawAll();
+  // The router's next page is swapped in without loading, and this script doesn't run again: the windows it brings are
+  // drawn as it lands.
+  document.addEventListener("astro:page-load", drawAll);
+</script>
+
+<style is:global>
+  /*
+   * A window, as macOS draws one: the bar with its three lights and its title, the body in whole character cells, the
+   * grips it is resized by, and the tab it closes into. It is fixed to the screen, over the page. Its colours are its
+   * own (--window-bg, --window-rule, --window-title), the page's unless the caller sets them. Every rule is beneath any
+   * caller's class.
+   */
+  :where(.tds-window):not(tds-layout tds-layout) {
+    position: fixed;
+    display: flex;
+    flex-direction: column;
+    left: calc(var(--term-inset) + var(--win-inset));
+    bottom: calc(var(--term-inset) + var(--win-inset));
+    width: calc(var(--cols) * 1ch + 2 * var(--win-pad-x));
+    /* It never reaches under a site's title bar: on a short screen it shrinks, and its lines scroll. */
+    max-height: calc(100dvh - 2 * var(--term-inset) - var(--term-bar) - var(--win-inset) - var(--space-3));
+    font: 400 var(--win-size) / var(--win-line) var(--win-font);
+  }
+
+  :where(.tds-window) {
+    /* How far its grips reach past its edges: a page with a bar over the window keeps the two this far apart. */
+    --grip-reach: 4px;
+    z-index: 70;
+    color: var(--color-ink);
+    background: var(--window-bg, var(--color-paper));
+    border-radius: var(--win-radius);
+    box-shadow:
+      0 0 0 0.5px rgb(0 0 0 / 0.5),
+      inset 0 0 0 1px var(--window-rule, var(--color-ink)),
+      0 16px 48px rgb(0 0 0 / 0.32),
+      0 2px 8px rgb(0 0 0 / 0.14);
+    touch-action: none;
+  }
+
+  /* In its corner it is never wider than the screen, so its lights stay in reach. */
+  :where(.tds-window:not([data-placed])):not(tds-layout tds-layout) {
+    max-width: calc(100vw - 2 * (var(--term-inset) + var(--win-inset)));
+  }
+
+  :where(.tds-window[data-corner="right"]):not(tds-layout tds-layout) {
+    left: auto;
+    right: calc(var(--term-inset) + var(--win-inset));
+  }
+
+  :where(.tds-window[hidden]):not(tds-layout tds-layout) {
+    display: none;
+  }
+
+  :where(.tds-window-bar):not(tds-layout tds-layout) {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: none;
+    box-sizing: border-box;
+    height: var(--win-bar);
+    padding-inline: var(--space-3);
+    border-bottom-width: 1px;
+    border-bottom-style: solid;
+  }
+
+  :where(.tds-window-bar) {
+    border-bottom-color: var(--window-rule, var(--color-ink));
+    cursor: grab;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  :where(.tds-window[data-moving] > .tds-window-bar) {
+    cursor: grabbing;
+  }
+
+  /*
+   * The three lights are buttons, each 24px to hit (WCAG's least). The lights themselves sit as macOS spaces them, 12px
+   * dots 8px apart: the middle one is drawn in its button's centre and the outer two are nudged towards it, so the dots
+   * are closer than the buttons. The Mac's symbols show on them when the pointer is over the three.
+   */
+  :where(.tds-window-lights):not(tds-layout tds-layout) {
+    position: relative;
+    display: flex;
+    margin-inline-start: calc((var(--term-light) - 24px) / 2 - var(--nudge));
+  }
+
+  :where(.tds-window-lights) {
+    --nudge: calc(24px - var(--term-light) - var(--term-light-gap));
+    z-index: 1;
+  }
+
+  :where(.tds-window-light):not(tds-layout tds-layout) {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    border-style: none;
+  }
+
+  :where(.tds-window-light) {
+    background: none;
+    cursor: default;
+  }
+
+  :where(.tds-window-light):not(tds-layout tds-layout)::before {
+    content: "";
+    width: var(--term-light);
+    height: var(--term-light);
+  }
+
+  :where(.tds-window-light)::before {
+    border-radius: 50%;
+    background: var(--window-close);
+    box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.2);
+  }
+
+  :where(.tds-window-light[data-light="minimise"])::before {
+    background: var(--window-minimise);
+  }
+
+  :where(.tds-window-light[data-light="zoom"])::before {
+    background: var(--window-zoom);
+  }
+
+  /* The symbols: × close, − minimise, and the two corner arrows of full screen. */
+  :where(.tds-window-light):not(tds-layout tds-layout)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 7px;
+    height: 7px;
+  }
+
+  :where(.tds-window-light)::after {
+    opacity: 0;
+    background: rgb(0 0 0 / 0.55);
+    clip-path: polygon(12% 0, 50% 38%, 88% 0, 100% 12%, 62% 50%, 100% 88%, 88% 100%, 50% 62%, 12% 100%, 0 88%, 38% 50%, 0 12%);
+  }
+
+  :where(.tds-window-light[data-light="minimise"]):not(tds-layout tds-layout)::after {
+    height: 1.5px;
+  }
+
+  :where(.tds-window-light[data-light="minimise"])::after {
+    clip-path: none;
+  }
+
+  :where(.tds-window-light[data-light="zoom"])::after {
+    clip-path: polygon(0 0, 62% 0, 0 62%, 0 0, 100% 100%, 38% 100%, 100% 38%, 100% 100%);
+  }
+
+  :where(.tds-window-lights:hover > .tds-window-light)::after {
+    opacity: 1;
+  }
+
+  :where(.tds-window-light:focus-visible)::after {
+    opacity: 1;
+  }
+
+  :where(.tds-window-light[data-light="close"])::before {
+    translate: var(--nudge) 0;
+  }
+
+  :where(.tds-window-light[data-light="close"])::after {
+    translate: var(--nudge) 0;
+  }
+
+  :where(.tds-window-light[data-light="zoom"])::before {
+    translate: calc(-1 * var(--nudge)) 0;
+  }
+
+  :where(.tds-window-light[data-light="zoom"])::after {
+    translate: calc(-1 * var(--nudge)) 0;
+  }
+
+  :where(.tds-window-light:focus-visible, .tds-window-tab:focus-visible) {
+    outline: var(--focus-width) solid var(--focus-color);
+    outline-offset: var(--focus-offset);
+  }
+
+  /* What the caller puts in the bar's far corner. */
+  :where(.tds-window-end):not(tds-layout tds-layout) {
+    display: inline-flex;
+    align-items: center;
+    margin-inline-start: auto;
+  }
+
+  :where(.tds-window-end) {
+    color: var(--window-title, var(--color-muted));
+  }
+
+  /*
+   * The title, as macOS sets it: centred in the bar, as wide as it can be while it stays a gap clear of the lights on
+   * either side, and cut with an ellipsis when the window is narrow. A title given as elements lays them out in a row.
+   */
+  :where(.tds-window-title):not(tds-layout tds-layout) {
+    position: absolute;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    max-width: calc(100% - 2 * (var(--space-3) + 3 * var(--term-light) + 2 * var(--term-light-gap) + var(--title-gap)));
+    overflow: hidden;
+    white-space: nowrap;
+    font: var(--win-title-font);
+  }
+
+  :where(.tds-window-title) {
+    --title-gap: var(--space-2);
+    transform: translateX(-50%);
+    color: var(--window-title, var(--color-muted));
+  }
+
+  :where(.tds-window-words):not(tds-layout tds-layout) {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  :where(.tds-window-words) {
+    text-overflow: ellipsis;
+  }
+
+  /* Whole cells: `--rows` lines tall, and it scrolls. */
+  :where(.tds-window-body):not(tds-layout tds-layout) {
+    box-sizing: border-box;
+    flex: 0 1 auto;
+    min-height: 0;
+    height: calc(var(--rows) * var(--win-line) + 2 * var(--win-pad-y));
+    padding: var(--win-pad-y) var(--win-pad-x);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  /* Only folding and unfolding animate; a resize follows the pointer at once. */
+  :where(.tds-window[data-anim] > .tds-window-body) {
+    transition:
+      height var(--win-fold) ease,
+      padding var(--win-fold) ease;
+  }
+
+  /* Yellow: the window rolls up under its title bar, which stays where it is. */
+  :where(.tds-window[data-mode="folded"] > .tds-window-bar) {
+    border-bottom-color: transparent;
+  }
+
+  :where(.tds-window[data-mode="folded"] > .tds-window-body):not(tds-layout tds-layout) {
+    height: 0;
+    padding-block: 0;
+  }
+
+  :where(.tds-window[data-mode="folded"] > .tds-window-body) {
+    visibility: hidden;
+  }
+
+  :where(.tds-window[data-anim][data-mode="folded"] > .tds-window-body) {
+    transition:
+      height var(--win-fold) ease,
+      padding var(--win-fold) ease,
+      visibility 0s var(--win-fold);
+  }
+
+  /* Green: the window fills the screen, over the page. */
+  :where(.tds-window[data-mode="zoomed"]):not(tds-layout tds-layout) {
+    inset: var(--term-inset);
+    width: auto;
+    max-width: none;
+    max-height: none;
+  }
+
+  :where(.tds-window[data-mode="zoomed"] > .tds-window-bar) {
+    cursor: default;
+  }
+
+  :where(.tds-window[data-mode="zoomed"] > .tds-window-body):not(tds-layout tds-layout) {
+    flex: 1;
+    height: auto;
+  }
+
+  /* The grips reach --grip-reach past the window's edges, as macOS's do. */
+  :where(.tds-window-grip):not(tds-layout tds-layout) {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+  }
+
+  :where(.tds-window-grip) {
+    z-index: 3;
+  }
+
+  :where(.tds-window-grip[data-grip="n"], .tds-window-grip[data-grip="s"]):not(tds-layout tds-layout) {
+    left: var(--space-2);
+    right: var(--space-2);
+    width: auto;
+    height: 8px;
+  }
+
+  :where(.tds-window-grip[data-grip="e"], .tds-window-grip[data-grip="w"]):not(tds-layout tds-layout) {
+    top: var(--space-2);
+    bottom: var(--space-2);
+    width: 8px;
+    height: auto;
+  }
+
+  :where(.tds-window-grip:is([data-grip="n"], [data-grip="ne"], [data-grip="nw"])):not(tds-layout tds-layout) {
+    top: calc(-1 * var(--grip-reach));
+  }
+
+  :where(.tds-window-grip:is([data-grip="s"], [data-grip="se"], [data-grip="sw"])):not(tds-layout tds-layout) {
+    bottom: calc(-1 * var(--grip-reach));
+  }
+
+  :where(.tds-window-grip:is([data-grip="e"], [data-grip="ne"], [data-grip="se"])):not(tds-layout tds-layout) {
+    right: calc(-1 * var(--grip-reach));
+  }
+
+  :where(.tds-window-grip:is([data-grip="w"], [data-grip="nw"], [data-grip="sw"])):not(tds-layout tds-layout) {
+    left: calc(-1 * var(--grip-reach));
+  }
+
+  :where(.tds-window-grip:is([data-grip="n"], [data-grip="s"])) {
+    cursor: ns-resize;
+  }
+
+  :where(.tds-window-grip:is([data-grip="e"], [data-grip="w"])) {
+    cursor: ew-resize;
+  }
+
+  :where(.tds-window-grip:is([data-grip="ne"], [data-grip="sw"])) {
+    cursor: nesw-resize;
+  }
+
+  :where(.tds-window-grip:is([data-grip="nw"], [data-grip="se"])) {
+    cursor: nwse-resize;
+  }
+
+  :where(.tds-window:is([data-mode="zoomed"], [data-mode="folded"]) > .tds-window-grip):not(tds-layout tds-layout) {
+    display: none;
+  }
+
+  /* Ten cells, measured for snapping. */
+  :where(.tds-window-cell):not(tds-layout tds-layout) {
+    position: absolute;
+    white-space: pre;
+  }
+
+  :where(.tds-window-cell) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  /* Red: the window closes into a tab at the bottom of the screen, as an app sits in the Dock with its dot. */
+  :where(.tds-window-tab):not(tds-layout tds-layout) {
+    position: fixed;
+    left: 50%;
+    bottom: var(--space-3);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 6px var(--space-3);
+    border-width: 0;
+    border-style: none;
+    font: var(--win-title-font);
+  }
+
+  :where(.tds-window-tab) {
+    z-index: 70;
+    border-radius: 16px;
+    color: var(--color-ink);
+    background: color-mix(in srgb, var(--window-bg, var(--color-paper)) 94%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.8);
+    backdrop-filter: blur(20px) saturate(1.8);
+    box-shadow:
+      0 0 0 0.5px rgb(0 0 0 / 0.5),
+      inset 0 0 0 1px var(--window-rule, var(--color-ink)),
+      0 10px 30px rgb(0 0 0 / 0.3);
+    transform: translateX(-50%);
+    cursor: pointer;
+    animation: tds-window-tab-in var(--win-fold) ease-out;
+  }
+
+  :where(.tds-window-tab[hidden]):not(tds-layout tds-layout) {
+    display: none;
+  }
+
+  :where(.tds-window-tab:has(> .tds-window-icon)):not(tds-layout tds-layout) {
+    padding-inline-start: 6px;
+  }
+
+  :where(.tds-window-icon):not(tds-layout tds-layout) {
+    display: flex;
+    flex: none;
+    width: 32px;
+    height: 32px;
+  }
+
+  /* The running dot: under the icon, or under the name where there is none. */
+  :where(.tds-window-tab):not(tds-layout tds-layout)::after {
+    content: "";
+    position: absolute;
+    bottom: 2px;
+    left: calc(50% - 1.5px);
+    width: 3px;
+    height: 3px;
+  }
+
+  :where(.tds-window-tab)::after {
+    border-radius: 50%;
+    background: var(--color-ink);
+  }
+
+  :where(.tds-window-tab:has(> .tds-window-icon)):not(tds-layout tds-layout)::after {
+    left: 22px;
+  }
+
+  @keyframes tds-window-tab-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 12px);
+    }
+  }
+
+  /* A window that starts in its tab on a phone: until the page's script has it, the width decides which of the two shows. */
+  @media (min-width: 768px) {
+    :where(.tds-window-tab[data-start="tab"]):not(tds-layout tds-layout) {
+      display: none;
+    }
+  }
+
+  /* Phones: the window rests at the bottom of the screen, as wide as it allows wherever its bar has dragged it (the drag
+     sets only its top), and isn't resized. */
+  @media (max-width: 767px) {
+    :where(.tds-window):not(tds-layout tds-layout) {
+      left: var(--space-3) !important;
+      right: var(--space-3) !important;
+      bottom: var(--space-3);
+      width: auto;
+      max-width: none;
+    }
+
+    :where(.tds-window) {
+      --grip-reach: 0px;
+    }
+
+    :where(.tds-window[data-start="tab"]):not(tds-layout tds-layout) {
+      display: none;
+    }
+
+    :where(.tds-window[data-mode="zoomed"]):not(tds-layout tds-layout) {
+      inset: 0 !important;
+    }
+
+    :where(.tds-window[data-mode="zoomed"]) {
+      border-radius: 0;
+    }
+
+    :where(.tds-window-body):not(tds-layout tds-layout) {
+      height: auto;
+      max-height: calc(var(--rows) * var(--win-line) + 2 * var(--win-pad-y));
+    }
+
+    :where(.tds-window[data-mode="folded"] > .tds-window-body):not(tds-layout tds-layout) {
+      height: 0;
+    }
+
+    :where(.tds-window[data-mode="zoomed"] > .tds-window-body):not(tds-layout tds-layout) {
+      max-height: none;
+    }
+
+    :where(.tds-window-grip):not(tds-layout tds-layout) {
+      display: none;
+    }
+
+    :where(.tds-window-title) {
+      --title-gap: var(--space-4);
+    }
+  }
+
+  /* The smallest screens: a tab with an icon is the icon alone. Its label still names it. */
+  @media (max-width: 479px) {
+    :where(.tds-window-tab:has(> .tds-window-icon)):not(tds-layout tds-layout) {
+      padding-inline-end: 6px;
+    }
+
+    :where(.tds-window-tab:has(> .tds-window-icon) > .tds-window-name):not(tds-layout tds-layout) {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(.tds-window[data-anim] > .tds-window-body) {
+      transition: none;
+    }
+
+    :where(.tds-window[data-anim][data-mode="folded"] > .tds-window-body) {
+      transition: none;
+    }
+
+    :where(.tds-window-tab) {
+      animation: none;
+    }
+  }
+
+  /* High contrast takes shadows and backgrounds away: the window and its tab get an edge, the lights keep their colours. */
+  @media (forced-colors: active) {
+    :where(.tds-window, .tds-window-tab) {
+      outline: 1px solid CanvasText;
+    }
+
+    :where(.tds-window-light) {
+      forced-color-adjust: none;
+    }
+  }
+</style>
