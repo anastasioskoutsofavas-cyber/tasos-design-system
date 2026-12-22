@@ -91,8 +91,15 @@ for (const [framework, url] of pages) {
     test("a line that only does something draws no turn, and one that fails says so", async ({ page }) => {
       await ask(page, "nothing");
       await expect(turns(page)).toHaveCount(0);
+      // The turn is there only while the answer is awaited: the page keeps watch for it, as a look now and then can miss it.
+      await page.evaluate(() => {
+        const seen = new MutationObserver(() => {
+          if (document.querySelector('[data-part="terminal-turn"]')) document.body.dataset.thought = "";
+        });
+        seen.observe(document.body, { childList: true, subtree: true });
+      });
       await ask(page, "later nothing");
-      await expect(turns(page)).toHaveCount(1);
+      await expect(page.locator("body")).toHaveAttribute("data-thought", "");
       await expect(turns(page)).toHaveCount(0);
       await ask(page, "broken");
       await expect(turns(page)).toContainText("Lost.");

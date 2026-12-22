@@ -17,6 +17,7 @@
     "@tasos/behaviour": "*",
     "@tasos/cases": "*",
     "@tasos/diagram": "*",
+    "@tasos/portrait": "*",
     "@tasos/tokens": "*"
   },
   "devDependencies": {

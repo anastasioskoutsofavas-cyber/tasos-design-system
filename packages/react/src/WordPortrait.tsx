@@ -1,0 +1,68 @@
+"use client";
+
+import { onTheme } from "@tasos/behaviour";
+import { gridRatio, mountPortrait, type Words } from "@tasos/portrait";
+import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { cx } from "./cx.js";
+import s from "./WordPortrait.module.css";
+
+export type WordPortraitProps = {
+  /** The picture: rows of base-36 strengths, one digit a cell, "." for empty; every row the same length. */
+  grid: string;
+  /** The words it is drawn in, in reading order, each with its kind. */
+  words: Words;
+  /** What a screen reader hears. */
+  label: string;
+  /** How strong it is at rest, 0 to 1; it comes up to full strength under the pointer. */
+  light?: number;
+  /** A picture of it at rest on a light page, an `<img alt="">`: shown until it draws, and all there is without JavaScript. */
+  still?: ReactNode;
+  /** A selector: the closest element round the portrait that matches listens for the pointer, where the portrait sits behind other content. */
+  within?: string;
+  /** Whether the head turns toward the pointer, and sways on a touch screen. */
+  turn?: boolean;
+  className?: string;
+} & Omit<ComponentProps<"figure">, "children" | "className">;
+
+/**
+ * A picture drawn in words. Its letters keep their places and take their strength from the grid; the head turns toward
+ * the pointer beneath them, and the words round the pointer come up in their kinds' colours. What it does by itself is
+ * over within five seconds. With motion turned down it is one still picture. It starts once the page is idle.
+ */
+export function WordPortrait({ grid, words, label, light = 1, still, within, turn = true, className, style, ...rest }: WordPortraitProps) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [drawn, setDrawn] = useState(false);
+  // By what they say, not which array they are: a parent that writes them inline doesn't start the portrait again.
+  const said = JSON.stringify(words);
+
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c) return;
+    return mountPortrait(c, {
+      grid,
+      words: JSON.parse(said) as Words,
+      light,
+      turn,
+      within,
+      watchTheme: onTheme,
+      onFirstDraw: () => setDrawn(true),
+    });
+  }, [grid, said, light, turn, within]);
+
+  return (
+    <figure
+      {...rest}
+      className={cx(s.portrait, className)}
+      style={{ "--portrait-ratio": gridRatio(grid), ...style } as CSSProperties}
+      data-part="word-portrait"
+      data-drawn={drawn ? "" : undefined}
+    >
+      {still && (
+        <div className={s.still} data-part="word-portrait-still">
+          {still}
+        </div>
+      )}
+      <canvas ref={canvas} className={s.canvas} data-part="word-portrait-canvas" role="img" aria-label={label} />
+    </figure>
+  );
+}

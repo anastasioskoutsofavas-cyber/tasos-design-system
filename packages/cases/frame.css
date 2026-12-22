@@ -122,6 +122,11 @@ ul[data-case="work-item/card-long-name"][data-work-view] {
   contain: layout;
 }
 
+/* A portrait is drawn 440px wide: a letter for each of the bust's 88 columns, five pixels to a letter. */
+[data-case]:has(> [data-part="word-portrait"]) {
+  width: 440px;
+}
+
 /* A printout or a terminal is drawn as wide as a terminal's 64 letters. */
 [data-case]:has(> :is([data-part="printout"], [data-part="terminal"])) {
   box-sizing: border-box;

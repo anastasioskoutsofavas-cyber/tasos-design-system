@@ -97,6 +97,7 @@ const out = {
   action: tokens.tokens.color.action,
   css: tokens.cssFile().startsWith(":root{"),
   layout: typeof portrait.layout,
+  mount: typeof portrait.mountPortrait,
   diagram: diagram.layout({ name: "n", title: "T", steps: [{ name: "A", kind: "tool", lane: 0, x: 0, w: 96 }], lines: [] }).width,
   element: element.WordPortraitElement === undefined,
   cssFile: import.meta.resolve("@tasos/tokens/tokens.css").endsWith("/dist/tokens.css"),
@@ -112,7 +113,7 @@ console.log(JSON.stringify(out));
 `,
   );
   const got = JSON.parse(run("node", ["use.mjs"], app));
-  const want = { action: "#1d7374", css: true, layout: "function", diagram: 96, element: true, cssFile: true, jsonFile: true, theme: true };
+  const want = { action: "#1d7374", css: true, layout: "function", mount: "function", diagram: 96, element: true, cssFile: true, jsonFile: true, theme: true };
   for (const [k, v] of Object.entries(want)) if (got[k] !== v) failures.push(`${k}: got ${JSON.stringify(got[k])}, want ${JSON.stringify(v)}`);
 } catch (e) {
   failures.push(String(e.stderr || e.message || e));

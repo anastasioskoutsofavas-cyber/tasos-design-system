@@ -12,6 +12,7 @@
     "@tasos/behaviour": "*",
     "@tasos/cases": "*",
     "@tasos/diagram": "*",
+    "@tasos/portrait": "*",
     "@tasos/svelte": "*",
     "@tasos/tokens": "*",
     "svelte": "^5.62.0"

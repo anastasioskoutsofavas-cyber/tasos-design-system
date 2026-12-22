@@ -1,0 +1,221 @@
+// What the portrait does over time. The page's clock is the test's: it moves only when the test moves it.
+import { expect, test, type Page } from "@playwright/test";
+
+const PAGE = "/test/browser/pages/motion.html";
+const pixels = (page: Page) => page.evaluate(() => window.pixels());
+const fills = (page: Page) => page.evaluate(() => window.fills());
+
+/** The page with its clock held, until the portrait has drawn its first frame. */
+async function open(page: Page, query = "") {
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
+  await page.goto(PAGE + query);
+  await page.locator("body[data-ready]").waitFor({ state: "attached" });
+  await page.clock.runFor(2000);
+  await page.locator("body[data-drawn]").waitFor({ state: "attached" });
+}
+
+// The canvas's ink in half cells across and cells down: the face's shape, without its letters.
+const COLS = 176;
+const ROWS = 54;
+const ink = (page: Page) =>
+  page.evaluate(
+    ([cols, rows]) => {
+      const c = document.querySelector("canvas")!;
+      const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+      const g = new Array<number>(cols * rows).fill(0);
+      for (let i = 0; i < d.length; i += 4) {
+        const x = (i / 4) % c.width;
+        const y = Math.floor(i / 4 / c.width);
+        g[Math.min(rows - 1, Math.floor((y / c.height) * rows)) * cols + Math.min(cols - 1, Math.floor((x / c.width) * cols))] += 255 - d[i];
+      }
+      return g;
+    },
+    [COLS, ROWS],
+  );
+
+/**
+ * How far the features in `b` (brows, eyes, nose, mouth) lie to the right of those in `a`, in half cells: the shift
+ * that lines the two up best. Not the ink's middle: a side turning away fades, so the ink leans the other way.
+ */
+function shift(a0: number[], b0: number[]) {
+  // Blurred over four cells, a letter's own shape is gone, and what is left is the face.
+  const blur = (g: number[]) =>
+    g.map((_, i) => {
+      let sum = 0;
+      for (let q = -1; q <= 1; q++) for (let p = -4; p <= 4; p++) sum += g[i + q * COLS + p] ?? 0;
+      return sum;
+    });
+  const [a, b] = [blur(a0), blur(b0)];
+  let best = 0;
+  let most = -Infinity;
+  for (let s = -20; s <= 20; s++) {
+    let score = 0;
+    for (let r = 14; r < 34; r++) {
+      const row = (g: number[], from: number) => g.slice(r * COLS + from, r * COLS + from + 62);
+      const [x, y] = [row(a, 57), row(b, 57 + s)];
+      const mean = (v: number[]) => v.reduce((p, q) => p + q, 0) / v.length;
+      const [mx, my] = [mean(x), mean(y)];
+      for (let k = 0; k < x.length; k++) score += (x[k] - mx) * (y[k] - my);
+    }
+    if (score > most) {
+      most = score;
+      best = s;
+    }
+  }
+  return best;
+}
+
+const away = (page: Page) =>
+  page.evaluate(() => document.documentElement.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: null })));
+
+test.describe("the portrait over time", () => {
+  test.use({ reducedMotion: "no-preference", viewport: { width: 1000, height: 700 } } as object);
+
+  test("moves at first, then rests within 5 seconds, drawing nothing more: the frame reduced motion draws", async ({ page }) => {
+    await open(page);
+    const early = new Set<string>();
+    for (let k = 0; k < 6; k++) {
+      await page.clock.runFor(250);
+      early.add(await pixels(page));
+    }
+    expect(early.size).toBeGreaterThan(1);
+    await page.clock.runFor(5000);
+    const rest = await pixels(page);
+    const drawn = await fills(page);
+    await page.clock.runFor(8000);
+    expect(await pixels(page)).toBe(rest);
+    expect(await fills(page)).toBe(drawn);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.clock.runFor(100);
+    expect(await pixels(page)).toBe(rest);
+  });
+
+  test("turns toward the pointer anywhere on the page, and back to the front when it leaves", async ({ page }) => {
+    await open(page);
+    await page.clock.runFor(7000);
+    const front = await pixels(page);
+    const face = await ink(page);
+    await page.mouse.move(990, 690);
+    await page.clock.runFor(4000);
+    const right = shift(face, await ink(page));
+    await page.mouse.move(2, 690);
+    await page.clock.runFor(4000);
+    const left = shift(face, await ink(page));
+    expect(right, `right ${right}, left ${left}`).toBeGreaterThanOrEqual(4);
+    expect(left, `right ${right}, left ${left}`).toBeLessThanOrEqual(-3);
+    await away(page);
+    await page.clock.runFor(4000);
+    expect(await pixels(page)).toBe(front);
+  });
+
+  test("with its turn off it faces front wherever the pointer goes", async ({ page }) => {
+    await open(page, "?turn=off");
+    await page.clock.runFor(7000);
+    const front = await pixels(page);
+    await page.mouse.move(990, 690);
+    await page.clock.runFor(4000);
+    expect(await pixels(page)).toBe(front);
+  });
+
+  test("stopped before it could draw, it never draws", async ({ page }) => {
+    await page.clock.install({ time: 0 });
+    await page.clock.pauseAt(1000);
+    await page.goto(PAGE + "?stop");
+    await page.locator("body[data-ready]").waitFor({ state: "attached" });
+    await page.clock.runFor(4000);
+    expect(await fills(page)).toBe(0);
+  });
+
+  test("stopped once drawn, it draws no more, and listens to nothing", async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => window.stop());
+    const drawn = await fills(page);
+    await page.mouse.move(300, 200);
+    await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+    await page.clock.runFor(4000);
+    expect(await fills(page)).toBe(drawn);
+  });
+
+  for (const turn of ["on", "off"])
+    test(`on a touch screen, its turn ${turn}, it ${turn === "on" ? "sways, then faces front" : "never sways"}`, async ({ browser, baseURL }) => {
+      const ctx = await browser.newContext({ baseURL, viewport: { width: 400, height: 700 }, isMobile: true, hasTouch: true, reducedMotion: "no-preference" });
+      const page = await ctx.newPage();
+      await open(page, `?turn=${turn}`);
+      const seen: number[][] = [];
+      for (let k = 0; k < 6; k++) {
+        await page.clock.runFor(500);
+        seen.push(await ink(page));
+      }
+      await page.clock.runFor(6000);
+      const front = await ink(page);
+      const most = Math.max(...seen.slice(2).map((g) => Math.abs(shift(front, g))));
+      if (turn === "on") expect(most).toBeGreaterThanOrEqual(2);
+      else expect(most).toBe(0);
+      await ctx.close();
+    });
+});
+
+test("with reduced motion it draws one frame, facing front, and the pointer moves nothing", async ({ page }) => {
+  await page.goto(PAGE);
+  await page.locator("body[data-drawn]").waitFor({ state: "attached" });
+  await page.waitForTimeout(300);
+  const drawn = await fills(page);
+  const front = await pixels(page);
+  await page.mouse.move(790, 590);
+  await page.waitForTimeout(500);
+  expect(await pixels(page)).toBe(front);
+  expect(await fills(page)).toBe(drawn);
+});
+
+test("off the screen's side when it draws, it is whole once the page is scrolled to it", async ({ page }) => {
+  await page.goto(PAGE + "?aside");
+  await page.locator("body[data-drawn]").waitFor({ state: "attached" });
+  /** The share of ink in the canvas's right quarter, over its left quarter's: a bust is the same on both sides. */
+  const sides = () =>
+    page.evaluate(() => {
+      const c = document.querySelector("canvas")!;
+      const w = Math.floor(c.width / 4);
+      const ink = (x: number) => {
+        const d = c.getContext("2d")!.getImageData(x, 0, w, c.height).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) n += 255 - d[i];
+        return n;
+      };
+      return ink(c.width - w) / ink(0);
+    });
+  expect(await sides(), "it draws no letter off the screen").toBeLessThan(0.3);
+  await page.evaluate(() => window.scrollTo(700, 0));
+  await expect.poll(sides).toBeGreaterThan(0.8);
+});
+
+test("started twice on one canvas, one portrait draws", async ({ page }) => {
+  const redraws = async (query: string) => {
+    await page.goto(PAGE + query);
+    await page.locator("body[data-drawn]").waitFor({ state: "attached" });
+    await page.waitForTimeout(300);
+    const before = await fills(page);
+    await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+    await page.waitForTimeout(200);
+    return (await fills(page)) - before;
+  };
+  const once = await redraws("");
+  expect(once).toBeGreaterThan(0);
+  expect(await redraws("?twice")).toBe(once);
+});
+
+for (const [what, query, draws] of [
+  ["no words", "?bad", false],
+  ["a selector that isn't one", "?within=%5B%5B", true],
+] as const)
+  test(`given ${what}, it says so in the console, and the page goes on`, async ({ page }) => {
+    const said: string[] = [];
+    const thrown: string[] = [];
+    page.on("console", (m) => m.type() === "error" && said.push(m.text()));
+    page.on("pageerror", (e) => thrown.push(e.message));
+    await page.goto(PAGE + query);
+    await expect.poll(() => said.filter((t) => t.includes("word-portrait"))).toHaveLength(1);
+    if (draws) await page.locator("body[data-drawn]").waitFor({ state: "attached" });
+    else expect(await fills(page)).toBe(0);
+    expect(thrown).toEqual([]);
+  });
