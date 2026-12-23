@@ -111,6 +111,29 @@ export async function generate(settings) {
   return { kit, pictures };
 }
 
+/**
+ * What there is to say about a kit: its size, each token that isn't a variable, and what couldn't be drawn in any of its
+ * layers. What several looks share is said once.
+ * @param {Kit} kit @returns {string[]}
+ */
+export function reportOf({ variables, skipped, components, commit }) {
+  const count = (/** @type {number} */ n, /** @type {string} */ one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  /** @type {Set<string>} */
+  const notes = new Set();
+  for (const c of components) {
+    const walk = (/** @type {Layer} */ l, /** @type {string} */ where) => {
+      if (l.note) notes.add(`${where}: ${l.note}`);
+      for (const inner of [...(l.layers ?? []), ...Object.values(l.slots ?? {}).flat()]) walk(inner, `${c.name}, ${inner.name}`);
+    };
+    for (const v of c.variants) walk(v.tree, c.name);
+  }
+  return [
+    `${count(variables.length, "variable")}, ${count(components.length, "part")} in ${count(components.reduce((n, c) => n + c.variants.length, 0), "look")}, from ${commit}.`,
+    ...skipped.map((s) => `${s.css} isn't a variable: ${s.reason}`),
+    ...notes,
+  ];
+}
+
 /** Writes the kit and its pictures in place of the last, all at once. @param {string} out @param {{ kit: Kit, pictures: Map<string, Buffer> }} made */
 export function write(out, { kit, pictures }) {
   mkdirSync(dirname(out), { recursive: true });
@@ -187,11 +210,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const { default: settings } = await import(pathToFileURL(resolve(given)).href);
     const made = await generate(settings);
     write(settings.out, made);
-    const { kit } = made;
-    console.log(`${basename(settings.out)}: ${kit.variables.length} variables, ${kit.components.length} parts in ${kit.components.reduce((n, c) => n + c.variants.length, 0)} looks, from ${kit.commit}.`);
-    if (kit.skipped.length) console.log(`${kit.skipped.length} tokens aren't variables; the kit's "skipped" says why.`);
-    const notes = kit.components.flatMap((c) => c.variants.flatMap((v) => (v.tree.note ? [`${c.name}, ${lookName(v.look)}: ${v.tree.note}`] : [])));
-    for (const n of notes) console.log(n);
+    console.log(`${basename(settings.out)}: ${reportOf(made.kit).join("\n")}`);
   } catch (e) {
     console.error(/** @type {Error} */ (e).message);
     process.exit(1);

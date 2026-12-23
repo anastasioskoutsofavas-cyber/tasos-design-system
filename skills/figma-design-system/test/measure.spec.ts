@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { openBrowser } from "../scripts/browser.mjs";
 import { cssTokens } from "../scripts/css-tokens.mjs";
 import { measure, type Measured } from "../scripts/measure.mjs";
+import { layersOf, type PartMap } from "../scripts/parts.mjs";
 import { probed, tiesOf } from "../scripts/ties.mjs";
 
 let browser: Awaited<ReturnType<typeof openBrowser>>;
@@ -65,6 +66,23 @@ test("a tint is a second fill over the first, and a real shadow is noted, not dr
   const m = await ties(".it{background:var(--paper);box-shadow:inset 0 0 0 100vmax var(--tint)}");
   expect(m.fills.map((f) => f.tie)).toEqual(["Colour light/paper", "Colour light/tint"]);
   expect((await sizes(".it{box-shadow:0 2px 4px red}")).notes).toEqual([expect.stringContaining("shadow")]);
+});
+
+test("a part whose words can't be drawn is named", async () => {
+  const p = await show(".it{font-family:Georgia}");
+  const map = { key: "note", name: "Note", level: "Atoms", about: "", looks: { Theme: ["Light", "Dark"] }, story: "", root: ".it", props: [], tree: { name: "note", kind: "frame", layers: [{ name: "words", kind: "text", style: "Note" }] } } as const;
+  const drawing = layersOf({ page: p, root: ".it", map: map as unknown as PartMap, look: { Theme: "Light" }, variables, styles: new Map(), over: 0 });
+  await expect(drawing).rejects.toThrow(/^Note, Theme=Light: words can't be drawn\. Georgia names only fonts/);
+});
+
+test("a dark theme turned on by a class", async () => {
+  const css = ":root{--ink:#000000} .dark{--ink:#e4e4e4} .it{color:var(--ink);font:16px/20px 'Fern Sans'}";
+  const own = cssTokens(css, { dark: ".dark" }).variables;
+  const url = `data:text/html,${encodeURIComponent(`<!doctype html><style>${css}</style><div class="it">Words</div>`)}`;
+  for (const [theme, value] of [["Light", 0], ["Dark", 228 / 255]] as const) {
+    const m = await tiesOf(await browser.show(url, { root: ".it", dark: { class: "dark" }, theme }), ".it", "text", own, theme);
+    expect(m.fills).toMatchObject([{ tie: `Colour ${theme.toLowerCase()}/ink`, value: { r: value } }]);
+  }
 });
 
 test("the keyboard's ring is a layer of its own", async () => {

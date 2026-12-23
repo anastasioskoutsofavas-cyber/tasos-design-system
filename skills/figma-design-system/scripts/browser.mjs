@@ -90,3 +90,15 @@ export async function nodeOf(page, selector) {
   if (!nodeId) throw new Error(`There is no ${selector} on ${page.url().slice(0, 120)}.`);
   return nodeId;
 }
+
+/**
+ * The font an element's words were drawn in, when it isn't the one they name: a page can name a font it never loads,
+ * and is then as wide as another. A font the page loads itself is taken at its word, since its file may call it by
+ * another name.
+ * @param {Page} page @param {string} selector @param {string} family @returns {Promise<string | undefined>}
+ */
+export async function otherFont(page, selector, family) {
+  const { fonts } = await sessionOf(page).send("CSS.getPlatformFontsForNode", { nodeId: await nodeOf(page, selector) });
+  const found = fonts.some((f) => f.isCustomFont || f.familyName.toLowerCase().startsWith(family.toLowerCase()));
+  return found || !fonts.length ? undefined : fonts[0].familyName.replace(/^\.SF NS.*/, "the system's own font");
+}

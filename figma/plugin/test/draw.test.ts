@@ -1,11 +1,14 @@
 // The plugin against this system's own kit, in a stand-in for Figma that is as strict as Figma.
 import { readFileSync } from "node:fs";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import type { Component, Kit, Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { lookName } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { draw, plan } from "../src/draw.ts";
 import { keyOf } from "../src/keys.ts";
 import { standIn, type Options } from "./figma.ts";
+
+// Each draws the whole kit, some of them many times: seconds, on a busy computer.
+vi.setConfig({ testTimeout: 30_000 });
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const kit: Kit = JSON.parse(readFileSync(new URL("../../kit/kit.json", import.meta.url), "utf8"));

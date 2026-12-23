@@ -22,7 +22,7 @@
   --card-width: 20rem;
   --card-fluid: calc(100% - 2rem);
 
-  --font-ui: "Inter", system-ui, sans-serif;
+  --font-ui: "Nunito Sans", system-ui, sans-serif;
   --text-1: 0.875rem;
   --text-2: 1rem;
   --leading-1: 1.25rem;

@@ -1,6 +1,7 @@
 // A part map says what a browser can't show: which looks a part has, which words and slots it takes, and which layers
 // are copies of which other part. The skill proposes it and a person confirms it. It never holds a size or a colour:
 // those are measured, so a part in Figma can't be a drawing by hand.
+import { otherFont } from "./browser.mjs";
 import { lookName } from "./kit-format.mjs";
 import { tiesOf } from "./ties.mjs";
 
@@ -131,7 +132,9 @@ export async function layersOf({ page, root, map, look, variables, styles, over 
       for (const f of ["layoutMode", "counterAxisAlignItems", "itemSpacing"]) if (row.fields[f]) made.fields[f] = row.fields[f];
       if (l.fill) made.fields.layoutSizingVertical = { value: "FILL", plain: "layout" };
     } else if (!l.bare) {
-      const m = await tiesOf(page, selector, l.kind === "slot" ? "frame" : l.kind, variables, theme);
+      const m = await tiesOf(page, selector, l.kind === "slot" ? "frame" : l.kind, variables, theme).catch((cause) => {
+        throw new Error(`${where}: ${l.name} can't be drawn. ${cause.message.split("\n")[0]}`, { cause });
+      });
       Object.assign(made.fields, m.fields);
       if (l.kind !== "text" || m.fills.length) made.fills = m.fills;
       if (l.kind !== "text") made.strokes = m.strokes;
@@ -140,6 +143,9 @@ export async function layersOf({ page, root, map, look, variables, styles, over 
       if (l.wide) made.fields.width = { value: (await boxOf(page, selector)).width, plain: "it fills its place; this is the width it is drawn at" };
       if (l.kind === "text") {
         made.words = await wordsOf(page, selector);
+        const family = String(made.fields.fontFamily?.value);
+        const other = await otherFont(page, selector, family);
+        if (other) throw new Error(`${where}: ${l.name} names ${family}, but the browser drew it in ${other}. Load the font in your examples, or its sizes would be another font's.`);
         if (l.style) styled(made, forLook(l.style, look));
       }
       if (m.ring) {

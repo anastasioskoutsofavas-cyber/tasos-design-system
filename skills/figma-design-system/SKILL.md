@@ -1,0 +1,132 @@
+---
+name: figma-design-system
+description: Use when someone wants the design system in their code drawn in Figma, such as React components with a Storybook and CSS variables turned into Figma variables, components, variants, properties and slots, or wants a Figma file that was made from code brought up to date after the code changed.
+---
+
+# Design system from code to Figma
+
+The scripts here measure a project's own examples in a browser and write a **kit**: `kit.json` and a picture of every look. A Figma plugin draws the kit. You write one settings file. It says what a browser can't show: which looks a part has, which words and slots it takes, and which layers are copies of another part.
+
+**Every size and colour is measured.** If one looks wrong, the fix is in the code, the example or the selector, never a number in the settings or in `kit.json`.
+
+## The order of work
+
+1. **Look.** Find each of these in the project:
+   - the stylesheet that sets the tokens on `:root`, and the selector that changes them for dark
+   - what turns dark on: an attribute or a class on the page's root
+   - the Storybook: a built folder with `index.json` in it, or a running address. Story ids are the keys of `entries` in `index.json`
+   - each component's props and CSS
+2. **Write the settings** at `figma/settings.mjs`, from the example below. Start with three or four parts, small ones before the ones made of them.
+3. **Show the person the parts and ask.** Your message is this table, one row for each part, then your one question:
+
+   | Part | Level | Looks | Words and slots | Made of |
+   | --- | --- | --- | --- | --- |
+   | Button | Atom | Size: Small, Large | Label "Save" | |
+   | Card | Molecule | | Title "Water the ferns"; Body slot, offers Button | Button |
+
+   Every part is drawn in light and dark; say that once, above the table. Under it, list what you couldn't tell from the code. End with: "Is this what each part is made of? I'll make the kit once you say yes." **Your turn ends there.** The answer comes from the person; the names and the structure are theirs to live with in Figma.
+4. **Make the kit** after the yes: `node .claude/skills/figma-design-system/scripts/generate.mjs figma/settings.mjs`. It checks the settings, the stories and the fonts itself, and writes all of the kit or nothing, with the reason.
+5. **Read what it says.** It prints each token that isn't a variable, with its reason, and what Figma won't show, such as a shadow. Look at two or three of the pictures: the right part, in the right state, in the right font.
+6. **Tell the person** how many variables, parts and looks there are (a colour is two variables, one for light and one for dark), every line it printed in plain words, and the next step. If they don't have the plugin yet, it is in the same place as this skill: <https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/tree/main/figma/plugin>. Then: in the Figma desktop app, open a new, empty file, run the plugin "Design system from code", choose the kit's folder, read the list, press Draw, then Check, then Compare.
+
+To bring a Figma file up to date, do 4 to 6 again and choose the new kit in the same file. Ask again (3) only if the parts changed.
+
+## The settings
+
+```js
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { cssTokens } from "../.claude/skills/figma-design-system/scripts/css-tokens.mjs";
+
+const here = (path) => fileURLToPath(new URL(path, import.meta.url));
+const Theme = ["Light", "Dark"]; // every part has both
+
+export default {
+  project: "fern", // kept in the Figma file: a kit with another name is refused there, so don't change it later
+  version: "0.3.0",
+  folder: here(".."), // the repository
+  source: ["src"], // the folders the kit describes: they must be committed
+  tokens: () => cssTokens(readFileSync(here("../src/tokens.css"), "utf8"), { dark: '[data-mode="night"]' }),
+  storybook: here("../storybook-static"), // or "http://localhost:6006/"
+  build: "npm run build-storybook", // named in a message when a story is missing; leave it out for a running address
+  dark: { attribute: "data-mode", on: "night" }, // add off: "day" if light has a value too; or { class: "dark" }
+  ground: { paper: "page", ink: "copy" }, // two colour variables: what parts are shown on, and labelled in
+  out: here("kit"),
+  parts: [
+    {
+      key: "button", // never changes: Figma's part is found by it
+      name: "Button",
+      level: "Atoms", // or Molecules, Organisms
+      about: "Does something. Large is for the one thing a page is for.",
+      looks: { Theme, Size: ["Small", "Large"], State: ["Rest", "Hover", "Focus"] },
+      states: { Hover: ["hover"], Focus: ["focus-visible"] },
+      story: (look) => `forms-button--${look.Size.toLowerCase()}`,
+      root: ".fern-button", // the part's own element in the story
+      props: [{ name: "Label", kind: "TEXT", default: "Save" }],
+      tree: {
+        name: "button",
+        kind: "frame",
+        layers: [{ name: "label", kind: "text", prop: "Label", style: (look) => (look.Size === "Large" ? "Button, large" : "Button") }],
+      },
+    },
+    {
+      key: "card",
+      name: "Card",
+      level: "Molecules",
+      about: "A title, and anything under it.",
+      looks: { Theme },
+      story: "surfaces-card--with-a-button",
+      root: ".fern-card",
+      props: [{ name: "Title", kind: "TEXT", default: "Water the ferns" }, { name: "Body", kind: "SLOT", offers: ["button"] }],
+      tree: {
+        name: "card",
+        kind: "frame",
+        layers: [
+          { name: "title", kind: "text", at: "> .fern-card__title", prop: "Title", style: "Card title" },
+          {
+            name: "body", kind: "slot", at: "> .fern-card__body", prop: "Body",
+            layers: [{ name: "button", kind: "copy", of: "button", look: ({ Theme }) => ({ Theme, Size: "Small", State: "Rest" }) }],
+          },
+        ],
+      },
+    },
+  ],
+};
+```
+
+A variable's name comes from its CSS name. When two or more start with the same word, that word is a group: `--space-2` and `--space-4` become `space/2` and `space/4`; `--page` alone stays `page`.
+
+Tokens kept in JavaScript or a token file need a small reader that gives the same `{ variables, skipped }`. The type is `Variable` in `scripts/kit-format.mjs`.
+
+## A layer
+
+| Field | What it says |
+| --- | --- |
+| `kind` | `frame` a box, `text` an element's own words, `shape` an svg, `copy` a copy of another part, `slot` a place that takes anything |
+| `at` | its element, from the part's root. Left out, it is the root itself |
+| `prop` | the part's property that reaches it |
+| `style` | its text style. Two that differ in size, line, weight or font need two names |
+| `of`, `look`, `set` | for a copy: which part, in which look (one value for every look that part has), with which words |
+| `slots` | for a copy: what it holds in its part's slots, `{ Body: [layers] }` |
+| `layers` | what is inside, in order. For a slot, what it holds at first |
+| `place` | `"centred"` for one that sits over the middle of its row |
+| `wide`, `fill` | a part that fills its page; a layer that takes what is left of its row |
+| `bare` | a box that only holds: what is in it is measured, it isn't |
+
+**Slot or words?** Look at how the part is used. If its type is `string`, or every use in the code and the stories passes plain words, it is a `TEXT` property. If any use passes an element, a list or another part, it is a `SLOT`. When the type allows more than the uses show, say so in the list under your table. `offers` names the parts that usually go in a slot.
+
+**Copy or frame?** If the code renders another component there, it is a `copy`. That is what makes one change in Figma reach every place.
+
+**Which looks?** One for each value of a prop that changes how the part looks, and one for each state its CSS styles (`:hover`, `:focus-visible`, `:active`). `Theme` comes first in every part, `Light` then `Dark`. `examples: [{ key, name, of, look, set }]`, beside `parts`, puts a filled-in copy in the file's Examples.
+
+## When it stops
+
+| It says | Do this |
+| --- | --- |
+| The code has changes that aren't in a commit | Ask the person to commit, or whether you may. The kit names its commit |
+| … names X, but the browser drew it in Y | The examples don't load the font. Load it there; don't rename the token |
+| … names only fonts that come with a computer | Figma needs a font it can load. Ask which one |
+| … has the text style X, but not its size, line, weight or font | Give that layer a style name of its own |
+| Its words aren't one piece of text of its own | `at` points at a box round the words. Point it at the element that holds them |
+| …'s story isn't in the Storybook | Take the id from `index.json`, or build the Storybook again |
+| Playwright isn't installed | Ask before you install it; the message has the command |

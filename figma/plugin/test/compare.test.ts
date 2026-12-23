@@ -1,11 +1,14 @@
 // Compare: each part in Figma against its size and its picture from the code.
 import { readFileSync } from "node:fs";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import type { Kit } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { compareSizes, pictureOf } from "../src/compare.ts";
 import { draw } from "../src/draw.ts";
 import { keyOf } from "../src/keys.ts";
 import { standIn } from "./figma.ts";
+
+// Each draws the whole kit, some of them many times: seconds, on a busy computer.
+vi.setConfig({ testTimeout: 30_000 });
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const kit: Kit = JSON.parse(readFileSync(new URL("../../kit/kit.json", import.meta.url), "utf8"));

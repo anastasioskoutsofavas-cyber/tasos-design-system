@@ -17,17 +17,22 @@ const stories = {
   "surfaces-card--with-a-button": h(Card, { title: "Water the ferns", children: h(Button, { children: "Save" }) }),
 };
 
-/** @param {number} [port] any free one when it is left out @returns {Promise<{ address: string, close: () => void }>} */
-export function serve(port = 0) {
+/** The font comes with Storybook, so Fern keeps no copy of it. */
+const FONTS = new URL("assets/browser/", import.meta.resolve("storybook/package.json"));
+const faces = Object.entries({ 400: "regular", 700: "bold" }).map(([weight, name]) => `@font-face{font-family:"Nunito Sans";font-weight:${weight};src:url("/nunito-sans-${name}.woff2")}`).join("");
+
+/** @param {{ port?: number, fonts?: boolean }} [how] `port`: any free one when it is left out; `fonts`: whether the page loads the font it names @returns {Promise<{ address: string, close: () => void }>} */
+export function serve({ port = 0, fonts = true } = {}) {
   const server = createServer((request, response) => {
     const { pathname, searchParams } = new URL(request.url ?? "/", "http://localhost");
     if (pathname === "/index.json") {
       const entries = Object.fromEntries(Object.keys(stories).map((id) => [id, { id, type: "story" }]));
       return void response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ v: 5, entries }));
     }
+    if (/^\/nunito-sans-(regular|bold)\.woff2$/.test(pathname)) return void response.writeHead(200, { "content-type": "font/woff2" }).end(readFileSync(new URL(`.${pathname}`, FONTS)));
     const story = pathname === "/iframe.html" && stories[searchParams.get("id") ?? ""];
     if (!story) return void response.writeHead(404).end();
-    response.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Fern</title><style>${css("tokens")}${css("parts")}</style><div id="storybook-root">${renderToStaticMarkup(story)}</div></html>`);
+    response.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Fern</title><style>${fonts ? faces : ""}${css("tokens")}${css("parts")}</style><div id="storybook-root">${renderToStaticMarkup(story)}</div></html>`);
   });
   return new Promise((done) =>
     server.listen(port, "127.0.0.1", () => {
@@ -37,4 +42,4 @@ export function serve(port = 0) {
   );
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) console.log(`Fern's examples: ${(await serve(6116)).address}`);
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) console.log(`Fern's examples: ${(await serve({ port: Number(process.argv[2] ?? 6116) })).address}`);

@@ -1,11 +1,14 @@
 // Drawing again: only what differs is changed, what a person did is said first, and Check explains every value.
 import { readFileSync } from "node:fs";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import type { Kit, Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { check } from "../src/check.ts";
 import { draw, plan } from "../src/draw.ts";
 import { keyOf } from "../src/keys.ts";
 import { standIn } from "./figma.ts";
+
+// Each draws the whole kit, some of them many times: seconds, on a busy computer.
+vi.setConfig({ testTimeout: 30_000 });
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const kit: Kit = JSON.parse(readFileSync(new URL("../../kit/kit.json", import.meta.url), "utf8"));
@@ -124,11 +127,12 @@ test("a look left outside its set, by a stop or by hand, is taken back in", asyn
   expect(await plan(kit)).toEqual([]);
 });
 
-test("a Draw stopped at any point is finished by the next, with one of each thing, each in its place", async () => {
+// Every 47th step of a Draw, in four turns, so that no one test takes long.
+test.each([0, 1, 2, 3])("a Draw stopped at any point is finished by the next, with one of each thing, each in its place (turn %i)", async (turn) => {
   await draw(kit);
   const whole = everything();
   let stopped = 0;
-  for (let after = 0; ; after += 47) {
+  for (let after = turn * 47; ; after += 4 * 47) {
     const { stopAfter } = open();
     stopAfter(after);
     try {
@@ -145,8 +149,8 @@ test("a Draw stopped at any point is finished by the next, with one of each thin
     expect(await figma.getLocalTextStylesAsync()).toHaveLength(kit.textStyles.length);
     expect(await plan(kit)).toEqual([]);
   }
-  expect(stopped).toBeGreaterThan(30);
-}, 30_000);
+  expect(stopped).toBeGreaterThan(7);
+}, 60_000);
 
 test("a renamed layer, part, section or variable is still found, and keeps its new name", async () => {
   await draw(kit);
@@ -160,6 +164,19 @@ test("a renamed layer, part, section or variable is still found, and keeps its n
   expect(things.map((t) => t.name)).toEqual(["Mine 0", "Mine 1", "Mine 2", "Mine 3", "Mine 4"]);
   expect(space.name).toBe("gap/small");
   expect(page().findAll()).toHaveLength(count);
+});
+
+test("a part moved on the page, or out of its section, is still found, and stays where a person put it", async () => {
+  await draw(kit);
+  const of = (key: string): Any => page().findOne((n: Any) => keyOf(n) === key);
+  Object.assign(of("chip"), { x: 4000, y: 90 });
+  const link = of("link");
+  page().appendChild(link);
+  Object.assign(link, { x: -900, y: -700 });
+  expect(await plan(kit)).toEqual([]);
+  await draw(kit);
+  expect([of("chip").x, of("chip").y, link.x, link.y]).toEqual([4000, 90, -900, -700]);
+  expect(link.parent.type).toBe("PAGE");
 });
 
 test("what the code no longer has is said and left, and nothing is ever deleted", async () => {

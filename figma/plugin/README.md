@@ -1,0 +1,37 @@
+# Design system from code, a Figma plugin
+
+It draws a design system in Figma from a kit: real variables, text styles, components, variants, properties and slots, each part built from copies of smaller ones. The kit comes from your code, made by the [figma-design-system skill](https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/tree/main/skills/figma-design-system).
+
+## What it needs
+
+- A kit: a folder with `kit.json` and `pictures`
+- A free Figma account and the Figma desktop app
+- The fonts your design system uses. If Figma can't find one, the plugin says which and draws nothing, rather than use another
+
+## Five steps
+
+1. In the Figma desktop app, open a new, empty design file.
+2. In the menu, choose Plugins, Development, Import plugin from manifest, and pick `manifest.json` in this folder. You do this once.
+3. Run it: Plugins, Development, Design system from code. Choose the kit's folder. The button in the file window may say Upload; the files only go to the plugin's own window.
+4. Read what it will do, then press Draw.
+5. Press Check, which lists every value that isn't tied to a variable and why. Then press Compare, which measures each part and shows it beside its picture from the code.
+
+If you work from this repository, build it first: `npm install`, then `npm run figma:build`.
+
+## Drawing again
+
+Make a new kit when the code changes, and choose it in the same file. The plugin finds what it drew before, even if you renamed or moved it, and lists what differs. If you changed a value by hand, it says so before it writes the code's value over it. What is no longer in the code is listed and left for you to delete.
+
+If a Draw is stopped halfway, choose the kit again: the next one finishes it.
+
+## What it can't do yet
+
+- Use one variable with a light and a dark mode. Figma's free plan has no modes, so there is a collection for each theme, and each part has a light and a dark look
+- Keep Figma up to date by itself, or bring changes made in Figma back to the code
+- Cut long words with dots where the part around them is a slot: Figma clips them
+
+## Nothing leaves your computer
+
+The plugin asks Figma for no network access, so it can't send anything. What it draws is in your Figma file, which Figma keeps as it keeps any other.
+
+MIT licence.
