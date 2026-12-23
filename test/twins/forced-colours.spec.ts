@@ -79,6 +79,17 @@ for (const [scheme, ground] of themes) {
   });
 }
 
+test("a portrait's picture at rest, without JavaScript, is there in a dark high-contrast theme on a page that is light", async ({ browser, page }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, forcedColors: "active", colorScheme: "dark" });
+  const plain = await context.newPage();
+  await plain.goto("http://localhost:4403/portraits/");
+  // It is a plain grey square, which multiplied into a black page would be black, as the heading's ground over it is.
+  const { ground, share } = await drawn(page, plain.locator("[data-one] img"));
+  expect(ground).toEqual([0, 0, 0]);
+  expect(share).toBeGreaterThan(0.8);
+  await context.close();
+});
+
 test.describe("a high-contrast theme that comes and goes", () => {
   test.use({ reducedMotion: "reduce", colorScheme: "light" });
   for (const [framework, url] of [["react", reactPage], ["astro", astroPage]] as const)

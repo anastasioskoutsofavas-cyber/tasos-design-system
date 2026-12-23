@@ -8,8 +8,9 @@ export {
   SETTLE,
   watchPageTheme,
   type Portrait,
+  type PortraitChange,
   type PortraitOptions,
   type Prepared,
 } from "./engine.js";
-export { mountPortrait, type MountOptions } from "./mount.js";
+export { DEFAULT_LABEL, mountPortrait, type Mounted, type MountOptions } from "./mount.js";
 export { CELL_ASPECT, pose, TILT, TURN, turnModel, type TurnModel } from "./turn.js";

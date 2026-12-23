@@ -1,5 +1,5 @@
-import { describe, expect, test } from "vitest";
-import { colourSet, layout, parseGrid } from "../src/layout.js";
+import { describe, expect, test, vi } from "vitest";
+import { buildStream, colourSet, layout, parseGrid } from "../src/layout.js";
 import golden from "./fixtures/golden.json" with { type: "json" };
 import { ringGrid, ringWords } from "./fixtures/ring.js";
 
@@ -28,5 +28,18 @@ describe("layout", () => {
 
   test("refuses a ragged grid", () => {
     expect(() => parseGrid("ab\nabc")).toThrow(/same length/);
+  });
+
+  test("says which characters aren't strengths and which kinds it doesn't know, once each, and goes on", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(parseGrid("aZ?\nZ.z").cells).toHaveLength(5);
+    expect(error.mock.calls).toEqual([[expect.stringMatching(/"Z", "\?"/)]]);
+    error.mockClear();
+    buildStream([["Ada", "nmae" as never], ["Bob", "nmae" as never], ["Cy", "name"]]);
+    expect(error.mock.calls).toEqual([[expect.stringMatching(/"nmae"/)]]);
+    error.mockClear();
+    layout(ringGrid, ringWords);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
   });
 });

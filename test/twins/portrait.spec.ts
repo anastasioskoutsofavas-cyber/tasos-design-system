@@ -77,6 +77,31 @@ for (const [framework, url] of pages) {
       await expect(one(page)).toHaveCSS("width", "440px");
     });
 
+    test("given an empty name, it is still a picture with one", async ({ page }) => {
+      await page.goto(framework === "React" ? "http://localhost:4402/?probe=portrait-unnamed" : "http://localhost:4403/portrait-unnamed/");
+      await expect(page.locator("canvas")).toHaveAccessibleName("A portrait drawn in words");
+    });
+
+    test("on a dark page its letters are the light weight, and on a light one the regular", async ({ page }) => {
+      await page.addInitScript(() => {
+        const fonts: string[] = [];
+        const fill = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (...a) {
+          fonts.push(this.font);
+          return fill.apply(this, a);
+        };
+        Object.assign(window, { fonts });
+      });
+      await page.goto(url);
+      const last = () => page.evaluate(() => (window as unknown as { fonts: string[] }).fonts.at(-1) ?? "");
+      await expect(two(page)).toHaveAttribute("data-drawn", "");
+      expect(await last()).not.toMatch(/^300 /);
+      await theme(page, "dark");
+      await expect.poll(last).toMatch(/^300 /);
+      await theme(page, "light");
+      await expect.poll(last).not.toMatch(/^300 /);
+    });
+
     test("a word that is markup is drawn, never read as markup", async ({ page }) => {
       await page.addInitScript(() => {
         const letters = new Set<string>();
@@ -138,6 +163,52 @@ test("React: the page drawn again doesn't start it again, and one taken away dra
   const after = await draws(page);
   expect(after.all).toBeGreaterThan(before.all);
   expect(after.gone).toBe(0);
+});
+
+test("React: a new light or turn is taken by the portrait that is there, at once, without its opening again", async ({ page }) => {
+  await counting(page);
+  await page.goto(pages[0][1]);
+  await expect(one(page)).toHaveAttribute("data-drawn", "");
+  await expect(two(page)).toHaveAttribute("data-drawn", "");
+  await moment(page);
+  const rest = await pixels(one(page));
+  const before = await draws(page);
+  const now = await page.evaluate(() => {
+    (Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "Fainter") as HTMLElement).click();
+    return new Promise<string>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelector<HTMLCanvasElement>("[data-one] canvas")!.toDataURL()))));
+  });
+  expect(now).not.toBe(rest);
+  await moment(page);
+  expect(await pixels(one(page)), "one frame, and it is that light's").toBe(now);
+  expect((await draws(page)).all - before.all).toBe(1);
+  // Its own light again, its turn off and what it listens from changed: still the one portrait, as it was.
+  await page.getByRole("button", { name: "Still" }).click();
+  await moment(page);
+  expect(await pixels(one(page))).toBe(rest);
+  expect((await draws(page)).all - before.all).toBe(2);
+});
+
+test("Astro: a portrait kept between pages plays its opening once, and listens from the element it is within there", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await counting(page);
+  await page.goto("http://localhost:4403/router/kept-one/");
+  const kept = page.locator("[data-kept]");
+  await expect(kept).toHaveAttribute("data-drawn", "");
+  await kept.evaluate((f) => (f.dataset.same = ""));
+  // What it does by itself is over: from here it draws only what it is asked to.
+  await page.waitForTimeout(5200);
+  const before = await draws(page);
+  // Not with the mouse: the head would turn toward it.
+  await page.getByRole("link", { name: "On" }).evaluate((a: HTMLElement) => a.click());
+  await expect(page).toHaveTitle("Kept, two");
+  await expect(kept).toHaveAttribute("data-same", "");
+  await page.waitForTimeout(1500);
+  expect((await draws(page)).all - before.all).toBeLessThan(10);
+  expect(await coloured(kept)).toBeLessThan(10);
+  // Over what lies on it: only the element round them both hears the pointer.
+  const box = (await page.locator("h1").boundingBox())!;
+  await page.mouse.move(box.x + 100, box.y + 100);
+  await expect.poll(() => coloured(kept)).toBeGreaterThan(50);
 });
 
 test("Astro: without JavaScript its picture at rest is what there is", async ({ browser }) => {

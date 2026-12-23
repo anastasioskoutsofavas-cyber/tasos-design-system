@@ -108,7 +108,13 @@ export type PortraitOptions = {
 /** What the portrait works out before it can draw: the grid, the word stream, the head's shape and the letters. */
 export type Prepared = { grid: Grid; stream: Stream; model: TurnModel; letters: Letter[] };
 
-export type Portrait = { destroy: () => void };
+/** What can change on a portrait that is drawn, without starting it again: what isn't named stays as it is. */
+export type PortraitChange = Pick<PortraitOptions, "light" | "turn" | "pointerTarget">;
+
+export type Portrait = { destroy: () => void; set: (change: PortraitChange) => void };
+
+/** How strong at rest: 0 to 1, and full strength for anything that isn't a number. */
+const lightOf = (light: number | undefined) => (typeof light === "number" && Number.isFinite(light) ? Math.min(1, Math.max(0, light)) : 1);
 
 /**
  * Works the portrait's letters out a step at a time, pausing after each: the head's shape, each of the five poses that
@@ -122,6 +128,7 @@ export async function preparePortrait(
   stop: () => boolean = () => false,
 ): Promise<Prepared | null> {
   const g = parseGrid(grid);
+  if (!g.cells.length) throw new Error("word-portrait: the grid has nothing to draw");
   const stream = buildStream(words);
   const model = turnModel(g);
   const steps = reachSteps(model);
@@ -135,8 +142,8 @@ export async function preparePortrait(
 }
 
 export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOptions): Portrait {
-  const light = typeof opts.light === "number" && Number.isFinite(opts.light) ? Math.min(1, Math.max(0, opts.light)) : 1;
-  const target = opts.pointerTarget ?? canvas;
+  let light = lightOf(opts.light);
+  let target = opts.pointerTarget ?? canvas;
   const font = opts.font ?? DEFAULT_FONT;
   const family = font.split(",")[0].trim();
   const ctx = canvas.getContext("2d")!;
@@ -213,7 +220,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
   let ended = false; // what it does by itself is over: SETTLE has passed since it started
   // The turn: the pose drawn, where the pointer asks the head to face, and the pose the letters were last set from.
   const turned = new Float32Array(R * C);
-  const turns = opts.turn !== false;
+  let turns = opts.turn !== false;
   const touch = window.matchMedia("(hover: none)");
   const sways = () => turns && touch.matches;
   let yaw = 0;
@@ -231,10 +238,11 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
 
   /** Eases the head toward where it's asked to face and, once it has moved, sets each letter's strength from the pose. */
   function turn(now: number) {
-    if (!turns) return;
+    // Its turn off, it is at the front, or on its way back there.
+    if (!turns && !turning() && yaw === shownYaw && pitch === shownPitch) return;
     const dt = Math.min(0.1, Math.max(0, now - lastStep) / 1000);
     lastStep = now;
-    if (touch.matches) {
+    if (sways()) {
       // No pointer to follow: a slow sway, from facing front, as a person sitting for a portrait shifts; then still.
       const t = now - t0;
       const left = 1 - smooth(SETTLE / 2, SETTLE, t);
@@ -259,8 +267,8 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     }
     if (yaw === shownYaw && pitch === shownPitch) return;
     // Arrived where it was asked to face, or the sway over: set exactly there, however small the last step.
-    const arrived = (!touch.matches || now - t0 >= SETTLE) && yaw === aimYaw && pitch === aimPitch;
-    if (!arrived && Math.abs(yaw - shownYaw) + Math.abs(pitch - shownPitch) < (touch.matches ? SWAY_STEP : 0.0004)) return;
+    const arrived = (!sways() || now - t0 >= SETTLE) && yaw === aimYaw && pitch === aimPitch;
+    if (!arrived && Math.abs(yaw - shownYaw) + Math.abs(pitch - shownPitch) < (sways() ? SWAY_STEP : 0.0004)) return;
     shownYaw = yaw;
     shownPitch = pitch;
     pose(model, yaw, pitch, turned);
@@ -335,8 +343,9 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
   function view() {
     const r = canvas.getBoundingClientRect();
     const screen = document.documentElement.clientWidth || window.innerWidth;
-    const from = r.width ? Math.max(0, Math.floor(-r.left / cw)) : 0;
-    const to = r.width ? Math.min(C - 1, Math.ceil((screen - r.left) / cw) - 1) : C - 1;
+    // A column more on each side: what slides it may stop between two of the steps the observer below tells of.
+    const from = r.width ? Math.max(0, Math.floor(-r.left / cw) - 1) : 0;
+    const to = r.width ? Math.min(C - 1, Math.ceil((screen - r.left) / cw)) : C - 1;
     const changed = from !== firstCol || to !== lastCol;
     firstCol = from;
     lastCol = to;
@@ -555,15 +564,26 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     kick();
   }
 
-  target.addEventListener("pointermove", onMove);
-  target.addEventListener("pointerdown", onMove);
-  target.addEventListener("pointerleave", onLeave);
-  target.addEventListener("pointercancel", onLeave);
-  if (turns) {
+  function listen() {
+    target.addEventListener("pointermove", onMove);
+    target.addEventListener("pointerdown", onMove);
+    target.addEventListener("pointerleave", onLeave);
+    target.addEventListener("pointercancel", onLeave);
+    if (!turns) return;
     window.addEventListener("pointermove", onAim, { passive: true });
     document.addEventListener("mouseout", onAway);
     window.addEventListener("blur", onBlur);
   }
+  function unlisten() {
+    target.removeEventListener("pointermove", onMove);
+    target.removeEventListener("pointerdown", onMove);
+    target.removeEventListener("pointerleave", onLeave);
+    target.removeEventListener("pointercancel", onLeave);
+    window.removeEventListener("pointermove", onAim);
+    document.removeEventListener("mouseout", onAway);
+    window.removeEventListener("blur", onBlur);
+  }
+  listen();
   // The observer reports the size it starts with too: that one changes nothing, and building the sheet again for it
   // would only hold a slow phone up.
   const ro = new ResizeObserver(() => {
@@ -579,10 +599,18 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
   window.addEventListener("resize", onView);
   // Whatever scrolls it sideways, the page or a box it is in, brings columns onto the screen that weren't drawn.
   document.addEventListener("scroll", onView, { passive: true, capture: true });
-  const io = new IntersectionObserver((es) => {
-    visible = es[0].isIntersecting;
-    kick();
-  });
+  // What moves it with no scroll at all, as a carousel's transform does, is told in steps finer than a column.
+  const io = new IntersectionObserver(
+    (es) => {
+      const shown = es[es.length - 1].isIntersecting;
+      if (shown !== visible) {
+        visible = shown;
+        kick();
+      }
+      onView();
+    },
+    { threshold: Array.from({ length: 2 * C + 1 }, (_, i) => i / (2 * C)) },
+  );
   document.addEventListener("visibilitychange", kick);
   mq.addEventListener("change", replay);
   // Light or dark can change while the page is open: the letters are drawn again in the
@@ -610,6 +638,25 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
   loadFont();
 
   return {
+    set(change) {
+      const next = {
+        light: "light" in change ? lightOf(change.light) : light,
+        turns: "turn" in change ? change.turn !== false : turns,
+        target: "pointerTarget" in change ? (change.pointerTarget ?? canvas) : target,
+      };
+      if (next.target !== target || next.turns !== turns) {
+        unlisten();
+        // What the pointer was doing there is over: the words round it go back, and a head told to turn no more.
+        if (next.target !== target) onLeave();
+        if (!next.turns) onAway();
+        ({ turns, target } = next);
+        listen();
+      }
+      if (next.light === light) return;
+      light = next.light;
+      draw(performance.now());
+      kick();
+    },
     destroy() {
       destroyed = true;
       cancelAnimationFrame(raf);
@@ -619,13 +666,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
       mq.removeEventListener("change", replay);
       offTheme();
       for (const m of contrast) m.removeEventListener("change", restyle);
-      target.removeEventListener("pointermove", onMove);
-      target.removeEventListener("pointerdown", onMove);
-      target.removeEventListener("pointerleave", onLeave);
-      target.removeEventListener("pointercancel", onLeave);
-      window.removeEventListener("pointermove", onAim);
-      document.removeEventListener("mouseout", onAway);
-      window.removeEventListener("blur", onBlur);
+      unlisten();
       window.removeEventListener("resize", onView);
       document.removeEventListener("scroll", onView, { capture: true });
     },

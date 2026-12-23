@@ -9,6 +9,15 @@ export type MountOptions = PortraitOptions & {
   within?: string;
 };
 
+/** What a portrait's canvas is called where it is given no name: a picture must have one. */
+export const DEFAULT_LABEL = "A portrait drawn in words";
+
+/** Stops the portrait. Its `set` changes one that is running, or about to, without starting it again. */
+export type Mounted = (() => void) & {
+  /** What isn't named stays as it is. What it is `within` is looked for again each time, as the page round it may be new. */
+  set: (change: Pick<MountOptions, "light" | "turn" | "within">) => void;
+};
+
 /**
  * Where a canvas keeps what stops its portrait: under a symbol from the global registry, so every copy of this package
  * on a page (two bundles can each carry one) sees it, and a canvas has one portrait at a time.
@@ -31,17 +40,18 @@ function listener(canvas: HTMLCanvasElement, { within, pointerTarget }: MountOpt
 
 /**
  * Starts a portrait once the page is idle, in place of any the canvas has. The function it returns stops it, whether or
- * not it has drawn yet. If it can't start (no words, a grid whose rows differ), it says why in the console and draws
+ * not it has drawn yet. If it can't start (no words, an empty grid or one whose rows differ), it says why in the console and draws
  * nothing, so a picture of it at rest stays.
  */
-export function mountPortrait(canvas: HTMLCanvasElement, options: MountOptions): () => void {
+export function mountPortrait(canvas: HTMLCanvasElement, options: MountOptions): Mounted {
   (canvas as Marked)[MOUNTED]?.();
+  let now = options;
   let portrait: Portrait | undefined;
   let gone = false;
   const start = async () => {
     try {
-      const prepared = await preparePortrait(options.grid, options.words, pause, () => gone);
-      if (prepared && !gone) portrait = createWordPortrait(canvas, { ...options, pointerTarget: listener(canvas, options), prepared });
+      const prepared = await preparePortrait(now.grid, now.words, pause, () => gone);
+      if (prepared && !gone) portrait = createWordPortrait(canvas, { ...now, pointerTarget: listener(canvas, now), prepared });
     } catch (e) {
       console.error("word-portrait: the portrait couldn't start.", e);
     }
@@ -58,5 +68,10 @@ export function mountPortrait(canvas: HTMLCanvasElement, options: MountOptions):
     if ((canvas as Marked)[MOUNTED] === stop) delete (canvas as Marked)[MOUNTED];
   };
   (canvas as Marked)[MOUNTED] = stop;
-  return stop;
+  return Object.assign(stop, {
+    set(change: Parameters<Mounted["set"]>[0]) {
+      now = { ...now, ...change };
+      portrait?.set({ light: now.light, turn: now.turn, pointerTarget: listener(canvas, now) });
+    },
+  });
 }

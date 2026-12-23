@@ -1,7 +1,7 @@
 "use client";
 
 import { onTheme } from "@tasos/behaviour";
-import { gridRatio, mountPortrait, type Words } from "@tasos/portrait";
+import { DEFAULT_LABEL, gridRatio, mountPortrait, type Mounted, type Words } from "@tasos/portrait";
 import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { cx } from "./cx.js";
 import s from "./WordPortrait.module.css";
@@ -31,6 +31,7 @@ export type WordPortraitProps = {
  */
 export function WordPortrait({ grid, words, label, light = 1, still, within, turn = true, className, style, ...rest }: WordPortraitProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const portrait = useRef<Mounted>(null);
   const [drawn, setDrawn] = useState(false);
   // By what they say, not which array they are: a parent that writes them inline doesn't start the portrait again.
   const said = JSON.stringify(words);
@@ -38,16 +39,17 @@ export function WordPortrait({ grid, words, label, light = 1, still, within, tur
   useEffect(() => {
     const c = canvas.current;
     if (!c) return;
-    return mountPortrait(c, {
+    const mounted = mountPortrait(c, {
       grid,
       words: JSON.parse(said) as Words,
-      light,
-      turn,
-      within,
       watchTheme: onTheme,
       onFirstDraw: () => setDrawn(true),
     });
-  }, [grid, said, light, turn, within]);
+    portrait.current = mounted;
+    return mounted;
+  }, [grid, said]);
+  // It starts later, once the page is idle, so it starts with these; after that they change the portrait that is there.
+  useEffect(() => portrait.current?.set({ light, turn, within }), [grid, said, light, turn, within]);
 
   return (
     <figure
@@ -62,7 +64,7 @@ export function WordPortrait({ grid, words, label, light = 1, still, within, tur
           {still}
         </div>
       )}
-      <canvas ref={canvas} className={s.canvas} data-part="word-portrait-canvas" role="img" aria-label={label} />
+      <canvas ref={canvas} className={s.canvas} data-part="word-portrait-canvas" role="img" aria-label={label || DEFAULT_LABEL} />
     </figure>
   );
 }
