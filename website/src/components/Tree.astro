@@ -17,7 +17,7 @@ const href = (x: (typeof system)[number]) => `${base}${x.part}/${framework !== "
   <p><a href={base}>The map</a></p>
   <ul role="list">
     {(["atoms", "molecules", "organisms"] as const).map((level) => (
-      <li>
+      <li data-level={level}>
         <span id={`tree-${level}`}>{level}/</span>
         <ul role="list" aria-labelledby={`tree-${level}`}>
           {system.filter((x) => x.level === level).map((x) => <li><a href={href(x)} aria-current={x.part === part ? "page" : undefined}>{x.name}</a></li>)}
@@ -59,7 +59,7 @@ const href = (x: (typeof system)[number]) => `${base}${x.part}/${framework !== "
     border-inline-start: 1px solid var(--color-ink-25);
   }
   span {
-    color: var(--color-muted);
+    color: var(--level);
   }
   a {
     display: inline-block;

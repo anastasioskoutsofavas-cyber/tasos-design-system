@@ -26,7 +26,7 @@ const of = (ids: readonly Part[]) => ids.map((id) => system.find((x) => x.part =
 const repository = "https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/blob/main/packages";
 const source = { astro: `astro/src/${node.name}.astro`, react: `react/src/${node.name}.tsx` }[framework as "astro" | "react"] ?? `mitosis/src/${node.name}.lite.tsx`;
 ---
-<Page title={`${node.name} in ${named[framework]} — ~/system`} description={node.about} path={`~/system/${node.level}/${part}`}>
+<Page title={`${node.name} in ${named[framework]} — ~/system`} description={node.about} path={`~/system/${node.level}/${part}`} level={node.level}>
   <div class="session">
     <Tree part={part} framework={framework} />
     <article>
