@@ -68,6 +68,34 @@ test("nothing axe can fault in dark mode either", async ({ page }) => {
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
+test("every page leads back to the portfolio, from its top bar and its footer", async ({ page }) => {
+  for (const path of ["", "tokens/", "glyph/", "terminal/react/"]) {
+    await page.goto(`${HOME}${path}`);
+    await expect(page.locator("header").getByRole("link", { name: "portfolio", exact: true }), path).toHaveAttribute("href", "https://tasos.outboxed.net/");
+    const foot = page.locator("footer");
+    await expect(foot.getByRole("link", { name: "the site built from it" }), path).toHaveAttribute("href", "https://tasos.outboxed.net/");
+    await expect(foot.getByRole("link", { name: "its style guide" }), path).toHaveAttribute("href", "https://tasos.outboxed.net/design-system/");
+  }
+});
+
+test("the top bar fits, its sections whole and clear of the lights and the title, from a 320px phone up", async ({ page }) => {
+  await page.goto(`${HOME}question-picker/angular/`);
+  for (const width of [320, 375, 413, 414, 767, 768, 900, 1440]) {
+    await page.setViewportSize({ width, height: 700 });
+    const at = await page.evaluate(() => {
+      const box = (part: string) => document.querySelector(`header [data-part="${part}"]`)?.getBoundingClientRect();
+      const [lights, title, links, moon] = ["lights", "path-title", "nav-links", "theme-switch"].map(box);
+      const lines = new Set([...document.querySelectorAll("header [data-part='nav-link']")].map((a) => Math.round(a.getBoundingClientRect().top)));
+      return { lights: lights?.right ?? 0, title: title && title.width > 0 ? [title.left, title.right] : null, links: [links!.left, links!.right], moon: moon!.right, lines: lines.size, page: document.documentElement.scrollWidth };
+    });
+    expect(at.page, `${width}`).toBe(width);
+    expect(at.moon, `${width}`).toBeLessThanOrEqual(width);
+    expect(at.lines, `${width}`).toBe(1);
+    expect(at.lights, `${width}: the lights`).toBeLessThanOrEqual(at.links[0]);
+    if (at.title) expect(at.title[1], `${width}: the title`).toBeLessThanOrEqual(at.links[0]);
+  }
+});
+
 const books = { React: "by hand", Astro: "by hand", Vue: "compiled", Svelte: "compiled", Angular: "compiled" };
 
 test("the home links the front door and all five Storybooks", async ({ page }) => {
