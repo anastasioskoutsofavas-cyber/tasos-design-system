@@ -1,7 +1,10 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "noEmit": true
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": true
   },
-  "include": ["test", "playwright.config.ts", "vitest.config.ts"]
+  "include": ["test", "skills", "figma", "playwright.config.ts", "vitest.config.ts"],
+  "exclude": ["figma/plugin", "**/node_modules", "**/dist"]
 }
