@@ -3234,6 +3234,28 @@
  ],
  "textStyles": [
   {
+   "key": "style/Bar title",
+   "name": "Bar title",
+   "fields": {
+    "fontFamily": {
+     "value": "JetBrains Mono",
+     "tie": "Size and type/font/mono"
+    },
+    "fontSize": {
+     "value": 13,
+     "tie": "Size and type/terminal/title/size"
+    },
+    "fontWeight": {
+     "value": 400,
+     "tie": "Size and type/weight/regular"
+    },
+    "lineHeight": {
+     "value": 16,
+     "tie": "Size and type/terminal/title/line"
+    }
+   }
+  },
+  {
    "key": "style/Body",
    "name": "Body",
    "fields": {
@@ -3300,6 +3322,58 @@
     "lineHeight": {
      "value": 20,
      "tie": "Size and type/diagram/chip-line"
+    }
+   }
+  },
+  {
+   "key": "style/Nav link",
+   "name": "Nav link",
+   "fields": {
+    "fontFamily": {
+     "value": "JetBrains Mono",
+     "tie": "Size and type/font/mono"
+    },
+    "fontSize": {
+     "value": 13,
+     "tie": "Size and type/terminal/title/size"
+    },
+    "fontWeight": {
+     "value": 400,
+     "tie": "Size and type/weight/regular"
+    },
+    "lineHeight": {
+     "value": 22,
+     "tie": "Size and type/type/body/line"
+    }
+   }
+  },
+  {
+   "key": "style/Nav link, underlined 4px below",
+   "name": "Nav link, underlined 4px below",
+   "fields": {
+    "fontFamily": {
+     "value": "JetBrains Mono",
+     "tie": "Size and type/font/mono"
+    },
+    "fontSize": {
+     "value": 13,
+     "tie": "Size and type/terminal/title/size"
+    },
+    "fontWeight": {
+     "value": 400,
+     "tie": "Size and type/weight/regular"
+    },
+    "lineHeight": {
+     "value": 22,
+     "tie": "Size and type/type/body/line"
+    },
+    "textDecoration": {
+     "value": "UNDERLINE",
+     "plain": "text-decoration-line: underline"
+    },
+    "textDecorationOffset": {
+     "value": 4,
+     "plain": "text-underline-offset: 4px"
     }
    }
   }
@@ -5274,6 +5348,1356 @@
      }
     }
    ]
+  },
+  {
+   "key": "path-title",
+   "name": "Path title",
+   "level": "Molecules",
+   "about": "A window's title as a terminal gives it: the path, then what runs there. It takes the colour and size of its place; here it looks as it does in a title bar. On a narrow bar the path gives way, cut short; what runs after it shows whole.",
+   "story": "https://tasos.outboxed.net/system/storybook/react/?path=/story/organisms-nav--inside",
+   "props": [
+    {
+     "name": "Path",
+     "kind": "TEXT",
+     "default": "~/notes"
+    },
+    {
+     "name": "Status",
+     "kind": "TEXT",
+     "default": " — zsh"
+    }
+   ],
+   "variants": [
+    {
+     "look": {
+      "Theme": "Light"
+     },
+     "size": {
+      "width": 101.40625,
+      "height": 16
+     },
+     "texts": 2,
+     "picture": "pictures/path-title-light.png",
+     "tree": {
+      "name": "path-title",
+      "kind": "frame",
+      "fields": {
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "path",
+        "kind": "text",
+        "fields": {
+         "textTruncation": {
+          "value": "ENDING",
+          "plain": "text-overflow: ellipsis"
+         }
+        },
+        "prop": "Path",
+        "fills": [
+         {
+          "value": {
+           "r": 0.4,
+           "g": 0.4,
+           "b": 0.4,
+           "a": 1
+          },
+          "tie": "Colour light/color/muted"
+         }
+        ],
+        "words": "~/notes",
+        "style": "style/Bar title"
+       },
+       {
+        "name": "status",
+        "kind": "text",
+        "fields": {},
+        "prop": "Status",
+        "fills": [
+         {
+          "value": {
+           "r": 0.4,
+           "g": 0.4,
+           "b": 0.4,
+           "a": 1
+          },
+          "tie": "Colour light/color/muted"
+         }
+        ],
+        "words": " — zsh",
+        "style": "style/Bar title"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark"
+     },
+     "size": {
+      "width": 101.40625,
+      "height": 16
+     },
+     "texts": 2,
+     "picture": "pictures/path-title-dark.png",
+     "tree": {
+      "name": "path-title",
+      "kind": "frame",
+      "fields": {
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "path",
+        "kind": "text",
+        "fields": {
+         "textTruncation": {
+          "value": "ENDING",
+          "plain": "text-overflow: ellipsis"
+         }
+        },
+        "prop": "Path",
+        "fills": [
+         {
+          "value": {
+           "r": 0.6588235294117647,
+           "g": 0.6588235294117647,
+           "b": 0.6588235294117647,
+           "a": 1
+          },
+          "tie": "Colour dark/color/muted"
+         }
+        ],
+        "words": "~/notes",
+        "style": "style/Bar title"
+       },
+       {
+        "name": "status",
+        "kind": "text",
+        "fields": {},
+        "prop": "Status",
+        "fills": [
+         {
+          "value": {
+           "r": 0.6588235294117647,
+           "g": 0.6588235294117647,
+           "b": 0.6588235294117647,
+           "a": 1
+          },
+          "tie": "Colour dark/color/muted"
+         }
+        ],
+        "words": " — zsh",
+        "style": "style/Bar title"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "title-text",
+   "name": "Title text",
+   "level": "Molecules",
+   "about": "Plain words for the middle of a Title bar, which takes anything. Part of Title bar: in the code they are the title's own words.",
+   "story": "https://tasos.outboxed.net/system/storybook/react/?path=/story/molecules-titlebar--plain",
+   "props": [
+    {
+     "name": "Words",
+     "kind": "TEXT",
+     "default": "~/notes — zsh"
+    }
+   ],
+   "variants": [
+    {
+     "look": {
+      "Theme": "Light"
+     },
+     "size": {
+      "width": 101.40625,
+      "height": 16
+     },
+     "texts": 1,
+     "picture": "pictures/title-text-light.png",
+     "tree": {
+      "name": "title-text",
+      "kind": "frame",
+      "fields": {},
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {
+         "textTruncation": {
+          "value": "ENDING",
+          "plain": "text-overflow: ellipsis"
+         }
+        },
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.4,
+           "g": 0.4,
+           "b": 0.4,
+           "a": 1
+          },
+          "tie": "Colour light/color/muted"
+         }
+        ],
+        "words": "~/notes — zsh",
+        "style": "style/Bar title"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark"
+     },
+     "size": {
+      "width": 101.40625,
+      "height": 16
+     },
+     "texts": 1,
+     "picture": "pictures/title-text-dark.png",
+     "tree": {
+      "name": "title-text",
+      "kind": "frame",
+      "fields": {},
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {
+         "textTruncation": {
+          "value": "ENDING",
+          "plain": "text-overflow: ellipsis"
+         }
+        },
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.6588235294117647,
+           "g": 0.6588235294117647,
+           "b": 0.6588235294117647,
+           "a": 1
+          },
+          "tie": "Colour dark/color/muted"
+         }
+        ],
+        "words": "~/notes — zsh",
+        "style": "style/Bar title"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "title-bar",
+   "name": "Title bar",
+   "level": "Molecules",
+   "about": "A window's title bar: the three lights, then the title in the middle of the bar, in the grey. The title keeps clear of the bar's ends. What follows it sits in the bar's row after the lights.",
+   "story": "https://tasos.outboxed.net/system/storybook/react/?path=/story/molecules-titlebar--plain",
+   "props": [
+    {
+     "name": "Title",
+     "kind": "SLOT",
+     "offers": [
+      "title-text",
+      "path-title"
+     ]
+    },
+    {
+     "name": "End",
+     "kind": "SLOT",
+     "offers": [
+      "nav-links",
+      "theme-switch"
+     ]
+    }
+   ],
+   "variants": [
+    {
+     "look": {
+      "Theme": "Light"
+     },
+     "size": {
+      "width": 992,
+      "height": 44
+     },
+     "texts": 1,
+     "picture": "pictures/title-bar-light.png",
+     "tree": {
+      "name": "title-bar",
+      "kind": "frame",
+      "fields": {
+       "height": {
+        "value": 44,
+        "tie": "Size and type/terminal/bar"
+       },
+       "paddingLeft": {
+        "value": 16,
+        "tie": "Size and type/space/4"
+       },
+       "paddingRight": {
+        "value": 16,
+        "tie": "Size and type/space/4"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       },
+       "itemSpacing": {
+        "value": 16,
+        "tie": "Size and type/space/4"
+       },
+       "strokeBottomWeight": {
+        "value": 1,
+        "plain": "border-bottom-width: 1px"
+       },
+       "width": {
+        "value": 992,
+        "plain": "it fills its place; this is the width it is drawn at"
+       }
+      },
+      "fills": [],
+      "strokes": [
+       {
+        "value": {
+         "r": 0,
+         "g": 0,
+         "b": 0,
+         "a": 1
+        },
+        "tie": "Colour light/color/ink"
+       }
+      ],
+      "layers": [
+       {
+        "name": "lights",
+        "kind": "copy",
+        "fields": {},
+        "of": "lights",
+        "look": {
+         "Theme": "Light"
+        }
+       },
+       {
+        "name": "title",
+        "kind": "slot",
+        "place": "centred",
+        "fields": {
+         "maxWidth": {
+          "value": 832,
+          "plain": "worked out where it is drawn: max-width: calc(100% - 2 * var(--title-room,5rem))"
+         },
+         "overflow": {
+          "value": "HIDDEN",
+          "plain": "overflow: hidden"
+         }
+        },
+        "prop": "Title",
+        "fills": [],
+        "strokes": [],
+        "layers": [
+         {
+          "name": "title-text",
+          "kind": "copy",
+          "fields": {},
+          "of": "title-text",
+          "look": {
+           "Theme": "Light"
+          }
+         }
+        ]
+       },
+       {
+        "name": "end",
+        "kind": "slot",
+        "fields": {
+         "layoutSizingHorizontal": {
+          "value": "FILL",
+          "plain": "layout"
+         },
+         "layoutMode": {
+          "value": "HORIZONTAL",
+          "plain": "layout: display: flex"
+         },
+         "counterAxisAlignItems": {
+          "value": "CENTER",
+          "plain": "layout: align-items: center"
+         },
+         "itemSpacing": {
+          "value": 16,
+          "tie": "Size and type/space/4"
+         },
+         "layoutSizingVertical": {
+          "value": "FILL",
+          "plain": "layout"
+         }
+        },
+        "prop": "End"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark"
+     },
+     "size": {
+      "width": 992,
+      "height": 44
+     },
+     "texts": 1,
+     "picture": "pictures/title-bar-dark.png",
+     "tree": {
+      "name": "title-bar",
+      "kind": "frame",
+      "fields": {
+       "height": {
+        "value": 44,
+        "tie": "Size and type/terminal/bar"
+       },
+       "paddingLeft": {
+        "value": 16,
+        "tie": "Size and type/space/4"
+       },
+       "paddingRight": {
+        "value": 16,
+        "tie": "Size and type/space/4"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       },
+       "itemSpacing": {
+        "value": 16,
+        "tie": "Size and type/space/4"
+       },
+       "strokeBottomWeight": {
+        "value": 1,
+        "plain": "border-bottom-width: 1px"
+       },
+       "width": {
+        "value": 992,
+        "plain": "it fills its place; this is the width it is drawn at"
+       }
+      },
+      "fills": [],
+      "strokes": [
+       {
+        "value": {
+         "r": 0.8941176470588236,
+         "g": 0.8941176470588236,
+         "b": 0.8941176470588236,
+         "a": 1
+        },
+        "tie": "Colour dark/color/ink"
+       }
+      ],
+      "layers": [
+       {
+        "name": "lights",
+        "kind": "copy",
+        "fields": {},
+        "of": "lights",
+        "look": {
+         "Theme": "Dark"
+        }
+       },
+       {
+        "name": "title",
+        "kind": "slot",
+        "place": "centred",
+        "fields": {
+         "maxWidth": {
+          "value": 832,
+          "plain": "worked out where it is drawn: max-width: calc(100% - 2 * var(--title-room,5rem))"
+         },
+         "overflow": {
+          "value": "HIDDEN",
+          "plain": "overflow: hidden"
+         }
+        },
+        "prop": "Title",
+        "fills": [],
+        "strokes": [],
+        "layers": [
+         {
+          "name": "title-text",
+          "kind": "copy",
+          "fields": {},
+          "of": "title-text",
+          "look": {
+           "Theme": "Dark"
+          }
+         }
+        ]
+       },
+       {
+        "name": "end",
+        "kind": "slot",
+        "fields": {
+         "layoutSizingHorizontal": {
+          "value": "FILL",
+          "plain": "layout"
+         },
+         "layoutMode": {
+          "value": "HORIZONTAL",
+          "plain": "layout: display: flex"
+         },
+         "counterAxisAlignItems": {
+          "value": "CENTER",
+          "plain": "layout: align-items: center"
+         },
+         "itemSpacing": {
+          "value": 16,
+          "tie": "Size and type/space/4"
+         },
+         "layoutSizingVertical": {
+          "value": "FILL",
+          "plain": "layout"
+         }
+        },
+        "prop": "End"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "nav-link",
+   "name": "Nav link",
+   "level": "Organisms",
+   "about": "One of a site's sections, in its Nav: in the grey, and where you are in the ink and underlined. It looks the same under the pointer as where you are. Part of Nav.",
+   "story": "https://tasos.outboxed.net/system/storybook/react/?path=/story/organisms-nav--home",
+   "props": [
+    {
+     "name": "Words",
+     "kind": "TEXT",
+     "default": "Work"
+    }
+   ],
+   "variants": [
+    {
+     "look": {
+      "Theme": "Light",
+      "State": "Rest"
+     },
+     "size": {
+      "width": 31.203125,
+      "height": 44
+     },
+     "texts": 1,
+     "picture": "pictures/nav-link-light-rest.png",
+     "tree": {
+      "name": "nav-link",
+      "kind": "frame",
+      "fields": {
+       "minHeight": {
+        "value": 44,
+        "tie": "Size and type/terminal/bar"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.4,
+           "g": 0.4,
+           "b": 0.4,
+           "a": 1
+          },
+          "tie": "Colour light/color/muted"
+         }
+        ],
+        "words": "Work",
+        "style": "style/Nav link"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Light",
+      "State": "Here"
+     },
+     "size": {
+      "width": 31.203125,
+      "height": 44
+     },
+     "texts": 1,
+     "picture": "pictures/nav-link-light-here.png",
+     "tree": {
+      "name": "nav-link",
+      "kind": "frame",
+      "fields": {
+       "minHeight": {
+        "value": 44,
+        "tie": "Size and type/terminal/bar"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0,
+           "g": 0,
+           "b": 0,
+           "a": 1
+          },
+          "tie": "Colour light/color/ink"
+         }
+        ],
+        "words": "Work",
+        "style": "style/Nav link, underlined 4px below"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark",
+      "State": "Rest"
+     },
+     "size": {
+      "width": 31.203125,
+      "height": 44
+     },
+     "texts": 1,
+     "picture": "pictures/nav-link-dark-rest.png",
+     "tree": {
+      "name": "nav-link",
+      "kind": "frame",
+      "fields": {
+       "minHeight": {
+        "value": 44,
+        "tie": "Size and type/terminal/bar"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.6588235294117647,
+           "g": 0.6588235294117647,
+           "b": 0.6588235294117647,
+           "a": 1
+          },
+          "tie": "Colour dark/color/muted"
+         }
+        ],
+        "words": "Work",
+        "style": "style/Nav link"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark",
+      "State": "Here"
+     },
+     "size": {
+      "width": 31.203125,
+      "height": 44
+     },
+     "texts": 1,
+     "picture": "pictures/nav-link-dark-here.png",
+     "tree": {
+      "name": "nav-link",
+      "kind": "frame",
+      "fields": {
+       "minHeight": {
+        "value": 44,
+        "tie": "Size and type/terminal/bar"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.8941176470588236,
+           "g": 0.8941176470588236,
+           "b": 0.8941176470588236,
+           "a": 1
+          },
+          "tie": "Colour dark/color/ink"
+         }
+        ],
+        "words": "Work",
+        "style": "style/Nav link, underlined 4px below"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "nav-links",
+   "name": "Nav links",
+   "level": "Organisms",
+   "about": "A site's sections in a row, as many as it has, at the end of its Nav. Part of Nav.",
+   "story": "https://tasos.outboxed.net/system/storybook/react/?path=/story/organisms-nav--nothing-current",
+   "props": [
+    {
+     "name": "Links",
+     "kind": "SLOT",
+     "offers": [
+      "nav-link"
+     ]
+    }
+   ],
+   "variants": [
+    {
+     "look": {
+      "Theme": "Light"
+     },
+     "size": {
+      "width": 204.0078125,
+      "height": 44
+     },
+     "texts": 4,
+     "picture": "pictures/nav-links-light.png",
+     "tree": {
+      "name": "nav-links",
+      "kind": "frame",
+      "fields": {
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MAX",
+        "plain": "layout: margin: 0"
+       },
+       "itemSpacing": {
+        "value": 16,
+        "tie": "Size and type/space/4"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "links",
+        "kind": "slot",
+        "fields": {
+         "layoutMode": {
+          "value": "HORIZONTAL",
+          "plain": "layout: display: flex"
+         },
+         "counterAxisAlignItems": {
+          "value": "CENTER",
+          "plain": "layout: align-items: center"
+         },
+         "itemSpacing": {
+          "value": 16,
+          "tie": "Size and type/space/4"
+         }
+        },
+        "prop": "Links",
+        "layers": [
+         {
+          "name": "notes link",
+          "kind": "copy",
+          "fields": {},
+          "of": "nav-link",
+          "look": {
+           "Theme": "Light",
+           "State": "Rest"
+          },
+          "set": {
+           "Words": "notes:"
+          }
+         },
+         {
+          "name": "work link",
+          "kind": "copy",
+          "fields": {},
+          "of": "nav-link",
+          "look": {
+           "Theme": "Light",
+           "State": "Rest"
+          },
+          "set": {
+           "Words": "Work"
+          }
+         },
+         {
+          "name": "about link",
+          "kind": "copy",
+          "fields": {},
+          "of": "nav-link",
+          "look": {
+           "Theme": "Light",
+           "State": "Rest"
+          },
+          "set": {
+           "Words": "About"
+          }
+         },
+         {
+          "name": "index link",
+          "kind": "copy",
+          "fields": {},
+          "of": "nav-link",
+          "look": {
+           "Theme": "Light",
+           "State": "Rest"
+          },
+          "set": {
+           "Words": "Index"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark"
+     },
+     "size": {
+      "width": 204.0078125,
+      "height": 44
+     },
+     "texts": 4,
+     "picture": "pictures/nav-links-dark.png",
+     "tree": {
+      "name": "nav-links",
+      "kind": "frame",
+      "fields": {
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MAX",
+        "plain": "layout: margin: 0"
+       },
+       "itemSpacing": {
+        "value": 16,
+        "tie": "Size and type/space/4"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "links",
+        "kind": "slot",
+        "fields": {
+         "layoutMode": {
+          "value": "HORIZONTAL",
+          "plain": "layout: display: flex"
+         },
+         "counterAxisAlignItems": {
+          "value": "CENTER",
+          "plain": "layout: align-items: center"
+         },
+         "itemSpacing": {
+          "value": 16,
+          "tie": "Size and type/space/4"
+         }
+        },
+        "prop": "Links",
+        "layers": [
+         {
+          "name": "notes link",
+          "kind": "copy",
+          "fields": {},
+          "of": "nav-link",
+          "look": {
+           "Theme": "Dark",
+           "State": "Rest"
+          },
+          "set": {
+           "Words": "notes:"
+          }
+         },
+         {
+          "name": "work link",
+          "kind": "copy",
+          "fields": {},
+          "of": "nav-link",
+          "look": {
+           "Theme": "Dark",
+           "State": "Rest"
+          },
+          "set": {
+           "Words": "Work"
+          }
+         },
+         {
+          "name": "about link",
+          "kind": "copy",
+          "fields": {},
+          "of": "nav-link",
+          "look": {
+           "Theme": "Dark",
+           "State": "Rest"
+          },
+          "set": {
+           "Words": "About"
+          }
+         },
+         {
+          "name": "index link",
+          "kind": "copy",
+          "fields": {},
+          "of": "nav-link",
+          "look": {
+           "Theme": "Dark",
+           "State": "Rest"
+          },
+          "set": {
+           "Words": "Index"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "nav",
+   "name": "Nav",
+   "level": "Organisms",
+   "about": "A site's top bar, drawn as a Terminal window's: the title bar, its lights, where you are as the title, then the sections and the dark mode switch. The section you are in is set on its Nav link.",
+   "story": "https://tasos.outboxed.net/system/storybook/react/?path=/story/organisms-nav--inside",
+   "props": [],
+   "variants": [
+    {
+     "look": {
+      "Theme": "Light"
+     },
+     "size": {
+      "width": 992,
+      "height": 44
+     },
+     "texts": 6,
+     "picture": "pictures/nav-light.png",
+     "tree": {
+      "name": "nav",
+      "kind": "frame",
+      "fields": {
+       "width": {
+        "value": 992,
+        "plain": "it fills its place; this is the width it is drawn at"
+       }
+      },
+      "fills": [
+       {
+        "value": {
+         "r": 1,
+         "g": 1,
+         "b": 1,
+         "a": 1
+        },
+        "tie": "Colour light/color/paper"
+       }
+      ],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "title-bar",
+        "kind": "copy",
+        "fields": {
+         "layoutSizingHorizontal": {
+          "value": "FILL",
+          "plain": "layout"
+         }
+        },
+        "of": "title-bar",
+        "look": {
+         "Theme": "Light"
+        },
+        "slots": {
+         "Title": [
+          {
+           "name": "path-title",
+           "kind": "copy",
+           "fields": {},
+           "of": "path-title",
+           "look": {
+            "Theme": "Light"
+           },
+           "set": {
+            "Path": "~/work/garden"
+           }
+          }
+         ],
+         "End": [
+          {
+           "name": "nav-links",
+           "kind": "copy",
+           "fields": {
+            "layoutSizingHorizontal": {
+             "value": "FILL",
+             "plain": "layout"
+            }
+           },
+           "of": "nav-links",
+           "look": {
+            "Theme": "Light"
+           },
+           "slots": {
+            "Links": [
+             {
+              "name": "notes link",
+              "kind": "copy",
+              "fields": {},
+              "of": "nav-link",
+              "look": {
+               "Theme": "Light",
+               "State": "Rest"
+              },
+              "set": {
+               "Words": "notes:"
+              }
+             },
+             {
+              "name": "work link",
+              "kind": "copy",
+              "fields": {},
+              "of": "nav-link",
+              "look": {
+               "Theme": "Light",
+               "State": "Here"
+              },
+              "set": {
+               "Words": "Work"
+              }
+             },
+             {
+              "name": "about link",
+              "kind": "copy",
+              "fields": {},
+              "of": "nav-link",
+              "look": {
+               "Theme": "Light",
+               "State": "Rest"
+              },
+              "set": {
+               "Words": "About"
+              }
+             },
+             {
+              "name": "index link",
+              "kind": "copy",
+              "fields": {},
+              "of": "nav-link",
+              "look": {
+               "Theme": "Light",
+               "State": "Rest"
+              },
+              "set": {
+               "Words": "Index"
+              }
+             }
+            ]
+           }
+          },
+          {
+           "name": "theme-switch",
+           "kind": "copy",
+           "fields": {},
+           "of": "theme-switch",
+           "look": {
+            "Theme": "Light",
+            "State": "Rest"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark"
+     },
+     "size": {
+      "width": 992,
+      "height": 44
+     },
+     "texts": 6,
+     "picture": "pictures/nav-dark.png",
+     "tree": {
+      "name": "nav",
+      "kind": "frame",
+      "fields": {
+       "width": {
+        "value": 992,
+        "plain": "it fills its place; this is the width it is drawn at"
+       }
+      },
+      "fills": [
+       {
+        "value": {
+         "r": 0.09411764705882353,
+         "g": 0.09411764705882353,
+         "b": 0.09411764705882353,
+         "a": 1
+        },
+        "tie": "Colour dark/color/paper"
+       }
+      ],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "title-bar",
+        "kind": "copy",
+        "fields": {
+         "layoutSizingHorizontal": {
+          "value": "FILL",
+          "plain": "layout"
+         }
+        },
+        "of": "title-bar",
+        "look": {
+         "Theme": "Dark"
+        },
+        "slots": {
+         "Title": [
+          {
+           "name": "path-title",
+           "kind": "copy",
+           "fields": {},
+           "of": "path-title",
+           "look": {
+            "Theme": "Dark"
+           },
+           "set": {
+            "Path": "~/work/garden"
+           }
+          }
+         ],
+         "End": [
+          {
+           "name": "nav-links",
+           "kind": "copy",
+           "fields": {
+            "layoutSizingHorizontal": {
+             "value": "FILL",
+             "plain": "layout"
+            }
+           },
+           "of": "nav-links",
+           "look": {
+            "Theme": "Dark"
+           },
+           "slots": {
+            "Links": [
+             {
+              "name": "notes link",
+              "kind": "copy",
+              "fields": {},
+              "of": "nav-link",
+              "look": {
+               "Theme": "Dark",
+               "State": "Rest"
+              },
+              "set": {
+               "Words": "notes:"
+              }
+             },
+             {
+              "name": "work link",
+              "kind": "copy",
+              "fields": {},
+              "of": "nav-link",
+              "look": {
+               "Theme": "Dark",
+               "State": "Here"
+              },
+              "set": {
+               "Words": "Work"
+              }
+             },
+             {
+              "name": "about link",
+              "kind": "copy",
+              "fields": {},
+              "of": "nav-link",
+              "look": {
+               "Theme": "Dark",
+               "State": "Rest"
+              },
+              "set": {
+               "Words": "About"
+              }
+             },
+             {
+              "name": "index link",
+              "kind": "copy",
+              "fields": {},
+              "of": "nav-link",
+              "look": {
+               "Theme": "Dark",
+               "State": "Rest"
+              },
+              "set": {
+               "Words": "Index"
+              }
+             }
+            ]
+           }
+          },
+          {
+           "name": "theme-switch",
+           "kind": "copy",
+           "fields": {},
+           "of": "theme-switch",
+           "look": {
+            "Theme": "Dark",
+            "State": "Rest"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
   }
  ],
  "examples": [
@@ -5418,6 +6842,34 @@
     },
     "set": {
      "Words": "The reply"
+    }
+   }
+  },
+  {
+   "key": "example/nav/light",
+   "name": "Nav: inside Work",
+   "theme": "Light",
+   "tree": {
+    "name": "Nav: inside Work",
+    "kind": "copy",
+    "fields": {},
+    "of": "nav",
+    "look": {
+     "Theme": "Light"
+    }
+   }
+  },
+  {
+   "key": "example/nav/dark",
+   "name": "Nav: inside Work",
+   "theme": "Dark",
+   "tree": {
+    "name": "Nav: inside Work",
+    "kind": "copy",
+    "fields": {},
+    "of": "nav",
+    "look": {
+     "Theme": "Dark"
     }
    }
   }

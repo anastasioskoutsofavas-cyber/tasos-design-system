@@ -36,13 +36,13 @@ export const FORMAT = 1;
 /** @typedef {Record<string, string>} Look */
 /**
  * A layer. A `copy` is a copy `of` another part, in one of its looks, with its words `set`; a `slot` takes anything,
- * and `layers` is what it holds at first. `place` is where it sits: in its parent's row, centred over it, or outside its box.
+ * and `layers` is what it holds at first. `slots` is what a copy holds in its part's slots, by their property. `place` is where it sits: in its parent's row, centred over it, or outside its box.
  * `prop` names the part's property that reaches it, `style` its text style, `path` its drawing.
  * @typedef {{
  *   name: string, kind: "frame" | "text" | "shape" | "copy" | "slot", place?: "row" | "centred" | "outside",
  *   fields: Record<string, Value<number | string>>, fills?: Value<Rgba>[], strokes?: Value<Rgba>[],
  *   words?: string, prop?: string, style?: string, path?: string, of?: string, look?: Look,
- *   set?: Record<string, string>, note?: string, layers?: Layer[],
+ *   set?: Record<string, string>, slots?: Record<string, Layer[]>, note?: string, layers?: Layer[],
  * }} Layer
  */
 /** @typedef {{ name: string, kind: "TEXT" | "SLOT", default?: string, offers?: string[] }} Prop */
@@ -137,8 +137,18 @@ export function checkKit(given, project) {
       const look = lookName(layer.look ?? {});
       if (!of) problems.push(`${where}: ${layer.name} is a copy of ${layer.of}, which isn't in the kit.`);
       else if (!of.variants.some((v) => lookName(v.look) === look)) problems.push(`${where}: ${layer.name} is a copy of ${of.name} in a look it doesn't have (${look}).`);
+      for (const [kind, names] of /** @type {const} */ ([["TEXT", Object.keys(layer.set ?? {})], ["SLOT", Object.keys(layer.slots ?? {})]])) {
+        for (const n of names) if (of && !of.props.some((p) => p.kind === kind && p.name === n)) problems.push(`${where}: ${layer.name} sets ${n}, which isn't ${kind === "TEXT" ? "words" : "a slot"} of ${of.name}.`);
+      }
     }
-    for (const l of layer.layers ?? []) walk(where, l, props);
+    for (const list of [layer.layers ?? [], ...Object.values(layer.slots ?? {})]) {
+      const names = new Set();
+      for (const l of list) {
+        if (names.has(l.name)) problems.push(`${where}: ${layer.name} holds ${l.name} twice. Each layer needs a name of its own.`);
+        names.add(l.name);
+        walk(where, l, props);
+      }
+    }
   };
   for (const c of kit.components) {
     const looks = new Set();
@@ -171,13 +181,16 @@ function byKey(things, problems) {
   return map;
 }
 
+/** What a layer holds: its own layers, and what a copy has in its slots. @param {Layer} l @returns {Layer[]} */
+export const heldIn = (l) => [...(l.layers ?? []), ...Object.values(l.slots ?? {}).flat()];
+
 /** The parts a part is made of, whatever its look. @param {Component} c */
 export function madeOf(c) {
   /** @type {Set<string>} */
   const of = new Set();
   const walk = (/** @type {Layer} */ l) => {
     if (l.kind === "copy" && l.of) of.add(l.of);
-    l.layers?.forEach(walk);
+    heldIn(l).forEach(walk);
   };
   for (const v of c.variants) walk(v.tree);
   return of;

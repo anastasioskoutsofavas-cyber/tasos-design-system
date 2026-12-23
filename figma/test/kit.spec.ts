@@ -33,8 +33,10 @@ test("the kit can be drawn", () => {
   expect(kit.commit).toMatch(/^[\da-f]{7,}$/);
 });
 
-test("Link, Lights, Theme switch and Chip, in every look", () => {
-  expect(Object.fromEntries(["link", "lights", "theme-switch", "chip"].map((k) => [k, part(k).variants.length]))).toEqual({ link: 6, lights: 2, "theme-switch": 6, chip: 8 });
+test("ten parts, in 36 looks", () => {
+  expect(Object.fromEntries(kit.components.map((c) => [c.key, c.variants.length]))).toEqual({
+    link: 6, lights: 2, "theme-switch": 6, chip: 8, "path-title": 2, "title-text": 2, "title-bar": 2, "nav-link": 4, "nav-links": 2, nav: 2,
+  });
 });
 
 test("Chip: its size, its box and its fills", () => {
@@ -100,6 +102,76 @@ test("Lights: three round outlines in the grey", () => {
   expect(lights.tree.fields.itemSpacing.tie).toBe("Size and type/terminal/light-gap");
 });
 
+test("Path title and Title text look as they do in a title bar, and say so", () => {
+  for (const theme of ["Light", "Dark"]) {
+    const path = look("path-title", `Theme=${theme}`).tree;
+    const text = look("title-text", `Theme=${theme}`).tree;
+    for (const l of [layer(path, "path"), layer(path, "status"), layer(text, "words")]) {
+      expect(l).toMatchObject({ kind: "text", style: "style/Bar title", fills: [{ tie: `Colour ${theme.toLowerCase()}/color/muted` }] });
+    }
+    // Its own box is the slot's it sits in, so it has none here.
+    expect(text.fields).toEqual({});
+  }
+  expect(layer(look("path-title", "Theme=Light").tree, "status").words).toBe(" — zsh");
+  expect(layer(look("path-title", "Theme=Light").tree, "path").fields.textTruncation).toMatchObject({ value: "ENDING" });
+  expect(part("path-title").props).toEqual([{ name: "Path", kind: "TEXT", default: "~/notes" }, { name: "Status", kind: "TEXT", default: " — zsh" }]);
+  for (const key of ["path-title", "title-text"]) expect(part(key).about).toMatch(/title bar/i);
+});
+
+test("Title bar: a row with a line under it, a slot in its middle and one for what follows", () => {
+  const { tree, size } = look("title-bar", "Theme=Light");
+  expect(size).toEqual({ width: 992, height: 44 });
+  expect(tree.fields).toMatchObject({
+    width: { value: 992, plain: expect.stringContaining("fills its place") },
+    height: { value: 44, tie: "Size and type/terminal/bar" },
+    itemSpacing: { value: 16, tie: "Size and type/space/4" },
+    paddingLeft: { value: 16, tie: "Size and type/space/4" },
+    paddingRight: { value: 16, tie: "Size and type/space/4" },
+    strokeBottomWeight: { value: 1, plain: expect.stringContaining("1px") },
+  });
+  expect(Object.keys(tree.fields).filter((f) => f.startsWith("stroke"))).toEqual(["strokeBottomWeight"]);
+  expect(tree.strokes?.[0].tie).toBe("Colour light/color/ink");
+  expect(tree.layers?.map((l) => [l.name, l.kind, l.of ?? l.prop])).toEqual([["lights", "copy", "lights"], ["title", "slot", "Title"], ["end", "slot", "End"]]);
+  expect(layer(tree, "title")).toMatchObject({ place: "centred", fields: { maxWidth: { value: 832, plain: expect.stringContaining("worked out where it is drawn") } }, layers: [{ kind: "copy", of: "title-text", look: { Theme: "Light" } }] });
+  // What follows the title sits in the bar's own row: what is left of it, at its height and with its gap.
+  expect(layer(tree, "end").fields).toMatchObject({ layoutSizingHorizontal: { value: "FILL" }, layoutSizingVertical: { value: "FILL" }, itemSpacing: { value: 16, tie: "Size and type/space/4" }, counterAxisAlignItems: { value: "CENTER" } });
+  expect(part("title-bar").props).toEqual([{ name: "Title", kind: "SLOT", offers: ["title-text", "path-title"] }, { name: "End", kind: "SLOT", offers: ["nav-links", "theme-switch"] }]);
+});
+
+test("Nav link: as tall as the bar, grey, and where you are in ink with its line 4px below", () => {
+  const rest = look("nav-link", "Theme=Light, State=Rest");
+  const here = look("nav-link", "Theme=Light, State=Here");
+  expect(rest.size).toEqual(here.size);
+  expect(rest.tree.fields.minHeight).toEqual({ value: 44, tie: "Size and type/terminal/bar" });
+  expect(layer(rest.tree, "words")).toMatchObject({ words: "Work", style: "style/Nav link", fills: [{ tie: "Colour light/color/muted" }] });
+  expect(layer(here.tree, "words")).toMatchObject({ words: "Work", style: "style/Nav link, underlined 4px below", fills: [{ tie: "Colour light/color/ink" }] });
+});
+
+test("Nav links: a row with one slot, at the end of its place", () => {
+  const { tree } = look("nav-links", "Theme=Dark");
+  expect(tree.fields).toMatchObject({ itemSpacing: { tie: "Size and type/space/4" }, primaryAxisAlignItems: { value: "MAX" } });
+  expect(tree.layers).toMatchObject([{ kind: "slot", prop: "Links", fields: { itemSpacing: { tie: "Size and type/space/4" } } }]);
+  expect(tree.layers![0].layers!.map((l) => [l.of, l.look, l.set?.Words])).toEqual(["notes:", "Work", "About", "Index"].map((w) => ["nav-link", { Theme: "Dark", State: "Rest" }, w]));
+});
+
+test("Nav: a title bar with its slots filled, all in the part's own theme", () => {
+  for (const Theme of ["Light", "Dark"]) {
+    const { tree, size } = look("nav", `Theme=${Theme}`);
+    expect(size).toEqual({ width: 992, height: 44 });
+    expect(tree.fields.width).toMatchObject({ value: 992, plain: expect.stringContaining("fills its place") });
+    expect(tree.fills?.[0].tie).toBe(`Colour ${Theme.toLowerCase()}/color/paper`);
+    const bar = layer(tree, "title-bar");
+    expect(bar).toMatchObject({ kind: "copy", of: "title-bar", look: { Theme }, fields: { layoutSizingHorizontal: { value: "FILL" } } });
+    expect(bar.slots!.Title).toMatchObject([{ of: "path-title", look: { Theme }, set: { Path: "~/work/garden" } }]);
+    const [links, moon] = bar.slots!.End;
+    expect(moon).toMatchObject({ of: "theme-switch", look: { Theme, State: "Rest" } });
+    expect(links).toMatchObject({ of: "nav-links", look: { Theme }, fields: { layoutSizingHorizontal: { value: "FILL" } } });
+    expect(links.slots!.Links.map((l) => [l.set?.Words, l.look])).toEqual([["notes:", "Rest"], ["Work", "Here"], ["About", "Rest"], ["Index", "Rest"]].map(([w, State]) => [w, { Theme, State }]));
+  }
+  // Its own words, and those of what its slots hold: the title's two and the four links.
+  expect(look("nav", "Theme=Light").texts).toBe(6);
+});
+
 test("text styles hold their size, line, weight and font, each tied", () => {
   const style = (name: string) => kit.textStyles.find((s) => s.name === name)!.fields;
   expect(style("Body")).toEqual({
@@ -110,6 +182,10 @@ test("text styles hold their size, line, weight and font, each tied", () => {
   });
   expect(style("Body, underlined")).toEqual({ ...style("Body"), textDecoration: { value: "UNDERLINE", plain: expect.any(String) } });
   expect(style("Chip")).toMatchObject({ fontWeight: { value: 700 }, lineHeight: { value: 20, tie: "Size and type/diagram/chip-line" } });
+  expect(style("Bar title")).toMatchObject({ fontSize: { value: 13, tie: "Size and type/terminal/title/size" }, lineHeight: { value: 16, tie: "Size and type/terminal/title/line" } });
+  expect(style("Nav link")).toMatchObject({ fontSize: { value: 13, tie: "Size and type/terminal/title/size" }, lineHeight: { value: 22, tie: "Size and type/type/body/line" } });
+  expect(style("Nav link, underlined 4px below")).toEqual({ ...style("Nav link"), textDecoration: { value: "UNDERLINE", plain: expect.any(String) }, textDecorationOffset: { value: 4, plain: expect.stringContaining("4px") } });
+  expect(kit.textStyles).toHaveLength(6);
 });
 
 test("each look has its picture at twice its size, with room round it for a ring", () => {
@@ -122,10 +198,11 @@ test("each look has its picture at twice its size, with room round it for a ring
   }
 });
 
-test("the Examples: the four Chips with their own words, light and dark", () => {
+test("the Examples: the four Chips with their own words and a Nav, light and dark", () => {
   const chips = kit.examples.filter((e) => e.tree.of === "chip");
   expect(chips).toHaveLength(8);
   expect(new Set(chips.map((e) => e.tree.set?.Words))).toEqual(new Set(["Drafts the reply", "Reads the draft", "Checks the facts", "The reply"]));
+  expect(kit.examples.filter((e) => e.tree.of === "nav").map((e) => [e.theme, e.tree.look])).toEqual([["Light", { Theme: "Light" }], ["Dark", { Theme: "Dark" }]]);
 });
 
 test("made again, it is the same to the byte", async () => {

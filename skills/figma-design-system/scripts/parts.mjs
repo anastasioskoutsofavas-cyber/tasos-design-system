@@ -14,10 +14,13 @@ import { tiesOf } from "./ties.mjs";
 /**
  * A layer of a part. `at` finds its element inside the part's own ("" or nothing is the part itself); a text layer is
  * that element's own words. `style` names its text style. `look` picks a copy's look from the part's. `wide` is a part
- * that fills its place, `fill` a layer that fills what is left of its row.
+ * that fills its place, `fill` a layer that fills what is left of its row. `slots` is what a copy holds in its part's
+ * slots. `bare` is a box that is another layer's: only what it holds is measured. A slot with no `at` has no element of
+ * its own; what it holds stands in the row the slot is in, so it has that row's direction, alignment and gap.
  * @typedef {{
  *   name: string, kind: Layer["kind"], at?: string, place?: Layer["place"], prop?: string, style?: string, of?: string,
- *   look?: (look: Look) => Look, set?: Record<string, string>, wide?: boolean, fill?: boolean, layers?: MapLayer[],
+ *   look?: (look: Look) => Look, set?: Record<string, string>, slots?: Record<string, MapLayer[]>,
+ *   wide?: boolean, fill?: boolean, bare?: boolean, layers?: MapLayer[],
  * }} MapLayer
  */
 /**
@@ -28,7 +31,7 @@ import { tiesOf } from "./ties.mjs";
  * }} PartMap
  */
 
-const KNOWN = ["name", "kind", "at", "place", "prop", "style", "of", "look", "set", "wide", "fill", "layers"];
+const KNOWN = ["name", "kind", "at", "place", "prop", "style", "of", "look", "set", "slots", "wide", "fill", "bare", "layers"];
 /** A size or a colour, however it is written. */
 const DRAWN = (/** @type {unknown} */ v) => typeof v === "number" || (typeof v === "string" && /^#[\da-f]{3,8}$|^(rgb|hsl)a?\(|^-?[\d.]+(px|r?em|%|ch|lh)?$/i.test(v.trim()));
 
@@ -45,7 +48,7 @@ export function checkMaps(maps) {
           problems.push(`${m.name}: ${l.name} has ${k}. A map says what a part is made of; how it looks is measured.`);
         }
       }
-      l.layers?.forEach(walk);
+      [...(l.layers ?? []), ...Object.values(l.slots ?? {}).flat()].forEach(walk);
     };
     walk(m.tree);
   }
@@ -107,8 +110,8 @@ export async function layersOf({ page, root, map, look, variables, styles, over 
   const theme = /** @type {"Light" | "Dark"} */ (look.Theme);
   const where = `${map.name}, ${lookName(look)}`;
 
-  /** @param {MapLayer} l @returns {Promise<Layer>} */
-  const layer = async (l) => {
+  /** @param {MapLayer} l @param {Layer} [row] the layer it is in @returns {Promise<Layer>} */
+  const layer = async (l, row) => {
     /** @type {Layer} */
     const made = { name: l.name, kind: l.kind, ...(l.place ? { place: l.place } : {}), fields: {}, ...(l.prop ? { prop: l.prop } : {}) };
     const selector = within(root, l.at);
@@ -117,9 +120,16 @@ export async function layersOf({ page, root, map, look, variables, styles, over 
       made.of = l.of;
       made.look = l.look ? l.look(look) : { Theme: theme };
       if (l.set) made.set = l.set;
+      for (const [name, held] of Object.entries(l.slots ?? {})) {
+        const list = ((made.slots ??= {})[name] = /** @type {Layer[]} */ ([]));
+        for (const h of held) list.push(await layer(h));
+      }
       return made;
     }
-    if (l.kind !== "slot" || l.at !== undefined) {
+    if (l.kind === "slot" && l.at === undefined && row) {
+      for (const f of ["layoutMode", "counterAxisAlignItems", "itemSpacing"]) if (row.fields[f]) made.fields[f] = row.fields[f];
+      if (l.fill) made.fields.layoutSizingVertical = { value: "FILL", plain: "layout" };
+    } else if (!l.bare) {
       const m = await tiesOf(page, selector, l.kind === "slot" ? "frame" : l.kind, variables, theme);
       Object.assign(made.fields, m.fields);
       if (l.kind !== "text" || m.fills.length) made.fills = m.fills;
@@ -147,7 +157,7 @@ export async function layersOf({ page, root, map, look, variables, styles, over 
       }
     }
     const inside = [];
-    for (const child of l.layers ?? []) inside.push(await layer(child));
+    for (const child of l.layers ?? []) inside.push(await layer(child, made));
     if (inside.length || made.layers) made.layers = [...inside, ...(made.layers ?? [])];
     return made;
   };

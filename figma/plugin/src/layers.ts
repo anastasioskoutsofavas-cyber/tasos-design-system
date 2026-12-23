@@ -2,10 +2,11 @@
 import { lookName, type Layer, type Look, type Rgba, type Value } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { keep, keyOf, mark, note } from "./keys.ts";
 import { settle, type Held, type Setting, type Walk } from "./settle.ts";
+import { propertyOf, slotIn, slotSetting, strangers } from "./slots.ts";
 
 type Fields = Layer["fields"];
 type Parent = SceneNode & ChildrenMixin;
-type Frame = FrameNode | ComponentNode;
+type Frame = FrameNode | ComponentNode | SlotNode;
 type Shaped = Frame | RectangleNode | VectorNode;
 
 const CORNERS = ["topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"] as const;
@@ -38,11 +39,14 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
       return null;
     }
     // Made, named, keyed and put in its place with nothing in between, so that a stop never leaves a stray layer.
-    node = create(walk, layer);
+    node = create(walk, layer, at.parent);
     mark(node, at.key);
-    node.name = layer.name;
+    // Figma names a slot after its property.
+    node.name = layer.kind === "slot" ? layer.prop! : layer.name;
     if (layer.kind === "shape") keep(node, "drawing", svgOf(layer));
-    at.parent.insertChild(Math.min(at.index, at.parent.children.length), node);
+    // A new slot is in its part already, after everything else.
+    const last = at.parent.children.length - (layer.kind === "slot" ? 1 : 0);
+    if (layer.kind !== "slot" || at.index < last) at.parent.insertChild(Math.min(at.index, last), node);
     quiet = true;
   }
   await settle(walk, node, at.label, at.key, settingsOf(walk, layer, node), quiet);
@@ -57,16 +61,28 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
     }
     return node;
   }
-  if (layer.layers?.length) {
-    const parent = node as Parent;
-    const there = new Map<string, SceneNode>();
-    for (const c of parent.children) if (!there.has(keyOf(c))) there.set(keyOf(c), c);
-    for (const [index, child] of layer.layers.entries()) {
-      const key = `${at.key}/${child.name}`;
-      await drawLayer(walk, there.get(key) ?? null, child, { parent, index, key, label: `${at.label}, ${child.name}`, quiet });
+  await drawInside(walk, node as Parent, layer.layers ?? [], at.key, at.label, quiet);
+  for (const [name, held] of Object.entries(layer.slots ?? {})) {
+    const slot = slotIn(node as InstanceNode, walk.tops.get(layer.of!) as ComponentSetNode, name);
+    if (!slot) {
+      if (walk.write) throw new Error(`${at.label} has no slot ${name} to fill. Draw again to put it back.`);
+      continue;
     }
+    const key = `${at.key}/${name}`;
+    await settle(walk, node, at.label, at.key, [strangers(slot, name, held.map((h) => `${key}/${h.name}`))], quiet);
+    await drawInside(walk, slot, held, key, at.label, quiet);
   }
+  // Its middle is known once it holds what it holds.
+  if (layer.place === "centred") await settle(walk, node, at.label, at.key, middleSettings(node as Frame), quiet);
   return node;
+}
+
+/** Draws what a layer or a slot holds, each in its place. */
+async function drawInside(walk: Walk, parent: Parent, layers: Layer[], under: string, label: string, quiet: boolean) {
+  for (const [index, child] of layers.entries()) {
+    const key = `${under}/${child.name}`;
+    await drawLayer(walk, parent.children.find((c) => keyOf(c) === key) ?? null, child, { parent, index, key, label: `${label}, ${child.name}`, quiet });
+  }
 }
 
 /** The variant a copy copies. */
@@ -77,9 +93,10 @@ function original(walk: Walk, of: string, look: Look): ComponentNode {
   return found as ComponentNode;
 }
 
-const laid = (layer: Layer) => Boolean(layer.layers?.length || layer.fields.layoutMode);
+const laid = (layer: Layer) => Boolean(layer.kind === "slot" || layer.layers?.length || layer.fields.layoutMode);
 
-function create(walk: Walk, layer: Layer): SceneNode {
+function create(walk: Walk, layer: Layer, parent: BaseNode): SceneNode {
+  if (layer.kind === "slot") return (parent as ComponentNode).createSlot();
   if (layer.kind === "copy") return original(walk, layer.of!, layer.look!).createInstance();
   if (layer.kind === "shape") return figma.createNodeFromSvg(svgOf(layer));
   if (layer.kind === "text") {
@@ -111,7 +128,7 @@ function settingsOf(walk: Walk, layer: Layer, node: SceneNode): Setting[] {
   if (layer.kind === "text") return textSettings(walk, layer, node as TextNode);
   if (layer.kind === "shape") return shapeSettings(walk, layer, node as FrameNode);
   const n = node as Frame | RectangleNode;
-  return [...(laid(layer) ? layoutSettings(walk, layer.fields, n as Frame) : []), ...sizeSettings(walk, layer, n), ...paintSettings(walk, layer, n), ...(layer.place === "outside" ? ringSettings(layer, n) : [])];
+  return [...(laid(layer) ? layoutSettings(walk, layer.fields, n as Frame) : []), ...sizeSettings(walk, layer, n), ...paintSettings(walk, layer, n), ...(layer.place === "outside" ? ringSettings(layer, n) : []), ...(layer.kind === "slot" ? [slotSetting(node as SlotNode, layer.prop!)] : [])];
 }
 
 /** What a field of a layer holds, tied or plain, whichever of Figma's fields it is kept in. */
@@ -156,7 +173,7 @@ function layoutSettings(walk: Walk, fields: Fields, n: Frame): Setting[] {
     word("layoutMode", "HORIZONTAL"),
     word("primaryAxisAlignItems", "MIN"),
     word("counterAxisAlignItems", "MIN"),
-    yes("clipsContent", false),
+    yes("clipsContent", fields.overflow?.value === "HIDDEN"),
     yes("strokesIncludedInLayout", true),
     ...(["paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "itemSpacing"] as const).map((f) => tieable(walk, n, f, fields[f], 0, (v) => void (n[f] = v ?? 0))),
   ];
@@ -186,7 +203,7 @@ function sizeSettings(walk: Walk, layer: Layer, n: Shaped): Setting[] {
   const fill = fields.layoutSizingHorizontal?.value as "FILL" | undefined;
   if (laid(layer) || fill) {
     const across = fill ?? (fields.width ? "FIXED" : "HUG");
-    const down = fields.height ? "FIXED" : "HUG";
+    const down = (fields.layoutSizingVertical?.value as "FILL" | undefined) ?? (fields.height ? "FIXED" : "HUG");
     settings.push({ field: "layoutSizingHorizontal", want: across, now: () => n.layoutSizingHorizontal, set: () => void (n.layoutSizingHorizontal = across) });
     if (laid(layer)) settings.push({ field: "layoutSizingVertical", want: down, now: () => n.layoutSizingVertical, set: () => void (n.layoutSizingVertical = down) });
   }
@@ -233,6 +250,29 @@ function paintSettings(walk: Walk, layer: Layer, n: Frame | RectangleNode): Sett
 }
 
 const lineWidth = (walk: Walk, layer: Layer, n: Shaped) => tieable(walk, n, "strokeWeight", layer.fields.strokeWeight, 1, (v) => void (n.strokeWeight = v ?? 1), n.type === "VECTOR" ? undefined : SIDES);
+
+/** Over the middle of what it is in, whatever the size of either, and out of the row. */
+function middleSettings(n: Frame): Setting[] {
+  const up = () => n.parent as Frame;
+  const off = (at: number, size: number, of: number) => at + size / 2 - of / 2;
+  return [
+    { field: "layoutPositioning", want: "ABSOLUTE", now: () => n.layoutPositioning, set: () => void (n.layoutPositioning = "ABSOLUTE") },
+    { field: "constraints", want: "CENTER CENTER", now: () => `${n.constraints.horizontal} ${n.constraints.vertical}`, set: () => void (n.constraints = { horizontal: "CENTER", vertical: "CENTER" }) },
+    {
+      field: "distance from the middle",
+      want: 0,
+      // Figma may put it on a whole pixel.
+      now: () => {
+        const far = Math.max(Math.abs(off(n.x, n.width, up().width)), Math.abs(off(n.y, n.height, up().height)));
+        return far <= 0.5 ? 0 : far;
+      },
+      set: () => {
+        n.x = (up().width - n.width) / 2;
+        n.y = (up().height - n.height) / 2;
+      },
+    },
+  ];
+}
 
 /** The keyboard's ring: outside its part by its distance and its own line, and as wide as the part whatever its words. */
 function ringSettings(layer: Layer, n: Frame | RectangleNode): Setting[] {
@@ -325,6 +365,12 @@ function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
   const underline = underlineSettings(n, { ...styled, ...fields } as Fields, fields);
   // Figma keeps the underline of words that come from a property with the property, so it is put right there.
   settings.push(...(layer.prop === undefined ? underline : underline.map((s) => ({ ...s, set: () => void walk.underlined.add(n.id) }))));
+  if (fields.textTruncation) {
+    settings.push(
+      { field: "textTruncation", want: "ENDING", why: reason(fields.textTruncation), now: () => n.textTruncation, set: () => void (n.textTruncation = "ENDING") },
+      { field: "maxLines", want: 1, now: () => n.maxLines, set: () => void (n.maxLines = 1) },
+    );
+  }
   if (fields.letterSpacing) {
     const { tie, value } = fields.letterSpacing;
     settings.push({
@@ -343,12 +389,6 @@ function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
   return settings;
 }
 
-/** A part's property by the name the kit gives it, whatever the person has renamed it to: Figma keeps its number. */
-export function propertyOf(set: ComponentSetNode, name: string): string | null {
-  const number = note(set, `property/${name}`);
-  return (number && Object.keys(set.componentPropertyDefinitions).find((p) => p.split("#")[1] === number)) || null;
-}
-
 function copySettings(walk: Walk, layer: Layer, n: InstanceNode): Setting[] {
   const want = `${layer.of}/${lookName(layer.look!)}`;
   const set = walk.tops.get(layer.of!) as ComponentSetNode;
@@ -362,6 +402,7 @@ function copySettings(walk: Walk, layer: Layer, n: InstanceNode): Setting[] {
       },
       set: () => n.swapComponent(original(walk, layer.of!, layer.look!)),
     },
+    ...(layer.fields.layoutSizingHorizontal ? [{ field: "layoutSizingHorizontal", want: "FILL", now: () => n.layoutSizingHorizontal, set: () => void (n.layoutSizingHorizontal = "FILL") }] : []),
     ...Object.entries(layer.set ?? {}).map(([name, words]): Setting => {
       const id = () => propertyOf(set, name) ?? "";
       // In the examples a person may type their own.

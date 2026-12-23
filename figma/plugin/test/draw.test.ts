@@ -42,10 +42,11 @@ test("the kit's variables: their collections, values, scopes, words and names in
 test("the text styles are tied to their size, line, weight and font", async () => {
   await draw(kit);
   const styles = await figma.getLocalTextStylesAsync();
-  expect(styles.map((s) => [s.name, s.fontName.style])).toEqual([["Body", "Regular"], ["Body, underlined", "Regular"], ["Chip", "Bold"]]);
-  expect(styles.map((s) => s.textDecoration)).toEqual(["NONE", "UNDERLINE", "NONE"]);
+  expect(styles.map((s) => [s.name, s.fontName.style])).toEqual([["Bar title", "Regular"], ["Body", "Regular"], ["Body, underlined", "Regular"], ["Chip", "Bold"], ["Nav link", "Regular"], ["Nav link, underlined 4px below", "Regular"]]);
+  expect(styles.map((s) => s.textDecoration)).toEqual(["NONE", "NONE", "UNDERLINE", "NONE", "NONE", "UNDERLINE"]);
+  expect((styles[5] as Any).textDecorationOffset).toEqual({ unit: "PIXELS", value: 4 });
   const all = await variables();
-  expect(styles[0].boundVariables).toMatchObject({ fontSize: { id: all.get("Size and type/type/body/size").id }, lineHeight: { id: all.get("Size and type/type/body/line").id }, fontWeight: {}, fontFamily: {} });
+  expect(styles[1].boundVariables).toMatchObject({ fontSize: { id: all.get("Size and type/type/body/size").id }, lineHeight: { id: all.get("Size and type/type/body/line").id }, fontWeight: {}, fontFamily: {} });
 });
 
 test("each part is one set of variants, with its description and its Storybook link", async () => {
@@ -57,7 +58,7 @@ test("each part is one set of variants, with its description and its Storybook l
     expect(set.documentationLinks).toEqual([{ uri: c.story }]);
     expect(set.fills).toEqual([]);
   }
-  expect(page().findAll((n: Any) => n.type === "COMPONENT")).toHaveLength(22);
+  expect(page().findAll((n: Any) => n.type === "COMPONENT")).toHaveLength(36);
 });
 
 test("Link and Chip have a property for their words, and one that reaches every look", async () => {
@@ -77,12 +78,19 @@ const tieOf = (n: Any, field: string) => {
   if (field === "strokeWeight" && n.type !== "VECTOR") return b.strokeTopWeight?.id;
   return (field === "cornerRadius" ? b.topLeftRadius : Array.isArray(b[field]) ? b[field][0] : b[field])?.id;
 };
+/** A copy's slot, by its property. */
+const slotOf = (n: Any, name: string) => n.findOne((x: Any) => x.type === "SLOT" && x.componentPropertyReferences.slotContentId.startsWith(`${name}#`));
 const each = (visit: (c: Component, layer: Layer, node: Any) => void) => {
   for (const c of kit.components) {
     for (const v of c.variants) {
       const walk = (l: Layer, n: Any) => {
         visit(c, l, n);
-        for (const k of l.layers ?? []) walk(k, n.children.find((x: Any) => x.name === k.name));
+        for (const k of l.layers ?? []) walk(k, n.children.find((x: Any) => keyOf(x) === `${keyOf(n)}/${k.name}`));
+        for (const [name, held] of Object.entries(l.slots ?? {})) {
+          const slot = slotOf(n, name);
+          expect(slot.children.map((x: Any) => x.name), `${c.key} ${name}`).toEqual(held.map((h) => h.name));
+          held.forEach((h, i) => walk(h, slot.children[i]));
+        }
       };
       walk(v.tree, drawn(c.key).children.find((x: Any) => x.name === lookName(v.look)));
     }
@@ -105,7 +113,8 @@ test("every value the code ties to a token is tied to its variable, and every pl
         if (typeof v.value === "number") expect(on[f], `${c.key} ${l.name} ${f}`).toBeCloseTo(v.value, 2);
       }
     }
-    for (const [k, list] of [["fills", l.fills ?? []], ["strokes", l.strokes ?? []]] as const) {
+    // A copy's own colours are its part's, looked at there.
+    if (l.kind !== "copy") for (const [k, list] of [["fills", l.fills ?? []], ["strokes", l.strokes ?? []]] as const) {
       const on = l.kind === "shape" ? n.children[0] : n;
       expect(on[k].map((p: Any) => p.boundVariables.color?.id), `${c.key} ${l.name} ${k}`).toEqual(list.map((v) => v.tie && all.get(v.tie).id));
       tied += list.length;
@@ -162,6 +171,97 @@ test("the moon is outlined in the light and filled in the dark", async () => {
   expect(moon("Theme=Dark, State=Rest").children[0].fills).toHaveLength(1);
 });
 
+test("Title bar and Nav links have slots, each one property for both themes, offering the part that belongs there", async () => {
+  await draw(kit);
+  const slots = (key: string) => Object.entries(drawn(key).componentPropertyDefinitions as Any).filter(([, d]: Any) => d.type === "SLOT").map(([k, d]: Any) => [k.split("#")[0], d.preferredValues.map((p: Any) => page().findOne((n: Any) => n.type === "COMPONENT_SET" && n.key === p.key).name)]);
+  expect(slots("title-bar")).toEqual([["Title", ["Title text", "Path title"]], ["End", ["Nav links", "Theme switch"]]]);
+  expect(slots("nav-links")).toEqual([["Links", ["Nav link"]]]);
+  for (const bar of drawn("title-bar").children) {
+    expect(bar.children.map((n: Any) => [n.type, n.name])).toEqual([["INSTANCE", "lights"], ["SLOT", "Title"], ["SLOT", "End"]]);
+    const [, title, end] = bar.children;
+    expect([bar.width, bar.height, title.layoutPositioning, title.constraints]).toEqual([992, 44, "ABSOLUTE", { horizontal: "CENTER", vertical: "CENTER" }]);
+    expect(title.x + title.width / 2).toBeCloseTo(496, 1);
+    expect(title.y + title.height / 2).toBeCloseTo(22, 1);
+    expect([title.maxWidth, title.clipsContent, title.fills, end.fills, end.children]).toEqual([832, true, [], [], []]);
+    expect([end.layoutSizingHorizontal, end.width]).toEqual(["FILL", 992 - 32 - 52 - 16]);
+  }
+});
+
+test("Nav holds a title bar with its slots filled: the path, the links with where you are, and the switch", async () => {
+  await draw(kit);
+  for (const nav of drawn("nav").children) {
+    const theme = nav.name;
+    expect([nav.width, nav.height]).toEqual([992, 44]);
+    const bar = nav.children[0];
+    expect([bar.type, bar.width]).toEqual(["INSTANCE", 992]);
+    const said = (n: Any) => n.findAll((t: Any) => t.type === "TEXT").map((t: Any) => t.characters);
+    expect(said(slotOf(bar, "Title"))).toEqual(["~/work/garden", " — zsh"]);
+    const title = slotOf(bar, "Title");
+    expect(title.x + title.width / 2).toBeCloseTo(496, 1);
+    const [links, moon] = slotOf(bar, "End").children;
+    expect([links.layoutSizingHorizontal, moon.name]).toEqual(["FILL", "theme-switch"]);
+    const four = slotOf(links, "Links").children;
+    expect(four.map((n: Any) => said(n)[0])).toEqual(["notes:", "Work", "About", "Index"]);
+    const looks = await Promise.all([...four, moon, links, bar].map(async (n: Any) => (await n.getMainComponentAsync()).name));
+    expect(looks).toEqual([...["Rest", "Here", "Rest", "Rest", "Rest"].map((s) => `${theme}, State=${s}`), theme, theme]);
+    expect(four.map((n: Any) => n.findOne((t: Any) => t.type === "TEXT").textDecoration)).toEqual(["NONE", "UNDERLINE", "NONE", "NONE"]);
+  }
+});
+
+test("a copy of Nav keeps its slots filled, and stands in the Examples, light and dark", async () => {
+  await draw(kit);
+  for (const theme of ["light", "dark"]) {
+    const nav = drawn(`example/nav/${theme}`);
+    expect((await nav.getMainComponentAsync()).name).toBe(`Theme=${theme === "light" ? "Light" : "Dark"}`);
+    expect(nav.findAll((t: Any) => t.type === "TEXT").map((t: Any) => t.characters)).toEqual(["~/work/garden", " — zsh", "notes:", "Work", "About", "Index"]);
+  }
+});
+
+test("a link taken out of a Nav's slot, or a slot taken out of Title bar, is put back in its place", async () => {
+  await draw(kit);
+  const links = () => slotOf(slotOf(drawn("nav").children[0].children[0], "End").children[0], "Links").children;
+  links()[1].remove();
+  drawn("title-bar").children[0].children[1].remove();
+  expect((await plan(kit)).length).toBeGreaterThan(0);
+  await draw(kit);
+  expect(links().map((n: Any) => n.name)).toEqual(["notes link", "work link", "about link", "index link"]);
+  expect(drawn("title-bar").children[0].children.map((n: Any) => n.name)).toEqual(["lights", "Title", "End"]);
+  expect(Object.keys(drawn("title-bar").componentPropertyDefinitions).map((k) => k.split("#")[0])).toEqual(["Title", "End", "Theme"]);
+  expect(await plan(kit)).toEqual([]);
+});
+
+test("what a person adds to a Nav's slot, or puts in another order there, is said, then put right", async () => {
+  await draw(kit);
+  const links = () => slotOf(slotOf(drawn("nav").children[0].children[0], "End").children[0], "Links");
+  const names = ["notes link", "work link", "about link", "index link"];
+  links().appendChild(drawn("nav-link").children[0].createInstance());
+  expect((await plan(kit)).map((c) => c.says)).toEqual(["Nav, Theme=Light, title-bar, nav-links: what else Links holds was changed by hand from nothing to Nav link"]);
+  await draw(kit);
+  expect(links().children.map((n: Any) => n.name)).toEqual(names);
+  links().insertChild(0, links().children[3]);
+  expect(await plan(kit)).not.toEqual([]);
+  await draw(kit);
+  expect(links().children.map((n: Any) => n.name)).toEqual(names);
+  expect(await plan(kit)).toEqual([]);
+});
+
+test("a slot's property keeps its place whatever a person calls it, and what it offers is put back", async () => {
+  await draw(kit);
+  const set = drawn("title-bar");
+  const id = Object.keys(set.componentPropertyDefinitions).find((k) => k.startsWith("Title#"))!;
+  const renamed = set.editComponentProperty(id, { name: "Middle", preferredValues: [] });
+  await draw(kit);
+  expect(set.componentPropertyDefinitions[renamed].preferredValues).toHaveLength(2);
+  expect(Object.values(set.componentPropertyDefinitions).filter((d: Any) => d.type === "SLOT")).toHaveLength(2);
+  expect(await plan(kit)).toEqual([]);
+});
+
+test("a title is one line, cut short where it has no room", async () => {
+  await draw(kit);
+  const [path, status] = drawn("path-title").children[0].children;
+  expect([path.textTruncation, path.maxLines, status.textTruncation, status.characters]).toEqual(["ENDING", 1, "DISABLED", " — zsh"]);
+});
+
 test("one page with five sections, side by side, each as big as what it holds", async () => {
   await draw(kit);
   expect(figma.root.children).toHaveLength(1);
@@ -216,7 +316,7 @@ test("Foundations shows every variable once, clear of the next, and what was dra
 
 test("Examples holds eight Chips, light and dark, each fill with its own words", async () => {
   await draw(kit);
-  const chips = page().children[4].findAll((n: Any) => n.type === "INSTANCE");
+  const chips = page().children[4].findAll((n: Any) => n.type === "INSTANCE" && keyOf(n).startsWith("example/chip"));
   expect(chips).toHaveLength(8);
   const said = await Promise.all(chips.map(async (n: Any) => [(await n.getMainComponentAsync()).name, n.findOne((t: Any) => t.type === "TEXT").characters]));
   expect(Object.fromEntries(said)).toMatchObject({ "Theme=Light, Fill=Step": "Drafts the reply", "Theme=Light, Fill=Person": "Reads the draft", "Theme=Dark, Fill=Focus": "Checks the facts", "Theme=Dark, Fill=Outcome": "The reply" });

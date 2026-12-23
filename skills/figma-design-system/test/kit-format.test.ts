@@ -50,6 +50,20 @@ describe("a kit is refused", () => {
     expect(spoiled((k) => void (frame(k).fields.itemSpacing = { value: "3px", plain: "x" }))).toEqual([expect.stringMatching(/Label.*3px/)]);
   });
 
+  test("when a copy fills a slot, or sets words, that its part doesn't have, or holds something that isn't in the kit", () => {
+    const filled = (slots: Layer["slots"], more: Partial<Layer> = {}) => spoiled((k) => void (k.examples[0].tree = { name: "card", kind: "copy", fields: {}, of: "card", look: { Theme: "Light" }, slots, ...more }));
+    const label = (of = "label"): Layer => ({ name: "one", kind: "copy", fields: {}, of, look: { Theme: "Light" }, set: { Words: "One" } });
+    expect(filled({ Content: [label()] })).toEqual([]);
+    expect(filled({ Middle: [label()] })).toEqual([expect.stringMatching(/card.*Middle/)]);
+    expect(filled({ Content: [label("gone")] })).toEqual([expect.stringMatching(/one.*gone/)]);
+    expect(filled({ Content: [label(), label()] })).toEqual([expect.stringMatching(/one.*twice/)]);
+    expect(filled({}, { set: { Title: "One" } })).toEqual([expect.stringMatching(/card.*Title/)]);
+  });
+
+  test("when a part is made, through a slot of a copy, of itself", () => {
+    expect(spoiled((k) => void (k.components[0].variants[0].tree.layers = [{ name: "card", kind: "copy", fields: {}, of: "card", look: { Theme: "Light" }, slots: { Content: [{ name: "me", kind: "copy", fields: {}, of: "label", look: { Theme: "Light" } }] } }]))).not.toEqual([]);
+  });
+
   test("when words that come from a property are underlined on their own: Figma would underline every look", () => {
     const words = (l: Layer): Layer => (l.prop ? l : l.layers!.map(words)[0]);
     expect(spoiled((k) => void (words(frame(k)).fields.textDecoration = { value: "UNDERLINE", plain: "x" }))).toEqual([expect.stringMatching(/Label.*text style/)]);

@@ -51,6 +51,16 @@ test("a width and a height are a layer's own only when its CSS sets them", async
   expect(wide).toMatchObject({ value: 340, plain: expect.stringContaining("max-width: calc(100% - 160px)") });
 });
 
+test("words cut short, a box that hides what runs over, and a row pushed to its end", async () => {
+  expect((await sizes(".it{display:block;width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}", "text")).fields.textTruncation).toMatchObject({ value: "ENDING", plain: expect.stringContaining("text-overflow: ellipsis") });
+  expect((await sizes("", "text")).fields).not.toHaveProperty("textTruncation");
+  expect((await sizes(".it{overflow:hidden}")).fields.overflow).toMatchObject({ value: "HIDDEN" });
+  expect((await sizes("")).fields).not.toHaveProperty("overflow");
+  const p = await show(".row{display:flex} .it{display:flex;margin-inline-start:auto}", {}, '<div class="row"><b>A</b><div class="it">Words</div></div>');
+  expect((await measure(p, ".it", "frame")).fields.primaryAxisAlignItems.value).toBe("MAX");
+  expect((await sizes(".it{display:flex}")).fields.primaryAxisAlignItems.value).toBe("MIN");
+});
+
 test("a tint is a second fill over the first, and a real shadow is noted, not drawn", async () => {
   const m = await ties(".it{background:var(--paper);box-shadow:inset 0 0 0 100vmax var(--tint)}");
   expect(m.fills.map((f) => f.tie)).toEqual(["Colour light/paper", "Colour light/tint"]);

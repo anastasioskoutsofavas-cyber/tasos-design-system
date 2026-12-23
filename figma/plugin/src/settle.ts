@@ -82,7 +82,7 @@ const WORDS: Record<string, string> = {
   fills: "fill", strokes: "line", characters: "words", itemSpacing: "gap", cornerRadius: "corners", strokeWeight: "line's width", textStyle: "text style",
   paddingLeft: "left padding", paddingRight: "right padding", paddingTop: "top padding", paddingBottom: "bottom padding", textDecoration: "underline",
 };
-const wordFor = (field: string) => WORDS[field] ?? field.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
+const wordFor = (field: string) => WORDS[field] ?? (field.includes(" ") ? field : field.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`));
 
 /**
  * Brings a thing's fields to what the kit says. `label` names it to a person; `quiet` is for a thing just made, whose

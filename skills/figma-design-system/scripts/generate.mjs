@@ -77,8 +77,8 @@ export async function generate(settings) {
   }
 
   // How many pieces of text a part holds, its copies' too: each can be a hair wider in Figma than in a browser.
-  /** @param {Layer} l @returns {number} */
-  const texts = (l) => (l.kind === "text" ? 1 : 0) + (l.of ? texts(copied(l)) : 0) + (l.layers ?? []).reduce((n, c) => n + texts(c), 0);
+  /** @param {Layer} l @param {Layer["slots"]} [filled] what a copy of it holds in its slots @returns {number} */
+  const texts = (l, filled = {}) => (l.kind === "text" ? 1 : 0) + (l.of ? texts(copied(l), l.slots) : (filled[l.prop ?? ""] ?? l.layers ?? []).reduce((n, c) => n + texts(c, filled), 0));
   const copied = (/** @type {Layer} */ l) => {
     const of = components.find((c) => c.key === l.of)?.variants[0].tree;
     if (!of) throw new Error(`${l.name} is a copy of ${l.of}, which has no part map.`);

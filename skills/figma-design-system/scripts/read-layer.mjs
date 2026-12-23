@@ -34,6 +34,7 @@ export function readLayer(el, kind) {
       fields.textDecoration = { n: line === "underline" ? "UNDERLINE" : "STRIKETHROUGH", css: "text-decoration-line" };
       if (s.textUnderlineOffset.endsWith("px")) fields.textDecorationOffset = { n: parseFloat(s.textUnderlineOffset), css: "text-underline-offset" };
     }
+    if (s.textOverflow === "ellipsis") fields.textTruncation = { n: "ENDING", css: "text-overflow" };
     raw.fills.push({ c: s.color, css: "color" });
     return raw;
   }
@@ -53,6 +54,7 @@ export function readLayer(el, kind) {
       else el.setAttribute("style", was);
     }
   }
+  if (kind === "frame" && s.overflowX !== "visible") fields.overflow = { n: "HIDDEN", css: "overflow-x" };
   if (s.opacity !== "1") fields.opacity = { n: Number(s.opacity), css: "opacity" };
 
   if (kind === "shape") {
@@ -88,7 +90,9 @@ export function readLayer(el, kind) {
     const at = (/** @type {string} */ v) => (/center/.test(v) ? "CENTER" : /end/.test(v) ? "MAX" : "MIN");
     fields.layoutMode = { n: down ? "VERTICAL" : "HORIZONTAL", css: "display", says: "layout" };
     fields.counterAxisAlignItems = { n: s.alignItems === "baseline" ? "BASELINE" : at(s.alignItems), css: "align-items", says: "layout" };
-    fields.primaryAxisAlignItems = { n: s.justifyContent === "space-between" ? "SPACE_BETWEEN" : at(s.justifyContent), css: "justify-content", says: "layout" };
+    // Pushed to the end of the row it is in, a row in Figma fills its place and sets what it holds at the end.
+    const pushed = !down && String(typed.get("margin-left")) === "auto";
+    fields.primaryAxisAlignItems = { n: s.justifyContent === "space-between" ? "SPACE_BETWEEN" : pushed ? "MAX" : at(s.justifyContent), css: pushed ? "margin-left" : "justify-content", says: "layout" };
     const css = down ? "row-gap" : "column-gap";
     const n = parseFloat(s.getPropertyValue(css));
     if (n) fields.itemSpacing = { n, css };

@@ -1,10 +1,11 @@
 // The page: five sections, each part on a light and a dark ground with its looks named, every variable shown, and the
 // parts in use. What is placed here is placed once: a person may move it, and drawing again leaves it where it is,
 // unless something new needs room.
-import { insideOut, lookName, type Component, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
+import { heldIn, insideOut, lookName, type Component, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { keep, keyOf, mark, note } from "./keys.ts";
-import { drawLayer, plainly, propertyOf, tiedTo } from "./layers.ts";
+import { drawLayer, plainly, tiedTo } from "./layers.ts";
 import { settle, type Walk } from "./settle.ts";
+import { offers, propertyOf } from "./slots.ts";
 
 export const SECTIONS = ["Foundations", "Atoms", "Molecules", "Organisms", "Examples"] as const;
 const THEMES = ["Light", "Dark"] as const;
@@ -80,6 +81,7 @@ export async function drawParts(walk: Walk) {
     walk.tell(`Drawing ${c.name}`);
     await drawPart(walk, c);
   }
+  for (const c of walk.kit.components) await offers(walk, c);
 }
 
 async function drawPart(walk: Walk, c: Component) {
@@ -167,7 +169,7 @@ async function describe(walk: Walk, c: Component, set: ComponentSetNode, fresh: 
   const notes = new Set<string>();
   const read = (l: Layer) => {
     if (l.note) notes.add(l.note);
-    l.layers?.forEach(read);
+    heldIn(l).forEach(read);
   };
   c.variants.forEach((v) => read(v.tree));
   const about = [c.about, ...notes].join("\n");

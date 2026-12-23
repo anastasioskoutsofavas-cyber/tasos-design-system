@@ -75,6 +75,9 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     /** What a words property holds besides its words: their underline. */
     _over: Record<string, Any> = {};
     _drawn: Node[] | null = null;
+    /** In a copy: its slots, by the original's, each with what it holds once that is its own. */
+    _slots = new Map<Node, Node>();
+    _own = false;
     removed = false;
     type: string;
 
@@ -134,7 +137,8 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       this.mine("children");
       n.mine("parent");
       if (this.type === "COMPONENT_SET" && n.type !== "COMPONENT") throw new Error("in appendChild: Cannot move node. New parent is a component set, which only holds components");
-      if (n._parent) n._parent._children!.splice(n._parent._children!.indexOf(n), 1);
+      this.touch();
+      if (n._parent) n._parent.drop(n);
       if (i < 0 || i > this._children.length) throw new Error("in insertChild: index out of range");
       this._children.splice(i, 0, n);
       n._parent = this;
@@ -144,11 +148,26 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         if (n._raw.sizeV === "FILL") n._raw.sizeV = "FIXED";
       }
     }
+    /** What a slot in a copy holds becomes the copy's own as soon as it changes. */
+    touch() {
+      if (this.type === "SLOT" && this._parent?.inCopy()) {
+        if (!this._parent.keeps(this)) throw new Error("in appendChild: the stand-in can't change a slot in a copy inside a copy");
+        this._own = true;
+      } else if (this.inCopy()) throw new Error("in appendChild: Cannot move node. New parent is an instance or is inside of an instance");
+    }
+    inCopy(): boolean { return this.type === "INSTANCE" || (this.type !== "SLOT" && (this._parent?.inCopy() ?? false)); }
+    keeps(slot: Node): boolean { return this.type === "INSTANCE" ? [...this._slots.values()].includes(slot) : (this._parent?.keeps(slot) ?? false); }
+    drop(n: Node) {
+      const i = this._children!.indexOf(n);
+      if (i < 0) throw new Error("in remove: the slot was drawn again since this layer was read");
+      this.touch();
+      this._children!.splice(i, 1);
+    }
     appendChild(n: Node) { this.adopt(n, this._children?.length ?? 0); }
     insertChild(i: number, n: Node) { this.adopt(n, i); }
     remove() {
       this.mine("remove");
-      if (this._parent) this._parent._children!.splice(this._parent._children!.indexOf(this), 1);
+      if (this._parent) this._parent.drop(this);
       this._parent = null;
       this.removed = true;
       if (this._children) for (const c of [...this._children]) c.remove();
@@ -273,6 +292,8 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     }
     editComponentProperty(key: string, to: Any) {
       if (!this._defs?.[key]) throw new Error(`in editComponentProperty: no property ${key}`);
+      if (to.defaultValue !== undefined && this._defs[key].type === "SLOT") throw new Error("in editComponentProperty: a slot has no default value");
+      for (const p of to.preferredValues ?? []) if (!/^key-of-/.test(p.key)) throw new Error("in editComponentProperty: preferred values need a part's key");
       const next = to.name === undefined ? key : `${to.name}#${key.split("#")[1]}`;
       const def = { ...this._defs[key], ...to };
       delete def.name;
@@ -282,6 +303,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       for (const n of this.findAll()) {
         for (const [k, v] of Object.entries(n._refs ?? {})) {
           if (v === key) n._refs[k] = next;
+          if (v === key && k === "slotContentId" && to.name !== undefined) n._name = to.name;
           if (v === key && k === "characters") {
             needFont(n._raw.fontName);
             n.reword(def.defaultValue);
@@ -320,6 +342,28 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         if (c._raw.constraints.vertical === "STRETCH") c._raw.height = f32(c.height + up.height - height);
       }
     }
+    /** A new slot, with a property of its own on the part, which every look of a set shares. */
+    createSlot() {
+      if (this.type !== "COMPONENT") throw new TypeError("createSlot is not a function");
+      making();
+      const n = new Node("SLOT");
+      n._raw.fills = paints([{ type: "SOLID", color: { r: 1, g: 1, b: 1 } }]);
+      this.appendChild(n);
+      const owner = this._parent?.type === "COMPONENT_SET" ? this._parent : this;
+      const key = `Slot#${ids++}:0`;
+      owner._defs![key] = { type: "SLOT", description: null, preferredValues: [] };
+      n._refs = { slotContentId: key };
+      return n;
+    }
+    deleteComponentProperty(key: string) {
+      if (!this._defs?.[key]) throw new Error(`in deleteComponentProperty: no property ${key}`);
+      if (this.findAll((n) => n._refs?.slotContentId === key).length) throw new Error("in deleteComponentProperty: the stand-in keeps a slot's property while a slot has it");
+      delete this._defs[key];
+    }
+    get key() {
+      if (this.type !== "COMPONENT" && this.type !== "COMPONENT_SET") throw new TypeError(`no such property key on ${this.type} node`);
+      return `key-of-${this.id}`;
+    }
     get componentPropertyReferences() { return this._refs ? deepFreeze(copy(this._refs)) : null; }
     set componentPropertyReferences(v: Any) {
       this.mine("componentPropertyReferences");
@@ -328,10 +372,11 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (!up) throw new Error("in set_componentPropertyReferences: Can only set component property references on a component sublayer");
       const set = up._parent?.type === "COMPONENT_SET" ? up._parent : up;
       for (const [k, key] of Object.entries(v)) {
-        if (k !== "characters" && k !== "visible" && k !== "mainComponent") throw new Error(`in set_componentPropertyReferences: no field ${k}`);
+        if (k !== "characters" && k !== "visible" && k !== "mainComponent" && !(k === "slotContentId" && this.type === "SLOT")) throw new Error(`in set_componentPropertyReferences: no field ${k}`);
         const def = set._defs![key as string];
         if (!def) throw new Error(`in set_componentPropertyReferences: Component property ${key} doesn't exist`);
         if (k === "characters") this.reword(def.defaultValue);
+        if (k === "slotContentId") this._name = (key as string).split("#")[0];
       }
       this._refs = { ...v };
     }
@@ -381,10 +426,21 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         Object.assign(c._raw, n._raw);
         const words = n._refs?.characters && this._props[n._refs.characters.split("#")[1]];
         if (words !== undefined && words !== null) c._raw.characters = words;
+        c._slots = n._slots;
         if (n._children) c._children = n._children.map((k) => same(k, c));
-        return c;
+        if (n.type !== "SLOT" || !up.inCopy()) return c;
+        // A slot is the same one each time it is read, and what it holds stays its own once it is.
+        const slot = this._slots.get(n) ?? c;
+        this._slots.set(n, slot);
+        if (slot !== c) {
+          Object.assign(slot, { _bound: n._bound, _refs: n._refs, _name: n._name, _parent: up });
+          Object.assign(slot._raw, n._raw);
+          if (!slot._own) slot._children = n._children!.map((k) => same(k, slot));
+        } 
+        return slot;
       };
-      for (const f of Object.keys(main._raw)) if (!["x", "y", "layoutPositioning", "constraints", "description", "documentationLinks"].includes(f) && !(f === "sizeH" && this._raw.sizeH === "FILL")) this._raw[f] = main._raw[f];
+      const mine = this._raw.sizeH === "FILL";
+      for (const f of Object.keys(main._raw)) if (!(mine && f === "width") && !["x", "y", "layoutPositioning", "constraints", "description", "documentationLinks"].includes(f) && !(f === "sizeH" && this._raw.sizeH === "FILL")) this._raw[f] = main._raw[f];
       this._bound = main._bound;
       return main._children!.map((k) => same(k, this));
     }
@@ -413,8 +469,17 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
   // Plain fields, each read through its variable and written with a check.
   const field = (name: string, set: (n: Node, v: Any) => void = (n, v) => n.put(name, v), get: (n: Node) => Any = (n) => n.get(name)) =>
     Object.defineProperty(Node.prototype, name, { get() { return get(this); }, set(v) { set(this, v); }, configurable: true });
-  for (const f of ["x", "y", "opacity", "itemSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "primaryAxisAlignItems", "counterAxisAlignItems", "strokesIncludedInLayout", "clipsContent", "minWidth", "maxWidth", "minHeight", "maxHeight", "description", "documentationLinks", "strokeAlign", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius", "strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight"]) field(f);
-  field("constraints", (n, v) => n.put("constraints", copy(v)), (n) => deepFreeze(copy(n._raw.constraints ?? null)));
+  // What is pinned to the middle of what it is in stays there, whatever either's size.
+  for (const [f, size, side] of [["x", "width", "horizontal"], ["y", "height", "vertical"]]) {
+    const middle = (n: Node) => (n._raw.layoutPositioning === "ABSOLUTE" && n._raw.constraints[side] === "CENTER" ? ((n._parent as Any)[size] - (n as Any)[size]) / 2 : 0);
+    field(f, (n, v) => n.put(f, v - middle(n)), (n) => n._raw[f] + middle(n));
+  }
+  for (const f of ["opacity", "itemSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "primaryAxisAlignItems", "counterAxisAlignItems", "strokesIncludedInLayout", "clipsContent", "minWidth", "maxWidth", "minHeight", "maxHeight", "description", "documentationLinks", "strokeAlign", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius", "strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight"]) field(f);
+  field("constraints", (n, v) => {
+    const at = [(n as Any).x, (n as Any).y];
+    n.put("constraints", copy(v));
+    [(n as Any).x, (n as Any).y] = at;
+  }, (n) => deepFreeze(copy(n._raw.constraints ?? null)));
   for (const f of ["fills", "strokes"]) field(f, (n, v) => n.put(f, paints(v)), (n) => deepFreeze(copy(n._raw[f])));
   field("layoutMode", (n, v) => {
     n.put("layoutMode", v);
