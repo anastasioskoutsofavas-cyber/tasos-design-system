@@ -1,0 +1,10 @@
+{
+  "name": "Design system from code",
+  "id": "design-system-from-code",
+  "api": "1.0.0",
+  "main": "dist/code.js",
+  "ui": "ui.html",
+  "documentAccess": "dynamic-page",
+  "editorType": ["figma"],
+  "networkAccess": { "allowedDomains": ["none"] }
+}

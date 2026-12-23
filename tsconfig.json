@@ -7,5 +7,5 @@
     "allowImportingTsExtensions": true
   },
   "include": ["test", "skills", "figma", "playwright.config.ts", "vitest.config.ts"],
-  "exclude": ["figma/plugin", "**/node_modules", "**/dist"]
+  "exclude": ["figma/plugin/src", "figma/plugin/test", "**/node_modules", "**/dist"]
 }

@@ -55,9 +55,9 @@ export const FORMAT = 1;
 /** @typedef {{ key: string, name: string, theme: "Light" | "Dark", tree: Layer }} Example */
 /**
  * @typedef {{
- *   format: 1, project: string, version: string, commit: string, variables: Variable[], skipped: Skipped[],
+ *   format: 1, project: string, version: string, commit: string, ground: { paper: string, ink: string }, variables: Variable[], skipped: Skipped[],
  *   textStyles: TextStyle[], components: Component[], examples: Example[],
- * }} Kit
+ * }} Kit `ground`: the colours, by their name in both collections, that the parts are shown on and labelled in
  */
 
 const LISTS = /** @type {const} */ (["variables", "skipped", "textStyles", "components", "examples"]);
@@ -96,6 +96,9 @@ export function checkKit(given, project) {
   const parts = byKey(kit.components, problems);
   byKey(kit.examples, problems);
 
+  for (const name of [kit.ground?.paper, kit.ground?.ink]) {
+    if (!variables.has(`Colour light/${name}`)) problems.push(`The parts are shown on a paper and in an ink (ground), and ${name} isn't a colour in the kit.`);
+  }
   for (const v of kit.variables) {
     if (typeof v.value === "object" && "link" in v.value) {
       if (!variables.has(v.value.link)) problems.push(`${v.key} is linked to ${v.value.link}, which isn't in the kit.`);

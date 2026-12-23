@@ -21,7 +21,7 @@ import { boxOf, checkMaps, forLook, layersOf, looksOf, setWords } from "./parts.
  *   project: string, version: string, folder: string, source: string[],
  *   tokens: () => { variables: import("./kit-format.mjs").Variable[], skipped: import("./kit-format.mjs").Skipped[] },
  *   storybook: string, build?: string, link?: string, dark: import("./browser.mjs").Dark,
- *   parts: import("./parts.mjs").PartMap[], examples?: ExampleMap[], out: string,
+ *   ground: Kit["ground"], parts: import("./parts.mjs").PartMap[], examples?: ExampleMap[], out: string,
  * }} Settings `folder`: the repository; `source`: the folders in it that the kit describes; `storybook`: a built one's
  *   folder, or its address; `build`: the command that builds it; `link`: its public address, for each part's link
  */
@@ -92,6 +92,7 @@ export async function generate(settings) {
     project: settings.project,
     version: settings.version,
     commit,
+    ground: settings.ground,
     variables,
     skipped,
     textStyles: [...styles.values()],

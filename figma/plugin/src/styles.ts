@@ -1,0 +1,89 @@
+// The fonts, and the kit's text styles, each tied to the size, line, weight and font it is made of.
+import type { Kit, TextField } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
+import { keyOf, mark } from "./keys.ts";
+import { settle, type Setting, type Walk } from "./settle.ts";
+
+/** What fonts call each weight. */
+const WEIGHTS: Record<number, string[]> = {
+  100: ["Thin"], 200: ["ExtraLight", "Extra Light"], 300: ["Light"], 400: ["Regular", "Roman", "Book"], 500: ["Medium"],
+  600: ["SemiBold", "Semi Bold", "DemiBold", "Demi Bold"], 700: ["Bold"], 800: ["ExtraBold", "Extra Bold"], 900: ["Black", "Heavy"],
+};
+
+/** Loads every font the kit's text styles need, or says which is missing. Nothing is drawn in another font. */
+export async function loadFonts(kit: Kit): Promise<Walk["font"]> {
+  const fonts = new Map<string, FontName>();
+  const missing: string[] = [];
+  for (const { fields } of kit.textStyles) {
+    const family = String(fields.fontFamily.value);
+    const weight = Number(fields.fontWeight.value);
+    const key = `${family}/${weight}`;
+    if (fonts.has(key)) continue;
+    for (const style of WEIGHTS[weight] ?? []) {
+      try {
+        await figma.loadFontAsync({ family, style });
+        fonts.set(key, { family, style });
+        break;
+      } catch {
+        // Not by this name: try the next.
+      }
+    }
+    if (!fonts.has(key)) missing.push(`${family} in ${(WEIGHTS[weight]?.[0] ?? String(weight)).toLowerCase()}`);
+  }
+  if (missing.length) throw new Error(`Figma can't find ${missing.join(" or ")}. Install the font on this computer, start Figma again and draw again. Nothing was drawn.`);
+  return (family, weight) => {
+    const found = fonts.get(`${family}/${weight}`);
+    if (!found) throw new Error(`${family} at ${weight} is in no text style of the kit, so it wasn't loaded.`);
+    return found;
+  };
+}
+
+export async function readStyles(walk: Walk) {
+  for (const s of await figma.getLocalTextStylesAsync()) {
+    const key = keyOf(s);
+    if (!key || walk.styles.has(key)) continue;
+    walk.styles.set(key, s);
+    walk.keys.set(s.id, key);
+  }
+}
+
+export async function drawStyles(walk: Walk) {
+  for (const t of walk.kit.textStyles) {
+    let s = walk.styles.get(t.key);
+    const fresh = !s;
+    if (!s) {
+      walk.changes.push({ key: t.key, what: "make", says: `The text style ${t.name}` });
+      if (!walk.write) continue;
+      s = figma.createTextStyle();
+      mark(s, t.key);
+      s.name = t.name;
+      s.fontName = walk.font(String(t.fields.fontFamily.value), Number(t.fields.fontWeight.value));
+      walk.styles.set(t.key, s);
+      walk.keys.set(s.id, t.key);
+    }
+    await settle(walk, s, `The text style ${t.name}`, t.key, settingsOf(walk, t.fields, s), fresh);
+  }
+}
+
+function settingsOf(walk: Walk, fields: Kit["textStyles"][number]["fields"], s: TextStyle): Setting[] {
+  const font = walk.font(String(fields.fontFamily.value), Number(fields.fontWeight.value));
+  const plain: Record<TextField, { read: () => string | number; write: () => void }> = {
+    fontFamily: { read: () => s.fontName.family, write: () => void (s.fontName = font) },
+    fontWeight: { read: () => (s.fontName.style === font.style ? Number(fields.fontWeight.value) : s.fontName.style), write: () => void (s.fontName = font) },
+    fontSize: { read: () => s.fontSize, write: () => void (s.fontSize = Number(fields.fontSize.value)) },
+    lineHeight: { read: () => (s.lineHeight.unit === "AUTO" ? "auto" : s.lineHeight.value), write: () => void (s.lineHeight = { unit: "PIXELS", value: Number(fields.lineHeight.value) }) },
+  };
+  return (Object.keys(plain) as TextField[]).map((field) => {
+    const { tie, value, plain: why } = fields[field];
+    return {
+      field,
+      want: tie ? { tie } : value,
+      why,
+      now: () => {
+        const id = s.boundVariables?.[field]?.id;
+        return id ? { tie: walk.keys.get(id) ?? "a variable that isn't the kit's" } : plain[field].read();
+      },
+      // Writing a font's name would untie both its family and its weight, so a tied field is only ever tied.
+      set: () => (tie ? s.setBoundVariable(field, walk.variables.get(tie)!) : plain[field].write()),
+    };
+  });
+}

@@ -32,6 +32,10 @@ describe("a kit is refused", () => {
     expect(spoiled((k) => Object.assign(k, { format: 2 }))).toEqual([expect.stringContaining("format 2")]);
   });
 
+  test("when the paper its parts are shown on isn't one of its colours", () => {
+    expect(spoiled((k) => void (k.ground.paper = "color/paper"))).toEqual([expect.stringMatching(/paper.*color\/paper/)]);
+  });
+
   test("when it is another project's", () => {
     expect(spoiled(() => {}, "other")).toEqual([expect.stringMatching(/small.*other/)]);
   });

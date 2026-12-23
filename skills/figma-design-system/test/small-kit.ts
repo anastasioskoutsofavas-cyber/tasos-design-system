@@ -38,6 +38,7 @@ export function smallKit(): Kit {
     project: "small",
     version: "1.0.0",
     commit: "abc1234",
+    ground: { paper: "color/brand", ink: "color/brand" },
     variables: [
       { key: "Colour light/color/brand", collection: "Colour light", name: "color/brand", type: "COLOR", value: ink(1), css: "--brand", code: "#ffffff", from: "--brand", about: "", scopes: ["FRAME_FILL"] },
       { key: "Colour dark/color/brand", collection: "Colour dark", name: "color/brand", type: "COLOR", value: ink(0), css: "--brand", code: "#000000", from: "--brand", about: "", scopes: ["FRAME_FILL"] },

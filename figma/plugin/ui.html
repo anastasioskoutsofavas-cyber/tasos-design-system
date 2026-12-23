@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Design system from code</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; height: 100vh; display: flex; flex-direction: column; gap: 12px; font: 12px/1.5 Inter, system-ui, sans-serif; color: var(--figma-color-text); background: var(--figma-color-bg); }
+  h1, h2, p, ul { margin: 0; font-size: inherit; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  button, .choose { font: inherit; font-weight: 600; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--figma-color-border-strong); background: none; color: inherit; cursor: pointer; }
+  button:not(:disabled) { background: var(--figma-color-bg-brand); color: var(--figma-color-text-onbrand); border-color: transparent; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button:focus-visible, .choose:focus-within, #list:focus-visible { outline: 2px solid var(--figma-color-border-selected); outline-offset: 2px; }
+  input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  #list { flex: 1; overflow: auto; padding: 0; list-style: none; border-top: 1px solid var(--figma-color-border); }
+  #list li { padding: 6px 0; border-bottom: 1px solid var(--figma-color-border); overflow-wrap: anywhere; }
+  .hand { font-weight: 600; }
+  .bad { color: var(--figma-color-text-danger); }
+</style>
+<h1>Draw a design system from its code</h1>
+<p id="said" role="status">Choose the kit.json that the skill wrote. Nothing is sent anywhere.</p>
+<div class="row">
+  <label class="choose">Choose the kit<input type="file" id="kit" accept=".json,application/json"></label>
+  <button id="draw" disabled>Draw</button>
+</div>
+<ul id="list" tabindex="0" aria-label="What drawing it would do"></ul>
+<script>
+  const at = (id) => document.getElementById(id);
+  const ask = (message) => parent.postMessage({ pluginMessage: message }, "*");
+  const say = (text, bad = false) => {
+    at("said").textContent = text;
+    at("said").className = bad ? "bad" : "";
+  };
+  const list = (changes) =>
+    at("list").replaceChildren(
+      ...changes.map(({ what, says }) => {
+        const li = document.createElement("li");
+        li.textContent = what === "make" ? `Make: ${says}` : what === "by hand" ? `${says}. Drawing writes the code's value over it.` : says;
+        if (what === "by hand") li.className = "hand";
+        return li;
+      }),
+    );
+
+  at("kit").onchange = async (e) => {
+    const [file] = e.target.files;
+    if (!file) return;
+    at("draw").disabled = true;
+    list([]);
+    say("Reading the kit");
+    ask({ ask: "plan", kit: await file.text() });
+    // So that the same file can be chosen again once it was made again.
+    e.target.value = "";
+  };
+  at("draw").onclick = () => {
+    at("draw").disabled = true;
+    say("Drawing");
+    ask({ ask: "draw" });
+  };
+  onmessage = ({ data: { pluginMessage: m } }) => {
+    if (!m) return;
+    if (m.say === "step") say(m.text);
+    if (m.say === "stopped") say(m.text, true);
+    if (m.say === "plan") {
+      list(m.changes);
+      at("draw").disabled = !m.changes.length;
+      say(m.changes.length ? `${m.project}. This is what drawing it will do. Press Draw to say yes.` : `${m.project} is drawn already, and nothing has changed.`);
+    }
+    if (m.say === "drawn") {
+      list([]);
+      say(`Done: ${m.parts} parts, ${m.changes} things made or changed. To check, choose the kit again: it should find nothing to do.`);
+    }
+  };
+</script>
+</html>

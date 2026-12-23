@@ -1,0 +1,603 @@
+// A stand-in for Figma, for the tests: as much of its plugin API as the plugin uses, and as strict. It refuses what
+// Figma refuses, with Figma's kind of message, and it works out sizes as auto layout does, near enough to compare them.
+// What real Figma does differently is first made to fail here, then fixed in the plugin.
+
+type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+interface Paint { type: string; color: { r: number; g: number; b: number }; opacity?: number; visible?: boolean; boundVariables?: Any }
+
+const f32 = Math.fround;
+const LETTER = 0.6;
+const NODE_FIELDS = ["height", "width", "itemSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius", "minWidth", "maxWidth", "minHeight", "maxHeight", "strokeWeight", "strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight", "opacity"];
+const TEXT_FIELDS = { fontFamily: "STRING", fontSize: "FLOAT", fontWeight: "FLOAT", lineHeight: "FLOAT", letterSpacing: "FLOAT" } as Record<string, string>;
+const SCOPES: Record<string, string[]> = {
+  COLOR: ["ALL_SCOPES", "ALL_FILLS", "FRAME_FILL", "SHAPE_FILL", "TEXT_FILL", "STROKE_COLOR", "EFFECT_COLOR"],
+  FLOAT: ["ALL_SCOPES", "TEXT_CONTENT", "WIDTH_HEIGHT", "GAP", "CORNER_RADIUS", "STROKE_FLOAT", "OPACITY", "EFFECT_FLOAT", "FONT_WEIGHT", "FONT_SIZE", "LINE_HEIGHT", "LETTER_SPACING", "PARAGRAPH_SPACING", "PARAGRAPH_INDENT"],
+  STRING: ["ALL_SCOPES", "TEXT_CONTENT", "FONT_FAMILY", "FONT_STYLE"],
+  BOOLEAN: [],
+};
+const STYLES: Record<string, number> = { Light: 300, Regular: 400, Medium: 500, Bold: 700 };
+const deepFreeze = <T>(v: T): T => {
+  if (v && typeof v === "object") for (const x of Object.values(Object.freeze(v))) deepFreeze(x);
+  return v;
+};
+const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+
+export interface Options { fonts?: string[] }
+
+/** A new, empty file open in Figma. `stopAfter(n)` makes the n-th thing made from then on fail, as a plugin closed halfway. */
+export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mono Regular", "JetBrains Mono Bold"] }: Options = {}) {
+  let ids = 1;
+  let left = Infinity;
+  const id = () => `1:${ids++}`;
+  const making = () => {
+    if (left-- <= 0) throw new Error("The plugin was closed");
+  };
+  const loaded = new Set<string>();
+  const collections = new Map<string, Any>();
+  const variables = new Map<string, Any>();
+  const textStyles = new Map<string, Any>();
+  const sync = (name: string) => () => {
+    throw new Error(`in ${name}: Cannot call with documentAccess: dynamic-page. Use ${name}Async instead.`);
+  };
+  /** A variable's value, through its links. */
+  const resolve = (v: Any): Any => {
+    const value = Object.values(v._values)[0] as Any;
+    return value?.type === "VARIABLE_ALIAS" ? resolve(variables.get(value.id)) : value;
+  };
+  const alias = (v: Any) => ({ type: "VARIABLE_ALIAS", id: v.id });
+  const needFont = (f: Any) => {
+    if (!loaded.has(`${f.family} ${f.style}`)) throw new Error(`Cannot write to node with unloaded font "${f.family} ${f.style}". Please call figma.loadFontAsync(...) and await the returned promise first.`);
+  };
+
+  class Data {
+    _shared: Record<string, string> = {};
+    id = id();
+    getSharedPluginData(space: string, key: string) {
+      return this._shared[`${space}/${key}`] ?? "";
+    }
+    setSharedPluginData(space: string, key: string, value: string) {
+      if (!/^\w{3,}$/.test(space)) throw new Error("The namespace must be at least 3 letters, numbers or underscores");
+      if (typeof value !== "string") throw new Error("Expected a string");
+      this._shared[`${space}/${key}`] = value;
+    }
+  }
+
+  class Node extends Data {
+    _name: string;
+    _parent: Node | null = null;
+    _children: Node[] | null = null;
+    _bound: Record<string, Any> = {};
+    _refs: Any = null;
+    _raw: Record<string, Any>;
+    _defs: Record<string, Any> | null = null;
+    _main: Node | null = null;
+    _props: Record<string, Any> = {};
+    _drawn: Node[] | null = null;
+    removed = false;
+    type: string;
+
+    constructor(type: string) {
+      super();
+      this.type = type;
+      this._name = { FRAME: "Frame", RECTANGLE: "Rectangle", TEXT: "Text", VECTOR: "Vector", SECTION: "Section", COMPONENT: "Component" }[type] ?? type;
+      if (["FRAME", "COMPONENT", "COMPONENT_SET", "SECTION", "PAGE", "SLOT"].includes(type)) this._children = [];
+      this._raw = { x: 0, y: 0, width: 100, height: 100 };
+      if (type !== "PAGE" && type !== "SECTION") {
+        Object.assign(this._raw, { fills: ["RECTANGLE", "FRAME"].includes(type) ? [{ type: "SOLID", color: { r: 1, g: 1, b: 1 } }] : [], strokes: [], strokeWeight: 1, strokeAlign: "INSIDE", opacity: 1, layoutPositioning: "AUTO", constraints: { horizontal: "MIN", vertical: "MIN" }, minWidth: null, maxWidth: null, minHeight: null, maxHeight: null });
+        for (const c of ["topLeft", "topRight", "bottomLeft", "bottomRight"]) this._raw[`${c}Radius`] = 0;
+        for (const s of ["Top", "Right", "Bottom", "Left"]) this._raw[`stroke${s}Weight`] = 1;
+      }
+      if (type === "SECTION") this._raw.fills = [];
+      if (["FRAME", "COMPONENT", "COMPONENT_SET", "INSTANCE", "SLOT"].includes(type)) {
+        Object.assign(this._raw, { layoutMode: "NONE", itemSpacing: 0, paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0, primaryAxisAlignItems: "MIN", counterAxisAlignItems: "MIN", strokesIncludedInLayout: false, clipsContent: true, sizeH: "FIXED", sizeV: "FIXED" });
+      } else Object.assign(this._raw, { sizeH: "FIXED", sizeV: "FIXED" });
+      if (["COMPONENT", "COMPONENT_SET"].includes(type)) Object.assign(this._raw, { description: "", documentationLinks: [] });
+      if (type === "TEXT") {
+        Object.assign(this._raw, { characters: "", fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textDecoration: "NONE", textDecorationOffset: null, textAutoResize: "WIDTH_AND_HEIGHT", textTruncation: "DISABLED", maxLines: null, textStyleId: "", hyperlink: null, fills: [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }], sizeH: "HUG", sizeV: "HUG" });
+      }
+      Object.seal(this);
+    }
+
+    get name() { return this._name; }
+    set name(v: string) {
+      this.mine("name");
+      this._name = v;
+    }
+    get parent() { return this._parent; }
+    get children(): readonly Node[] {
+      if (this.type === "INSTANCE") return this.drawn();
+      if (!this._children) throw new TypeError(`in get_children: no such property on ${this.type} node`);
+      return Object.freeze([...this._children]);
+    }
+    /** Every write passes here: is it this node's, and does this kind of node have it. */
+    mine(field: string) {
+      if (this.removed) throw new Error(`in set_${field}: The node with id "${this.id}" does not exist`);
+    }
+    get(field: string) {
+      if (!(field in this._raw)) return undefined;
+      const b = this._bound[field];
+      return b ? f32(resolve(variables.get(b.id))) : this._raw[field];
+    }
+    put(field: string, v: Any) {
+      this.mine(field);
+      if (!(field in this._raw)) throw new TypeError(`Cannot add property ${field}, object is not extensible`);
+      if (typeof this._raw[field] === "number" && (typeof v !== "number" || Number.isNaN(v))) throw new Error(`in set_${field}: Property "${field}" failed validation: Expected number, received ${typeof v}`);
+      delete this._bound[field];
+      this._raw[field] = typeof v === "number" ? f32(v) : v;
+    }
+
+    // The tree.
+    adopt(n: Node, i: number) {
+      if (!this._children) throw new Error(`in appendChild: ${this.type} can't hold children`);
+      this.mine("children");
+      n.mine("parent");
+      if (this.type === "COMPONENT_SET" && n.type !== "COMPONENT") throw new Error("in appendChild: Cannot move node. New parent is a component set, which only holds components");
+      if (n._parent) n._parent._children!.splice(n._parent._children!.indexOf(n), 1);
+      if (i < 0 || i > this._children.length) throw new Error("in insertChild: index out of range");
+      this._children.splice(i, 0, n);
+      n._parent = this;
+      if (!this.laid()) {
+        n._raw.layoutPositioning = "AUTO";
+        if (n._raw.sizeH === "FILL") n._raw.sizeH = "FIXED";
+        if (n._raw.sizeV === "FILL") n._raw.sizeV = "FIXED";
+      }
+    }
+    appendChild(n: Node) { this.adopt(n, this._children?.length ?? 0); }
+    insertChild(i: number, n: Node) { this.adopt(n, i); }
+    remove() {
+      this.mine("remove");
+      if (this._parent) this._parent._children!.splice(this._parent._children!.indexOf(this), 1);
+      this._parent = null;
+      this.removed = true;
+      if (this._children) for (const c of [...this._children]) c.remove();
+    }
+    findAll(want: (n: Node) => boolean = () => true): Node[] {
+      return this.children.flatMap((c) => [...(want(c) ? [c] : []), ...(c._children || c.type === "INSTANCE" ? c.findAll(want) : [])]);
+    }
+    findOne(want: (n: Node) => boolean) { return this.findAll(want)[0] ?? null; }
+
+    // Layout.
+    laid() { return this._raw.layoutMode !== undefined && this._raw.layoutMode !== "NONE"; }
+    lines(side: string) {
+      if (!this._raw.strokesIncludedInLayout || !this._raw.strokes.length) return 0;
+      return this._bound.strokeWeight ? this.get("strokeWeight") : this.get(`stroke${side}Weight`);
+    }
+    axis(h: boolean): number {
+      const [field, size, min, max] = h ? ["width", "sizeH", "minWidth", "maxWidth"] : ["height", "sizeV", "minHeight", "maxHeight"];
+      const held = (n: number) => Math.max(this.get(min) ?? 0, Math.min(this.get(max) ?? Infinity, n));
+      if (this.type === "TEXT" && !(h && this._raw.textAutoResize === "HEIGHT")) return held(this.words(h));
+      const up = this._parent;
+      if (this._raw[size] === "FILL" && up?.laid()) {
+        const [a, b] = h ? ["Left", "Right"] : ["Top", "Bottom"];
+        let room = up.axis(h) - up.get(`padding${a}`) - up.get(`padding${b}`) - up.lines(a) - up.lines(b);
+        if ((up._raw.layoutMode === "HORIZONTAL") === h) {
+          const row = up.kids().filter((c) => c !== this);
+          room -= row.reduce((n, c) => n + (c._raw[size] === "FILL" ? 0 : c.axis(h)) + up.get("itemSpacing"), 0);
+          room /= 1 + row.filter((c) => c._raw[size] === "FILL").length;
+        }
+        return held(Math.max(0, room));
+      }
+      if (this._raw[size] !== "HUG" || !this.laid()) return held(this.get(field));
+      const kids = this.kids();
+      const sizes = kids.map((c) => (c._raw[size] === "FILL" ? 0 : c.axis(h)));
+      const along = (this._raw.layoutMode === "HORIZONTAL") === h;
+      const inner = along ? sizes.reduce((a, b) => a + b, 0) + Math.max(0, kids.length - 1) * this.get("itemSpacing") : Math.max(0, ...sizes);
+      const [a, b] = h ? ["Left", "Right"] : ["Top", "Bottom"];
+      return held(inner + this.get(`padding${a}`) + this.get(`padding${b}`) + this.lines(a) + this.lines(b));
+    }
+    kids() { return (this.type === "INSTANCE" ? this.drawn() : this._children!).filter((c) => c._raw.layoutPositioning !== "ABSOLUTE"); }
+    words(h: boolean): number {
+      const s = this._raw.textStyleId ? textStyles.get(this._raw.textStyleId) : this;
+      const size = s.typeOf("fontSize");
+      const line = s.typeOf("lineHeight");
+      return f32(h ? this._raw.characters.length * size * LETTER : typeof line === "number" ? line : line.unit === "PIXELS" ? line.value : size * 1.2);
+    }
+    typeOf(field: string) { return this._bound[field] ? resolve(variables.get(this._bound[field].id)) : this._raw[field]; }
+    get width() { return this.type === "SECTION" || this.type === "PAGE" ? this._raw.width : this.axis(true); }
+    get height() { return this.type === "SECTION" || this.type === "PAGE" ? this._raw.height : this.axis(false); }
+    resize(w: number, h: number) {
+      this.mine("resize");
+      if (!(w >= 0.01) || !(h >= 0.01)) throw new Error("in resize: Expected value to be >= 0.01");
+      if (this.type === "SECTION") throw new TypeError("resize is not a function");
+      delete this._bound.width;
+      delete this._bound.height;
+      Object.assign(this._raw, { width: f32(w), height: f32(h), sizeH: "FIXED", sizeV: "FIXED" });
+      if (this.type === "TEXT") this._raw.textAutoResize = "NONE";
+    }
+    resizeWithoutConstraints(w: number, h: number) {
+      this.mine("resize");
+      Object.assign(this._raw, { width: f32(w), height: f32(h) });
+    }
+    sizing(axis: "sizeH" | "sizeV", v: string) {
+      const name = axis === "sizeH" ? "layoutSizingHorizontal" : "layoutSizingVertical";
+      this.mine(name);
+      const inside = this._parent?.laid() ?? false;
+      if (!this.laid() && !inside) throw new Error(`in set_${name}: node must be an auto-layout frame or a child of an auto-layout frame`);
+      if (v === "FILL" && (!inside || this._raw.layoutPositioning === "ABSOLUTE")) throw new Error(`in set_${name}: FILL can only be set on children of auto-layout frames`);
+      if (v === "HUG" && !this.laid() && this.type !== "TEXT") throw new Error(`in set_${name}: HUG can only be set on auto-layout frames and text children of auto-layout frames`);
+      if (v === "FIXED") this._raw[axis === "sizeH" ? "width" : "height"] = this.axis(axis === "sizeH");
+      this._raw[axis] = v;
+    }
+
+    // Variables.
+    get boundVariables() {
+      const b: Any = {};
+      for (const [k, v] of Object.entries(this._bound)) b[k] = this.type === "TEXT" && k in TEXT_FIELDS ? [v] : v;
+      return deepFreeze(copy(b));
+    }
+    setBoundVariable(field: string, v: Any) {
+      this.mine("boundVariables");
+      if (v !== null && typeof v !== "object") throw new Error("in setBoundVariable: expected a variable");
+      const type = this.type === "TEXT" && TEXT_FIELDS[field] ? TEXT_FIELDS[field] : NODE_FIELDS.includes(field) ? "FLOAT" : null;
+      if (!type || (type === "FLOAT" && !(field in this._raw))) throw new Error(`in setBoundVariable: ${this.type} has no field ${field} to bind`);
+      if (v === null) {
+        if (this._bound[field]) this._raw[field] = this.get(field);
+        delete this._bound[field];
+        return;
+      }
+      if (v.resolvedType !== type) throw new Error(`in setBoundVariable: ${field} needs a ${type} variable`);
+      if (field === "width") this._raw.sizeH = "FIXED";
+      if (field === "height") this._raw.sizeV = "FIXED";
+      this._bound[field] = alias(v);
+    }
+
+    // Component properties.
+    get componentPropertyDefinitions() {
+      if (this.type === "COMPONENT" && this._parent?.type === "COMPONENT_SET") throw new Error("in get_componentPropertyDefinitions: Can only get component property definitions of a component set or non-variant component");
+      if (!this._defs) throw new TypeError("no such property");
+      const all: Any = copy(this._defs);
+      if (this.type === "COMPONENT_SET") {
+        for (const c of this._children!) for (const part of c._name.split(", ")) {
+          const [k, v] = part.split("=");
+          if (v === undefined) throw new Error("in get_componentPropertyDefinitions: Component set has existing errors");
+          all[k] ??= { type: "VARIANT", defaultValue: v, variantOptions: [] };
+          if (!all[k].variantOptions.includes(v)) all[k].variantOptions.push(v);
+        }
+      }
+      return deepFreeze(all);
+    }
+    addComponentProperty(name: string, type: string, defaultValue: Any) {
+      this.mine("componentPropertyDefinitions");
+      if (!this._defs || (this.type === "COMPONENT" && this._parent?.type === "COMPONENT_SET")) throw new Error("in addComponentProperty: Can only add component property definitions to a component set or non-variant component");
+      const key = `${name}#${ids++}:0`;
+      this._defs[key] = { type, defaultValue };
+      return key;
+    }
+    editComponentProperty(key: string, to: Any) {
+      if (!this._defs?.[key]) throw new Error(`in editComponentProperty: no property ${key}`);
+      const next = to.name === undefined ? key : `${to.name}#${key.split("#")[1]}`;
+      const def = { ...this._defs[key], ...to };
+      delete def.name;
+      delete this._defs[key];
+      this._defs[next] = def;
+      for (const n of this.findAll()) {
+        for (const [k, v] of Object.entries(n._refs ?? {})) {
+          if (v === key) n._refs[k] = next;
+          if (v === key && k === "characters") {
+            needFont(n._raw.fontName);
+            n._raw.characters = def.defaultValue;
+          }
+        }
+      }
+      return next;
+    }
+    get componentPropertyReferences() { return this._refs ? deepFreeze(copy(this._refs)) : null; }
+    set componentPropertyReferences(v: Any) {
+      this.mine("componentPropertyReferences");
+      let up = this._parent;
+      while (up && up.type !== "COMPONENT") up = up._parent;
+      if (!up) throw new Error("in set_componentPropertyReferences: Can only set component property references on a component sublayer");
+      const set = up._parent?.type === "COMPONENT_SET" ? up._parent : up;
+      for (const [k, key] of Object.entries(v)) {
+        if (k !== "characters" && k !== "visible" && k !== "mainComponent") throw new Error(`in set_componentPropertyReferences: no field ${k}`);
+        const def = set._defs![key as string];
+        if (!def) throw new Error(`in set_componentPropertyReferences: Component property ${key} doesn't exist`);
+        if (k === "characters") this._raw.characters = def.defaultValue;
+      }
+      this._refs = { ...v };
+    }
+
+    // Copies.
+    createInstance() {
+      if (this.type !== "COMPONENT") throw new TypeError("createInstance is not a function");
+      making();
+      const i = new Node("INSTANCE");
+      i._main = this;
+      i._name = this._parent?.type === "COMPONENT_SET" ? this._parent._name : this._name;
+      i._shared = { ...this._shared };
+      for (const f of ["fills", "strokes"]) i._raw[f] = this._raw[f];
+      page.appendChild(i);
+      return i;
+    }
+    get mainComponent() { return sync("getMainComponent")(); }
+    async getMainComponentAsync() { return this._main; }
+    swapComponent(c: Node) {
+      if (c.type !== "COMPONENT") throw new Error("in swapComponent: expected a component");
+      this._main = c;
+      this._drawn = null;
+    }
+    owner() { return this._main!._parent?.type === "COMPONENT_SET" ? this._main!._parent! : this._main!; }
+    get componentProperties() {
+      const all: Any = {};
+      for (const [k, d] of Object.entries(this.owner().componentPropertyDefinitions) as Any) {
+        all[k] = { type: d.type, value: d.type === "VARIANT" ? Object.fromEntries(this._main!._name.split(", ").map((p) => p.split("=")))[k] : (this._props[k.split("#")[1]] ?? d.defaultValue) };
+      }
+      return deepFreeze(all);
+    }
+    setProperties(p: Record<string, Any>) {
+      this.mine("componentProperties");
+      const known = this.owner().componentPropertyDefinitions as Any;
+      for (const [k, v] of Object.entries(p)) {
+        if (!known[k]) throw new Error(`in setProperties: Could not find a component property with name: '${k}'`);
+        for (const t of this._main!.findAll((n) => n._refs?.characters === k)) needFont(t._raw.fontName);
+        this._props[k.split("#")[1]] = v;
+      }
+    }
+    /** What a copy shows: its original's layers, with its own words, all as wide as they need. */
+    drawn(): Node[] {
+      const main = this._main!;
+      const same = (n: Node, up: Node): Node => {
+        const c = new Node(n.type);
+        Object.assign(c, { _name: n._name, _parent: up, _bound: n._bound, _refs: n._refs, _main: n._main, _props: n._props, _shared: n._shared });
+        Object.assign(c._raw, n._raw);
+        const words = n._refs?.characters && this._props[n._refs.characters.split("#")[1]];
+        if (words !== undefined && words !== null) c._raw.characters = words;
+        if (n._children) c._children = n._children.map((k) => same(k, c));
+        return c;
+      };
+      for (const f of Object.keys(main._raw)) if (!["x", "y", "layoutPositioning", "constraints", "description", "documentationLinks"].includes(f) && !(f === "sizeH" && this._raw.sizeH === "FILL")) this._raw[f] = main._raw[f];
+      this._bound = main._bound;
+      return main._children!.map((k) => same(k, this));
+    }
+    async setTextStyleIdAsync(to: string) {
+      this.mine("textStyleId");
+      const s = textStyles.get(to);
+      if (!s) throw new Error("in setTextStyleIdAsync: no such style");
+      needFont(this._raw.fontName);
+      needFont(s._raw.fontName);
+      this._raw.textStyleId = to;
+      this._raw.fontName = s._raw.fontName;
+    }
+    // What a page has.
+    async loadAsync() {}
+  }
+
+  const paints = (v: Any): Paint[] => {
+    if (!Array.isArray(v)) throw new Error("in set_fills: Expected array");
+    for (const p of v as Paint[]) {
+      if (p.type !== "SOLID") throw new Error(`Unknown paint ${p.type}`);
+      for (const k of Object.keys(p.color)) if (!"rgb".includes(k)) throw new Error(`in set_fills: Property "fills" failed validation: Unrecognized key(s) in object: '${k}' at [0].color`);
+      for (const c of [p.color.r, p.color.g, p.color.b, p.opacity ?? 1]) if (!(c >= 0 && c <= 1)) throw new Error("in set_fills: Number must be less than or equal to 1");
+    }
+    return copy(v).map((p: Paint) => ({ visible: true, opacity: 1, blendMode: "NORMAL", boundVariables: {}, ...p, color: { r: f32(p.color.r), g: f32(p.color.g), b: f32(p.color.b) } }));
+  };
+  // Plain fields, each read through its variable and written with a check.
+  const field = (name: string, set: (n: Node, v: Any) => void = (n, v) => n.put(name, v), get: (n: Node) => Any = (n) => n.get(name)) =>
+    Object.defineProperty(Node.prototype, name, { get() { return get(this); }, set(v) { set(this, v); }, configurable: true });
+  for (const f of ["x", "y", "opacity", "itemSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "primaryAxisAlignItems", "counterAxisAlignItems", "strokesIncludedInLayout", "clipsContent", "minWidth", "maxWidth", "minHeight", "maxHeight", "description", "documentationLinks", "strokeAlign", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius", "strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight"]) field(f);
+  field("constraints", (n, v) => n.put("constraints", copy(v)), (n) => deepFreeze(copy(n._raw.constraints ?? null)));
+  for (const f of ["fills", "strokes"]) field(f, (n, v) => n.put(f, paints(v)), (n) => deepFreeze(copy(n._raw[f])));
+  field("layoutMode", (n, v) => {
+    n.put("layoutMode", v);
+    if (v !== "NONE") Object.assign(n._raw, { sizeH: "HUG", sizeV: "HUG" });
+  });
+  field("layoutPositioning", (n, v) => {
+    if (v === "ABSOLUTE" && !n._parent?.laid()) throw new Error("in set_layoutPositioning: Can only set layoutPositioning = ABSOLUTE if the parent node has layoutMode !== NONE");
+    n.put("layoutPositioning", v);
+  });
+  field("layoutSizingHorizontal", (n, v) => n.sizing("sizeH", v), (n) => n._raw.sizeH);
+  field("layoutSizingVertical", (n, v) => n.sizing("sizeV", v), (n) => n._raw.sizeV);
+  const all = (n: Node, names: string[]) => (names.every((f) => n.get(f) === n.get(names[0])) ? n.get(names[0]) : mixed);
+  const corners = ["topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"];
+  const sides = ["strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight"];
+  const mixed = Symbol("figma.mixed");
+  field("cornerRadius", (n, v) => corners.forEach((c) => n.put(c, v)), (n) => all(n, corners));
+  field("strokeWeight", (n, v) => ["strokeWeight", ...sides].forEach((c) => n.put(c, v)), (n) => (n._bound.strokeWeight ? n.get("strokeWeight") : all(n, sides)));
+  for (const f of ["characters", "fontName", "fontSize", "lineHeight", "letterSpacing", "textDecoration", "textDecorationOffset", "textAutoResize", "textTruncation", "maxLines", "hyperlink"]) {
+    field(f, (n, v) => {
+      if (n.type !== "TEXT") throw new TypeError(`no such property ${f} on ${n.type} node`);
+      needFont(f === "fontName" ? v : n._raw.fontName);
+      if (f === "textDecorationOffset" && n._raw.textDecoration !== "UNDERLINE") throw new Error("in set_textDecorationOffset: the text isn't underlined");
+      if (f === "textAutoResize" && v !== "WIDTH_AND_HEIGHT") n._raw.width = n.width;
+      n.put(f, v);
+      if (["fontName", "fontSize", "lineHeight", "letterSpacing"].includes(f)) n._raw.textStyleId = "";
+    }, (n) => (n.type === "TEXT" ? n._raw[f] : undefined));
+  }
+  field("textStyleId", () => sync("setTextStyleId")(), (n) => n._raw.textStyleId);
+
+  class Variable extends Data {
+    _values: Record<string, Any> = {};
+    _scopes: string[] = ["ALL_SCOPES"];
+    _code: Record<string, string> = {};
+    description = "";
+    name: string;
+    resolvedType: string;
+    variableCollectionId: string;
+    constructor(name: string, c: Any, type: string) {
+      super();
+      this.name = name;
+      this.resolvedType = type;
+      this.variableCollectionId = c.id;
+      this._values[c.modes[0].modeId] = { COLOR: { r: 1, g: 1, b: 1, a: 1 }, FLOAT: 0, STRING: "", BOOLEAN: false }[type];
+      Object.seal(this);
+    }
+    get valuesByMode() { return deepFreeze(copy(this._values)); }
+    get scopes() { return [...this._scopes]; }
+    set scopes(v: string[]) {
+      for (const s of v) if (!SCOPES[this.resolvedType].includes(s)) throw new Error(`in set_scopes: Invalid scope ${s} for ${this.resolvedType} variable`);
+      this._scopes = [...v];
+    }
+    get codeSyntax() { return { ...this._code }; }
+    setVariableCodeSyntax(platform: string, v: string) { this._code[platform] = v; }
+    removeVariableCodeSyntax(platform: string) { delete this._code[platform]; }
+    setValueForMode(mode: string, v: Any) {
+      if (!(mode in this._values)) throw new Error("in setValueForMode: no such mode");
+      if (v?.type === "VARIABLE_ALIAS") {
+        if (variables.get(v.id)?.resolvedType !== this.resolvedType) throw new Error("in setValueForMode: alias type mismatch");
+        this._values[mode] = { type: v.type, id: v.id };
+        return;
+      }
+      const type = { COLOR: "object", FLOAT: "number", STRING: "string", BOOLEAN: "boolean" }[this.resolvedType];
+      if (typeof v !== type) throw new Error(`in setValueForMode: Mismatched variable resolved type for value ${v}`);
+      this._values[mode] = type === "object" ? { r: f32(v.r), g: f32(v.g), b: f32(v.b), a: f32(v.a ?? 1) } : type === "number" ? f32(v) : v;
+    }
+    remove() {
+      variables.delete(this.id);
+      const c = collections.get(this.variableCollectionId);
+      c.variableIds.splice(c.variableIds.indexOf(this.id), 1);
+    }
+  }
+
+  class TextStyle extends Data {
+    type = "TEXT";
+    _name = "Text style";
+    description = "";
+    _bound: Record<string, Any> = {};
+    _raw: Record<string, Any> = { fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" } };
+    constructor() {
+      super();
+      Object.seal(this);
+    }
+    get name() { return this._name; }
+    set name(v: string) { this._name = v; }
+    typeOf(f: string) { return this._bound[f] ? resolve(variables.get(this._bound[f].id)) : this._raw[f]; }
+    get boundVariables() { return deepFreeze(copy(this._bound)); }
+    setBoundVariable(f: string, v: Any) {
+      if (!TEXT_FIELDS[f]) throw new Error(`in setBoundVariable: no field ${f}`);
+      if (v === null) return void delete this._bound[f];
+      if (v.resolvedType !== TEXT_FIELDS[f]) throw new Error(`in setBoundVariable: ${f} needs a ${TEXT_FIELDS[f]} variable`);
+      needFont(this._raw.fontName);
+      const { family, style } = this._raw.fontName;
+      const next = f === "fontFamily" ? { family: resolve(v), style } : f === "fontWeight" ? { family, style: Object.keys(STYLES).find((s) => STYLES[s] === resolve(v)) } : this._raw.fontName;
+      needFont(next);
+      this._raw.fontName = next;
+      this._bound[f] = alias(v);
+    }
+    remove() { textStyles.delete(this.id); }
+  }
+  for (const f of ["fontName", "fontSize", "lineHeight"]) {
+    Object.defineProperty(TextStyle.prototype, f, {
+      get() { return f === "fontName" ? this._raw.fontName : f === "lineHeight" && this._bound[f] ? { unit: "PIXELS", value: f32(this.typeOf(f)) } : this.typeOf(f); },
+      set(v) {
+        needFont(f === "fontName" ? v : this._raw.fontName);
+        this._raw[f] = v;
+        for (const b of f === "fontName" ? ["fontFamily", "fontWeight"] : [f]) delete this._bound[b];
+      },
+    });
+  }
+
+  let page = new Node("PAGE");
+  page._name = "Page 1";
+  const pages = [page];
+  const root = { children: pages, name: "Untitled" };
+  const put = (type: string) => () => {
+    making();
+    const n = new Node(type);
+    if (type === "COMPONENT") n._defs = {};
+    page.appendChild(n);
+    return n;
+  };
+  const wait = async () => void (await Promise.resolve());
+
+  const figma = {
+    mixed,
+    root,
+    get currentPage() { return page; },
+    set currentPage(_: Any) { throw new Error("Setting figma.currentPage is not supported with documentAccess: dynamic-page"); },
+    async setCurrentPageAsync(p: Any) {
+      await wait();
+      page = p;
+    },
+    createPage() {
+      const p = new Node("PAGE");
+      pages.push(p);
+      return p;
+    },
+    createFrame: put("FRAME"),
+    createComponent: put("COMPONENT"),
+    createRectangle: put("RECTANGLE"),
+    createText: put("TEXT"),
+    createSection: put("SECTION"),
+    createNodeFromSvg(svg: string) {
+      const n = put("FRAME")();
+      n._raw.fills = [];
+      const at = (tag: string, a: string) => new RegExp(`\\b${a}="([^"]*)"`).exec(tag)?.[1];
+      const top = /<svg[^>]*>/.exec(svg)?.[0];
+      if (!top) throw new Error("in createNodeFromSvg: Failed to convert SVG file");
+      const [w, h] = [Number(at(top, "width")), Number(at(top, "height"))];
+      n.resize(w, h);
+      const scale = w / Number(at(top, "viewBox")?.split(" ")[2] ?? w);
+      for (const [tag] of svg.matchAll(/<(path|circle|rect|line|polyline|polygon|ellipse)\b[^>]*>/g)) {
+        const v = new Node("VECTOR");
+        const has = (a: string, none: string) => (at(tag, a) ?? at(top, a) ?? none) !== "none";
+        v._raw.strokeAlign = "CENTER";
+        v._raw.fills = has("fill", "#000") ? paints([{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }]) : [];
+        v._raw.strokes = has("stroke", "none") ? paints([{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }]) : [];
+        for (const s of ["strokeWeight", ...sides]) v._raw[s] = f32(Number(at(tag, "stroke-width") ?? at(top, "stroke-width") ?? 1) * scale);
+        n.appendChild(v);
+      }
+      return n;
+    },
+    combineAsVariants(nodes: Node[], parent: Node, index?: number) {
+      if (!nodes.length || nodes.some((n) => n.type !== "COMPONENT" || n._parent?.type === "COMPONENT_SET")) throw new Error("in combineAsVariants: All nodes must be components that aren't variants");
+      making();
+      const set = new Node("COMPONENT_SET");
+      set._name = "Component 1";
+      set._defs = {};
+      set._raw.fills = [];
+      parent.insertChild(index ?? parent.children.length, set);
+      for (const n of nodes) {
+        if (Object.keys(n._defs!).length) Object.assign(set._defs, n._defs);
+        set.appendChild(n);
+      }
+      return set;
+    },
+    async loadFontAsync(f: Any) {
+      await wait();
+      if (!fonts.includes(`${f.family} ${f.style}`)) throw new Error(`The font "${f.family} ${f.style}" could not be loaded`);
+      loaded.add(`${f.family} ${f.style}`);
+    },
+    createTextStyle() {
+      making();
+      const s = new TextStyle();
+      textStyles.set(s.id, s);
+      return s;
+    },
+    getLocalTextStyles: sync("getLocalTextStyles"),
+    async getLocalTextStylesAsync() { return [...textStyles.values()]; },
+    getNodeById: sync("getNodeById"),
+    variables: {
+      getLocalVariables: sync("getLocalVariables"),
+      getLocalVariableCollections: sync("getLocalVariableCollections"),
+      getVariableById: sync("getVariableById"),
+      async getLocalVariablesAsync() { return [...variables.values()]; },
+      async getLocalVariableCollectionsAsync() { return [...collections.values()]; },
+      async getVariableByIdAsync(i: string) { return variables.get(i) ?? null; },
+      createVariableCollection(name: string) {
+        making();
+        const c = Object.assign(new Data(), { name, modes: [{ modeId: id(), name: "Mode 1" }], variableIds: [] as string[], renameMode(m: string, to: string) { this.modes.find((x: Any) => x.modeId === m)!.name = to; }, addMode() { throw new Error("in addMode: Limited to 1 modes only"); } });
+        collections.set(c.id, c);
+        return c;
+      },
+      createVariable(name: string, c: Any, type: string) {
+        if (typeof c === "string") throw new Error("in createVariable: Cannot create a variable with a collection id; pass the collection node instead");
+        if (/[.{}]/.test(name)) throw new Error(`in createVariable: invalid variable name ${name}`);
+        if (c.variableIds.some((i: string) => variables.get(i).name === name)) throw new Error("in createVariable: duplicate variable name");
+        making();
+        const v = new Variable(name, c, type);
+        variables.set(v.id, v);
+        c.variableIds.push(v.id);
+        return v;
+      },
+      createVariableAlias: alias,
+      setBoundVariableForPaint(p: Paint, f: string, v: Any) {
+        if (f !== "color" || v?.resolvedType !== "COLOR") throw new Error("in setBoundVariableForPaint: needs a COLOR variable");
+        const { r, g, b } = resolve(v);
+        return { ...copy(p), color: { r, g, b }, boundVariables: { color: alias(v) } };
+      },
+    },
+    viewport: { scrollAndZoomIntoView() {} },
+    commitUndo() {},
+  };
+  return { figma: figma as unknown as PluginAPI, stopAfter: (n: number) => void (left = n) };
+}

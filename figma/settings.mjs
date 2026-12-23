@@ -20,6 +20,7 @@ export default {
   build: "npm run build",
   link: `${ORIGIN}${BASE}storybook/react/`,
   dark: { attribute: "data-theme", on: "dark", off: "light" },
+  ground: { paper: "color/paper", ink: "color/ink" },
   parts,
   examples,
   out: here("./kit"),
