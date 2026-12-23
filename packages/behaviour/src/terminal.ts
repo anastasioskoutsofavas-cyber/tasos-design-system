@@ -139,6 +139,11 @@ export type PromptOptions = {
   /** Whether ↑ and ↓ bring back what was sent before. */
   history?: boolean;
   memory?: PromptMemory;
+  /**
+   * Given what answers a key pressed in the field, for a page whose own handlers run after the form's, as React's do:
+   * call it once they have run. Unset, the form listens for the keys itself.
+   */
+  keys?: (press: (e: KeyboardEvent) => void) => void;
 };
 
 const PROMPT = Symbol.for("tasos.prompt");
@@ -150,6 +155,8 @@ const PROMPT = Symbol.for("tasos.prompt");
  *
  * With `history`, ↑ in an empty field, at its very start or on a line it brought back gives the line before, and ↓
  * the one after, then what was being typed. Anywhere else the arrows move the caret, as they always do.
+ *
+ * A key the page's own handler has taken, with `preventDefault()`, is the page's: it does none of this.
  */
 export function attachPrompt(form: HTMLFormElement, options: PromptOptions): () => void {
   const marked = form as HTMLFormElement & { [PROMPT]?: () => void };
@@ -186,32 +193,31 @@ export function attachPrompt(form: HTMLFormElement, options: PromptOptions): () 
     settle();
   }
 
-  field.addEventListener(
-    "keydown",
-    (e) => {
-      // WebKit sends the Enter that commits an input method's words after the composition has ended, with key code 229.
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        form.requestSubmit();
-        return;
-      }
-      const step = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
-      if (!history || !step || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
-      const { sent } = memory;
-      const brought = at < sent.length && field.value === sent[at];
-      const first = field.selectionStart === 0 && field.selectionEnd === 0;
-      if (step < 0 ? at === 0 || !(brought || first) : !brought) return;
+  const press = (e: KeyboardEvent) => {
+    // WebKit sends the Enter that commits an input method's words after the composition has ended, with key code 229.
+    if (e.target !== field || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      if (!brought) {
-        draft = field.value;
-        at = sent.length;
-      }
-      at += step;
-      put(at < sent.length ? sent[at] : draft);
-    },
-    on,
-  );
+      form.requestSubmit();
+      return;
+    }
+    const step = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+    if (!history || !step || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+    const { sent } = memory;
+    const brought = at < sent.length && field.value === sent[at];
+    const first = field.selectionStart === 0 && field.selectionEnd === 0;
+    if (step < 0 ? at === 0 || !(brought || first) : !brought) return;
+    e.preventDefault();
+    if (!brought) {
+      draft = field.value;
+      at = sent.length;
+    }
+    at += step;
+    put(at < sent.length ? sent[at] : draft);
+  };
+  // On the form, not the field: whatever the page has on the field hears a key first, in whichever order they came.
+  if (options.keys) options.keys(press);
+  else form.addEventListener("keydown", press, on);
   form.addEventListener(
     "submit",
     (e) => {

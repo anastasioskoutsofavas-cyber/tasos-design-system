@@ -2,6 +2,7 @@
 // text, and following its own end.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import type { TerminalReply, TerminalStore } from "@tasos/behaviour";
 import { astroPage, reactPage } from "./helpers.js";
 
 const pages = [
@@ -69,6 +70,18 @@ for (const [framework, url] of pages) {
       expect(prevented).toEqual([false, false]);
       await expect(field(page)).toHaveValue("にほん");
       expect(await asked(page)).toBe("");
+    });
+
+    test("a key the page's own handler takes is the page's: Enter sends nothing, and ↑ brings nothing back", async ({ page }) => {
+      await ask(page, "one");
+      await field(page).fill("hold");
+      await field(page).evaluate((f: HTMLTextAreaElement) => f.setSelectionRange(0, 0));
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("ArrowUp");
+      await expect(field(page)).toHaveValue("hold");
+      expect(await asked(page)).toBe("[one]");
+      await ask(page, "two");
+      expect(await asked(page)).toBe("[one][two]");
     });
 
     test("a second line sent while the first thinks has its own turn and its own answer, in the order asked", async ({ page }) => {
@@ -187,6 +200,61 @@ test("React: something else takes the prompt's place, and what was being typed a
   await field(page).fill("");
   await page.keyboard.press("ArrowUp");
   await expect(field(page)).toHaveValue("one");
+});
+
+test("React: the prompt that comes back takes the focus back, if it was there or in what stood in its place", async ({ page }) => {
+  await page.goto(pages[0][1]);
+  const done = page.getByRole("button", { name: "Done" });
+  // From the field, to nothing, and back.
+  await field(page).fill("swap");
+  await page.keyboard.press("Enter");
+  await expect(done).toBeVisible();
+  await done.evaluate((b: HTMLElement) => b.click());
+  await expect(field(page)).toBeFocused();
+  // From what stood in its place.
+  await page.keyboard.press("Enter");
+  await done.focus();
+  await page.keyboard.press("Enter");
+  await expect(field(page)).toBeFocused();
+  // Never from elsewhere on the page.
+  await page.keyboard.press("Enter");
+  await expect(done).toBeVisible();
+  const swap = page.getByRole("button", { name: "Swap" });
+  await swap.focus();
+  await page.keyboard.press("Enter");
+  await expect(field(page)).toHaveValue("swap");
+  await expect(swap).toBeFocused();
+});
+
+test("Astro: a conversation put back in another order is drawn in it, and what is where it was isn't touched", async ({ page }) => {
+  await page.goto(pages[1][1]);
+  await expect(field(page)).toHaveAttribute("style", /height/);
+  const put = (...ids: number[]) =>
+    page.evaluate((ids) => {
+      const { store } = window as unknown as { store: TerminalStore<TerminalReply> };
+      const had = new Map(store.get().map((t) => [t.id, t]));
+      const log = document.querySelector('[role="log"]')!;
+      const seen = new MutationObserver(() => {});
+      seen.observe(log, { childList: true });
+      store.restore(ids.map((id) => had.get(id) ?? { id, question: `q${id}`, reply: { text: `a${id}` } }));
+      return seen.takeRecords().length;
+    }, ids);
+  const order = () => page.locator('[data-part="terminal-asked"]').allTextContents();
+  await put(1, 2, 3);
+  expect(await put(3, 1, 4, 2)).toBeGreaterThan(0);
+  expect(await order()).toEqual(["q3", "q1", "q4", "q2"]);
+  expect(await put(3, 1, 4, 2), "nothing moves when nothing has").toBe(0);
+  expect(await put(3, 1, 4, 2, 5), "a turn at the end is only added").toBe(1);
+  expect(await order()).toEqual(["q3", "q1", "q4", "q2", "q5"]);
+});
+
+test("Astro: a prompt attached twice keeps the first, and sends each line once", async ({ page }) => {
+  await page.goto(pages[1][1]);
+  await expect(field(page)).toHaveAttribute("style", /height/);
+  expect(await page.evaluate(() => (window as unknown as { attachAgain: () => boolean }).attachAgain())).toBe(true);
+  await ask(page, "once");
+  expect(await asked(page)).toBe("[once]");
+  await expect(page.locator("body")).not.toHaveAttribute("data-twice");
 });
 
 test("Astro: an answer's links go where they say, and one out says it opens a new tab", async ({ page }) => {

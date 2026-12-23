@@ -107,6 +107,13 @@ export function drawTerminal(root: HTMLElement): Drawn {
       shown.set(turn.id, { el, turn, stop });
       if (!was) log.append(el);
     }
+    // In the conversation's order: only a turn out of its place is moved, so a screen reader hears no other again.
+    let before: HTMLElement | undefined;
+    for (const { id } of turns) {
+      const { el } = shown.get(id)!;
+      if (before && before.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING) before.after(el);
+      before = el;
+    }
   }
 
   // The turns the server drew are the first of the store's, in order; one still thinking gets its star turning.
