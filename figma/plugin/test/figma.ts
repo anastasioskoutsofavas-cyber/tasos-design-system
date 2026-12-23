@@ -16,6 +16,8 @@ const SCOPES: Record<string, string[]> = {
   BOOLEAN: [],
 };
 const STYLES: Record<string, number> = { Light: 300, Regular: 400, Medium: 500, Bold: 700 };
+/** Numbers that may be none. */
+const NONE = ["maxLines", "minWidth", "maxWidth", "minHeight", "maxHeight"];
 const deepFreeze = <T>(v: T): T => {
   if (v && typeof v === "object") for (const x of Object.values(Object.freeze(v))) deepFreeze(x);
   return v;
@@ -24,7 +26,7 @@ const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 export interface Options { fonts?: string[] }
 
-/** A new, empty file open in Figma. `stopAfter(n)` makes the n-th thing made from then on fail, as a plugin closed halfway. */
+/** A new, empty file open in Figma. `stopAfter(n)` makes the n-th thing made or waited for from then on fail, as a plugin closed halfway. */
 export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mono Regular", "JetBrains Mono Bold"] }: Options = {}) {
   let ids = 1;
   let left = Infinity;
@@ -126,7 +128,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     put(field: string, v: Any) {
       this.mine(field);
       if (!(field in this._raw)) throw new TypeError(`Cannot add property ${field}, object is not extensible`);
-      if (typeof this._raw[field] === "number" && (typeof v !== "number" || Number.isNaN(v))) throw new Error(`in set_${field}: Property "${field}" failed validation: Expected number, received ${typeof v}`);
+      if (typeof this._raw[field] === "number" && !(v === null && NONE.includes(field)) && (typeof v !== "number" || Number.isNaN(v))) throw new Error(`in set_${field}: Property "${field}" failed validation: Expected number, received ${typeof v}`);
       delete this._bound[field];
       this._raw[field] = typeof v === "number" ? f32(v) : v;
     }
@@ -163,7 +165,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       this.touch();
       this._children!.splice(i, 1);
     }
-    appendChild(n: Node) { this.adopt(n, this._children?.length ?? 0); }
+    appendChild(n: Node) { this.adopt(n, (this._children?.length ?? 0) - (n._parent === this ? 1 : 0)); }
     insertChild(i: number, n: Node) { this.adopt(n, i); }
     remove() {
       this.mine("remove");
@@ -394,7 +396,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       return i;
     }
     get mainComponent() { return sync("getMainComponent")(); }
-    async getMainComponentAsync() { return this._main; }
+    async getMainComponentAsync() { making(); return this._main; }
     swapComponent(c: Node) {
       if (c.type !== "COMPONENT") throw new Error("in swapComponent: expected a component");
       this._main = c;
@@ -445,6 +447,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       return main._children!.map((k) => same(k, this));
     }
     async setTextStyleIdAsync(to: string) {
+      making();
       this.mine("textStyleId");
       const s = textStyles.get(to);
       if (!s) throw new Error("in setTextStyleIdAsync: no such style");

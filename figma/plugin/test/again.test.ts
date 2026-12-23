@@ -1,0 +1,222 @@
+// Drawing again: only what differs is changed, what a person did is said first, and Check explains every value.
+import { readFileSync } from "node:fs";
+import { beforeEach, expect, test } from "vitest";
+import type { Kit, Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
+import { check } from "../src/check.ts";
+import { draw, plan } from "../src/draw.ts";
+import { keyOf } from "../src/keys.ts";
+import { standIn } from "./figma.ts";
+
+type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+const kit: Kit = JSON.parse(readFileSync(new URL("../../kit/kit.json", import.meta.url), "utf8"));
+const page = () => figma.currentPage as Any;
+const open = () => {
+  const made = standIn();
+  (globalThis as Any).figma = made.figma;
+  return made;
+};
+const drawn = (key: string): Any => page().findOne((n: Any) => keyOf(n) === key);
+const variable = async (key: string) => (await figma.variables.getLocalVariablesAsync()).find((v) => keyOf(v) === key) as Any;
+const said = async (k = kit) => (await plan(k)).map((c) => c.says);
+/** The kit after a change in the code. */
+const later = (change: (k: Kit) => void) => {
+  const next = structuredClone(kit);
+  change(next);
+  return next;
+};
+const treeOf = (k: Kit, part: string, look = 0): Layer => k.components.find((c) => c.key === part)!.variants[look].tree;
+
+beforeEach(() => void open());
+
+test("one token changed in the code is one change, and only its variable is written", async () => {
+  await draw(kit);
+  const key = "Size and type/space/3";
+  const next = later((k) => void Object.assign(k.variables.find((v) => v.key === key)!, { value: 14, code: "0.875rem" }));
+  expect(await said(next)).toEqual(["space/3 in Size and type goes from 12 to 14"]);
+  const values = async () => new Map((await figma.variables.getLocalVariablesAsync()).map((v) => [keyOf(v), JSON.stringify(v.valuesByMode)]));
+  const before = await values();
+  expect(await draw(next)).toHaveLength(1);
+  const after = await values();
+  expect([...after].filter(([k, v]) => before.get(k) !== v).map(([k]) => k)).toEqual([key]);
+  // What is written about it follows: its description, and its line in the Foundations.
+  expect((await variable(key)).description).toContain("0.875rem");
+  expect(page().children[0].findAll((n: Any) => n.type === "TEXT").map((n: Any) => n.characters)).toContain("0.875rem");
+  expect(await plan(next)).toEqual([]);
+});
+
+test("a colour changed by hand is said before the yes, and the code's is written over it", async () => {
+  await draw(kit);
+  const ink = await variable("Colour light/color/ink");
+  ink.setValueForMode(Object.keys(ink.valuesByMode)[0], { r: 1, g: 0, b: 0, a: 1 });
+  expect(await plan(kit)).toEqual([{ key: "Colour light/color/ink", what: "by hand", says: "color/ink in Colour light was changed by hand from #000000 to #ff0000" }]);
+  await draw(kit);
+  expect(Object.values(ink.valuesByMode)[0]).toMatchObject({ r: 0, g: 0, b: 0 });
+});
+
+test("a value may move from a token to a plain one and back", async () => {
+  await draw(kit);
+  const plain = later((k) => {
+    treeOf(k, "chip").fields.paddingLeft = { value: 9, plain: "padding-left: 9px" };
+    treeOf(k, "chip").fills = [{ value: { r: 1, g: 1, b: 1, a: 1 }, plain: "background: #fff" }];
+    treeOf(k, "title-bar").fields.height = { value: 50, plain: "height: 50px" };
+    k.textStyles.find((s) => s.name === "Chip")!.fields.lineHeight = { value: 21, plain: "line-height: 21px" };
+  });
+  expect(await said(plain)).toHaveLength(4);
+  await draw(plain);
+  const [step] = drawn("chip").children;
+  const style = (await figma.getLocalTextStylesAsync()).find((s) => s.name === "Chip") as Any;
+  expect([step.paddingLeft, step.boundVariables.paddingLeft, step.fills[0].boundVariables.color, drawn("title-bar").children[0].height, style.lineHeight.value, style.boundVariables.lineHeight]).toEqual([9, undefined, undefined, 50, 21, undefined]);
+  expect(await plan(plain)).toEqual([]);
+  await draw(kit);
+  expect(step.boundVariables.paddingLeft).toBeDefined();
+  expect([step.paddingLeft, drawn("title-bar").children[0].height]).toEqual([12, 44]);
+  expect(await plan(kit)).toEqual([]);
+});
+
+test("a value the code no longer has goes back to what Figma starts with", async () => {
+  await draw(later((k) => void (treeOf(k, "chip").layers![0].fields.letterSpacing = { value: 2, plain: "letter-spacing: 2px" })));
+  await draw(kit);
+  expect(drawn("chip").children[0].children[0].letterSpacing.value).toBe(0);
+  const cut = later((k) => void delete treeOf(k, "path-title").layers![0].fields.textTruncation);
+  await draw(cut);
+  const path = drawn("path-title").children[0].children[0];
+  expect([path.textTruncation, path.maxLines]).toEqual(["DISABLED", null]);
+  expect(await plan(cut)).toEqual([]);
+});
+
+test("layers the code puts in another order are put in it", async () => {
+  await draw(kit);
+  const turned = later((k) => void treeOf(k, "path-title").layers!.reverse());
+  expect(await said(turned)).toEqual([expect.stringMatching(/^Path title, Theme=Light: order /)]);
+  await draw(turned);
+  expect(drawn("path-title").children[0].children.map((n: Any) => n.name)).toEqual(["status", "path"]);
+  expect(await plan(turned)).toEqual([]);
+});
+
+test("a layer, a look or a whole part taken out by hand is made again, in its place", async () => {
+  await draw(kit);
+  const count = page().findAll().length;
+  drawn("link").children[2].children.find((n: Any) => n.name === "focus-ring").remove();
+  drawn("chip").children[3].remove();
+  drawn("lights").remove();
+  (await variable("Size and type/space/4")).remove();
+  expect(await said()).toEqual(expect.arrayContaining(["space/4 in Size and type", expect.stringMatching(/^Link, .*focus-ring$/), expect.stringMatching(/^Chip, Theme=/), "Lights, in 2 looks"]));
+  await draw(kit);
+  expect(page().findAll()).toHaveLength(count);
+  expect(await plan(kit)).toEqual([]);
+  // The copies in Title bar are of the new Lights, not of the ones taken out.
+  expect((await drawn("title-bar").children[0].children[0].getMainComponentAsync()).parent).toBe(drawn("lights"));
+});
+
+test("a look left outside its set, by a stop or by hand, is taken back in", async () => {
+  await draw(kit);
+  const count = page().findAll().length;
+  const [light, dark] = drawn("lights").children;
+  page().appendChild(light);
+  page().children[1].appendChild(dark);
+  if (!drawn("lights").removed && drawn("lights").type === "COMPONENT_SET") drawn("lights").remove();
+  await draw(kit);
+  expect(page().findAll()).toHaveLength(count);
+  expect(drawn("lights").children).toEqual([light, dark]);
+  expect(await plan(kit)).toEqual([]);
+});
+
+test("a Draw stopped at any point is finished by the next, with one of each thing", async () => {
+  await draw(kit);
+  const whole = page().findAll().map((n: Any) => `${keyOf(n)} ${n.type}`).sort();
+  let stopped = 0;
+  for (let after = 0; after < 1200; after += 61) {
+    const { stopAfter } = open();
+    stopAfter(after);
+    try {
+      await draw(kit);
+      break;
+    } catch (e) {
+      expect(String(e)).toContain("The plugin was closed");
+    }
+    stopped++;
+    stopAfter(Infinity);
+    await draw(kit);
+    expect(page().findAll().map((n: Any) => `${keyOf(n)} ${n.type}`).sort(), `stopped after ${after}`).toEqual(whole);
+    expect((await figma.variables.getLocalVariablesAsync()).length).toBe(kit.variables.length);
+    expect(await figma.getLocalTextStylesAsync()).toHaveLength(kit.textStyles.length);
+    expect(await plan(kit)).toEqual([]);
+  }
+  expect(stopped).toBeGreaterThan(8);
+});
+
+test("a renamed layer, part, section or variable is still found, and keeps its new name", async () => {
+  await draw(kit);
+  const count = page().findAll().length;
+  const things = [drawn("chip/Theme=Light, Fill=Step/words"), drawn("chip"), page().children[2], drawn("example/nav/light"), drawn("title-bar").children[0].children[1]];
+  things.forEach((t, i) => void (t.name = `Mine ${i}`));
+  const space = await variable("Size and type/space/3");
+  space.name = "gap/small";
+  expect(await plan(kit)).toEqual([]);
+  await draw(later((k) => void (treeOf(k, "chip").fields.paddingTop = { value: 4, plain: "padding: 4px" })));
+  expect(things.map((t) => t.name)).toEqual(["Mine 0", "Mine 1", "Mine 2", "Mine 3", "Mine 4"]);
+  expect(space.name).toBe("gap/small");
+  expect(page().findAll()).toHaveLength(count);
+});
+
+test("what the code no longer has is said and left, and nothing is ever deleted", async () => {
+  await draw(kit);
+  const count = page().findAll().length;
+  const next = later((k) => {
+    k.components = k.components.filter((c) => c.key !== "link");
+    k.components.find((c) => c.key === "chip")!.variants.pop();
+    treeOf(k, "path-title").layers!.pop();
+    k.examples = k.examples.filter((e) => !/dark/i.test(e.theme) || e.tree.of !== "chip");
+    k.textStyles = k.textStyles.filter((s) => s.name !== "Body, underlined");
+    k.variables = k.variables.filter((v) => v.name !== "terminal/typing/hold");
+  });
+  const changes = await plan(next);
+  expect(changes.every((c) => c.what === "gone")).toBe(true);
+  expect(changes.map((c) => c.says)).toEqual(expect.arrayContaining([
+    "Link is no longer in the code. It stays until you delete it",
+    "Chip, Theme=Dark, Fill=Outcome is no longer in the code. It stays until you delete it",
+    "Path title, Theme=Light, status is no longer in the code. It stays until you delete it",
+    "The text style Body, underlined is no longer in the code. It stays until you delete it",
+    "terminal/typing/hold in Size and type is no longer in the code. It stays until you delete it",
+  ]));
+  expect(changes.filter((c) => c.key.startsWith("example/"))).toHaveLength(4);
+  await draw(next);
+  expect(page().findAll()).toHaveLength(count);
+  expect(await variable("Size and type/terminal/typing/hold")).toBeDefined();
+});
+
+test("words typed into a copy in the Examples stay", async () => {
+  await draw(kit);
+  const chip = drawn(kit.examples[0].key);
+  const id = Object.keys(chip.componentProperties).find((k) => k.startsWith("Words"))!;
+  chip.setProperties({ [id]: "My own words" });
+  expect(await plan(kit)).toEqual([]);
+  await draw(later((k) => void (k.examples[0].tree.set!.Words = "New in the code")));
+  expect(chip.componentProperties[id].value).toBe("My own words");
+});
+
+test("Check: every value is tied, or plain with its reason", async () => {
+  await draw(kit);
+  const found = await check(kit);
+  expect(found.unexplained).toEqual([]);
+  expect(found.tied).toBeGreaterThan(500);
+  expect(found.plain).toContainEqual({ layer: "Chip, Theme=Light, Fill=Focus", field: "line's width", value: "1.5", reason: expect.stringContaining("1.5px") });
+  expect(found.plain.every((p) => p.reason.length > 0)).toBe(true);
+});
+
+test("Check: a number typed over a tie, and a layer of a person's own, are not explained", async () => {
+  await draw(kit);
+  const [step] = drawn("chip").children;
+  step.setBoundVariable("paddingLeft", null);
+  step.paddingLeft = 12;
+  const mine = figma.createRectangle();
+  mine.name = "Mine";
+  drawn("chip").children[1].appendChild(mine);
+  expect((await check(kit)).unexplained).toEqual([
+    { layer: "Chip, Theme=Light, Fill=Step", field: "left padding", value: "12", reason: "the code has space/3" },
+    { layer: "Chip, Theme=Light, Fill=Person, Mine", field: "layer", value: "there", reason: "the code doesn't have it" },
+  ]);
+  // It is the person's: drawing again leaves it.
+  await draw(kit);
+  expect(mine.removed).toBe(false);
+});

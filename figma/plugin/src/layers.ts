@@ -1,7 +1,7 @@
 // A layer of the kit as a layer in Figma: made if it isn't there, then brought to what the kit says, then its own layers.
 import { lookName, type Layer, type Look, type Rgba, type Value } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { keep, keyOf, mark, note } from "./keys.ts";
-import { settle, type Held, type Setting, type Walk } from "./settle.ts";
+import { gone, settle, type Held, type Setting, type Walk } from "./settle.ts";
 import { propertyOf, slotIn, slotSetting, strangers } from "./slots.ts";
 
 type Fields = Layer["fields"];
@@ -61,9 +61,10 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
     }
     return node;
   }
-  await drawInside(walk, node as Parent, layer.layers ?? [], at.key, at.label, quiet);
+  if (layer.kind !== "copy" && laid(layer)) await drawInside(walk, node as Parent, layer.layers ?? [], at.key, at.label, quiet);
   for (const [name, held] of Object.entries(layer.slots ?? {})) {
-    const slot = slotIn(node as InstanceNode, walk.tops.get(layer.of!) as ComponentSetNode, name);
+    const part = walk.tops.get(layer.of!) as ComponentSetNode | undefined;
+    const slot = part ? slotIn(node as InstanceNode, part, name) : null;
     if (!slot) {
       if (walk.write) throw new Error(`${at.label} has no slot ${name} to fill. Draw again to put it back.`);
       continue;
@@ -83,12 +84,36 @@ async function drawInside(walk: Walk, parent: Parent, layers: Layer[], under: st
     const key = `${under}/${child.name}`;
     await drawLayer(walk, parent.children.find((c) => keyOf(c) === key) ?? null, child, { parent, index, key, label: `${label}, ${child.name}`, quiet });
   }
+  // What else is in a copy is its part's, looked at there.
+  if (parent.type === "INSTANCE" || inCopy(parent)) return;
+  const known = new Set(layers.map((l) => `${under}/${l.name}`));
+  for (const n of parent.children) {
+    if (known.has(keyOf(n))) continue;
+    if (keyOf(n).startsWith(`${under}/`)) gone(walk, keyOf(n), `${label}, ${n.name}`);
+    else walk.unexplained.push({ layer: `${label}, ${n.name}`, field: "layer", value: "there", reason: "the code doesn't have it" });
+  }
+  const names = new Map(layers.map((l) => [`${under}/${l.name}`, l.name]));
+  const now = () => parent.children.flatMap((n) => names.get(keyOf(n)) ?? []);
+  const there = now();
+  await settle(walk, parent, label, under, [{
+    field: "order",
+    want: layers.flatMap((l) => (there.includes(l.name) ? l.name : [])).join(", "),
+    now: () => now().join(", "),
+    set: () => {
+      for (const key of names.keys()) {
+        const n = parent.children.find((c) => keyOf(c) === key);
+        if (n) parent.appendChild(n);
+      }
+    },
+  }], quiet);
 }
 
-/** The variant a copy copies. */
+const inCopy = (n: BaseNode | null): boolean => n !== null && (n.type === "INSTANCE" || inCopy(n.parent));
+
+/** The variant a copy copies, if it is there. */
+const lookFor = (walk: Walk, of: string, look: Look) => (walk.tops.get(of) as ComponentSetNode | undefined)?.children.find((v) => keyOf(v) === `${of}/${lookName(look)}`);
 function original(walk: Walk, of: string, look: Look): ComponentNode {
-  const set = walk.tops.get(of) as ComponentSetNode | undefined;
-  const found = set?.children.find((v) => keyOf(v) === `${of}/${lookName(look)}`);
+  const found = lookFor(walk, of, look);
   if (!found) throw new Error(`There is no ${of} with ${lookName(look)} to copy. Draw again to put it back.`);
   return found as ComponentNode;
 }
@@ -365,14 +390,16 @@ function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
   const underline = underlineSettings(n, { ...styled, ...fields } as Fields, fields);
   // Figma keeps the underline of words that come from a property with the property, so it is put right there.
   settings.push(...(layer.prop === undefined ? underline : underline.map((s) => ({ ...s, set: () => void walk.underlined.add(n.id) }))));
-  if (fields.textTruncation) {
-    settings.push(
-      { field: "textTruncation", want: "ENDING", why: reason(fields.textTruncation), now: () => n.textTruncation, set: () => void (n.textTruncation = "ENDING") },
-      { field: "maxLines", want: 1, now: () => n.maxLines, set: () => void (n.maxLines = 1) },
-    );
-  }
-  if (fields.letterSpacing) {
-    const { tie, value } = fields.letterSpacing;
+  const cut = fields.textTruncation ? "ENDING" : "DISABLED";
+  const lines = fields.textTruncation ? 1 : null;
+  const short: Setting[] = [
+    { field: "textTruncation", want: cut, why: reason(fields.textTruncation), now: () => n.textTruncation, set: () => void (n.textTruncation = cut) },
+    { field: "maxLines", want: lines, now: () => n.maxLines, set: () => void (n.maxLines = lines) },
+  ];
+  // Only a text that is cut short has a number of lines.
+  settings.push(...(lines ? short : short.reverse()));
+  {
+    const { tie, value } = fields.letterSpacing ?? { value: 0 };
     settings.push({
       field: "letterSpacing",
       want: tie ? { tie } : value,
@@ -383,7 +410,11 @@ function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
         const l = n.letterSpacing;
         return typeof l === "symbol" ? "different values" : l.unit === "PIXELS" ? l.value : l.value ? `${l.value}%` : 0;
       },
-      set: () => (tie ? n.setBoundVariable("letterSpacing", walk.variables.get(tie)!) : void (n.letterSpacing = { unit: "PIXELS", value: Number(value) })),
+      set: () => {
+        if (tie) return n.setBoundVariable("letterSpacing", walk.variables.get(tie)!);
+        if (n.boundVariables?.letterSpacing) n.setBoundVariable("letterSpacing", null);
+        n.letterSpacing = { unit: "PIXELS", value: Number(value) };
+      },
     });
   }
   return settings;
@@ -391,20 +422,21 @@ function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
 
 function copySettings(walk: Walk, layer: Layer, n: InstanceNode): Setting[] {
   const want = `${layer.of}/${lookName(layer.look!)}`;
-  const set = walk.tops.get(layer.of!) as ComponentSetNode;
+  const set = walk.tops.get(layer.of!) as ComponentSetNode | undefined;
   return [
     {
       field: "look",
       want,
       now: async () => {
         const main = await n.getMainComponentAsync();
-        return main ? keyOf(main) : null;
+        if (!main || main.id === lookFor(walk, layer.of!, layer.look!)?.id) return main && want;
+        return keyOf(main) === want ? "one that was deleted" : keyOf(main);
       },
       set: () => n.swapComponent(original(walk, layer.of!, layer.look!)),
     },
     ...(layer.fields.layoutSizingHorizontal ? [{ field: "layoutSizingHorizontal", want: "FILL", now: () => n.layoutSizingHorizontal, set: () => void (n.layoutSizingHorizontal = "FILL") }] : []),
     ...Object.entries(layer.set ?? {}).map(([name, words]): Setting => {
-      const id = () => propertyOf(set, name) ?? "";
+      const id = () => (set && propertyOf(set, name)) ?? "";
       // In the examples a person may type their own.
       return { field: name, want: words, theirs: keyOf(n).startsWith("example/"), now: () => (n.componentProperties[id()]?.value as string) ?? null, set: () => n.setProperties({ [id()]: words }) };
     }),

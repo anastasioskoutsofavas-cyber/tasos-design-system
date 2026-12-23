@@ -2,7 +2,7 @@
 // variable it names whatever their order.
 import type { Kit } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { keyOf, mark } from "./keys.ts";
-import { settle, type Held, type Setting, type Walk } from "./settle.ts";
+import { gone, settle, type Held, type Setting, type Walk } from "./settle.ts";
 
 type Token = Kit["variables"][number];
 const COLLECTIONS = ["Colour light", "Colour dark", "Size and type"] as const;
@@ -43,6 +43,10 @@ export async function drawVariables(walk: Walk) {
   for (const t of walk.kit.variables) {
     const v = walk.variables.get(t.key);
     if (v) await settle(walk, v, `${t.name} in ${t.collection}`, t.key, settingsOf(walk, t, v), fresh.has(t.key));
+  }
+  const known = new Set(walk.kit.variables.map((t) => t.key));
+  for (const [key, v] of walk.variables) {
+    if (!known.has(key)) gone(walk, key, `${v.name} in ${COLLECTIONS.find((c) => key.startsWith(`${c}/`)) ?? "the variables"}`);
   }
 }
 

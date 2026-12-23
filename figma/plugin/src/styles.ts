@@ -2,7 +2,7 @@
 import type { Kit, TextField } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { keyOf, mark } from "./keys.ts";
 import { underlineSettings } from "./layers.ts";
-import { settle, type Setting, type Walk } from "./settle.ts";
+import { gone, settle, type Setting, type Walk } from "./settle.ts";
 
 /** What fonts call each weight. */
 const WEIGHTS: Record<number, string[]> = {
@@ -63,6 +63,7 @@ export async function drawStyles(walk: Walk) {
     }
     await settle(walk, s, `The text style ${t.name}`, t.key, settingsOf(walk, t.fields, s), fresh);
   }
+  for (const [key, s] of walk.styles) if (!walk.kit.textStyles.some((t) => t.key === key)) gone(walk, key, `The text style ${s.name}`);
 }
 
 function settingsOf(walk: Walk, fields: Kit["textStyles"][number]["fields"], s: TextStyle): Setting[] {

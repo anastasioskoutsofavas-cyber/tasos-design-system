@@ -54,6 +54,12 @@ export interface Walk {
   font: (family: string, weight: number) => FontName;
 }
 
+/** What the file has and the code no longer does: said, and left for a person to delete. */
+export function gone(walk: Walk, key: string, label: string) {
+  walk.changes.push({ key, what: "gone", says: `${label} is no longer in the code. It stays until you delete it` });
+  walk.unexplained.push({ layer: label, field: "layer", value: "there", reason: "the code no longer has it" });
+}
+
 const isTie = (v: Held): v is { tie: string } => typeof v === "object" && v !== null && "tie" in v;
 const isColour = (v: Held): v is Rgba => typeof v === "object" && v !== null && "r" in v;
 

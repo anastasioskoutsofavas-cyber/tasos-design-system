@@ -63,8 +63,9 @@
     if (m.say === "stopped") say(m.text, true);
     if (m.say === "plan") {
       list(m.changes);
-      at("draw").disabled = !m.changes.length;
-      say(m.changes.length ? `${m.project}. This is what drawing it will do. Press Draw to say yes.` : `${m.project} is drawn already, and nothing has changed.`);
+      const todo = m.changes.some((c) => c.what !== "gone");
+      at("draw").disabled = !todo;
+      say(todo ? `${m.project}. This is what drawing it will do. Press Draw to say yes.` : `${m.project} is drawn already, and nothing has changed.${m.changes.length ? " These are no longer in the code:" : ""}`);
     }
     if (m.say === "drawn") {
       list([]);

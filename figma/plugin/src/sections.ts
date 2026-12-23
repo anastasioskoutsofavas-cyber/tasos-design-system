@@ -100,7 +100,8 @@ async function drawPart(walk: Walk, c: Component) {
     if (!node) {
       if (!fresh) walk.changes.push({ key, what: "make", says: `${c.name}, ${name}` });
       if (!walk.write) continue;
-      node = figma.createComponent();
+      // One that is outside its set, after a stop or by hand, goes back in.
+      node = (walk.tops.get(key) as ComponentNode | undefined) ?? figma.createComponent();
       mark(node, key);
       node.name = name;
       node.layoutMode = "HORIZONTAL";
@@ -175,6 +176,7 @@ async function describe(walk: Walk, c: Component, set: ComponentSetNode, fresh: 
   const about = [c.about, ...notes].join("\n");
   const link = /^https?:/.test(c.story) ? c.story : "";
   await settle(walk, set, c.name, c.key, [
+    { field: "name", want: c.name, theirs: true, now: () => set.name, set: () => void (set.name = c.name) },
     { field: "description", want: about, now: () => set.description, set: () => void (set.description = about), says: "has a new description" },
     { field: "link", want: link, now: () => set.documentationLinks[0]?.uri ?? "", set: () => void (set.documentationLinks = link ? [{ uri: link }] : []) },
     { field: "fills", want: [], now: () => (set.fills as readonly Paint[]).map((p) => p.type), set: () => void (set.fills = []) },
