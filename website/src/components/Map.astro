@@ -11,7 +11,7 @@ import { ACROSS, COLUMN, HEIGHT, ROW, columns, curves, lighting, litBy } from ".
   <div class="room">
     <div class="columns">
       {columns.map(({ name, kind, things }) => (
-        <div class="column">
+        <div class="column" data-level={name}>
           <h3 id={`map-${name}`}>{name}</h3>
           <ul role="list" aria-labelledby={`map-${name}`}>
             {things.map(({ id, name, href }) => (
@@ -47,7 +47,7 @@ import { ACROSS, COLUMN, HEIGHT, ROW, columns, curves, lighting, litBy } from ".
     font-size: inherit;
     line-height: inherit;
     font-weight: var(--weight-regular);
-    color: var(--color-muted);
+    color: var(--level);
   }
   ul {
     display: flex;
@@ -66,8 +66,8 @@ import { ACROSS, COLUMN, HEIGHT, ROW, columns, curves, lighting, litBy } from ".
     text-decoration: none;
   }
   a :global([data-part="chip"]) {
-    border-color: var(--lit, var(--color-ink));
-    color: var(--lit, var(--color-ink));
+    border-color: var(--lit, var(--level));
+    color: var(--lit, var(--level));
   }
   svg,
   .about,

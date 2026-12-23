@@ -68,6 +68,41 @@ test("nothing axe can fault in dark mode either", async ({ page }) => {
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
+test("looks like the portfolio: a window on its desk, prompts before headings, links in the action colour", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(HOME);
+  const frame = await page.evaluate(() => {
+    const y = getComputedStyle(document.body, "::after");
+    return [y.position, y.top, y.borderTopLeftRadius, y.boxShadow.includes("rgb(236, 236, 236)")];
+  });
+  expect(frame).toEqual(["fixed", "16px", "10px", true]);
+  const before = (selector: string) => page.locator(selector).first().evaluate((h) => getComputedStyle(h, "::before").content);
+  expect(await before("h1")).toContain("~ %");
+  expect(await before("h2#on-the-live-site")).toContain("~ %");
+  expect(await before(".map h2")).toBe("none");
+  await expect(page.locator("h1")).toHaveCSS("color", "rgb(29, 115, 116)");
+  await expect(page.getByRole("link", { name: "one Storybook" })).toHaveCSS("color", "rgb(29, 115, 116)");
+  // On a phone the window is the screen, as the portfolio's is.
+  await page.setViewportSize({ width: 375, height: 700 });
+  expect(await page.evaluate(() => getComputedStyle(document.body, "::after").top)).toBe("0px");
+});
+
+test("each level of the system has one colour: on the map, in the tree and on its pages", async ({ page }) => {
+  const levels = { atoms: ["glyph", "rgb(135, 0, 255)"], molecules: ["chip", "rgb(61, 131, 49)"], organisms: ["nav", "rgb(139, 114, 5)"] };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const [level, [part, colour]] of Object.entries(levels)) {
+    await page.goto(HOME);
+    await expect(page.locator(`#map-${level}`)).toHaveCSS("color", colour);
+    await expect(page.locator(`.map a[data-id="${part}"] [data-part="chip"]`)).toHaveCSS("color", colour);
+    await page.goto(`${HOME}${part}/`);
+    await expect(page.locator("h1")).toHaveCSS("color", colour);
+    await expect(page.locator(`#tree-${level}`)).toHaveCSS("color", colour);
+  }
+  // A part on show keeps its own look: the page's prompts and colours stop at its box.
+  await page.goto(`${HOME}window/`);
+  for (const h of await page.locator(".live h2").all()) expect(await h.evaluate((x) => getComputedStyle(x, "::before").content)).toBe("none");
+});
+
 test("every page leads back to the portfolio, from its top bar and its footer", async ({ page }) => {
   for (const path of ["", "tokens/", "glyph/", "terminal/react/"]) {
     await page.goto(`${HOME}${path}`);
@@ -96,13 +131,28 @@ test("the top bar fits, its sections whole and clear of the lights and the title
   }
 });
 
+test("every link to a Storybook opens in a new tab and says so, and no other link does", async ({ page }) => {
+  for (const path of ["", "tokens/", "glyph/", "terminal/react/", "status-line/svelte/"]) {
+    await page.goto(`${HOME}${path}`);
+    const links = await page.locator("header a, footer a, main a:not(.live *)").evaluateAll((all) =>
+      (all as HTMLAnchorElement[]).map((a) => ({ to: a.pathname, book: a.pathname.includes("/storybook/"), tab: a.target === "_blank", said: /\(opens in a new tab\)$/.test(a.textContent!.trim()) })),
+    );
+    expect(links.filter((l) => l.book).length, path).toBeGreaterThanOrEqual(2);
+    expect(links.filter((l) => l.tab !== l.book || l.said !== l.book), path).toEqual([]);
+  }
+  // Followed from the bar: the website stays where it was, in its own tab.
+  const [book] = await Promise.all([page.waitForEvent("popup"), page.locator("header").getByRole("link", { name: /^storybook/ }).click()]);
+  expect(new URL(book.url()).pathname).toBe(`${HOME}storybook/`);
+  expect(new URL(page.url()).pathname).toBe(`${HOME}status-line/svelte/`);
+});
+
 const books = { React: "by hand", Astro: "by hand", Vue: "compiled", Svelte: "compiled", Angular: "compiled" };
 
 test("the home links the front door and all five Storybooks", async ({ page }) => {
   await page.goto(HOME);
-  await expect(page.getByRole("link", { name: "one Storybook" })).toHaveAttribute("href", `${HOME}storybook/`);
+  await expect(page.getByRole("link", { name: "one Storybook (opens in a new tab)" })).toHaveAttribute("href", `${HOME}storybook/`);
   for (const name of Object.keys(books)) {
-    await expect(page.getByRole("link", { name, exact: true })).toHaveAttribute("href", `${HOME}storybook/${name.toLowerCase()}/`);
+    await expect(page.getByRole("link", { name: `${name} (opens in a new tab)`, exact: true })).toHaveAttribute("href", `${HOME}storybook/${name.toLowerCase()}/`);
   }
 });
 

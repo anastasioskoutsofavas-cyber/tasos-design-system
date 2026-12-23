@@ -14,8 +14,10 @@ interface Props {
   path: string;
   /** The section of the top bar the page is. */
   current?: "map" | "tokens";
+  /** The level of the system the page is about: its title and prompts wear the level's colour. */
+  level?: "tokens" | "atoms" | "molecules" | "organisms";
 }
-const { title, description, path, current } = Astro.props;
+const { title, description, path, current, level } = Astro.props;
 const base = import.meta.env.BASE_URL;
 /** The site built from the system. */
 const SITE = "https://tasos.outboxed.net/";
@@ -37,7 +39,7 @@ const sections = [
   </head>
   <body>
     <Nav class="top" items={sections} current={current} path={path} label="The site" />
-    <main><slot /></main>
+    <main data-level={level}><slot /></main>
     <Footer class="foot"
       ><Fragment slot="command">git clone <Link href="https://github.com/anastasioskoutsofavas-cyber/tasos-design-system">tasos-design-system</Link></Fragment
       ><Fragment slot="comment"> # MIT</Fragment
@@ -46,22 +48,56 @@ const sections = [
   </body>
 </html>
 <style is:global>
-  /* What the keyboard or a link comes to stops clear of the bar. */
+  /* The portfolio's own look (its globals.css), so the two read as one site: the window on its desk, headings as prompt
+     lines, links in the action colour. What the keyboard or a link comes to stops clear of the bar. */
   html {
-    scroll-padding-block-start: calc(var(--term-bar) + var(--space-4));
+    background: var(--color-paper);
+    scroll-padding-block-start: calc(var(--term-inset) + var(--term-bar) + var(--space-4));
+  }
+  /* Each level of the system in one of the terminal's colours, the same on the map, in the tree and on its pages. */
+  [data-level="tokens"] {
+    --level: var(--ansi-pink);
+  }
+  [data-level="atoms"] {
+    --level: var(--ansi-purple);
+  }
+  [data-level="molecules"] {
+    --level: var(--ansi-green);
+  }
+  [data-level="organisms"] {
+    --level: var(--ansi-yellow);
+  }
+  [data-level="live site"] {
+    --level: var(--ansi-blue);
   }
   body {
     margin: 0;
+    padding: 0 var(--term-inset) var(--term-inset);
+    -webkit-font-smoothing: antialiased;
     background: var(--color-paper);
     color: var(--color-ink);
     font: var(--weight-regular) var(--type-body-size) / var(--type-body-line) var(--font-mono);
   }
+  /* The window: its outline and corners stay put while the page scrolls under them, and its spread paints the desk. */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: var(--term-inset);
+    z-index: 60;
+    pointer-events: none;
+    border-radius: var(--term-radius);
+    box-shadow:
+      inset 0 0 0 var(--term-border) var(--color-ink),
+      0 0 0 100vmax var(--color-desk);
+  }
   .top {
     /* The title's room at each end of the bar is what the sections and the moon take. */
     --title-room: 22rem;
-    position: sticky;
-    z-index: 2;
-    inset-block-start: 0;
+    position: fixed;
+    z-index: 50;
+    inset: var(--term-inset) var(--term-inset) auto;
+    border-radius: var(--term-radius) var(--term-radius) 0 0;
+    background: var(--color-paper);
   }
   /* On a phone the sections take the bar; each page's heading says where you are. */
   @media (max-width: 767px) {
@@ -76,19 +112,35 @@ const sections = [
     }
   }
   main {
-    padding: var(--space-8) var(--gutter-start) var(--space-16);
+    padding: calc(var(--term-inset) + var(--term-bar) + var(--space-16)) var(--gutter-end) var(--space-16) var(--gutter-start);
   }
   .foot {
     padding-inline: var(--gutter-start);
   }
   h1 {
-    margin: 0 0 var(--space-4);
+    margin: 0 0 var(--space-6);
     font-size: var(--type-display-size);
     line-height: var(--type-display-line);
-    font-weight: var(--weight-bold);
+    font-weight: var(--weight-regular);
+    color: var(--level, var(--color-action));
+    overflow-wrap: break-word;
+  }
+  /* A page's own headings are prompt lines; one inside a part on show, or the map's title bar, is the part's. */
+  h1::before,
+  h2:not([data-part] *, .live *)::before {
+    content: var(--term-prompt) " " / "";
+  }
+  h1::before {
+    color: var(--color-muted);
+  }
+  h2:not([data-part] *, .live *)::before {
+    color: var(--level, currentColor);
+  }
+  main :is(p, ul) a[data-part="link"]:not(.live *) {
+    color: var(--color-action);
   }
   h2 {
-    margin: var(--space-8) 0 var(--space-3);
+    margin: var(--space-16) 0 var(--space-6);
     font-size: inherit;
     line-height: inherit;
     font-weight: var(--weight-bold);
@@ -96,6 +148,14 @@ const sections = [
   p {
     max-width: 72ch;
     margin: 0 0 var(--space-4);
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   :focus-visible {
     outline: var(--focus-width) solid var(--focus-color);
