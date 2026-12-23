@@ -5,8 +5,10 @@ import {
   keyOf,
   labelPlace,
   layout,
+  leads,
   notes,
   route,
+  some,
   subLines,
   tone,
   type DiagramSpec,
@@ -34,6 +36,8 @@ const px = (n: number) => `${n}px`;
 /** A line's words: beside its line on a board; above its step, or as the step's last row, when the steps stack. */
 function Label({ spec, note, step, L }: { spec: DiagramSpec; note: Note; step: number; L: Layout }) {
   const { line, place } = note;
+  const end = leads(spec, line, place);
+  const tools = some(line.tools);
   const at = labelPlace(spec, line, step, L);
   const style = at && {
     "--ly": px(at.y),
@@ -49,14 +53,14 @@ function Label({ spec, note, step, L }: { spec: DiagramSpec; note: Note; step: n
       style={style && vars(style)}
     >
       {line.label && <span className={s.word}>{line.label}</span>}
-      {place !== "join" && (
+      {end && (
         <span className={s.from} data-part="diagram-from">
-          {`${line.label ? ", " : ""}${place === "out" ? `to ${spec.steps[line.to].name}` : `from ${spec.steps[line.from].name}`}`}
+          {`${line.label ? ", " : ""}${end}`}
         </span>
       )}
-      {line.tools && (
+      {tools && (
         <div className={s.labelTags}>
-          <Tags items={line.tools} />
+          <Tags items={tools} />
         </div>
       )}
     </div>
@@ -136,6 +140,7 @@ export function Diagram({ spec, heading = "h3", className, ...rest }: DiagramPro
             <ol role="list" className={s.steps} data-part="diagram-steps">
               {steps.map((st, i) => {
                 const b = L.boxes[i];
+                const tools = some(st.tools);
                 const both = lines.some((l) => l.from === i - 1 && l.to === i && l.both);
                 return (
                   <li
@@ -155,13 +160,13 @@ export function Diagram({ spec, heading = "h3", className, ...rest }: DiagramPro
                         <span className={s.kind} data-part="diagram-kind">
                           {st.as ?? KIND_WORDS[st.kind]}
                         </span>
-                        {st.tools && (
+                        {tools && (
                           <>
                             <div className={s.tags}>
-                              <Tags items={st.tools} />
+                              <Tags items={tools} />
                             </div>
                             <ul role="list" className={s.tools} data-part="diagram-tools">
-                              {st.tools.map((tool, k) => (
+                              {tools.map((tool, k) => (
                                 <li key={k} className={s.tool}>
                                   {tool}
                                 </li>

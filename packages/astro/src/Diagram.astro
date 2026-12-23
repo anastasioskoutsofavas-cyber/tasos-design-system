@@ -10,8 +10,10 @@ import {
   keyOf,
   labelPlace,
   layout,
+  leads,
   notes,
   route,
+  some,
   subLines,
   tone,
   type DiagramSpec,
@@ -45,13 +47,14 @@ const labels = (step: number, place: Note["place"]) =>
     .map(({ line }) => {
       const at = labelPlace(spec, line, step, L);
       const across = at && (at.side === "left" ? `--lr:${px(at.right)}` : `--lx:${px(at.x)}`);
-      const end = place === "out" ? `to ${steps[line.to].name}` : `from ${steps[line.from].name}`;
+      const end = leads(spec, line, place);
       return {
         line,
+        tools: some(line.tools),
         place,
         side: at?.side,
         style: at && `--ly:${px(at.y)};--lh:${px(at.h)};${across}`,
-        from: place === "join" ? undefined : `${line.label ? ", " : ""}${end}`,
+        from: end && `${line.label ? ", " : ""}${end}`,
       };
     });
 ---
@@ -92,8 +95,9 @@ const labels = (step: number, place: Note["place"]) =>
         ))}<ol role="list" class="tds-diagram-steps" data-part="diagram-steps"
           >{steps.map((st, i) => {
             const b = L.boxes[i];
+            const tools = some(st.tools);
             const both = lines.some((l) => l.from === i - 1 && l.to === i && l.both);
-            const words = (all: ReturnType<typeof labels>) => all.map(({ line, place, side, style, from }) => (
+            const words = (all: ReturnType<typeof labels>) => all.map(({ line, tools, place, side, style, from }) => (
               <div
                 class="tds-diagram-label"
                 data-part={line.label ? "diagram-label" : "diagram-note"}
@@ -102,7 +106,7 @@ const labels = (step: number, place: Note["place"]) =>
                 style={style}
                 >{line.label && <span class="tds-diagram-word">{line.label}</span>}{from && (
                   <span class="tds-diagram-from" data-part="diagram-from">{from}</span>
-                )}{line.tools && <div class="tds-diagram-label-tags"><Tags items={line.tools} /></div>}</div
+                )}{tools && <div class="tds-diagram-label-tags"><Tags items={tools} /></div>}</div
               >
             ));
             return (
@@ -117,11 +121,11 @@ const labels = (step: number, place: Note["place"]) =>
                   <i class="tds-diagram-back" data-part="diagram-back" aria-hidden="true"></i>
                 )}<div class="tds-diagram-box" data-part="diagram-box" data-kind={st.kind} data-tone={tone(st)}
                   ><i class="tds-diagram-tip" aria-hidden="true"></i><div class="tds-diagram-top" data-tags={tags ? "" : undefined}
-                    ><span class="tds-diagram-kind" data-part="diagram-kind">{st.as ?? KIND_WORDS[st.kind]}</span>{st.tools && (
-                      <div class="tds-diagram-tags"><Tags items={st.tools} /></div><ul
+                    ><span class="tds-diagram-kind" data-part="diagram-kind">{st.as ?? KIND_WORDS[st.kind]}</span>{tools && (
+                      <div class="tds-diagram-tags"><Tags items={tools} /></div><ul
                         role="list"
                         class="tds-diagram-tools"
-                        data-part="diagram-tools">{st.tools.map((tool) => <li class="tds-diagram-tool">{tool}</li>)}</ul
+                        data-part="diagram-tools">{tools.map((tool) => <li class="tds-diagram-tool">{tool}</li>)}</ul
                       >
                     )}</div
                   ><strong class="tds-diagram-name" data-part="diagram-name">{st.name}</strong>{subLines(st).map((line) => (

@@ -2,7 +2,7 @@
 // key lists and which drawings break the rules. Moved from the portfolio with its assertions; the drawings themselves
 // are tested in real browsers (test/twins/diagram.spec.ts).
 import { describe, expect, it } from "vitest";
-import { checkRules, drawing, keyOf, labelBox, labelPlace, layout, minBoxWidth, route, tone, type DiagramSpec, type Line, type Step } from "../src/index.js";
+import { checkRules, drawing, keyOf, labelBox, labelPlace, layout, leads, minBoxWidth, route, tone, type DiagramSpec, type Line, type Step } from "../src/index.js";
 
 const box = (lane: number, x: number, w = 120, extra: Partial<Step> = {}): Step => ({ name: `b${lane}-${x}`, kind: "agent", lane, x, w, ...extra });
 const spec = (steps: Step[], lines: Line[] = [], extra: Partial<DiagramSpec> = {}): DiagramSpec => ({
@@ -313,5 +313,54 @@ describe("drawing", () => {
   it("has no lanes and no rules where the drawing names none", () => {
     const plain = drawing({ ...s, lanes: undefined });
     expect([plain.rules, plain.lanes]).toEqual([[], []]);
+  });
+});
+
+describe("checkRules, on words that don't fit", () => {
+  const one = (s: Partial<Step>, w = 120) => checkRules(spec([box(0, 108, w, { name: "Draft", ...s })]));
+
+  it("names a box narrower than its words", () => {
+    expect(one({ name: "A name far too long for it" })).toEqual(["A name far too long for it is wider than its box"]);
+    expect(one({ sub: "a sub line far too long for it" })).toEqual(["Draft is wider than its box"]);
+    // Exactly as wide as its words is wide enough.
+    expect(one({ name: "Fourteen chars" }, 136)).toEqual([]);
+  });
+
+  it("names a bar narrower than its tools, which it draws in one row parted by dots", () => {
+    expect(one({ tools: ["Editor", "Queue"] }, 132)).toEqual([]);
+    expect(one({ tools: ["Editor", "Queue", "Calendar", "Mail"] }, 132)).toEqual(["Draft's tools are wider than its box"]);
+  });
+
+  it("names tools on a line with no label, which a board never shows", () => {
+    const line = (l: Partial<Line>) => checkRules(spec([box(0, 108), box(1, 108)], [{ from: 0, to: 1, ...l }]));
+    expect(line({ tools: ["Queue"] })).toEqual(["the line from b0-108 to b1-108 has tools and no label, so its tools are not shown"]);
+    expect(line({ tools: [] })).toEqual([]);
+    expect(line({ label: "sent", tools: ["Queue"] })).toEqual([]);
+  });
+});
+
+describe("words that leave nothing out", () => {
+  const steps = [box(0, 108, 120, { name: "Writer" }), box(1, 108, 120, { name: "Draft" }), box(2, 108, 120, { name: "Page" })];
+
+  it("says a line runs both ways where it can't be drawn between two steps", () => {
+    expect(leads(spec(steps), { from: 0, to: 2, both: true }, "into")).toBe("both ways with Writer");
+    expect(leads(spec(steps), { from: 2, to: 0, both: true }, "out")).toBe("both ways with Writer");
+    expect(leads(spec(steps), { from: 0, to: 2 }, "into")).toBe("from Writer");
+    expect(leads(spec(steps), { from: 2, to: 0 }, "out")).toBe("to Writer");
+    expect(leads(spec(steps), { from: 0, to: 1, both: true }, "join")).toBeUndefined();
+    // Between two neighbours the stacked line has an arrow at each end, which only the eye sees.
+    const d = drawing(spec(steps, [{ from: 0, to: 2, both: true, label: "in step" }]));
+    expect(d.steps[2].inside[0].from).toBe(", both ways with Writer");
+  });
+
+  it("draws no list for a step or a line with an empty one", () => {
+    const d = drawing(spec([box(0, 108, 120, { tools: [] }), box(1, 108)], [{ from: 0, to: 1, label: "sent", tools: [] }]));
+    expect(d.steps[0].tools).toBeUndefined();
+    expect(d.steps[1].before[0].tools).toBeUndefined();
+  });
+
+  it("names every step in focus in the key", () => {
+    const two = [box(0, 108, 120, { name: "Check", focal: true }), box(1, 108, 120, { name: "Review", focal: true })];
+    expect(keyOf(spec(two)).find((k) => k.mark === "focus")?.text).toBe("Check, Review");
   });
 });
