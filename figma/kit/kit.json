@@ -3256,6 +3256,32 @@
    }
   },
   {
+   "key": "style/Body, underlined",
+   "name": "Body, underlined",
+   "fields": {
+    "fontFamily": {
+     "value": "JetBrains Mono",
+     "tie": "Size and type/font/mono"
+    },
+    "fontSize": {
+     "value": 14,
+     "tie": "Size and type/type/body/size"
+    },
+    "fontWeight": {
+     "value": 400,
+     "tie": "Size and type/weight/regular"
+    },
+    "lineHeight": {
+     "value": 22,
+     "tie": "Size and type/type/body/line"
+    },
+    "textDecoration": {
+     "value": "UNDERLINE",
+     "plain": "the browser's own"
+    }
+   }
+  },
+  {
    "key": "style/Chip",
    "name": "Chip",
    "fields": {
@@ -3314,12 +3340,7 @@
        {
         "name": "words",
         "kind": "text",
-        "fields": {
-         "textDecoration": {
-          "value": "UNDERLINE",
-          "plain": "the browser's own"
-         }
-        },
+        "fields": {},
         "prop": "Words",
         "fills": [
          {
@@ -3333,7 +3354,7 @@
          }
         ],
         "words": "Read the notes",
-        "style": "style/Body"
+        "style": "style/Body, underlined"
        }
       ]
      }
@@ -3469,12 +3490,7 @@
        {
         "name": "words",
         "kind": "text",
-        "fields": {
-         "textDecoration": {
-          "value": "UNDERLINE",
-          "plain": "the browser's own"
-         }
-        },
+        "fields": {},
         "prop": "Words",
         "fills": [
          {
@@ -3488,7 +3504,7 @@
          }
         ],
         "words": "Read the notes",
-        "style": "style/Body"
+        "style": "style/Body, underlined"
        }
       ]
      }

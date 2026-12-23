@@ -66,9 +66,10 @@ test("every Chip holds the same words, as drawn, and its hidden kind only in its
 
 test("Link: its words' colour and line in each state, and the keyboard's ring", () => {
   const words = (l: string) => layer(look("link", l).tree, "words");
-  expect(words("Theme=Light, State=Rest")).toMatchObject({ fills: [{ tie: "Colour light/color/ink" }], fields: { textDecoration: { value: "UNDERLINE" } }, style: "style/Body" });
+  expect(words("Theme=Light, State=Rest")).toMatchObject({ fills: [{ tie: "Colour light/color/ink" }], style: "style/Body, underlined" });
   expect(words("Theme=Dark, State=Hover")).toMatchObject({ fills: [{ tie: "Colour dark/color/action" }] });
-  expect(words("Theme=Dark, State=Hover").fields).not.toHaveProperty("textDecoration");
+  expect(words("Theme=Dark, State=Hover").style).toBe("style/Body");
+  expect(words("Theme=Light, State=Rest").fields).not.toHaveProperty("textDecoration");
   const ring = layer(look("link", "Theme=Light, State=Focus").tree, "focus-ring");
   expect(ring).toMatchObject({ place: "outside", strokes: [{ tie: "Colour light/focus/color" }], fields: { strokeWeight: { value: 2, tie: "Size and type/focus/width" }, insetX: { value: 2, plain: expect.stringContaining("focus/offset") } } });
   // The ring is round the letters, not the line they sit in: 18.5px of its 22.
@@ -107,6 +108,7 @@ test("text styles hold their size, line, weight and font, each tied", () => {
     fontWeight: { value: 400, tie: "Size and type/weight/regular" },
     lineHeight: { value: 22, tie: "Size and type/type/body/line" },
   });
+  expect(style("Body, underlined")).toEqual({ ...style("Body"), textDecoration: { value: "UNDERLINE", plain: expect.any(String) } });
   expect(style("Chip")).toMatchObject({ fontWeight: { value: 700 }, lineHeight: { value: 20, tie: "Size and type/diagram/chip-line" } });
 });
 

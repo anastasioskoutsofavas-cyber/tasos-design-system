@@ -1,6 +1,7 @@
 // The fonts, and the kit's text styles, each tied to the size, line, weight and font it is made of.
 import type { Kit, TextField } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { keyOf, mark } from "./keys.ts";
+import { underlineSettings } from "./layers.ts";
 import { settle, type Setting, type Walk } from "./settle.ts";
 
 /** What fonts call each weight. */
@@ -72,7 +73,7 @@ function settingsOf(walk: Walk, fields: Kit["textStyles"][number]["fields"], s: 
     fontSize: { read: () => s.fontSize, write: () => void (s.fontSize = Number(fields.fontSize.value)) },
     lineHeight: { read: () => (s.lineHeight.unit === "AUTO" ? "auto" : s.lineHeight.value), write: () => void (s.lineHeight = { unit: "PIXELS", value: Number(fields.lineHeight.value) }) },
   };
-  return (Object.keys(plain) as TextField[]).map((field) => {
+  const type = (Object.keys(plain) as TextField[]).map((field): Setting => {
     const { tie, value, plain: why } = fields[field];
     return {
       field,
@@ -86,4 +87,5 @@ function settingsOf(walk: Walk, fields: Kit["textStyles"][number]["fields"], s: 
       set: () => (tie ? s.setBoundVariable(field, walk.variables.get(tie)!) : plain[field].write()),
     };
   });
+  return [...type, ...underlineSettings(s, fields as Parameters<typeof underlineSettings>[1])];
 }

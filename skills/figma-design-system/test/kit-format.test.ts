@@ -1,6 +1,6 @@
 // A kit that would draw something wrong is refused, with a sentence that names what is wrong.
 import { describe, expect, test } from "vitest";
-import { checkKit, type Kit } from "../scripts/kit-format.mjs";
+import { checkKit, type Kit, type Layer } from "../scripts/kit-format.mjs";
 import { smallKit } from "./small-kit.js";
 
 /** The problems of the small kit after one change. */
@@ -48,6 +48,11 @@ describe("a kit is refused", () => {
 
   test("when a layer's value is still the web's", () => {
     expect(spoiled((k) => void (frame(k).fields.itemSpacing = { value: "3px", plain: "x" }))).toEqual([expect.stringMatching(/Label.*3px/)]);
+  });
+
+  test("when words that come from a property are underlined on their own: Figma would underline every look", () => {
+    const words = (l: Layer): Layer => (l.prop ? l : l.layers!.map(words)[0]);
+    expect(spoiled((k) => void (words(frame(k)).fields.textDecoration = { value: "UNDERLINE", plain: "x" }))).toEqual([expect.stringMatching(/Label.*text style/)]);
   });
 
   test("when a number isn't one", () => {

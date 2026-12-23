@@ -152,14 +152,21 @@ export async function layersOf({ page, root, map, look, variables, styles, over 
     return made;
   };
 
-  /** Moves a text layer's type into its text style, the same wherever the style is used. @param {Layer} made @param {string} name */
-  const styled = (made, name) => {
+  /**
+   * Moves a text layer's type into its text style, the same wherever the style is used. Underlined, it is a style of its
+   * own: "Body, underlined 4px below".
+   * @param {Layer} made @param {string} base
+   */
+  const styled = (made, base) => {
+    const { fontFamily, fontSize, fontWeight, lineHeight, textDecoration, textDecorationOffset, ...rest } = made.fields;
+    const name = !textDecoration ? base : `${base}, ${textDecoration.value === "UNDERLINE" ? "underlined" : "struck through"}${textDecorationOffset ? ` ${textDecorationOffset.value}px below` : ""}`;
     const key = `style/${name}`;
-    const { fontFamily, fontSize, fontWeight, lineHeight, ...rest } = made.fields;
     /** @type {TextStyle} */
-    const style = { key, name, fields: /** @type {Record<TextField, import("./kit-format.mjs").Value<string | number>>} */ ({ fontFamily, fontSize, fontWeight, lineHeight }) };
+    const style = { key, name, fields: /** @type {Record<TextField, import("./kit-format.mjs").Value<string | number>>} */ ({ fontFamily, fontSize, fontWeight, lineHeight, ...(textDecoration ? { textDecoration } : {}), ...(textDecorationOffset ? { textDecorationOffset } : {}) }) };
     const known = styles.get(key);
-    if (known && JSON.stringify(known.fields) !== JSON.stringify(style.fields)) {
+    /** @param {TextStyle} s */
+    const type = (s) => JSON.stringify(Object.values(s.fields).map(({ value, tie }) => [value, tie]));
+    if (known && type(known) !== type(style)) {
       throw new Error(`${where}: ${made.name} has the text style ${name}, but not its size, line, weight or font. Give it a style of its own.`);
     }
     styles.set(key, style);

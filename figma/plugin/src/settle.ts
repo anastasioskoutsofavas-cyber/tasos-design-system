@@ -48,6 +48,8 @@ export interface Walk {
   keys: Map<string, string>;
   /** What is on the page, by key: sections, sets, labels, examples. */
   tops: Map<string, SceneNode>;
+  /** Texts with an underline that is not their style's, whose words come from a property. */
+  underlined: Set<string>;
   page: PageNode | null;
   font: (family: string, weight: number) => FontName;
 }

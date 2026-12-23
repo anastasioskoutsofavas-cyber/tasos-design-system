@@ -28,7 +28,11 @@ export const FORMAT = 1;
  * @typedef {{ from: string, css: string | null, reason: string }} Skipped
  */
 /** @typedef {"fontFamily" | "fontSize" | "fontWeight" | "lineHeight"} TextField */
-/** @typedef {{ key: string, name: string, fields: Record<TextField, Value<string | number>> }} TextStyle */
+/**
+ * A text style. An underline belongs here and not to a layer: Figma keeps a layer's own underline with its words, so
+ * words that come from a property would have one underline in every look.
+ * @typedef {{ key: string, name: string, fields: Record<TextField, Value<string | number>> & { textDecoration?: Value<string | number>, textDecorationOffset?: Value<string | number> } }} TextStyle
+ */
 /** @typedef {Record<string, string>} Look */
 /**
  * A layer. A `copy` is a copy `of` another part, in one of its looks, with its words `set`; a `slot` takes anything,
@@ -127,6 +131,7 @@ export function checkKit(given, project) {
     for (const v of layer.strokes ?? []) value(where, `${layer.name}'s line`, v);
     if (layer.style !== undefined && !styles.has(layer.style)) problems.push(`${where}: ${layer.name} has the text style ${layer.style}, which isn't in the kit.`);
     if (layer.prop !== undefined && !props.some((p) => p.name === layer.prop)) problems.push(`${where}: ${layer.name} is reached by ${layer.prop}, which isn't one of its properties.`);
+    if (layer.prop !== undefined && layer.fields.textDecoration) problems.push(`${where}: ${layer.name} is underlined and reached by ${layer.prop}. Figma would underline every look: put the underline in a text style.`);
     if (layer.kind === "copy") {
       const of = parts.get(layer.of ?? "");
       const look = lookName(layer.look ?? {});

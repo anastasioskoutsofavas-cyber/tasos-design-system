@@ -165,24 +165,18 @@ function layoutSettings(walk: Walk, fields: Fields, n: Frame): Setting[] {
 function sizeSettings(walk: Walk, layer: Layer, n: Shaped): Setting[] {
   const { fields } = layer;
   const settings: Setting[] = [];
-  // Resizing fixes both sizes and unties both. The one that isn't meant goes back to what it was. An empty row has no
-  // height yet, and Figma refuses a size of nothing.
+  // Resizing fixes both sizes. The one that isn't meant goes back to what it was. An empty row has no height yet, and
+  // Figma refuses a size of nothing.
   const some = (size: number) => Math.max(size, 0.01);
   const wide = (v: number | null) => {
-    const { layoutSizingVertical: down, boundVariables } = n;
+    const down = n.layoutSizingVertical;
     n.resize(some(v!), some(n.height));
     if (down !== "FIXED") n.layoutSizingVertical = down;
-    retie("height", boundVariables?.height);
   };
   const tall = (v: number | null) => {
-    const { layoutSizingHorizontal: across, boundVariables } = n;
+    const across = n.layoutSizingHorizontal;
     n.resize(some(n.width), some(v!));
     if (across !== "FIXED") n.layoutSizingHorizontal = across;
-    retie("width", boundVariables?.width);
-  };
-  const retie = (field: "width" | "height", was?: VariableAlias) => {
-    const variable = was && walk.variables.get(walk.keys.get(was.id) ?? "");
-    if (variable) n.setBoundVariable(field, variable);
   };
   if (fields.width) settings.push(tieable(walk, n, "width", fields.width, null, wide));
   if (fields.height) settings.push(tieable(walk, n, "height", fields.height, null, tall));
@@ -238,7 +232,7 @@ function paintSettings(walk: Walk, layer: Layer, n: Frame | RectangleNode): Sett
   return settings;
 }
 
-const lineWidth = (walk: Walk, layer: Layer, n: Shaped) => tieable(walk, n, "strokeWeight", layer.fields.strokeWeight, 1, (v) => void (n.strokeWeight = v ?? 1));
+const lineWidth = (walk: Walk, layer: Layer, n: Shaped) => tieable(walk, n, "strokeWeight", layer.fields.strokeWeight, 1, (v) => void (n.strokeWeight = v ?? 1), n.type === "VECTOR" ? undefined : SIDES);
 
 /** The keyboard's ring: outside its part by its distance and its own line, and as wide as the part whatever its words. */
 function ringSettings(layer: Layer, n: Frame | RectangleNode): Setting[] {
@@ -293,6 +287,30 @@ function lineSettings(walk: Walk, layer: Layer, v: VectorNode): Setting[] {
   return settings;
 }
 
+/**
+ * An underline and how far below it is, as a text style or a text has them. Figma's types leave the distance out of a
+ * style, which has it all the same.
+ */
+export function underlineSettings(n: TextNode | TextStyle, fields: Fields, own: Fields = fields): Setting[] {
+  const t = n as TextNode;
+  const line = (fields.textDecoration?.value ?? "NONE") as TextDecoration;
+  const settings: Setting[] = [{ field: "textDecoration", want: line, why: reason(own.textDecoration), now: () => String(t.textDecoration), set: () => void (t.textDecoration = line) }];
+  if (fields.textDecorationOffset) {
+    const value = Number(fields.textDecorationOffset.value);
+    settings.push({
+      field: "underlineDistance",
+      want: value,
+      why: reason(own.textDecorationOffset),
+      now: () => {
+        const o = t.textDecorationOffset;
+        return typeof o === "symbol" ? "different values" : o && o.unit === "PIXELS" ? o.value : "Figma's own";
+      },
+      set: () => void (t.textDecorationOffset = { unit: "PIXELS", value }),
+    });
+  }
+  return settings;
+}
+
 function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
   const { fields } = layer;
   const settings: Setting[] = [];
@@ -303,21 +321,10 @@ function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
   if (layer.prop === undefined) settings.push({ field: "characters", want: layer.words ?? "", now: () => n.characters, set: () => void (n.characters = layer.words ?? "") });
   settings.push(paintSetting(walk, n, "fills", layer.fills ?? []));
   if (fields.fontSize) settings.push({ field: "fontSize", want: fields.fontSize.value, now: () => Number(n.fontSize), set: () => void (n.fontSize = Number(fields.fontSize.value)) });
-  const line = (fields.textDecoration?.value ?? "NONE") as TextDecoration;
-  settings.push({ field: "textDecoration", want: line, why: reason(fields.textDecoration), now: () => String(n.textDecoration), set: () => void (n.textDecoration = line) });
-  if (fields.textDecorationOffset) {
-    const value = Number(fields.textDecorationOffset.value);
-    settings.push({
-      field: "underlineDistance",
-      want: value,
-      why: reason(fields.textDecorationOffset),
-      now: () => {
-        const o = n.textDecorationOffset;
-        return typeof o === "symbol" ? "different values" : o && o.unit === "PIXELS" ? o.value : "Figma's own";
-      },
-      set: () => void (n.textDecorationOffset = { unit: "PIXELS", value }),
-    });
-  }
+  const styled = walk.kit.textStyles.find((s) => s.key === layer.style)?.fields;
+  const underline = underlineSettings(n, { ...styled, ...fields } as Fields, fields);
+  // Figma keeps the underline of words that come from a property with the property, so it is put right there.
+  settings.push(...(layer.prop === undefined ? underline : underline.map((s) => ({ ...s, set: () => void walk.underlined.add(n.id) }))));
   if (fields.letterSpacing) {
     const { tie, value } = fields.letterSpacing;
     settings.push({

@@ -95,7 +95,7 @@ export async function generate(settings) {
     ground: settings.ground,
     variables,
     skipped,
-    textStyles: [...styles.values()],
+    textStyles: [...styles.values()].sort((a, b) => (a.name < b.name ? -1 : 1)),
     components,
     examples: (settings.examples ?? []).flatMap((e) =>
       /** @type {const} */ (["Light", "Dark"]).map((theme) => ({

@@ -72,6 +72,8 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     _defs: Record<string, Any> | null = null;
     _main: Node | null = null;
     _props: Record<string, Any> = {};
+    /** What a words property holds besides its words: their underline. */
+    _over: Record<string, Any> = {};
     _drawn: Node[] | null = null;
     removed = false;
     type: string;
@@ -93,7 +95,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       } else Object.assign(this._raw, { sizeH: "FIXED", sizeV: "FIXED" });
       if (["COMPONENT", "COMPONENT_SET"].includes(type)) Object.assign(this._raw, { description: "", documentationLinks: [] });
       if (type === "TEXT") {
-        Object.assign(this._raw, { characters: "", fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textDecoration: "NONE", textDecorationOffset: null, textAutoResize: "WIDTH_AND_HEIGHT", textTruncation: "DISABLED", maxLines: null, textStyleId: "", hyperlink: null, fills: [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }], sizeH: "HUG", sizeV: "HUG" });
+        Object.assign(this._raw, { characters: "", fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textDecoration: null, textDecorationOffset: null, textAutoResize: "WIDTH_AND_HEIGHT", textTruncation: "DISABLED", maxLines: null, textStyleId: "", hyperlink: null, fills: [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }], sizeH: "HUG", sizeV: "HUG" });
       }
       Object.seal(this);
     }
@@ -199,8 +201,9 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       this.mine("resize");
       if (!(w >= 0.01) || !(h >= 0.01)) throw new Error("in resize: Expected value to be >= 0.01");
       if (this.type === "SECTION") throw new TypeError("resize is not a function");
-      delete this._bound.width;
-      delete this._bound.height;
+      // A tie is lost only where the size changes.
+      if (f32(w) !== f32(this.width)) delete this._bound.width;
+      if (f32(h) !== f32(this.height)) delete this._bound.height;
       Object.assign(this._raw, { width: f32(w), height: f32(h), sizeH: "FIXED", sizeV: "FIXED" });
       if (this.type === "TEXT") this._raw.textAutoResize = "NONE";
     }
@@ -229,6 +232,11 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       this.mine("boundVariables");
       if (v !== null && typeof v !== "object") throw new Error("in setBoundVariable: expected a variable");
       const type = this.type === "TEXT" && TEXT_FIELDS[field] ? TEXT_FIELDS[field] : NODE_FIELDS.includes(field) ? "FLOAT" : null;
+      // On anything but a drawing, a line's width is held by its four sides, and untying it as a whole does nothing.
+      if (field === "strokeWeight" && this.type !== "VECTOR") {
+        if (v) for (const s of ["strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight"]) this.setBoundVariable(s, v);
+        return;
+      }
       if (!type || (type === "FLOAT" && !(field in this._raw))) throw new Error(`in setBoundVariable: ${this.type} has no field ${field} to bind`);
       if (v === null) {
         if (this._bound[field]) this._raw[field] = this.get(field);
@@ -270,16 +278,47 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       delete def.name;
       delete this._defs[key];
       this._defs[next] = def;
+      if (to.defaultValue !== undefined) delete this._over[key.split("#")[1]];
       for (const n of this.findAll()) {
         for (const [k, v] of Object.entries(n._refs ?? {})) {
           if (v === key) n._refs[k] = next;
           if (v === key && k === "characters") {
             needFont(n._raw.fontName);
-            n._raw.characters = def.defaultValue;
+            n.reword(def.defaultValue);
           }
         }
       }
       return next;
+    }
+    /** New words from a property: the text keeps its style and loses an underline of its own. */
+    reword(words: string) {
+      this.stretching(() => Object.assign(this._raw, { characters: words, textDecoration: null, textDecorationOffset: null }));
+    }
+    /** Where a text's own underline is kept: with its words, so with the property they come from, for every look at once. */
+    get kept(): Any {
+      const key = this._refs?.characters;
+      if (!key) return this._raw;
+      let up = this._parent!;
+      while (up.type !== "COMPONENT" && up.type !== "INSTANCE") up = up._parent!;
+      const owner = up.type === "INSTANCE" ? up.owner() : up._parent?.type === "COMPONENT_SET" ? up._parent : up;
+      return (owner._over[key.split("#")[1]] ??= {});
+    }
+    /** A text's underline: its own, or its style's. */
+    get underline(): Any {
+      const from = [this.kept, textStyles.get(this._raw.textStyleId)?._raw ?? {}].find((u) => u.textDecoration);
+      const textDecoration = from?.textDecoration ?? "NONE";
+      return { textDecoration, textDecorationOffset: textDecoration === "UNDERLINE" ? (from.textDecorationOffset ?? { unit: "AUTO" }) : null };
+    }
+    /** Does something that may change the size of what this is in; what is pinned to both sides of it follows. */
+    stretching(change: () => void) {
+      const over: Any[] = [];
+      for (let up = this._parent; up && "layoutMode" in up._raw; up = up._parent) over.push({ up, width: up.width, height: up.height });
+      change();
+      for (const { up, width, height } of over) for (const c of up._children!) {
+        if (c._raw.layoutPositioning !== "ABSOLUTE") continue;
+        if (c._raw.constraints.horizontal === "STRETCH") c._raw.width = f32(c.width + up.width - width);
+        if (c._raw.constraints.vertical === "STRETCH") c._raw.height = f32(c.height + up.height - height);
+      }
     }
     get componentPropertyReferences() { return this._refs ? deepFreeze(copy(this._refs)) : null; }
     set componentPropertyReferences(v: Any) {
@@ -292,7 +331,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         if (k !== "characters" && k !== "visible" && k !== "mainComponent") throw new Error(`in set_componentPropertyReferences: no field ${k}`);
         const def = set._defs![key as string];
         if (!def) throw new Error(`in set_componentPropertyReferences: Component property ${key} doesn't exist`);
-        if (k === "characters") this._raw.characters = def.defaultValue;
+        if (k === "characters") this.reword(def.defaultValue);
       }
       this._refs = { ...v };
     }
@@ -356,7 +395,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       needFont(this._raw.fontName);
       needFont(s._raw.fontName);
       this._raw.textStyleId = to;
-      this._raw.fontName = s._raw.fontName;
+      Object.assign(this._raw, { fontName: s._raw.fontName, textDecoration: null, textDecorationOffset: null });
     }
     // What a page has.
     async loadAsync() {}
@@ -393,15 +432,23 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
   const mixed = Symbol("figma.mixed");
   field("cornerRadius", (n, v) => corners.forEach((c) => n.put(c, v)), (n) => all(n, corners));
   field("strokeWeight", (n, v) => ["strokeWeight", ...sides].forEach((c) => n.put(c, v)), (n) => (n._bound.strokeWeight ? n.get("strokeWeight") : all(n, sides)));
-  for (const f of ["characters", "fontName", "fontSize", "lineHeight", "letterSpacing", "textDecoration", "textDecorationOffset", "textAutoResize", "textTruncation", "maxLines", "hyperlink"]) {
+  for (const f of ["characters", "fontName", "fontSize", "lineHeight", "letterSpacing", "textAutoResize", "textTruncation", "maxLines", "hyperlink"]) {
     field(f, (n, v) => {
       if (n.type !== "TEXT") throw new TypeError(`no such property ${f} on ${n.type} node`);
       needFont(f === "fontName" ? v : n._raw.fontName);
-      if (f === "textDecorationOffset" && n._raw.textDecoration !== "UNDERLINE") throw new Error("in set_textDecorationOffset: the text isn't underlined");
       if (f === "textAutoResize" && v !== "WIDTH_AND_HEIGHT") n._raw.width = n.width;
-      n.put(f, v);
+      n.stretching(() => n.put(f, v));
       if (["fontName", "fontSize", "lineHeight", "letterSpacing"].includes(f)) n._raw.textStyleId = "";
     }, (n) => (n.type === "TEXT" ? n._raw[f] : undefined));
+  }
+  for (const f of ["textDecoration", "textDecorationOffset"]) {
+    field(f, (n, v) => {
+      if (n.type !== "TEXT") throw new TypeError(`no such property ${f} on ${n.type} node`);
+      n.mine(f);
+      needFont(n._raw.fontName);
+      if (f === "textDecorationOffset" && n.underline.textDecoration !== "UNDERLINE") throw new Error("in set_textDecorationOffset: the text isn't underlined");
+      Object.assign(n.kept, n.underline, { [f]: v });
+    }, (n) => (n.type === "TEXT" ? n.underline[f] : undefined));
   }
   field("textStyleId", () => sync("setTextStyleId")(), (n) => n._raw.textStyleId);
 
@@ -453,7 +500,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     _name = "Text style";
     description = "";
     _bound: Record<string, Any> = {};
-    _raw: Record<string, Any> = { fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" } };
+    _raw: Record<string, Any> = { fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" }, textDecoration: "NONE", textDecorationOffset: null };
     constructor() {
       super();
       Object.seal(this);
@@ -482,6 +529,17 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         needFont(f === "fontName" ? v : this._raw.fontName);
         this._raw[f] = v;
         for (const b of f === "fontName" ? ["fontFamily", "fontWeight"] : [f]) delete this._bound[b];
+      },
+    });
+  }
+
+  for (const f of ["textDecoration", "textDecorationOffset"]) {
+    Object.defineProperty(TextStyle.prototype, f, {
+      get() { return f === "textDecorationOffset" && this._raw.textDecoration === "UNDERLINE" ? (this._raw[f] ?? { unit: "AUTO" }) : this._raw[f]; },
+      set(v) {
+        needFont(this._raw.fontName);
+        if (f === "textDecorationOffset" && this._raw.textDecoration !== "UNDERLINE") throw new Error("in set_textDecorationOffset: the style isn't underlined");
+        this._raw[f] = v;
       },
     });
   }

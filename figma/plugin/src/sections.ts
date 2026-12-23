@@ -11,6 +11,8 @@ const THEMES = ["Light", "Dark"] as const;
 const EDGE = 48;
 const ROOM = 32;
 const APART = 96;
+/** Kept free over a set, where Figma writes its name, as large at any zoom. */
+const LABEL = 56;
 
 const paperOf = (walk: Walk, theme: string) => tiedTo(`Colour ${theme.toLowerCase()}/${walk.kit.ground.paper}`);
 const inkOf = (walk: Walk, theme: string) => tiedTo(`Colour ${theme.toLowerCase()}/${walk.kit.ground.ink}`);
@@ -65,7 +67,7 @@ async function top(walk: Walk, section: SectionNode | undefined, key: string, la
 }
 
 /** The styles a page's own words are in: the kit's first, and its boldest for headings. */
-const words = (walk: Walk, name: string, said: string, theme = "Light"): Layer => ({ name, kind: "text", fields: {}, words: said, style: walk.kit.textStyles[0].key, fills: [inkOf(walk, theme)] });
+const words = (walk: Walk, name: string, said: string, theme = "Light"): Layer => ({ name, kind: "text", fields: {}, words: said, style: (walk.kit.textStyles.find((s) => !s.fields.textDecoration) ?? walk.kit.textStyles[0]).key, fills: [inkOf(walk, theme)] });
 const heading = (walk: Walk, name: string, said: string, size = 28): Layer => {
   const bold = walk.kit.textStyles.reduce((a, b) => (Number(b.fields.fontWeight.value) > Number(a.fields.fontWeight.value) ? b : a)).fields;
   return { name, kind: "text", words: said, fills: [inkOf(walk, "Light")], fields: { fontFamily: plainly(bold.fontFamily.value), fontWeight: plainly(bold.fontWeight.value), fontSize: plainly(size) } };
@@ -143,6 +145,8 @@ async function properties(walk: Walk, c: Component, set: ComponentSetNode) {
       if (walk.write) t.componentPropertyReferences = { ...t.componentPropertyReferences, characters: property };
       else walk.changes.push({ key: c.key, what: "change", says: `${c.name}: its ${p.name} reach ${t.name} again` });
     }
+    // New first words take away an underline someone put on, in every look at once: each then has its style's.
+    if (reach.some((t) => walk.underlined.has(t.id))) for (const words of [`${first} `, first]) set.editComponentProperty(property, { defaultValue: words });
     await settle(walk, set, `${c.name}: ${p.name}`, c.key, [
       { field: `first ${p.name}`, want: first, now: () => String(set.componentPropertyDefinitions[property].defaultValue), set: () => void set.editComponentProperty(property, { defaultValue: first }) },
     ], fresh);
@@ -220,9 +224,9 @@ function arrange(walk: Walk, c: Component, set: ComponentSetNode, fresh: boolean
   if (fresh) {
     const under = bottom(set.parent as SectionNode, [set, ...headings, ...THEMES.map((t) => at(`ground/${t}`)!), ...rows.flat().map((r) => r.name!)]);
     set.x = EDGE;
-    set.y = (under ? under + APART : EDGE) + headings.reduce((h, n) => h + n.height + 12, 12);
+    set.y = (under ? under + APART : EDGE) + headings.reduce((h, n) => h + n.height + 12, LABEL - 12);
   }
-  let y = set.y - 12;
+  let y = set.y - LABEL + 12;
   for (const n of [...headings].reverse()) {
     y -= n.height + 12;
     n.x = set.x;

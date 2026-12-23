@@ -42,7 +42,8 @@ test("the kit's variables: their collections, values, scopes, words and names in
 test("the text styles are tied to their size, line, weight and font", async () => {
   await draw(kit);
   const styles = await figma.getLocalTextStylesAsync();
-  expect(styles.map((s) => [s.name, s.fontName.style])).toEqual([["Body", "Regular"], ["Chip", "Bold"]]);
+  expect(styles.map((s) => [s.name, s.fontName.style])).toEqual([["Body", "Regular"], ["Body, underlined", "Regular"], ["Chip", "Bold"]]);
+  expect(styles.map((s) => s.textDecoration)).toEqual(["NONE", "UNDERLINE", "NONE"]);
   const all = await variables();
   expect(styles[0].boundVariables).toMatchObject({ fontSize: { id: all.get("Size and type/type/body/size").id }, lineHeight: { id: all.get("Size and type/type/body/line").id }, fontWeight: {}, fontFamily: {} });
 });
@@ -73,6 +74,7 @@ test("Link and Chip have a property for their words, and one that reaches every 
 /** The variable a layer's field is tied to, whichever way Figma holds it. */
 const tieOf = (n: Any, field: string) => {
   const b = n.boundVariables;
+  if (field === "strokeWeight" && n.type !== "VECTOR") return b.strokeTopWeight?.id;
   return (field === "cornerRadius" ? b.topLeftRadius : Array.isArray(b[field]) ? b[field][0] : b[field])?.id;
 };
 const each = (visit: (c: Component, layer: Layer, node: Any) => void) => {
@@ -144,6 +146,10 @@ test("the keyboard's ring lies outside its part, doesn't move it, and follows it
   expect(ring).toMatchObject({ layoutPositioning: "ABSOLUTE", x: -4, constraints: { horizontal: "STRETCH", vertical: "STRETCH" } });
   expect(ring.y).toBeCloseTo(-2.25, 2);
   expect(ring.width).toBeCloseTo(focus.width + 8, 2);
+  const set = drawn("link");
+  set.editComponentProperty(Object.keys(set.componentPropertyDefinitions).find((k) => k.startsWith("Words"))!, { defaultValue: "Read" });
+  expect(focus.width).toBeLessThan(60);
+  expect(ring.width).toBeCloseTo(focus.width + 8, 2);
 });
 
 test("the moon is outlined in the light and filled in the dark", async () => {
@@ -190,6 +196,9 @@ test("each part stands on a light and a dark ground, behind it, with every look'
         expect(name.y + name.height).toBeLessThan(at.y);
       }
     }
+    // Figma writes a set's name over it, as large at any zoom: at 40% it needs 50.
+    const link = drawn(`${c.key}/link`);
+    expect(set.y - link.y - link.height).toBeGreaterThanOrEqual(50);
     const boxes = set.children.map((v: Any) => ({ x: v.x, y: v.y, width: v.width, height: v.height }));
     for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.x + a.width < b.x || b.x + b.width < a.x || a.y + a.height < b.y || b.y + b.height < a.y).toBe(true);
   }
@@ -264,4 +273,27 @@ test("drawn again, nothing is left to do", async () => {
   expect(await draw(kit, { today: "24 December 2026" })).toEqual([]);
   expect(page().findAll()).toHaveLength(before);
   expect(drawn("stamp").characters).toContain("23 December");
+});
+
+test("new first words in the code leave the underline where it was", async () => {
+  await draw(kit);
+  const next = structuredClone(kit);
+  const link = next.components.find((c) => c.name === "Link")!;
+  link.props[0].default = "Read it all";
+  await draw(next);
+  const rest = drawn(`${link.key}/Theme=Light, State=Rest/words`);
+  const under = () => drawn("link").children.map((v: Any) => v.children[0].textDecoration);
+  expect(rest.characters).toBe("Read it all");
+  expect(under()).toEqual(["UNDERLINE", "NONE", "NONE", "UNDERLINE", "NONE", "NONE"]);
+  expect(await plan(next)).toEqual([]);
+});
+
+test("an underline put on or taken off by hand is put right in every look", async () => {
+  await draw(kit);
+  const words = () => drawn("link").children.map((v: Any) => v.children[0]);
+  words()[1].textDecoration = "UNDERLINE";
+  expect(words().map((t: Any) => t.textDecoration)).toEqual(Array(6).fill("UNDERLINE"));
+  await draw(kit);
+  expect(words().map((t: Any) => t.textDecoration)).toEqual(["UNDERLINE", "NONE", "NONE", "UNDERLINE", "NONE", "NONE"]);
+  expect(await plan(kit)).toEqual([]);
 });

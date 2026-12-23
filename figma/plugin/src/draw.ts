@@ -25,7 +25,7 @@ export async function walkOver(kit: Kit, write: boolean, { today = "", tell = ()
   if (problems.length) throw new Error(`This kit can't be drawn. ${problems.join(" ")}`);
   if (!page && !(await isEmpty())) throw new Error("This file has other work in it. Open a new, empty design file and draw there. Nothing was drawn.");
   const font = await loadFonts(kit);
-  const walk: Walk = { kit, write, tell, font, page, changes: [], tied: 0, plain: [], unexplained: [], variables: new Map(), styles: new Map(), keys: new Map(), tops: new Map() };
+  const walk: Walk = { kit, write, tell, font, page, changes: [], tied: 0, plain: [], unexplained: [], variables: new Map(), styles: new Map(), keys: new Map(), tops: new Map(), underlined: new Set() };
 
   if (page) await figma.setCurrentPageAsync(page);
   else if (write) {
