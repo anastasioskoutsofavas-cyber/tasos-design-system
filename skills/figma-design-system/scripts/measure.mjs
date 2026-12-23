@@ -1,0 +1,94 @@
+// What a layer looks like where it is drawn, in Figma's field names: each value plain, with the CSS that wrote it. The
+// tokens behind them are ties.mjs's to find.
+import { nodeOf, sessionOf } from "./browser.mjs";
+import { readLayer } from "./read-layer.mjs";
+import { translate } from "./translate.mjs";
+
+/** @typedef {import("playwright").Page} Page */
+/** @typedef {import("./kit-format.mjs").Rgba} Rgba */
+/** @template T @typedef {import("./kit-format.mjs").Value<T>} Value */
+/** @typedef {import("./read-layer.mjs").Raw} Raw */
+/** @typedef {"frame" | "text" | "shape"} Kind */
+/**
+ * @typedef {{
+ *   fields: Record<string, Value<number | string>>, fills: Value<Rgba>[], strokes: Value<Rgba>[], notes: string[],
+ *   path?: string, ring?: { fields: Record<string, Value<number | string>>, strokes: Value<Rgba>[] },
+ * }} Measured
+ */
+
+/** A function sent to the page as words, since it carries another inside it. @param {string[]} names @param {string} body @returns {any} */
+export const inPage = (names, body) => new Function(...names, body);
+
+/** An element as the page reads it. @param {Page} page @param {string} selector @param {Kind} kind @returns {Promise<Raw>} */
+export async function readRaw(page, selector, kind) {
+  return page.locator(selector).first().evaluate(inPage(["el", "kind"], `return (${readLayer})(el, kind)`), kind);
+}
+
+/** @param {Page} page @param {string} selector @param {Kind} kind @returns {Promise<Measured>} */
+export async function measure(page, selector, kind) {
+  const raw = await readRaw(page, selector, kind);
+  const wrote = await declarations(page, selector);
+  return shape(raw, (v, css, says) => ({ value: v, plain: [says, wrote(css)].filter(Boolean).join(": ") }));
+}
+
+/**
+ * A raw reading as measured values, each made by `make` from its value, its CSS property and what is to be said of it.
+ * @param {Raw} raw
+ * @param {<T>(value: T, css: string, says: string | undefined, path: string) => Value<T>} make
+ * @returns {Measured}
+ */
+export function shape(raw, make) {
+  /** @param {Record<string, import("./read-layer.mjs").RawValue>} fields @param {string} at */
+  const values = (fields, at) =>
+    Object.fromEntries(
+      Object.entries(fields).map(([f, { n, css, says }]) => [f, make(f === "fontFamily" ? /** @type {string} */ (translate(String(n))) : n, css, says, `${at}${f}`)]),
+    );
+  /** @param {import("./read-layer.mjs").RawColour[]} colours @param {string} at */
+  const paints = (colours, at) => colours.map(({ c, css }, i) => make(/** @type {Rgba} */ (translate(c)), css, undefined, `${at}${i}`));
+  return {
+    fields: values(raw.fields, "fields."),
+    fills: paints(raw.fills, "fills."),
+    strokes: paints(raw.strokes, "strokes."),
+    notes: raw.notes,
+    ...(raw.path ? { path: raw.path } : {}),
+    ...(raw.ring ? { ring: { fields: values(raw.ring.fields, "ring.fields."), strokes: paints(raw.ring.strokes, "ring.strokes.") } } : {}),
+  };
+}
+
+/** The shorthands that set a property, as well as itself. @param {string} css */
+const writers = (css) => {
+  const own = [css];
+  const parts = css.split("-");
+  for (let i = parts.length - 1; i > 0; i--) own.push(parts.slice(0, i).join("-"));
+  if (/^border-.*-(width|style|color)$/.test(css)) own.push(`border-${parts.at(-1)}`);
+  if (/-radius$/.test(css)) own.push("border-radius");
+  if (css === "column-gap" || css === "row-gap") own.push("gap");
+  if (css === "line-height") own.push("font");
+  if (/^padding-(left|right)$/.test(css)) own.push("padding-inline");
+  if (/^padding-(top|bottom)$/.test(css)) own.push("padding-block");
+  if (css === "min-height") own.push("min-block-size");
+  if (css === "width") own.push("inline-size");
+  return own;
+};
+
+/**
+ * The declaration that gave an element each property, as the stylesheet writes it: "padding: 3px var(--space-3)".
+ * @param {Page} page @param {string} selector
+ * @returns {Promise<(css: string) => string>}
+ */
+export async function declarations(page, selector) {
+  const nodeId = await nodeOf(page, selector);
+  const { matchedCSSRules = [], inherited = [] } = await sessionOf(page).send("CSS.getMatchedStylesForNode", { nodeId });
+  const from = [matchedCSSRules, ...inherited.map((i) => i.matchedCSSRules)];
+  return (css) => {
+    const names = writers(css);
+    for (const rules of from) {
+      // The rules come weakest first.
+      for (const { rule } of [...rules].reverse()) {
+        const found = rule.origin === "regular" && [...rule.style.cssProperties].reverse().find((p) => names.includes(p.name) && p.text && !p.disabled);
+        if (found) return `${found.name}: ${found.value}`;
+      }
+    }
+    return "the browser's own";
+  };
+}

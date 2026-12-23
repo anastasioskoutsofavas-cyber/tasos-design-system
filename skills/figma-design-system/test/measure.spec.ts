@@ -1,0 +1,141 @@
+// What the skill measures, on small pages: a layer's values in Figma's words, and the token each comes from.
+import { expect, test } from "@playwright/test";
+import { openBrowser } from "../scripts/browser.mjs";
+import { cssTokens } from "../scripts/css-tokens.mjs";
+import { measure, type Measured } from "../scripts/measure.mjs";
+import { probed, tiesOf } from "../scripts/ties.mjs";
+
+let browser: Awaited<ReturnType<typeof openBrowser>>;
+test.beforeAll(async () => void (browser = await openBrowser()));
+test.afterAll(() => browser.close());
+test.describe.configure({ mode: "serial" });
+
+const TOKENS = `:root{--ink:#000000;--blue:#000000;--tint:rgb(0 0 0 / 0.05);--paper:#ffffff;--gap:12px;--pad:0.75rem;--round:50%;--two:2ch;--body:14px;--line:22px;
+--bold:700;--mono:"JetBrains Mono",monospace;--fast:240ms;--ease:cubic-bezier(0.2,0,0,1);--dash:5 4;--sign:"~ %";--brand:var(--teal);--teal:#0d9488;}
+[data-mode="night"]{--ink:#e4e4e4;--paper:#181818;--blue:#e4e4e4;}`;
+const { variables } = cssTokens(TOKENS, { dark: '[data-mode="night"]' });
+const dark = { attribute: "data-mode", on: "night" };
+
+/** A page with the tokens, this CSS, and one box. */
+const page = (css: string, html = '<div class="it">Words</div>') =>
+  `data:text/html,${encodeURIComponent(`<!doctype html><style>${TOKENS} body{font:var(--body)/var(--line) var(--mono);color:var(--ink)} .it{display:inline-flex} ${css}</style>${html}`)}`;
+const show = (css: string, how: Partial<Parameters<typeof browser.show>[1]> = {}, html?: string) => browser.show(page(css, html), { root: ".it", dark, ...how });
+const sizes = async (css: string, kind: "frame" | "text" | "shape" = "frame") => measure(await show(css), ".it", kind);
+const ties = async (css: string, kind: "frame" | "text" | "shape" = "frame", theme: "Light" | "Dark" = "Light") => tiesOf(await show(css, { theme }), ".it", kind, variables, theme);
+const tie = (m: Measured, field: string) => m.fields[field];
+
+test("a 1.5px line is 1.5, and the box counts it", async () => {
+  const p = await show(".it{border:1.5px solid var(--ink);box-sizing:border-box;padding:3px var(--gap);line-height:20px}");
+  const m = await measure(p, ".it", "frame");
+  expect(m.fields.strokeWeight.value).toBe(1.5);
+  expect((await p.locator(".it").boundingBox())?.height).toBe(29);
+});
+
+test("a line that isn't drawn has no width", async () => {
+  const m = await sizes(".it{border:5px none red;outline:5px none red}");
+  expect(Object.keys(m.fields).filter((f) => f.startsWith("stroke"))).toEqual([]);
+  expect(m.strokes).toEqual([]);
+  expect(m.ring).toBeUndefined();
+});
+
+test("a line on one side is that side's", async () => {
+  const m = await sizes(".it{border-bottom:1px solid var(--ink)}");
+  expect(m.fields.strokeBottomWeight.value).toBe(1);
+  expect(m.fields.strokeWeight).toBeUndefined();
+});
+
+test("a width and a height are a layer's own only when its CSS sets them", async () => {
+  expect((await sizes("")).fields).not.toHaveProperty("width");
+  expect((await sizes(".it{width:40px;min-height:24px}")).fields).toMatchObject({ width: { value: 40 }, minHeight: { value: 24 } });
+  const wide = (await measure(await show(".it{position:absolute;max-width:calc(100% - 160px)} .in{position:relative;width:500px}", {}, '<div class="in"><div class="it">Words</div></div>'), ".it", "frame")).fields.maxWidth;
+  expect(wide).toMatchObject({ value: 340, plain: expect.stringContaining("max-width: calc(100% - 160px)") });
+});
+
+test("a tint is a second fill over the first, and a real shadow is noted, not drawn", async () => {
+  const m = await ties(".it{background:var(--paper);box-shadow:inset 0 0 0 100vmax var(--tint)}");
+  expect(m.fills.map((f) => f.tie)).toEqual(["Colour light/paper", "Colour light/tint"]);
+  expect((await sizes(".it{box-shadow:0 2px 4px red}")).notes).toEqual([expect.stringContaining("shadow")]);
+});
+
+test("the keyboard's ring is a layer of its own", async () => {
+  const p = await show(".it:focus-visible{outline:2px solid var(--blue);outline-offset:3px}", { force: [{ selector: ".it", states: ["focus-visible"] }] });
+  const m = await tiesOf(p, ".it", "frame", variables, "Light");
+  expect(m.ring).toMatchObject({ fields: { strokeWeight: { value: 2 }, offset: { value: 3 } }, strokes: [{ tie: "Colour light/blue" }] });
+});
+
+test("the pointer over a part, without a pointer", async () => {
+  const p = await show(".it:hover{color:var(--teal);text-decoration:underline;text-underline-offset:4px}", { force: [{ selector: ".it", states: ["hover"] }] });
+  const m = await tiesOf(p, ".it", "text", variables, "Light");
+  expect(m.fills[0].tie).toBe("Colour light/teal");
+  expect(m.fields).toMatchObject({ textDecoration: { value: "UNDERLINE" }, textDecorationOffset: { value: 4 } });
+});
+
+test("a token is found through inherit, currentColor and a sum that changes nothing", async () => {
+  const m = await ties(".it{border:1px solid currentColor;gap:calc(var(--gap) * 1);background:inherit} body{background:var(--paper)}");
+  expect(m.strokes[0].tie).toBe("Colour light/ink");
+  expect(tie(m, "itemSpacing").tie).toBe("Size and type/gap");
+  expect(m.fills[0].tie).toBe("Colour light/paper");
+});
+
+test("two colours of one value are told apart", async () => {
+  const m = await ties(".it{border:1px solid var(--blue);background:var(--ink)}");
+  expect([m.strokes[0].tie, m.fills[0].tie]).toEqual(["Colour light/blue", "Colour light/ink"]);
+});
+
+test("in the dark, a value is tied to the dark collection and holds its value", async () => {
+  const m = await ties(".it{background:var(--paper)}", "frame", "Dark");
+  expect(m.fills[0]).toEqual({ value: { r: 24 / 255, g: 24 / 255, b: 24 / 255, a: 1 }, tie: "Colour dark/paper" });
+});
+
+test("text: its font, size, line, weight and colour", async () => {
+  const m = await ties(".it{font-weight:var(--bold)}", "text");
+  expect(m.fields).toEqual({
+    fontFamily: { value: "JetBrains Mono", tie: "Size and type/mono" },
+    fontSize: { value: 14, tie: "Size and type/body" },
+    lineHeight: { value: 22, tie: "Size and type/line" },
+    fontWeight: { value: 700, tie: "Size and type/bold" },
+  });
+  expect(m.fills).toEqual([{ value: { r: 0, g: 0, b: 0, a: 1 }, tie: "Colour light/ink" }]);
+});
+
+test("a round corner is tied", async () => {
+  expect(tie(await ties(".it{border-radius:var(--round);width:12px;height:12px}"), "cornerRadius")).toEqual({ value: 9999, tie: "Size and type/round" });
+});
+
+test("a link is tied to the name the part uses, not to what it links to", async () => {
+  expect((await ties(".it{background:var(--brand)}")).fills[0].tie).toBe("Colour light/brand");
+  expect((await ties(".it{background:var(--teal)}")).fills[0].tie).toBe("Colour light/teal");
+});
+
+test("a value no single token holds is plain, and names what it comes from", async () => {
+  const m = await ties(".it{gap:calc(var(--gap) + var(--pad));padding:calc(var(--gap) * 2) 3px}");
+  expect(tie(m, "itemSpacing")).toEqual({ value: 24, plain: expect.stringMatching(/--gap and --pad.*gap: calc\(var\(--gap\) \+ var\(--pad\)\)/) });
+  expect(tie(m, "paddingTop")).toEqual({ value: 24, plain: expect.stringContaining("--gap") });
+  expect(tie(m, "paddingLeft")).toEqual({ value: 3, plain: expect.stringContaining("padding: calc(var(--gap) * 2) 3px") });
+});
+
+test("a drawing: its size, its lines as thick as they are shown, and its markup", async () => {
+  const p = await show(".it{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2}", {}, '<svg class="it" viewBox="0 0 24 24"><path d="M0 0L24 24"/></svg>');
+  const m = await tiesOf(p, ".it", "shape", variables, "Light");
+  expect(m.fields).toMatchObject({ width: { value: 12 }, height: { value: 12 }, strokeWeight: { value: 1, plain: expect.stringContaining("24") } });
+  expect(m.fills).toEqual([]);
+  expect(m.strokes[0].tie).toBe("Colour light/ink");
+  expect(m.path).toContain('viewBox="0 0 24 24"');
+  expect(m.path).toContain('d="M0 0L24 24"');
+});
+
+test("every token is changed in turn, or named among those that can't be", async () => {
+  const p = await show("");
+  const { changed, unchanged } = await probed(p, variables);
+  expect([...changed, ...unchanged].sort()).toEqual([...new Set(variables.map((v) => v.css))].sort());
+  expect(unchanged).toEqual([]);
+});
+
+test("the page is left as it was", async () => {
+  const p = await show(".it{background:var(--paper);gap:var(--gap)}");
+  await p.evaluate(() => document.documentElement.style.setProperty("--gap", "9px"));
+  const state = () => p.evaluate(() => [document.documentElement.getAttribute("style"), document.querySelector(".it")?.getAttribute("style"), getComputedStyle(document.querySelector(".it")!).columnGap]);
+  const before = await state();
+  await tiesOf(p, ".it", "frame", variables, "Light");
+  expect(await state()).toEqual(before);
+});
