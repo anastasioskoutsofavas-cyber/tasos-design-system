@@ -1,5 +1,6 @@
 // Every example on the website, as a file its framework builds: the code a page shows is the code it runs. A page for
 // each part in each framework that has it imports its own examples and nothing else, so it loads one framework at most.
+import { BASE } from "../address.js";
 import { cases, frameOf, type Case, type Part } from "@tasos/cases";
 import { pascal } from "@tasos/mitosis/parts";
 import { system, type Framework } from "./system.js";
@@ -26,7 +27,6 @@ export interface Example {
 
 /** The cases' made-up pages, as pages this site has. */
 const PAGES: Record<string, string> = { "/notes/": "tokens/", "/lists/": "work-list/", "/garden/": "diagram/", "/garden/model/": "window/", "/plans/": "flow/", "/shed/": "nav/" };
-const BASE = "/tasos-design-system/";
 
 /** A case's props for this site: its links lead somewhere, and it offers no file, since there is none. */
 const here = (props: Case["props"]): Case["props"] =>

@@ -4,8 +4,9 @@
 // the Astro twin pages use, from its case, and its story is the twin page's drawing.
 // Its controls are off: a published Storybook draws an Astro story once, when it is built.
 import { cases, framed, type Case, type Part } from "@tasos/cases";
+import { BASE, ORIGIN } from "../../../website/address.js";
 
-const WEBSITE = "https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/";
+const WEBSITE = `${ORIGIN}${BASE}`;
 
 /** What a case shows, after the hand that built it, and why its controls are off. */
 export function described(c: Case): string {

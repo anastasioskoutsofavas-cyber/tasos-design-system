@@ -63,8 +63,8 @@ organism.
        framework isn't offered for the component.
    - Light first, the moon, phones, keyboard use, reduced motion. No JavaScript on a page except the interactive
      parts and the map.
-9. **Published by GitHub.** The website and the Storybook build on every merge to main and are served by GitHub
-   Pages. Later they can move to an address on the owner's domain; that is one DNS record, the owner's to add.
+9. **On the portfolio's domain.** The website and the Storybooks are served from tasos.outboxed.net/system/ since
+   23 Dec 2026. GitHub Pages, where they were first, sends each old address on to the same page there.
 10. **Releases.** Each version is a GitHub Release with each package packed and attached. Nothing goes to the npm
     registry. The portfolio installs releases by their address and pins the version.
 11. **Every milestone goes live.** Each milestone ends with a release that the portfolio takes up and deploys, with
@@ -141,7 +141,7 @@ organism.
 - **The website:** the atomic map as home, Terminal-session pages for components. Each page's framework switch
   shows that framework's real component.
 - **The repository's name:** `tasos-design-system`, beside `tasos-portfolio`.
-- **Hosting:** GitHub Pages; releases on GitHub; the portfolio pins versions.
+- **Hosting:** the portfolio's domain (GitHub Pages until 23 Dec 2026); releases on GitHub; the portfolio pins versions.
 
 ## How interactive parts are built (my call)
 

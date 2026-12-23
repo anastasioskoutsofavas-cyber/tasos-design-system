@@ -2,6 +2,7 @@
 // each frame is still and can be compared pixel for pixel), the website, built and served under its base path, and
 // the twin pages, where the React and the Astro version of every component draw each of its cases (test/twins).
 import { defineConfig, devices } from "@playwright/test";
+import { BASE } from "./website/address.js";
 
 const still = { viewport: { width: 800, height: 600 }, deviceScaleFactor: 1, reducedMotion: "reduce" as const };
 const portrait = { testDir: "packages/portrait/test/browser", testMatch: "*.spec.ts" };
@@ -21,7 +22,7 @@ export default defineConfig({
       // Astro's preview steps into the background when an agent runs it; --ignore-lock keeps it in the foreground.
       // The checks build everything a step earlier.
       command: `${process.env.CI ? "" : "npm run build && "}npx astro preview --root website --port 4401 --ignore-lock`,
-      url: "http://localhost:4401/tasos-design-system/",
+      url: `http://localhost:4401${BASE}`,
       reuseExistingServer: false,
       timeout: 180_000,
     },

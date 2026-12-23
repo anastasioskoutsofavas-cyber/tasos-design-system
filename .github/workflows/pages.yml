@@ -1,5 +1,5 @@
-# Publishes the website to GitHub Pages after every merge to main: the root build builds the packages, then the
-# Storybooks into the website's public folder, then the website on them.
+# The website moved to the portfolio's domain (website/address.ts). GitHub Pages keeps its first address working: after
+# every merge to main it publishes a page for each of the website's, which sends its visitor on to the new one.
 name: pages
 
 on:
@@ -35,9 +35,12 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Pages that send on
+        run: node scripts/redirects.mjs
+
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: website/dist
+          path: redirects
 
   deploy:
     name: deploy
