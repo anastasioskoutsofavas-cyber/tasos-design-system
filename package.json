@@ -28,7 +28,8 @@
     "lint": "eslint .",
     "typecheck": "tsc -p . && npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present && vitest run",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present",
+    "kit": "node skills/figma-design-system/scripts/generate.mjs figma/settings.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

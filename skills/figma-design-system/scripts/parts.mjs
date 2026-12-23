@@ -1,0 +1,172 @@
+// A part map says what a browser can't show: which looks a part has, which words and slots it takes, and which layers
+// are copies of which other part. The skill proposes it and a person confirms it. It never holds a size or a colour:
+// those are measured, so a part in Figma can't be a drawing by hand.
+import { lookName } from "./kit-format.mjs";
+import { tiesOf } from "./ties.mjs";
+
+/** @typedef {import("playwright").Page} Page */
+/** @typedef {import("./kit-format.mjs").Look} Look */
+/** @typedef {import("./kit-format.mjs").Layer} Layer */
+/** @typedef {import("./kit-format.mjs").Prop} Prop */
+/** @typedef {import("./kit-format.mjs").Variable} Variable */
+/** @typedef {import("./kit-format.mjs").TextStyle} TextStyle */
+/** @typedef {import("./kit-format.mjs").TextField} TextField */
+/**
+ * A layer of a part. `at` finds its element inside the part's own ("" or nothing is the part itself); a text layer is
+ * that element's own words. `style` names its text style. `look` picks a copy's look from the part's. `wide` is a part
+ * that fills its place, `fill` a layer that fills what is left of its row.
+ * @typedef {{
+ *   name: string, kind: Layer["kind"], at?: string, place?: Layer["place"], prop?: string, style?: string, of?: string,
+ *   look?: (look: Look) => Look, set?: Record<string, string>, wide?: boolean, fill?: boolean, layers?: MapLayer[],
+ * }} MapLayer
+ */
+/**
+ * @typedef {{
+ *   key: string, name: string, level: import("./kit-format.mjs").Component["level"], about: string,
+ *   looks: Record<string, string[]>, story: string | ((look: Look) => string), root: string | ((look: Look) => string),
+ *   states?: Record<string, string[]>, props: Prop[], tree: MapLayer,
+ * }} PartMap
+ */
+
+const KNOWN = ["name", "kind", "at", "place", "prop", "style", "of", "look", "set", "wide", "fill", "layers"];
+/** A size or a colour, however it is written. */
+const DRAWN = (/** @type {unknown} */ v) => typeof v === "number" || (typeof v === "string" && /^#[\da-f]{3,8}$|^(rgb|hsl)a?\(|^-?[\d.]+(px|r?em|%|ch|lh)?$/i.test(v.trim()));
+
+/** What is wrong with the part maps: none when they can be used. @param {readonly PartMap[]} maps @returns {string[]} */
+export function checkMaps(maps) {
+  /** @type {string[]} */
+  const problems = [];
+  for (const m of maps) {
+    if (!m.looks.Theme || String(m.looks.Theme) !== "Light,Dark") problems.push(`${m.name} needs Theme: Light and Dark. Without modes, each part has a light and a dark look.`);
+    for (const p of m.props) if (p.kind === "TEXT" && !p.default) problems.push(`${m.name}'s ${p.name} needs words to start with (default).`);
+    const walk = (/** @type {MapLayer} */ l) => {
+      for (const [k, v] of Object.entries(l)) {
+        if (!KNOWN.includes(k) || (k !== "set" && k !== "at" && DRAWN(v))) {
+          problems.push(`${m.name}: ${l.name} has ${k}. A map says what a part is made of; how it looks is measured.`);
+        }
+      }
+      l.layers?.forEach(walk);
+    };
+    walk(m.tree);
+  }
+  return problems;
+}
+
+/** A part's looks, each a variant: every value of the first with every value of the next. @param {Pick<PartMap, "looks">} map @returns {Look[]} */
+export const looksOf = (map) =>
+  Object.entries(map.looks).reduce((all, [k, values]) => all.flatMap((l) => values.map((v) => ({ ...l, [k]: v }))), /** @type {Look[]} */ ([{}]));
+
+/** @template T @param {T | ((look: Look) => T)} v @param {Look} look @returns {T} */
+export const forLook = (v, look) => (typeof v === "function" ? /** @type {(look: Look) => T} */ (v)(look) : v);
+
+/** @param {string} root @param {string | undefined} at */
+const within = (root, at) => (at ? `${root} ${at}` : root);
+
+/** A part's element and all it holds, for each of its text layers. @param {MapLayer} l @returns {MapLayer[]} */
+const flat = (l) => [l, ...(l.layers ?? []).flatMap(flat)];
+
+/**
+ * Puts a part's first words into its example, so that every look says the same: Figma has one default for a property in
+ * all of a part's looks, and a width can only match if the words do.
+ * @param {Page} page @param {string} root @param {PartMap} map
+ */
+export async function setWords(page, root, map) {
+  for (const l of flat(map.tree)) {
+    const words = l.kind === "text" && map.props.find((p) => p.name === l.prop)?.default;
+    if (!words) continue;
+    await page.locator(within(root, l.at)).first().evaluate((el, words) => {
+      const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+      if (own.length !== 1) throw new Error(`Its words aren't one piece of text of its own, but ${own.length}.`);
+      own[0].textContent = words;
+    }, words);
+  }
+}
+
+/** An element's own words, as drawn: spaces fold as they do on the page, unless it keeps them. @param {Page} page @param {string} selector */
+const wordsOf = (page, selector) =>
+  page.locator(selector).first().evaluate((el) => {
+    const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join("");
+    return getComputedStyle(el).whiteSpace.startsWith("pre") ? own : own.replace(/\s+/g, " ").trim();
+  });
+
+/** A part's place on the page. An inline part stands in a line of text, and is as tall as the line. @param {Page} page @param {string} root */
+export const boxOf = (page, root) =>
+  page.locator(root).first().evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    const over = s.display === "inline" ? (parseFloat(s.lineHeight) - r.height) / 2 : 0;
+    return { x: r.x, y: r.y - over, width: r.width, height: r.height + 2 * over, over };
+  });
+
+/**
+ * A part's layers in the look the page shows, measured and tied.
+ * @param {{ page: Page, root: string, map: PartMap, look: Look, variables: readonly Variable[], styles: Map<string, TextStyle>, over: number }} at
+ * @returns {Promise<Layer>}
+ */
+export async function layersOf({ page, root, map, look, variables, styles, over }) {
+  const theme = /** @type {"Light" | "Dark"} */ (look.Theme);
+  const where = `${map.name}, ${lookName(look)}`;
+
+  /** @param {MapLayer} l @returns {Promise<Layer>} */
+  const layer = async (l) => {
+    /** @type {Layer} */
+    const made = { name: l.name, kind: l.kind, ...(l.place ? { place: l.place } : {}), fields: {}, ...(l.prop ? { prop: l.prop } : {}) };
+    const selector = within(root, l.at);
+    if (l.fill) made.fields.layoutSizingHorizontal = { value: "FILL", plain: "layout" };
+    if (l.kind === "copy") {
+      made.of = l.of;
+      made.look = l.look ? l.look(look) : { Theme: theme };
+      if (l.set) made.set = l.set;
+      return made;
+    }
+    if (l.kind !== "slot" || l.at !== undefined) {
+      const m = await tiesOf(page, selector, l.kind === "slot" ? "frame" : l.kind, variables, theme);
+      Object.assign(made.fields, m.fields);
+      if (l.kind !== "text" || m.fills.length) made.fills = m.fills;
+      if (l.kind !== "text") made.strokes = m.strokes;
+      if (m.path) made.path = m.path;
+      if (m.notes.length) made.note = m.notes.join(" ");
+      if (l.wide) made.fields.width = { value: (await boxOf(page, selector)).width, plain: "it fills its place; this is the width it is drawn at" };
+      if (l.kind === "text") {
+        made.words = await wordsOf(page, selector);
+        if (l.style) styled(made, l.style);
+      }
+      if (m.ring) {
+        const { strokeWeight, offset, ...rest } = m.ring.fields;
+        const away = /** @type {number} */ (offset.value);
+        const why = `${offset.tie ? `${offset.tie.replace("Size and type/", "")} is ${away}` : offset.plain}. Figma can't tie a layer's place`;
+        made.layers = [
+          {
+            name: "focus-ring",
+            kind: "frame",
+            place: "outside",
+            fields: { strokeWeight, ...rest, insetX: { value: away, plain: why }, insetY: { value: away - over, plain: over ? `${why}; measured from the line the letters sit in` : why } },
+            strokes: m.ring.strokes,
+          },
+        ];
+      }
+    }
+    const inside = [];
+    for (const child of l.layers ?? []) inside.push(await layer(child));
+    if (inside.length || made.layers) made.layers = [...inside, ...(made.layers ?? [])];
+    return made;
+  };
+
+  /** Moves a text layer's type into its text style, the same wherever the style is used. @param {Layer} made @param {string} name */
+  const styled = (made, name) => {
+    const key = `style/${name}`;
+    const { fontFamily, fontSize, fontWeight, lineHeight, ...rest } = made.fields;
+    /** @type {TextStyle} */
+    const style = { key, name, fields: /** @type {Record<TextField, import("./kit-format.mjs").Value<string | number>>} */ ({ fontFamily, fontSize, fontWeight, lineHeight }) };
+    const known = styles.get(key);
+    if (known && JSON.stringify(known.fields) !== JSON.stringify(style.fields)) {
+      throw new Error(`${where}: ${made.name} has the text style ${name}, but not its size, line, weight or font. Give it a style of its own.`);
+    }
+    styles.set(key, style);
+    made.fields = rest;
+    made.style = key;
+  };
+
+  return layer(map.tree);
+}
+

@@ -3,7 +3,8 @@
   "compilerOptions": {
     "noEmit": true,
     "allowJs": true,
-    "checkJs": true
+    "checkJs": true,
+    "allowImportingTsExtensions": true
   },
   "include": ["test", "skills", "figma", "playwright.config.ts", "vitest.config.ts"],
   "exclude": ["figma/plugin", "**/node_modules", "**/dist"]

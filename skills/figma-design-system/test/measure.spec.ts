@@ -70,6 +70,11 @@ test("the pointer over a part, without a pointer", async () => {
   expect(m.fields).toMatchObject({ textDecoration: { value: "UNDERLINE" }, textDecorationOffset: { value: 4 } });
 });
 
+test("a state stays for every layer measured, not only the first", async () => {
+  const p = await show(".it:hover{color:var(--teal)}", { force: [{ selector: ".it", states: ["hover"] }] }, '<div class="it"><b>Words</b></div>');
+  for (const at of [".it", ".it b", ".it"]) expect((await tiesOf(p, at, "text", variables, "Light")).fills[0].tie).toBe("Colour light/teal");
+});
+
 test("a token is found through inherit, currentColor and a sum that changes nothing", async () => {
   const m = await ties(".it{border:1px solid currentColor;gap:calc(var(--gap) * 1);background:inherit} body{background:var(--paper)}");
   expect(m.strokes[0].tie).toBe("Colour light/ink");

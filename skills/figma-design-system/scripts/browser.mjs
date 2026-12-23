@@ -16,6 +16,8 @@ import { join } from "node:path";
 
 /** The browser's own protocol for each page shown: states are set through it, and rules read from it. @type {WeakMap<Page, CDPSession>} */
 const sessions = new WeakMap();
+/** The page's document, by the protocol's name for it. Asking for it again would drop the states set on it. @type {WeakMap<Page, number>} */
+const documents = new WeakMap();
 /** @param {Page} page */
 export const sessionOf = (page) => {
   const session = sessions.get(page);
@@ -72,6 +74,7 @@ export async function openBrowser({ from = process.cwd(), width = 1024 } = {}) {
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       await session.send("DOM.enable");
       await session.send("CSS.enable");
+      documents.set(page, (await session.send("DOM.getDocument", { depth: 0 })).root.nodeId);
       for (const { selector, states } of force) {
         await session.send("CSS.forcePseudoState", { nodeId: await nodeOf(page, selector), forcedPseudoClasses: states });
       }
@@ -83,9 +86,7 @@ export async function openBrowser({ from = process.cwd(), width = 1024 } = {}) {
 
 /** The protocol's name for an element. @param {Page} page @param {string} selector */
 export async function nodeOf(page, selector) {
-  const session = sessionOf(page);
-  const { root } = await session.send("DOM.getDocument", { depth: 0 });
-  const { nodeId } = await session.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+  const { nodeId } = await sessionOf(page).send("DOM.querySelector", { nodeId: documents.get(page) ?? 0, selector });
   if (!nodeId) throw new Error(`There is no ${selector} on ${page.url().slice(0, 120)}.`);
   return nodeId;
 }
