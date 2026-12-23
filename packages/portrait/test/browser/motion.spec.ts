@@ -228,9 +228,12 @@ for (const [how, move] of [
     await page.locator("body[data-drawn]").waitFor({ state: "attached" });
     await page.waitForTimeout(200);
     await page.evaluate((css) => (document.querySelector("canvas")!.style.cssText += `;transform:${css}`), move);
-    /** How far the first ink is from the canvas's left side, and the last from its right: a bust is as wide on both. */
+    // How far the first ink is from the canvas's left side, and the last from its right: a bust is as wide on both.
+    // Each look waits for a frame: the browser says what has moved as it draws one, and a slow machine showing a page
+    // where nothing else happens may draw none.
     const bare = () =>
-      page.evaluate(() => {
+      page.evaluate(async () => {
+        await new Promise(requestAnimationFrame);
         const c = document.querySelector("canvas")!;
         const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
         const inked = (x: number) => Array.from({ length: c.height }, (_, y) => d[(y * c.width + x) * 4]).some((v) => v < 200);
