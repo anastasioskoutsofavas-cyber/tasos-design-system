@@ -45,6 +45,54 @@ for (const [framework] of compiledPages) {
     await expect(moon).toHaveAttribute("role", "switch");
   });
 
+  test(`${framework}: a part that turns into another element keeps the page's attributes`, async ({ page }) => {
+    await page.goto(compiledProbe(framework, "turns"));
+    const [link, field] = ["link", "text-field"].map((part) => page.locator(`[data-part='${part}']`));
+    await page.evaluate(() => {
+      window.drawn.set(0, { tag: "button" });
+      window.drawn.set(1, { multiline: true });
+    });
+    await expect(page.locator("button[data-part='link']")).toHaveText("There");
+    await expect(link!).toHaveAttribute("title", "a");
+    await expect(page.locator("textarea[data-part='text-field']")).toHaveAttribute("aria-label", "Yours");
+    // And back, with something new said meanwhile.
+    await page.evaluate(() => {
+      window.drawn.set(0, { attributes: { title: "b" } });
+      window.drawn.set(0, { tag: "a" });
+      window.drawn.set(1, { multiline: false });
+    });
+    await expect(page.locator("a[data-part='link']")).toHaveAttribute("title", "b");
+    await expect(link!).toHaveCount(1);
+    await expect(field!).toHaveAttribute("aria-label", "Yours");
+  });
+
+  test(`${framework}: a part's own word comes back when the page takes its own away`, async ({ page }) => {
+    await page.goto(compiledProbe(framework, "turns"));
+    const [link, field, lights] = ["link", "text-field", "lights"].map((part) => page.locator(`[data-part='${part}']`));
+    await expect(link!).toHaveAttribute("href", "#mine");
+    await expect(field!).toHaveAttribute("type", "email");
+    await expect(lights!).toHaveAttribute("aria-hidden", "false");
+    // Said again, and changed, before it goes: what comes back is the part's, not what the page said last.
+    await page.evaluate(() => window.drawn.set(0, { attributes: { href: "#other" } }));
+    await expect(link!).toHaveAttribute("href", "#other");
+    await page.evaluate(() => [0, 1, 2].forEach((at) => window.drawn.set(at, { attributes: undefined })));
+    await expect(link!).toHaveAttribute("href", "#own");
+    await expect(field!).toHaveAttribute("type", "text");
+    await expect(lights!).toHaveAttribute("aria-hidden", "true");
+  });
+
+  test(`${framework}: a list's items are its items to a screen reader, whatever the framework draws round them`, async ({ page }) => {
+    await page.goto(compiledProbe(framework, "list"));
+    await expect(page.getByRole("list").first().getByRole("listitem")).toHaveText("Read the notes");
+    await expect(page.locator("#root")).toMatchAriaSnapshot(`
+      - list:
+        - listitem: Read the notes
+      - list:
+        - listitem:
+          - link "The reader"
+    `);
+  });
+
   test(`${framework}: a question's hint is followed when its name has spaces, and is its own`, async ({ page }) => {
     await page.goto(compiledProbe(framework, "question-names"));
     const pickers = page.locator("[data-part='question-picker']");

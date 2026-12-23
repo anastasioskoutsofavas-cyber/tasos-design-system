@@ -27,9 +27,16 @@ const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 /** The words as one stream of letters, with each letter's colour set, kind and word index. */
 export type Stream = { text: string; set: number[]; cat: (WordKind | null)[]; inst: number[]; nWords: number };
 
+/** Says in the console what it was given and can't use, each once; the rest is drawn all the same. */
+function complain(what: string, given: Iterable<unknown>) {
+  const all = [...new Set(given)].map((x) => JSON.stringify(x) ?? "undefined");
+  if (all.length) console.error(`word-portrait: ${what}: ${all.join(", ")}`);
+}
+
 /** The words in reading order, each followed by the separator, with each letter's colour set, kind and word index. */
 export function buildStream(words: Words): Stream {
   if (words.length === 0) throw new Error("word-portrait: give at least one word");
+  complain(`a word's kind is one of ${KINDS.join(", ")}, not`, words.map(([, kind]) => kind).filter((kind) => !KINDS.includes(kind)));
   let text = "";
   const set: number[] = [];
   const kinds: (WordKind | null)[] = [];
@@ -66,6 +73,7 @@ export function parseGrid(grid: string): Grid {
       if (v !== ".") cells.push({ r, c, b: D36.indexOf(v) / 35 });
     }
   });
+  complain(`the grid's strengths are 0 to 9, then a to z, and "." for empty, not`, grid.replace(/[0-9a-z.\s]/g, ""));
   return { rows: lines.length, cols, cells };
 }
 

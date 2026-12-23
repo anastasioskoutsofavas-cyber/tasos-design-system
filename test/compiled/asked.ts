@@ -80,12 +80,23 @@ const probes: Record<string, Probe[]> = {
     { name: "Nav", props: { items: [], attributes: { "data-part": "mine", id: "top" } } },
     { name: "Link", props: { attributes: { href: "#there", "data-part": "mine" } }, text: "There" },
   ],
-  // A name with spaces, beside one that differs only in them.
+  // A part that turns into another element, and one whose page puts its own word in place of the part's.
+  turns: [
+    { name: "Link", props: { href: "#own", attributes: { title: "a", href: "#mine" } }, text: "There" },
+    { name: "TextField", props: { attributes: { "aria-label": "Yours", type: "email" } } },
+    { name: "Lights", props: { attributes: { "aria-hidden": "false" } } },
+  ],
+  // Items of a list: Angular draws an element of its own round each.
+  list: [
+    { name: "Message", tag: "ul", props: { tag: "li" }, text: "Read the notes" },
+    { name: "WorkItem", tag: "ol", props: { number: 1, symbol: "Re", href: "#reader", types: ["website"], did: "Read it" }, text: "The reader" },
+  ],
   // A field with a style of the page's own.
   "field-style": [
     { name: "TextField", props: { attributes: { style: "width: 123px" } } },
     { name: "TextField", props: { multiline: true, lines: 3, attributes: { style: "width: 123px" } } },
   ],
+  // A name with spaces, beside one that differs only in them.
   "question-names": ["your  day", "your-day", "your day", "your%20day", "\ud800cut", "after"].map((name) => ({ name: "QuestionPicker", props: { name, question: "How?", options: fruit } })),
   "question-picker": [
     {

@@ -63,6 +63,8 @@ export function attachChoice(root: HTMLFieldSetElement, on: ChoiceListeners = {}
     const radio = all[optionForKey(e.key, all.length)];
     if (!radio) return;
     e.preventDefault();
+    // Held down, the key repeats: it has picked already.
+    if (e.repeat) return;
     radio.click();
     const own = radio.closest('[data-part="question-picker-option"]')?.querySelector<HTMLElement>(`${OWN} input`);
     (own ?? radio).focus();

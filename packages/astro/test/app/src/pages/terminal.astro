@@ -18,13 +18,23 @@ import Window from "@tasos/astro/Window.astro";
       </Terminal>
     </Window>
     <script>
-      import type { AskDetail } from "@tasos/behaviour";
+      import { attachPrompt, drawTerminal, type AskDetail } from "@tasos/behaviour";
       import { gardener } from "@tasos/cases";
       document.addEventListener("tds:ask", (e) => {
         const { line, reply } = (e as CustomEvent<AskDetail>).detail;
         const page = document.documentElement;
         page.dataset.asked = `${page.dataset.asked ?? ""}[${line}]`;
         reply(gardener(line));
+      });
+      // The page's own keys: Enter with "hold" typed is the page's, and so is ↑ then.
+      const field = document.querySelector("textarea")!;
+      field.addEventListener("keydown", (e) => {
+        if (field.value === "hold") e.preventDefault();
+      });
+      // For the tests: the terminal's conversation, and a second try at attaching its prompt.
+      Object.assign(window, {
+        store: drawTerminal(document.querySelector<HTMLElement>('[data-part="terminal"]')!).store,
+        attachAgain: () => attachPrompt(field.form!, { send: (line) => (document.body.dataset.twice = line) }) === attachPrompt(field.form!, { send: () => {} }),
       });
     </script>
   </body>

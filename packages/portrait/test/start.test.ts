@@ -56,6 +56,11 @@ describe("the portrait's letters, worked out in short steps (a slow phone isn't 
     expect(gridRatio(ringGrid.replaceAll("\n", "\r\n"))).toBe(gridRatio(ringGrid));
   });
 
+  it("refuses to start with nothing to draw, so a picture at rest isn't hidden for it", async () => {
+    for (const empty of ["", " \n ", "...\n..."])
+      await expect(preparePortrait(empty, ringWords, async () => {}), JSON.stringify(empty)).rejects.toThrow("nothing to draw");
+  });
+
   it("refuses to start with no words", async () => {
     await expect(preparePortrait(ringGrid, [], async () => {})).rejects.toThrow("at least one word");
   });

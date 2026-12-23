@@ -107,6 +107,18 @@ export function minBoxWidth(s: Step): number {
   return Math.max(monoWidth(s.name, NAME_PX), ...subLines(s).map((l) => monoWidth(l, SUB_PX))) + 2 * BOX_PAD;
 }
 
+/** A box's bar on the board (the Diagram part draws it): the room its lights and edges take, and its tools' letters. */
+const BAR_ROOM = 32 + 8 + 2;
+const TOOL_CHAR = 6.2;
+/** A dot, its space and the gap before it, between two tools. */
+const TOOL_GAP = 2 * TOOL_CHAR + 5.1;
+
+/** The narrowest a box can be and still hold its tools in its bar, in one row. */
+export function minBarWidth(s: Step): number {
+  if (!s.tools?.length) return 0;
+  return Math.ceil(BAR_ROOM + s.tools.reduce((n, t) => n + [...t].length * TOOL_CHAR, 0) + (s.tools.length - 1) * TOOL_GAP);
+}
+
 export function tone(s: Step): Tone {
   if (s.focal) return s.kind === "made" ? "outcome" : "focus";
   return s.kind === "person" ? "person" : "step";
@@ -308,6 +320,20 @@ export function notes(spec: DiagramSpec): Note[][] {
   return out;
 }
 
+/**
+ * Where a line leads, in the words the step that carries it says: "from Writer", "to Page", or "both ways with Page".
+ * Nothing for a line between neighbours, which the stacked steps draw.
+ */
+export function leads(spec: Pick<DiagramSpec, "steps">, line: Line, place: Note["place"]): string | undefined {
+  if (place === "join") return undefined;
+  const other = spec.steps[place === "out" ? line.to : line.from].name;
+  if (line.both) return `both ways with ${other}`;
+  return place === "out" ? `to ${other}` : `from ${other}`;
+}
+
+/** A list with something in it, or nothing: an empty one would be drawn as an empty list. */
+export const some = <T>(list: readonly T[] | undefined) => (list?.length ? list : undefined);
+
 type Seg = [Pt, Pt];
 const overlaps = (r: Rect, s: Rect, by = 0) =>
   Math.min(r.x + r.w, s.x + s.w) - Math.max(r.x, s.x) > -by && Math.min(r.y + r.h, s.y + s.h) - Math.max(r.y, s.y) > -by;
@@ -333,6 +359,8 @@ export function checkRules(spec: DiagramSpec): string[] {
     if (s.lane < 0 || s.lane >= L.lanes.length) problems.push(`${s.name} is in no lane`);
     if (s.x % 4 || s.w % 4) problems.push(`${s.name} is off the 4px grid`);
     if (s.x < 0 || s.x + s.w > room) problems.push(`${s.name} runs past the board`);
+    if (s.w < minBoxWidth(s)) problems.push(`${s.name} is wider than its box`);
+    if (s.w < minBarWidth(s)) problems.push(`${s.name}'s tools are wider than its box`);
     if (spec.lanes && s.x < L.label + INSET) problems.push(`${s.name} sits in the lane names`);
     for (let j = i + 1; j < steps.length; j++) {
       const t = steps[j];
@@ -354,6 +382,7 @@ export function checkRules(spec: DiagramSpec): string[] {
     const r = route(spec, l, L);
     if (!r.points.slice(1).every(([x, y], k) => x === r.points[k][0] || y === r.points[k][1])) problems.push(`${name(l)} is not orthogonal`);
     if (l.label !== undefined && l.label.length > 14) problems.push(`label ${l.label} is over 14 characters`);
+    if (l.tools?.length && !l.label) problems.push(`${name(l)} has tools and no label, so its tools are not shown`);
     const lineSegs = r.points.slice(1).map((q, k) => [r.points[k], q] as Seg);
     for (const seg of lineSegs) segs.push({ line: name(l), seg, i });
     steps.forEach((s, k) => {
@@ -415,16 +444,16 @@ export function checkRules(spec: DiagramSpec): string[] {
 export type KeyItem = { mark: Tone | "flow" | "logged" | "both"; text: string } | { mark: "tag"; tag: string; text: string };
 
 /**
- * A drawing's key: only the marks it uses, in one order: the box tones (the focus by its step's name), a tag when a
+ * A drawing's key: only the marks it uses, in one order: the box tones (the focus by its steps' names), a tag when a
  * step or a line says where it happens, the flow, the logged line (by the drawing's own word for it), both ways.
  */
 export function keyOf(spec: Pick<DiagramSpec, "steps" | "lines" | "logged">): KeyItem[] {
   const tones = new Set(spec.steps.map(tone));
-  const focus = spec.steps.find((st) => tone(st) === "focus");
+  const focus = spec.steps.filter((st) => tone(st) === "focus").map((st) => st.name);
   const words: [Tone, string][] = [
     ["step", "A step"],
     ["person", "A person"],
-    ["focus", focus?.name ?? ""],
+    ["focus", focus.join(", ")],
     ["outcome", "What it makes"],
   ];
   const items: KeyItem[] = words.filter(([t]) => tones.has(t)).map(([t, w]) => ({ mark: t, text: w }));
@@ -495,7 +524,7 @@ export function drawing(spec: DiagramSpec): Drawing {
       .filter((n) => n.place === place)
       .map(({ line }) => {
         const at = labelPlace(spec, line, step, L);
-        const end = place === "out" ? `to ${steps[line.to].name}` : `from ${steps[line.from].name}`;
+        const end = leads(spec, line, place);
         return {
           part: line.label ? "diagram-label" : "diagram-note",
           place,
@@ -504,8 +533,8 @@ export function drawing(spec: DiagramSpec): Drawing {
             ? { "--ly": px(at.y), "--lh": px(at.h), ...(at.side === "left" ? { "--lr": px(at.right) } : { "--lx": px(at.x) }) }
             : {},
           word: line.label,
-          from: place === "join" ? undefined : `${line.label ? ", " : ""}${end}`,
-          tools: line.tools,
+          from: end && `${line.label ? ", " : ""}${end}`,
+          tools: some(line.tools),
         };
       });
   const made: Drawing = {
@@ -529,7 +558,7 @@ export function drawing(spec: DiagramSpec): Drawing {
         tone: tone(st),
         subs: subLines(st),
         detail: st.detail,
-        tools: st.tools,
+        tools: some(st.tools),
         join: join[i],
         out: join[i + 1],
         both: lines.some((l) => l.from === i - 1 && l.to === i && l.both),

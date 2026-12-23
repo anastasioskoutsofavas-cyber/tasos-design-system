@@ -1,0 +1,16 @@
+---
+// A portrait whose name is left empty, as an untitled picture's may be.
+import "@tasos/cases/frame.css";
+import { cases } from "@tasos/cases";
+import WordPortrait from "@tasos/astro/WordPortrait.astro";
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A portrait with no name, in Astro</title>
+  </head>
+  <body>
+    <WordPortrait {...(cases["word-portrait"][2].props as any)} label="" />
+  </body>
+</html>

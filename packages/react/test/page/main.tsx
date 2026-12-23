@@ -36,7 +36,7 @@ import {
   type PrintoutProps,
   type WordPortraitProps,
 } from "@tasos/react";
-import { StrictMode, Fragment, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
+import { StrictMode, Fragment, useState, type ComponentProps, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
 // Each component, by the name its cases are listed under. A case's props are its component's, handed over as they are.
@@ -256,15 +256,19 @@ function Shown() {
 // their own each time. The Astro twin app draws the same page (src/pages/portraits.astro).
 function Portraits() {
   const [times, setTimes] = useState(0);
+  // What a page may change on a portrait that is there: read from the button pressed.
+  const [now, setNow] = useState<Partial<WordPortraitProps>>({});
   const [bust, , leaf] = cases["word-portrait"].map((c) => c.props as unknown as WordPortraitProps);
   return (
     <>
       <header style={{ position: "relative", width: 600, height: 460 }}>
-        <WordPortrait {...bust} words={bust.words.map(([w, k]) => [w, k] as const)} within="header" still={<img src={square} alt="" />} style={{ width: 440 }} data-one="" />
+        <WordPortrait {...bust} words={bust.words.map(([w, k]) => [w, k] as const)} within="header" {...now} still={<img src={square} alt="" />} style={{ width: 440 }} data-one="" />
         <h1 style={{ position: "absolute", inset: 0, margin: 0 }}>Behind this</h1>
       </header>
       {times < 5 && <WordPortrait {...leaf} words={[["</script><b data-loose>", "name"], ["LEAF", "skill"]]} turn={false} style={{ width: 300 }} data-two="" />}
       <button onClick={() => setTimes(times + 1)}>Again</button>
+      <button onClick={() => setNow({ light: 0.2 })}>Fainter</button>
+      <button onClick={() => setNow({ turn: false, within: undefined })}>Still</button>
     </>
   );
 }
@@ -284,6 +288,15 @@ const spoken = createTerminal<TerminalReply | "print">({
 });
 function Talking() {
   const [instead, setInstead] = useState(false);
+  // The page's own keys: Enter with "hold" typed is the page's, and so is ↑ then; "swap" is Enter's, too.
+  const keys = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    const { value } = e.currentTarget;
+    if (value === "hold") e.preventDefault();
+    if (value === "swap" && e.key === "Enter") {
+      e.preventDefault();
+      setInstead(true);
+    }
+  };
   const { spec } = cases.printout.find((c) => c.name === "plain")!.props as { spec: PrintoutProps["spec"] };
   const tall = { ...spec, body: [...spec.body, ...spec.body, ...spec.body] };
   return (
@@ -298,7 +311,17 @@ function Talking() {
           intro="Ask about the garden."
           suggestions={["what grows in the shade?", "when is the shed open?"]}
           history
-          instead={instead && <p>Something else</p>}
+          field={{ onKeyDown: keys }}
+          instead={
+            instead && (
+              <>
+                <p>Something else</p>
+                <button type="button" onClick={() => setInstead(false)}>
+                  Done
+                </button>
+              </>
+            )
+          }
         />
       </Window>
     </>
@@ -310,6 +333,8 @@ const probes: Record<string, () => ReactNode> = {
   printout: () => <Shown />,
   // Strict: React starts every effect, stops it and starts it again, as it does while a site is being built.
   portraits: () => <StrictMode><Portraits /></StrictMode>,
+  // A name left empty, as an untitled picture's may be.
+  "portrait-unnamed": () => <WordPortrait {...(cases["word-portrait"][2].props as unknown as WordPortraitProps)} label="" />,
   terminal: () => <Talking />,
   "link-component": () => (
     <Link component={Fake} href="/x" aria-current="page" prefetch={false}>

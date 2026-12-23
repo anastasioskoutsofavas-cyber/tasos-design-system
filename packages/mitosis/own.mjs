@@ -6,6 +6,16 @@
  */
 const SPREAD = "{...props.attributes}";
 
+/**
+ * A fix-up step is written for what Mitosis writes today: where the source has the thing it fixes, its result is looked
+ * for, so a Mitosis that writes it another way stops the build instead of leaving it unfixed.
+ */
+export function sure(code, needed, written, what) {
+  if (needed && !written.test(code)) throw new Error(`Mitosis writes ${what} another way now, so it wasn't fixed`);
+}
+/** Whether a source's `tag` starts with the value its page gives it. */
+export const startsWith = (source, tag) => new RegExp(`<${tag}\\b[^>]*\\svalue=\\{props\\.value\\}`).test(source);
+
 /** Where an opening tag that starts at `from` ends: past its ">", which quotes and braces may hold others of. */
 function tagEnd(code, from) {
   let quote = "";

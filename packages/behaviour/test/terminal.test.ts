@@ -105,6 +105,19 @@ describe("a terminal's conversation", () => {
     expect(t.add("after", "new")).toBeGreaterThan(9e15);
   });
 
+  it("gives every turn an id of its own, those asked within one millisecond too, and each its own answer", async () => {
+    const t = make((line) => `re ${line}`);
+    t.send("a");
+    t.send("b");
+    const added = t.add("c", "done");
+    const ids = t.get().map((x) => x.id);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids).toEqual([...ids].sort((a, b) => a - b));
+    expect(ids[2]).toBe(added);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(said(t)).toEqual(["a: re a", "b: re b", "c: done"]);
+  });
+
   it("gives the same conversation until something changes, and tells whoever listens", () => {
     const t = make(() => "yes");
     const heard = vi.fn();

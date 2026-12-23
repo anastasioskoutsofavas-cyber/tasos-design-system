@@ -173,6 +173,20 @@ for (const name of Object.keys(books)) {
   });
 }
 
+test("each Storybook asks for the newest page that draws its stories, so one kept for days isn't shown again", async ({ page }) => {
+  await page.addInitScript(() => {
+    const [send, sent] = [window.fetch, ((window as unknown as { sent: string[] }).sent = [] as string[])];
+    window.fetch = (what, how) => {
+      if (how?.cache) sent.push(`${what} ${how.cache}`);
+      return send(what, how);
+    };
+  });
+  for (const book of ["", ...Object.keys(books).map((name) => `${name.toLowerCase()}/`)]) {
+    await page.goto(`${HOME}storybook/${book}`, { waitUntil: "commit" });
+    await expect.poll(() => page.evaluate(() => (window as unknown as { sent: string[] }).sent), { message: book }).toContain("iframe.html no-cache");
+  }
+});
+
 test("the front door lists the five Storybooks, and opens a story from each", async ({ page }) => {
   await page.goto(`${HOME}storybook/`);
   for (const [name, how] of Object.entries(books)) {
