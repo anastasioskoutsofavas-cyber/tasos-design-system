@@ -50,7 +50,7 @@ const declared = (body) => [...body.matchAll(/(--[\w-]+)\s*:\s*((?:"[^"]*"|'[^']
 
 /**
  * @param {string} css
- * @param {{ dark: string }} how `dark`: what a dark rule's selector, or its at-rule, holds ('[data-theme="dark"]')
+ * @param {{ dark: string }} how `dark`: what a dark rule's selector, or its at-rule, holds ('[data-mode="dark"]', '.dark')
  * @returns {{ variables: Variable[], skipped: Skipped[] }}
  */
 export function cssTokens(css, how) {

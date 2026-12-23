@@ -13,12 +13,13 @@ import { tiesOf } from "./ties.mjs";
 /** @typedef {import("./kit-format.mjs").TextField} TextField */
 /**
  * A layer of a part. `at` finds its element inside the part's own ("" or nothing is the part itself); a text layer is
- * that element's own words. `style` names its text style. `look` picks a copy's look from the part's. `wide` is a part
+ * that element's own words. `style` names its text style, one
+ * for each size when the part has sizes. `look` picks a copy's look from the part's. `wide` is a part
  * that fills its place, `fill` a layer that fills what is left of its row. `slots` is what a copy holds in its part's
  * slots. `bare` is a box that is another layer's: only what it holds is measured. A slot with no `at` has no element of
  * its own; what it holds stands in the row the slot is in, so it has that row's direction, alignment and gap.
  * @typedef {{
- *   name: string, kind: Layer["kind"], at?: string, place?: Layer["place"], prop?: string, style?: string, of?: string,
+ *   name: string, kind: Layer["kind"], at?: string, place?: Layer["place"], prop?: string, style?: string | ((look: Look) => string), of?: string,
  *   look?: (look: Look) => Look, set?: Record<string, string>, slots?: Record<string, MapLayer[]>,
  *   wide?: boolean, fill?: boolean, bare?: boolean, layers?: MapLayer[],
  * }} MapLayer
@@ -139,7 +140,7 @@ export async function layersOf({ page, root, map, look, variables, styles, over 
       if (l.wide) made.fields.width = { value: (await boxOf(page, selector)).width, plain: "it fills its place; this is the width it is drawn at" };
       if (l.kind === "text") {
         made.words = await wordsOf(page, selector);
-        if (l.style) styled(made, l.style);
+        if (l.style) styled(made, forLook(l.style, look));
       }
       if (m.ring) {
         const { strokeWeight, offset, ...rest } = m.ring.fields;

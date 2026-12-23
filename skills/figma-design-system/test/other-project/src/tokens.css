@@ -1,0 +1,40 @@
+/* Fern's tokens. Fern is made up: a project whose names, units and dark theme are nothing like this repository's. */
+:root {
+  --teal-600: #0f766e;
+  --teal-300: #5eead4;
+  --stone-0: #ffffff;
+  --stone-200: #e7e5e4;
+  --stone-700: #44403c;
+  --stone-950: #0c0a09;
+
+  --brand: var(--teal-600);
+  --on-brand: var(--stone-0);
+  --page: var(--stone-0);
+  --copy: var(--stone-950);
+  --edge: var(--stone-200);
+
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --radius-2: 0.375rem;
+  --radius-4: 0.75rem;
+  --card-width: 20rem;
+  --card-fluid: calc(100% - 2rem);
+
+  --font-ui: "Inter", system-ui, sans-serif;
+  --text-1: 0.875rem;
+  --text-2: 1rem;
+  --leading-1: 1.25rem;
+  --leading-2: 1.5rem;
+  --weight-plain: 400;
+  --weight-strong: 700;
+}
+
+[data-mode="night"] {
+  --brand: var(--teal-300);
+  --on-brand: var(--stone-950);
+  --page: var(--stone-950);
+  --copy: var(--stone-200);
+  --edge: var(--stone-700);
+}

@@ -1,0 +1,86 @@
+// A project that isn't this one, from its stylesheet to its drawing: names, units and a dark theme the skill and the
+// plugin have never met, and none of the marks this repository puts on its parts.
+import { expect, test } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { check } from "../src/check.ts";
+import { draw, plan } from "../src/draw.ts";
+import { standIn } from "./figma.ts";
+import { generate } from "../../../skills/figma-design-system/scripts/generate.mjs";
+import { checkKit, lookName, type Kit, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
+import { serve } from "../../../skills/figma-design-system/test/other-project/serve.mjs";
+import settings from "../../../skills/figma-design-system/test/other-project/settings.mjs";
+
+test.describe.configure({ mode: "serial" });
+
+const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+let folder: string;
+let made: Awaited<ReturnType<typeof generate>>;
+let kit: Kit;
+
+test.beforeAll(async () => {
+  // A repository of its own, with a commit to name; Playwright is found through it, as in anyone's project.
+  folder = mkdtempSync(join(tmpdir(), "fern-"));
+  cpSync(here("../../../skills/figma-design-system/test/other-project/src"), join(folder, "src"), { recursive: true });
+  symlinkSync(here("../../../node_modules"), join(folder, "node_modules"));
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=Fern", "-c", "user.email=fern@example.com", ...args], { cwd: folder });
+  git("init", "-q");
+  git("add", "src");
+  git("commit", "-qm", "Fern");
+  const site = await serve();
+  try {
+    made = await generate({ ...settings, folder, storybook: site.address });
+  } finally {
+    site.close();
+  }
+  kit = made.kit;
+});
+test.afterAll(() => rmSync(folder, { recursive: true, force: true }));
+
+const look = (key: string, name: string) => kit.components.find((c) => c.key === key)!.variants.find((v) => lookName(v.look) === name)!;
+const inside = (tree: Layer, name: string) => tree.layers!.find((l) => l.name === name)!;
+
+test("its kit can be drawn: two parts in six looks, each with a picture", () => {
+  expect(checkKit(kit, "fern")).toEqual([]);
+  expect(kit.components.map((c) => [c.name, c.variants.length])).toEqual([["Button", 4], ["Card", 2]]);
+  expect(made.pictures.size).toBe(6);
+});
+
+test("a token that names another is a link, in each theme to its own", () => {
+  const value = (key: string) => kit.variables.find((v) => v.key === key)?.value;
+  expect(value("Colour light/brand")).toEqual({ link: "Colour light/teal/600" });
+  expect(value("Colour dark/brand")).toEqual({ link: "Colour dark/teal/300" });
+  expect(value("Size and type/space/4")).toBe(16);
+  expect(kit.skipped.map((s) => s.from)).toEqual(["--card-fluid"]);
+});
+
+test("a part is tied to the token it names, not to the one behind it", () => {
+  const small = look("button", "Theme=Light, Size=Small").tree;
+  expect(small.fills).toMatchObject([{ tie: "Colour light/brand" }]);
+  expect(look("button", "Theme=Dark, Size=Small").tree.fills).toMatchObject([{ tie: "Colour dark/brand" }]);
+  expect(small.fields).toMatchObject({ paddingLeft: { value: 16, tie: "Size and type/space/4" }, cornerRadius: { value: 6, tie: "Size and type/radius/2" } });
+  expect(look("button", "Theme=Light, Size=Large").tree.fields.paddingLeft).toMatchObject({ value: 24, tie: "Size and type/space/6" });
+});
+
+test("each size has a text style of its own", () => {
+  const style = (name: string) => kit.textStyles.find((s) => s.name === name)?.fields;
+  expect(style("Button")).toMatchObject({ fontFamily: { value: "Inter", tie: "Size and type/font-ui" }, fontSize: { value: 14, tie: "Size and type/text/1" } });
+  expect(style("Button, large")).toMatchObject({ fontSize: { value: 16, tie: "Size and type/text/2" }, lineHeight: { value: 24, tie: "Size and type/leading/2" } });
+});
+
+test("the Card's slot offers the Button and starts with one", () => {
+  expect(kit.components[1].props).toContainEqual({ name: "Body", kind: "SLOT", offers: ["button"] });
+  expect(inside(look("card", "Theme=Dark").tree, "body").layers).toMatchObject([{ kind: "copy", of: "button", look: { Theme: "Dark", Size: "Small" } }]);
+});
+
+test("the plugin draws it, explains it, and has nothing to do the second time", async () => {
+  Object.assign(globalThis, { figma: standIn({ fonts: ["Inter Regular", "Inter Bold"] }).figma });
+  await draw(kit);
+  expect(await plan(kit)).toEqual([]);
+  const { tied, unexplained } = await check(kit);
+  expect(unexplained).toEqual([]);
+  expect(tied).toBeGreaterThan(50);
+});
