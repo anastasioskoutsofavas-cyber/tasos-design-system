@@ -36,7 +36,7 @@ import {
   type PrintoutProps,
   type WordPortraitProps,
 } from "@tasos/react";
-import { StrictMode, Fragment, useState, type ComponentProps, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
+import { StrictMode, Fragment, useCallback, useState, type ComponentProps, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
 // Each component, by the name its cases are listed under. A case's props are its component's, handed over as they are.
@@ -288,6 +288,12 @@ const spoken = createTerminal<TerminalReply | "print">({
 });
 function Talking() {
   const [instead, setInstead] = useState(false);
+  // Presses Enter in the prompt while React is changing the page: it hears no events then, and with a view transition
+  // that lasts long enough for a visitor's own key to fall in it.
+  const [change, setChange] = useState(0);
+  const pressed = useCallback((el: HTMLElement | null) => {
+    if (!el) document.querySelector("textarea")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  }, []);
   // The page's own keys: Enter with "hold" typed is the page's, and so is ↑ then; "swap" is Enter's, too.
   const keys = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     const { value } = e.currentTarget;
@@ -303,6 +309,11 @@ function Talking() {
     <>
       <button type="button" onClick={() => setInstead((i) => !i)}>
         Swap
+      </button>
+      <button type="button" onClick={() => setChange((n) => n + 1)}>
+        <span key={change} ref={pressed}>
+          Enter as the page changes
+        </span>
       </button>
       <Window title="~/garden — zsh" tabTitle="Garden">
         <Terminal
