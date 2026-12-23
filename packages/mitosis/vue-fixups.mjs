@@ -1,4 +1,4 @@
-import { inOrder } from "./own.mjs";
+import { inOrder, startsWith, sure } from "./own.mjs";
 
 /**
  * The one step every Vue component goes through after Mitosis. A part keeps what makes it that part, whatever a page's
@@ -7,7 +7,10 @@ import { inOrder } from "./own.mjs";
  * attribute (and a <textarea>'s own words) it is only where the field begins, as React's defaultValue is.
  */
 export function fixVue(code, source = "") {
-  return inOrder(code, source, 'v-bind="attributes"')
+  const out = inOrder(code, source, 'v-bind="attributes"')
     .replace(/(<textarea\b(?:(?!<\/textarea>)[^])*?)\s+:value="value"((?:(?!<\/textarea>)[^])*?)><\/textarea>/g, "$1$2>{{ value }}</textarea>")
     .replace(/(<input\b[^>]*?\s):value="value"/g, '$1:value.attr="value"');
+  sure(out, startsWith(source, "textarea"), />\{\{ value \}\}<\/textarea>/, "a textarea's value");
+  sure(out, startsWith(source, "input"), /:value\.attr="value"/, "an input's value");
+  return out;
 }
