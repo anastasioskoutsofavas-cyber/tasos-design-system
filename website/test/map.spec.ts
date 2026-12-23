@@ -103,7 +103,7 @@ test("the tokens and the live site say what uses them in words too", async ({ pa
   const used = page.getByRole("list", { name: "On the live site" }).getByRole("link");
   await expect(used.first()).toHaveText("Cursor");
   await expect(page.locator("main")).toContainText(/deploy \d+/);
-  await expect(page.locator("main")).toContainText("one each: React and Astro, built by hand; Vue, Svelte and Angular, compiled");
+  await expect(page.locator("main")).toContainText(/one each: React\b.* and Astro\b.*, built by hand; Vue\b.*, Svelte\b.* and Angular\b.*, compiled/);
 });
 
 test("a token's page gives its value at every width, and in the dark", async ({ page }) => {

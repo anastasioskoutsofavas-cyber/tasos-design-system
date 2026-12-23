@@ -131,13 +131,28 @@ test("the top bar fits, its sections whole and clear of the lights and the title
   }
 });
 
+test("every link to a Storybook opens in a new tab and says so, and no other link does", async ({ page }) => {
+  for (const path of ["", "tokens/", "glyph/", "terminal/react/", "status-line/svelte/"]) {
+    await page.goto(`${HOME}${path}`);
+    const links = await page.locator("header a, footer a, main a:not(.live *)").evaluateAll((all) =>
+      (all as HTMLAnchorElement[]).map((a) => ({ to: a.pathname, book: a.pathname.includes("/storybook/"), tab: a.target === "_blank", said: /\(opens in a new tab\)$/.test(a.textContent!.trim()) })),
+    );
+    expect(links.filter((l) => l.book).length, path).toBeGreaterThanOrEqual(2);
+    expect(links.filter((l) => l.tab !== l.book || l.said !== l.book), path).toEqual([]);
+  }
+  // Followed from the bar: the website stays where it was, in its own tab.
+  const [book] = await Promise.all([page.waitForEvent("popup"), page.locator("header").getByRole("link", { name: /^storybook/ }).click()]);
+  expect(new URL(book.url()).pathname).toBe(`${HOME}storybook/`);
+  expect(new URL(page.url()).pathname).toBe(`${HOME}status-line/svelte/`);
+});
+
 const books = { React: "by hand", Astro: "by hand", Vue: "compiled", Svelte: "compiled", Angular: "compiled" };
 
 test("the home links the front door and all five Storybooks", async ({ page }) => {
   await page.goto(HOME);
-  await expect(page.getByRole("link", { name: "one Storybook" })).toHaveAttribute("href", `${HOME}storybook/`);
+  await expect(page.getByRole("link", { name: "one Storybook (opens in a new tab)" })).toHaveAttribute("href", `${HOME}storybook/`);
   for (const name of Object.keys(books)) {
-    await expect(page.getByRole("link", { name, exact: true })).toHaveAttribute("href", `${HOME}storybook/${name.toLowerCase()}/`);
+    await expect(page.getByRole("link", { name: `${name} (opens in a new tab)`, exact: true })).toHaveAttribute("href", `${HOME}storybook/${name.toLowerCase()}/`);
   }
 });
 
