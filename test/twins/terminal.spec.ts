@@ -187,6 +187,16 @@ test("React: a printed page taller than the view shows from its first line", asy
     .toBe(0);
 });
 
+test("React: Enter sends while React is changing the page, when its own events hear nothing", async ({ page }) => {
+  await page.goto(pages[0][1]);
+  await expect(field(page)).toHaveAttribute("style", /height/);
+  await field(page).fill("one");
+  await page.getByRole("button", { name: "Enter as the page changes" }).click();
+  await expect(turns(page)).toContainText("You said one.");
+  await expect(field(page)).toHaveValue("");
+  expect(await asked(page)).toBe("[one]");
+});
+
 test("React: something else takes the prompt's place, and what was being typed and sent is there after it", async ({ page }) => {
   await page.goto(pages[0][1]);
   await ask(page, "one");

@@ -117,8 +117,6 @@ export function Terminal<R = TerminalReply>({
     if (!el) held.current = !!other.current?.contains(document.activeElement) || (held.current && document.activeElement === document.body);
     other.current = el;
   }, []);
-  // What answers a key in the field, called once the page's own handlers have run.
-  const press = useRef<((e: KeyboardEvent) => void) | null>(null);
   // What the prompt remembers while something else is in its place.
   const [memory] = useState(promptMemory);
   // The caller's suggestions as they were first given: a new list each time it draws doesn't start the typing again.
@@ -131,7 +129,15 @@ export function Terminal<R = TerminalReply>({
     // The focus was lost with what they were in: they carry on typing where they were.
     if (held.current && document.activeElement === document.body) form.current.querySelector("textarea")?.focus({ preventScroll: true });
     held.current = false;
-    return attachPrompt(form.current, { send: store.send, suggestions: words, suggest: setTyped, history, memory, keys: (does) => void (press.current = does) });
+    // On the window, which hears a key after React's root has: the page's own handlers come first. Not through React,
+    // which hears nothing while it changes the page, and with a view transition that is long enough to lose an Enter.
+    const off = new AbortController();
+    const keys = (press: (e: KeyboardEvent) => void) => window.addEventListener("keydown", press, { signal: off.signal });
+    const detach = attachPrompt(form.current, { send: store.send, suggestions: words, suggest: setTyped, history, memory, keys });
+    return () => {
+      off.abort();
+      detach();
+    };
   }, [prompting, store, words, history, memory]);
 
   const draw = (reply: R, turn: Turn<R>) =>
@@ -162,7 +168,6 @@ export function Terminal<R = TerminalReply>({
           className={cx(s.prompt, promptClassName)}
           role="search"
           aria-label={label}
-          onKeyDown={(e) => press.current?.(e.nativeEvent)}
           suggestion={
             typed === null || !words ? undefined : (
               <>

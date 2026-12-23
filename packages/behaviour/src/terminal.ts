@@ -141,7 +141,7 @@ export type PromptOptions = {
   memory?: PromptMemory;
   /**
    * Given what answers a key pressed in the field, for a page whose own handlers run after the form's, as React's do:
-   * call it once they have run. Unset, the form listens for the keys itself.
+   * call it once they have run, as a listener on the window does. Unset, the form listens for the keys itself.
    */
   keys?: (press: (e: KeyboardEvent) => void) => void;
 };
@@ -195,7 +195,8 @@ export function attachPrompt(form: HTMLFormElement, options: PromptOptions): () 
 
   const press = (e: KeyboardEvent) => {
     // WebKit sends the Enter that commits an input method's words after the composition has ended, with key code 229.
-    if (e.target !== field || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+    // Its first place, not its target: heard from outside a shadow root, that is the root's own element.
+    if (e.composedPath()[0] !== field || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       form.requestSubmit();
