@@ -1,7 +1,7 @@
 {
   "name": "@tasos/website",
   "private": true,
-  "description": "The design system's own website: built with Astro, published by GitHub Pages.",
+  "description": "The design system's own website: built with Astro, served from the portfolio's domain.",
   "license": "MIT",
   "type": "module",
   "scripts": {

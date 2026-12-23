@@ -2,7 +2,7 @@
 
 An atomic design system (tokens, atoms, molecules and organisms): 29 parts, hand-built in React and Astro, 25 of them compiled to Vue, Svelte and Angular from one source. The window, the printout, the terminal and the word portrait are made by hand only. It is built in the open: the design is in [docs/design-system.md](docs/design-system.md), the plans in [docs/plans](docs/plans/), and what the first trials found in [docs/findings](docs/findings/).
 
-<a href="https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/">
+<a href="https://tasos.outboxed.net/system/">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/map-dark.png">
     <img src="docs/pictures/map-light.png" alt="The system as a map, in five columns joined by lines: its tokens, the atoms drawn with them, the molecules and organisms built from those, and the live site that uses them.">
@@ -11,11 +11,11 @@ An atomic design system (tokens, atoms, molecules and organisms): 29 parts, hand
 
 ## See it
 
-- The website: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/>. A map of the parts and what each is made of, a page for each with its code in every framework, and the tokens.
-- One Storybook for all five frameworks, every part each has: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/>
-- The React Storybook, every atom, molecule and organism, case by case: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/react/>
-- The Astro Storybook, the same cases drawn by the Astro parts: <https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/astro/>. A published Storybook draws an Astro story once, when it is built, so its controls are off.
-- The compiled ones, the same cases: [Vue](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/vue/), [Svelte](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/svelte/) and [Angular](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/storybook/angular/)
+- The website: <https://tasos.outboxed.net/system/>. A map of the parts and what each is made of, a page for each with its code in every framework, and the tokens.
+- One Storybook for all five frameworks, every part each has: <https://tasos.outboxed.net/system/storybook/>
+- The React Storybook, every atom, molecule and organism, case by case: <https://tasos.outboxed.net/system/storybook/react/>
+- The Astro Storybook, the same cases drawn by the Astro parts: <https://tasos.outboxed.net/system/storybook/astro/>. A published Storybook draws an Astro story once, when it is built, so its controls are off.
+- The compiled ones, the same cases: [Vue](https://tasos.outboxed.net/system/storybook/vue/), [Svelte](https://tasos.outboxed.net/system/storybook/svelte/) and [Angular](https://tasos.outboxed.net/system/storybook/angular/)
 
 ## A first part on a page
 
@@ -76,35 +76,35 @@ Each name opens the part's page, with examples and their code in every framework
 
 | Part | Level | React | Astro | Vue | Svelte | Angular |
 | --- | --- | :-: | :-: | :-: | :-: | :-: |
-| [Cursor](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/cursor/) | atom | ● | ● | ● | ● | ● |
-| [Glyph](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/glyph/) | atom | ● | ● | ● | ● | ● |
-| [Key](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/key/) | atom | ● | ● | ● | ● | ● |
-| [Lights](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/lights/) | atom | ● | ● | ● | ● | ● |
-| [Link](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/link/) | atom | ● | ● | ● | ● | ● |
-| [TextField](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/text-field/) | atom | ● | ● | ● | ● | ● |
-| [ThemeSwitch](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/theme-switch/) | atom | ● | ● | ● | ● | ● |
-| [Chip](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/chip/) | molecule | ● | ● | ● | ● | ● |
-| [Flow](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/flow/) | molecule | ● | ● | ● | ● | ● |
-| [InputBox](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/input-box/) | molecule | ● | ● | ● | ● | ● |
-| [Legend](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/legend/) | molecule | ● | ● | ● | ● | ● |
-| [Message](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/message/) | molecule | ● | ● | ● | ● | ● |
-| [PathTitle](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/path-title/) | molecule | ● | ● | ● | ● | ● |
-| [QuestionPicker](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/question-picker/) | molecule | ● | ● | ● | ● | ● |
-| [Result](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/result/) | molecule | ● | ● | ● | ● | ● |
-| [Status](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/status/) | molecule | ● | ● | ● | ● | ● |
-| [StatusLine](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/status-line/) | molecule | ● | ● | ● | ● | ● |
-| [Tags](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/tags/) | molecule | ● | ● | ● | ● | ● |
-| [TitleBar](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/title-bar/) | molecule | ● | ● | ● | ● | ● |
-| [ViewSwitch](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/view-switch/) | molecule | ● | ● | ● | ● | ● |
-| [WorkItem](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/work-item/) | molecule | ● | ● | ● | ● | ● |
-| [Diagram](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/diagram/) | organism | ● | ● | ● | ● | ● |
-| [Footer](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/footer/) | organism | ● | ● | ● | ● | ● |
-| [Nav](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/nav/) | organism | ● | ● | ● | ● | ● |
-| [Printout](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/printout/) | organism | ● | ● | – | – | – |
-| [Terminal](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/terminal/) | organism | ● | ● | – | – | – |
-| [Window](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/window/) | organism | ● | ● | – | – | – |
-| [WordPortrait](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/word-portrait/) | organism | ● | ● | – | – | – |
-| [WorkList](https://anastasioskoutsofavas-cyber.github.io/tasos-design-system/work-list/) | organism | ● | ● | ● | ● | ● |
+| [Cursor](https://tasos.outboxed.net/system/cursor/) | atom | ● | ● | ● | ● | ● |
+| [Glyph](https://tasos.outboxed.net/system/glyph/) | atom | ● | ● | ● | ● | ● |
+| [Key](https://tasos.outboxed.net/system/key/) | atom | ● | ● | ● | ● | ● |
+| [Lights](https://tasos.outboxed.net/system/lights/) | atom | ● | ● | ● | ● | ● |
+| [Link](https://tasos.outboxed.net/system/link/) | atom | ● | ● | ● | ● | ● |
+| [TextField](https://tasos.outboxed.net/system/text-field/) | atom | ● | ● | ● | ● | ● |
+| [ThemeSwitch](https://tasos.outboxed.net/system/theme-switch/) | atom | ● | ● | ● | ● | ● |
+| [Chip](https://tasos.outboxed.net/system/chip/) | molecule | ● | ● | ● | ● | ● |
+| [Flow](https://tasos.outboxed.net/system/flow/) | molecule | ● | ● | ● | ● | ● |
+| [InputBox](https://tasos.outboxed.net/system/input-box/) | molecule | ● | ● | ● | ● | ● |
+| [Legend](https://tasos.outboxed.net/system/legend/) | molecule | ● | ● | ● | ● | ● |
+| [Message](https://tasos.outboxed.net/system/message/) | molecule | ● | ● | ● | ● | ● |
+| [PathTitle](https://tasos.outboxed.net/system/path-title/) | molecule | ● | ● | ● | ● | ● |
+| [QuestionPicker](https://tasos.outboxed.net/system/question-picker/) | molecule | ● | ● | ● | ● | ● |
+| [Result](https://tasos.outboxed.net/system/result/) | molecule | ● | ● | ● | ● | ● |
+| [Status](https://tasos.outboxed.net/system/status/) | molecule | ● | ● | ● | ● | ● |
+| [StatusLine](https://tasos.outboxed.net/system/status-line/) | molecule | ● | ● | ● | ● | ● |
+| [Tags](https://tasos.outboxed.net/system/tags/) | molecule | ● | ● | ● | ● | ● |
+| [TitleBar](https://tasos.outboxed.net/system/title-bar/) | molecule | ● | ● | ● | ● | ● |
+| [ViewSwitch](https://tasos.outboxed.net/system/view-switch/) | molecule | ● | ● | ● | ● | ● |
+| [WorkItem](https://tasos.outboxed.net/system/work-item/) | molecule | ● | ● | ● | ● | ● |
+| [Diagram](https://tasos.outboxed.net/system/diagram/) | organism | ● | ● | ● | ● | ● |
+| [Footer](https://tasos.outboxed.net/system/footer/) | organism | ● | ● | ● | ● | ● |
+| [Nav](https://tasos.outboxed.net/system/nav/) | organism | ● | ● | ● | ● | ● |
+| [Printout](https://tasos.outboxed.net/system/printout/) | organism | ● | ● | – | – | – |
+| [Terminal](https://tasos.outboxed.net/system/terminal/) | organism | ● | ● | – | – | – |
+| [Window](https://tasos.outboxed.net/system/window/) | organism | ● | ● | – | – | – |
+| [WordPortrait](https://tasos.outboxed.net/system/word-portrait/) | organism | ● | ● | – | – | – |
+| [WorkList](https://tasos.outboxed.net/system/work-list/) | organism | ● | ● | ● | ● | ● |
 
 ## What 1.0 promises
 

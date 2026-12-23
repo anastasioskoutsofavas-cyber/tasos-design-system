@@ -1,9 +1,10 @@
 // A part's page in each framework: the real part, from the code the page shows, and no framework where nothing needs one.
+import { BASE } from "../address.js";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
-const HOME = "/tasos-design-system/";
+const HOME = BASE;
 /** The parts as the build made their pages (src/examples.ts). */
 const made: { part: string; frameworks: string[]; interactive: boolean; alone: boolean }[] = JSON.parse(readFileSync(new URL("../src/examples/made.json", import.meta.url), "utf8"));
 const FIVE = made[0].frameworks;

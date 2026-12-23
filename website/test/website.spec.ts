@@ -1,7 +1,8 @@
+import { BASE } from "../address.js";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const HOME = "/tasos-design-system/";
+const HOME = BASE;
 const paper = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 const cssVar = (page: Page, name: string) =>
   page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);

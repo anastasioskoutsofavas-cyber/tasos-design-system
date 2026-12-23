@@ -47,7 +47,7 @@ jobs:
 
       # The packages reach each other through the workspace, never the registry; the rules' own tests run first.
       - name: Release rules
-        run: node --test scripts/release-rules.test.mjs scripts/packages.test.mjs scripts/copy-assets.test.mjs && node scripts/release-rules.mjs
+        run: node --test scripts/release-rules.test.mjs scripts/packages.test.mjs scripts/copy-assets.test.mjs scripts/redirects.test.mjs && node scripts/release-rules.mjs
 
       # Each package packed and installed as a stranger would get it, then used from Node; and the compiled
       # ones in a small app of each framework.

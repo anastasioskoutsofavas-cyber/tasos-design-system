@@ -1,8 +1,9 @@
 // The map: every part is on it and leads to its page, and pointing at one lights its whole chain and nothing else.
+import { BASE } from "../address.js";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const HOME = "/tasos-design-system/";
+const HOME = BASE;
 const LIGHTS = ["colours", "corners", "diagram", "lights", "live-site", "nav", "terminal-sizes", "title-bar"];
 const wide = { width: 1440, height: 900 };
 const map = (page: Page) => page.getByRole("region", { name: "The map" });

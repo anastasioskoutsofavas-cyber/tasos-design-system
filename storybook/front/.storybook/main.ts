@@ -1,8 +1,9 @@
 // The front door: one Storybook whose sidebar holds the other five, each published beside it on the website.
 import type { StorybookConfig } from "@storybook/html-vite";
+import { BASE } from "../../../website/address.js";
 
 /** Where the website serves the Storybooks; the front door is at this address itself. */
-const HOME = "/tasos-design-system/storybook";
+const HOME = `${BASE}storybook`;
 const books = { React: "by hand", Astro: "by hand", Vue: "compiled", Svelte: "compiled", Angular: "compiled" };
 
 const config: StorybookConfig = {
