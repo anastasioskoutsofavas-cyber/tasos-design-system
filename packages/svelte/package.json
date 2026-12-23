@@ -1,6 +1,6 @@
 {
   "name": "@tasos/svelte",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "The components of tasos-design-system in Svelte, compiled by Mitosis from one source and held to the React versions' pixels.",
   "license": "MIT",
   "author": "Anastasios Koutsofavas",

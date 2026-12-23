@@ -1,6 +1,6 @@
 {
   "name": "@tasos/diagram",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "The diagram language of tasos-design-system as data and geometry: lanes, boxes, lines and their words, with no framework.",
   "license": "MIT",
   "author": "Anastasios Koutsofavas",
