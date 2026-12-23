@@ -38,6 +38,14 @@ for (const [framework, url] of pages) {
       await heard(page, ["first change b", "first pick b"]);
     });
 
+    test("a letter held down picks once", async ({ page }) => {
+      await first(page).getByRole("radio", { name: "Apples" }).focus();
+      for (let i = 0; i < 4; i++) await page.keyboard.down("b");
+      await page.keyboard.up("b");
+      await expect(first(page).getByRole("radio", { name: "Bread" })).toBeChecked();
+      await heard(page, ["first change b", "first pick b"]);
+    });
+
     test("a number does the same", async ({ page }) => {
       await first(page).getByRole("radio", { name: "Apples" }).focus();
       await page.keyboard.press("3");
