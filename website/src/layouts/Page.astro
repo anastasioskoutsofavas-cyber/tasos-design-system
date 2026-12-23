@@ -17,10 +17,13 @@ interface Props {
 }
 const { title, description, path, current } = Astro.props;
 const base = import.meta.env.BASE_URL;
+/** The site built from the system. */
+const SITE = "https://tasos.outboxed.net/";
 const sections = [
   { key: "map", href: base, label: "map" },
   { key: "tokens", href: `${base}tokens/`, label: "tokens" },
   { key: "storybook", href: `${base}storybook/`, label: "storybook" },
+  { key: "portfolio", href: SITE, label: "portfolio" },
 ];
 ---
 <!doctype html>
@@ -38,7 +41,7 @@ const sections = [
     <Footer class="foot"
       ><Fragment slot="command">git clone <Link href="https://github.com/anastasioskoutsofavas-cyber/tasos-design-system">tasos-design-system</Link></Fragment
       ><Fragment slot="comment"> # MIT</Fragment
-      ><Link href={`${base}storybook/`}>Storybook</Link> · <Link href="https://tasos.outboxed.net/">the site built from it</Link></Footer
+      ><Link href={`${base}storybook/`}>Storybook</Link> · <Link href={SITE}>the site built from it</Link> · <Link href={`${SITE}design-system/`}>its style guide</Link></Footer
     >
   </body>
 </html>
@@ -55,7 +58,7 @@ const sections = [
   }
   .top {
     /* The title's room at each end of the bar is what the sections and the moon take. */
-    --title-room: 16rem;
+    --title-room: 22rem;
     position: sticky;
     z-index: 2;
     inset-block-start: 0;
@@ -63,6 +66,12 @@ const sections = [
   /* On a phone the sections take the bar; each page's heading says where you are. */
   @media (max-width: 767px) {
     .top [data-part="path-title"] {
+      display: none;
+    }
+  }
+  /* On a narrow phone the lights, which only decorate, give their room to the four sections. */
+  @media (max-width: 413px) {
+    .top [data-part="lights"] {
       display: none;
     }
   }
