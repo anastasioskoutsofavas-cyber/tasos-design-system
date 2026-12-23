@@ -115,6 +115,23 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       else this._name = v;
     }
     get parent() { return this._parent; }
+    /** Where it is on the page, and that with what sticks out of it: a line inside its edge adds nothing. */
+    get absoluteBoundingBox(): Any {
+      const up = this._parent && this._parent.type !== "PAGE" ? this._parent.absoluteBoundingBox : { x: 0, y: 0 };
+      const me = this as Any;
+      return { x: up.x + me.x, y: up.y + me.y, width: me.width, height: me.height };
+    }
+    get absoluteRenderBounds(): Any {
+      const own = this.absoluteBoundingBox;
+      if (!this._children || this._raw.clipsContent) return own;
+      const all = [own, ...this.children.map((n: Any) => n.absoluteRenderBounds)];
+      const [x, y] = [Math.min(...all.map((b) => b.x)), Math.min(...all.map((b) => b.y))];
+      return { x, y, width: Math.max(...all.map((b) => b.x + b.width)) - x, height: Math.max(...all.map((b) => b.y + b.height)) - y };
+    }
+    async exportAsync(how: Any) {
+      if (how?.format !== "PNG") throw new Error("the stand-in exports PNG only");
+      return new Uint8Array([137, 80, 78, 71]);
+    }
     get children(): readonly Node[] {
       if (this.type === "INSTANCE") return this.drawn();
       if (!this._children) throw new TypeError(`in get_children: no such property on ${this.type} node`);
@@ -184,6 +201,9 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     }
     findAll(want: (n: Node) => boolean = () => true): Node[] {
       return this.children.flatMap((c) => [...(want(c) ? [c] : []), ...(c._children || c.type === "INSTANCE" ? c.findAll(want) : [])]);
+    }
+    findAllWithCriteria({ types }: { types: string[] }): Any[] {
+      return this.findAll((n: Any) => types.includes(n.type));
     }
     findOne(want: (n: Node) => boolean) { return this.findAll(want)[0] ?? null; }
 

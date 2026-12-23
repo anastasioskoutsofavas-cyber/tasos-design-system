@@ -7,24 +7,51 @@
   * { box-sizing: border-box; }
   body { margin: 0; padding: 16px; height: 100vh; display: flex; flex-direction: column; gap: 12px; font: 12px/1.5 Inter, system-ui, sans-serif; color: var(--figma-color-text); background: var(--figma-color-bg); }
   h1, h2, p, ul { margin: 0; font-size: inherit; }
+  /* Two lines, so that the buttons under it stay put. */
+  #said { min-height: 3em; }
   .row { display: flex; gap: 8px; align-items: center; }
   button, .choose { font: inherit; font-weight: 600; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--figma-color-border-strong); background: none; color: inherit; cursor: pointer; }
-  button:not(:disabled) { background: var(--figma-color-bg-brand); color: var(--figma-color-text-onbrand); border-color: transparent; }
+  #draw:not(:disabled) { background: var(--figma-color-bg-brand); color: var(--figma-color-text-onbrand); border-color: transparent; }
   button:disabled { opacity: 0.5; cursor: default; }
   button:focus-visible, .choose:focus-within, #list:focus-visible { outline: 2px solid var(--figma-color-border-selected); outline-offset: 2px; }
   input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
   #list { flex: 1; overflow: auto; padding: 0; list-style: none; border-top: 1px solid var(--figma-color-border); }
   #list li { padding: 6px 0; border-bottom: 1px solid var(--figma-color-border); overflow-wrap: anywhere; }
   .hand { font-weight: 600; }
+  [hidden] { display: none !important; }
+  #compare { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--figma-color-border); padding-top: 12px; }
+  #count { margin-left: auto; font-variant-numeric: tabular-nums; }
+  #pair { flex: 1; min-height: 0; overflow: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 12px; }
+  figure { margin: 0; }
+  figcaption { margin-bottom: 4px; color: var(--figma-color-text-secondary); }
+  .stage { position: relative; overflow: hidden; }
+  .stage img { position: absolute; display: block; }
   .bad { color: var(--figma-color-text-danger); }
 </style>
 <h1>Draw a design system from its code</h1>
-<p id="said" role="status">Choose the kit.json that the skill wrote. Nothing is sent anywhere.</p>
+<p id="said" role="status">Choose the kit's folder, the one with kit.json that the skill wrote. Nothing is sent anywhere.</p>
 <div class="row">
-  <label class="choose">Choose the kit<input type="file" id="kit"></label>
+  <label class="choose">Choose the kit's folder<input type="file" id="kit" webkitdirectory></label>
   <button id="draw" disabled>Draw</button>
+  <button id="check" disabled>Check</button>
+  <button id="compared" disabled>Compare</button>
 </div>
-<ul id="list" tabindex="0" aria-label="What drawing it would do"></ul>
+<ul id="list" tabindex="0" aria-label="What was found"></ul>
+<section id="compare" aria-label="Each part beside its picture from the code" hidden>
+  <div class="row">
+    <button id="back">Back</button>
+    <button id="next">Next</button>
+    <span id="count"></span>
+  </div>
+  <div>
+    <h2 id="look"></h2>
+    <p id="sizes"></p>
+  </div>
+  <div id="pair">
+    <figure><figcaption>In the code</figcaption><div class="stage" id="code"></div></figure>
+    <figure><figcaption>In Figma</figcaption><div class="stage" id="figma"></div></figure>
+  </div>
+</section>
 <script>
   const at = (id) => document.getElementById(id);
   const ask = (message) => parent.postMessage({ pluginMessage: message }, "*");
@@ -32,44 +59,150 @@
     at("said").textContent = text;
     at("said").className = bad ? "bad" : "";
   };
-  const list = (changes) =>
+  const show = (comparing) => {
+    at("compare").hidden = !comparing;
+    at("list").hidden = comparing;
+  };
+  /** Lines for the list, each with whether it stands out. */
+  const list = (lines) => {
+    show(false);
     at("list").replaceChildren(
-      ...changes.map(({ what, says }) => {
+      ...lines.map(([text, strong]) => {
         const li = document.createElement("li");
-        li.textContent = what === "make" ? `Make: ${says}` : what === "by hand" ? `${says}. Drawing writes the code's value over it.` : says;
-        if (what === "by hand") li.className = "hand";
+        li.textContent = text;
+        if (strong) li.className = "hand";
         return li;
       }),
     );
+  };
+  const inWords = ({ what, says }) => [what === "make" ? `Make: ${says}` : what === "by hand" ? `${says}. Drawing writes the code's value over it.` : says, what === "by hand"];
+  /** Which of the buttons can be pressed: Draw when there is something to do, the others when something is drawn. */
+  let can = { draw: false, look: false };
+  const allow = (next, now = true) => {
+    can = { ...can, ...next };
+    at("draw").disabled = !now || !can.draw;
+    at("check").disabled = at("compared").disabled = !now || !can.look;
+  };
 
+  /** The kit's pictures, by where they are beside its kit.json. */
+  let pictures = new Map();
   at("kit").onchange = async (e) => {
-    const [file] = e.target.files;
-    if (!file) return;
-    at("draw").disabled = true;
-    list([]);
-    say("Reading the kit");
-    ask({ ask: "plan", kit: await file.text() });
-    // So that the same file can be chosen again once it was made again.
+    const files = [...e.target.files];
+    // So that the same folder can be chosen again once it was made again.
     e.target.value = "";
+    if (!files.length) return;
+    allow({ draw: false, look: false });
+    list([]);
+    const depth = (f) => f.webkitRelativePath.split("/").length;
+    const kit = files.filter((f) => f.name === "kit.json").sort((a, b) => depth(a) - depth(b))[0];
+    if (!kit) return say("There is no kit.json in this folder. Choose the folder that the skill wrote.", true);
+    const folder = kit.webkitRelativePath.slice(0, -"kit.json".length);
+    pictures = new Map(files.filter((f) => f.webkitRelativePath.startsWith(folder)).map((f) => [f.webkitRelativePath.slice(folder.length), f]));
+    say("Reading the kit");
+    ask({ ask: "plan", kit: await kit.text() });
   };
-  at("draw").onclick = () => {
-    at("draw").disabled = true;
-    say("Drawing");
-    ask({ ask: "draw" });
+  const press = (id, what, words) => {
+    at(id).onclick = () => {
+      allow({}, false);
+      list([]);
+      say(words);
+      ask({ ask: what });
+    };
   };
-  onmessage = ({ data: { pluginMessage: m } }) => {
+  press("draw", "draw", "Drawing");
+  press("check", "check", "Checking every value");
+  press("compared", "compare", "Measuring every part");
+
+  // Compare. The code's pictures have this much room round the part, and both kinds are twice their size.
+  const ROOM = 8;
+  let looks = [];
+  let now = 0;
+  const size = (s) => (s ? [s.width, s.height].map((n) => Math.round(n * 10) / 10).join(" by ") : "not there");
+  /** Both stages: as big as the larger of the two and its room, side by side when they fit, never wider than the window. */
+  const stages = ({ code, figma }) => {
+    const w = Math.max(code.width, figma ? figma.width : 0) + 2 * ROOM;
+    const h = Math.max(code.height, figma ? figma.height : 0) + 2 * ROOM;
+    const room = at("pair").clientWidth;
+    const scale = [2, 1].find((s) => 2 * w * s + 12 <= room) || Math.min(1, room / w);
+    for (const id of ["code", "figma"]) Object.assign(at(id).style, { width: `${w * scale}px`, height: `${h * scale}px`, background: "" });
+    return scale;
+  };
+  const put = async (id, blob, alt, place) => {
+    const img = new Image();
+    img.alt = alt;
+    img.src = URL.createObjectURL(blob);
+    await img.decode().catch(() => {});
+    URL.revokeObjectURL(img.src);
+    const { x, y, width = img.naturalWidth / 2, height = img.naturalHeight / 2, scale } = place;
+    Object.assign(img.style, { left: `${x * scale}px`, top: `${y * scale}px`, width: `${width * scale}px`, height: `${height * scale}px` });
+    return () => at(id).replaceChildren(img);
+  };
+  const open = async (to) => {
+    now = to;
+    const one = looks[now];
+    at("count").textContent = `${now + 1} of ${looks.length}`;
+    at("look").textContent = `${one.part}: ${one.look}`;
+    at("sizes").textContent = `In the code ${size(one.code)}, in Figma ${size(one.figma)}.${one.ok ? "" : " They differ."}`;
+    at("sizes").className = one.ok ? "" : "bad";
+    at("back").disabled = now === 0;
+    at("next").disabled = now === looks.length - 1;
+    at("code").replaceChildren();
+    at("figma").replaceChildren();
+    const scale = stages(one);
+    if (one.figma) ask({ ask: "look", at: now });
+    const file = pictures.get(one.picture);
+    if (!file) return void (at("code").textContent = "Its picture isn't in the kit's folder.");
+    const place = await put("code", file, `${one.part}, ${one.look}, in the code`, { x: 0, y: 0, scale });
+    if (now === to && looks[to] === one) place();
+  };
+  const turn = (by) => now + by >= 0 && now + by < looks.length && open(now + by);
+  at("back").onclick = () => turn(-1);
+  at("next").onclick = () => turn(1);
+  onkeydown = (e) => {
+    if (at("compare").hidden || e.metaKey || e.ctrlKey || e.altKey) return;
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    turn(by);
+  };
+
+  onmessage = async ({ data: { pluginMessage: m } }) => {
     if (!m) return;
     if (m.say === "step") say(m.text);
-    if (m.say === "stopped") say(m.text, true);
+    if (m.say === "stopped") {
+      say(m.text, true);
+      allow({ draw: false });
+    }
     if (m.say === "plan") {
-      list(m.changes);
+      list(m.changes.map(inWords));
       const todo = m.changes.some((c) => c.what !== "gone");
-      at("draw").disabled = !todo;
+      allow({ draw: todo, look: m.drawn });
       say(todo ? `${m.project}. This is what drawing it will do. Press Draw to say yes.` : `${m.project} is drawn already, and nothing has changed.${m.changes.length ? " These are no longer in the code:" : ""}`);
     }
     if (m.say === "drawn") {
-      list([]);
-      say(`Done: ${m.parts} parts, ${m.changes} things made or changed. To check, choose the kit again: it should find nothing to do.`);
+      allow({ draw: false, look: true });
+      say(`Done: ${m.parts} parts, ${m.changes} things made or changed. Now press Check, then Compare.`);
+    }
+    if (m.say === "checked") {
+      allow({});
+      list([...m.unexplained.map((f) => [`${f.layer}: ${f.field} is ${f.value}, but ${f.reason}`, true]), ...m.plain.map((f) => [`${f.layer}: ${f.field} is ${f.value}. In code: ${f.reason}`, false])]);
+      say(`${m.tied} values are tied to a variable or a style. ${m.unexplained.length ? `${m.unexplained.length} aren't as the code has them, and come first.` : "None is unexplained."} ${m.plain.length} are plain, each with its reason.`, m.unexplained.length > 0);
+    }
+    if (m.say === "compared") {
+      allow({});
+      looks = m.looks;
+      const bad = looks.filter((l) => !l.ok).length;
+      say(bad ? `${bad} of ${looks.length} ${bad === 1 ? "differs" : "differ"} from the code in size.` : `All ${looks.length} are as big as in the code. Now look at each: the arrow keys turn the pages.`, bad > 0);
+      show(true);
+      open(0);
+    }
+    if (m.say === "look" && m.at === now && !at("compare").hidden) {
+      const one = looks[now];
+      if (!m.png) return void (at("figma").textContent = "Figma gave no picture of it.");
+      const scale = stages(one);
+      at("figma").style.background = m.paper;
+      const place = await put("figma", new Blob([m.png], { type: "image/png" }), `${one.part}, ${one.look}, in Figma`, { x: m.x + ROOM, y: m.y + ROOM, width: m.width, height: m.height, scale });
+      if (m.at === now && looks[now] === one) place();
     }
   };
 </script>

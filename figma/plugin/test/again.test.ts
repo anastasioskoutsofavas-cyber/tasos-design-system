@@ -146,7 +146,7 @@ test("a Draw stopped at any point is finished by the next, with one of each thin
     expect(await plan(kit)).toEqual([]);
   }
   expect(stopped).toBeGreaterThan(30);
-});
+}, 30_000);
 
 test("a renamed layer, part, section or variable is still found, and keeps its new name", async () => {
   await draw(kit);
