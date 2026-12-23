@@ -6,7 +6,7 @@
  * keeps the head facing front).
  * Importing this module defines the element in a browser, and does nothing on a server.
  */
-import { mountPortrait } from "./mount.js";
+import { DEFAULT_LABEL, mountPortrait, type Mounted } from "./mount.js";
 import type { Words } from "./types.js";
 
 const STYLE = `
@@ -15,8 +15,6 @@ canvas { display: block; width: 100%; }
 ::slotted([slot="still"]) { position: absolute; inset: 0; width: 100%; height: 100%; }
 :host([data-drawn]) ::slotted([slot="still"]) { display: none; }
 `;
-
-const DEFAULT_LABEL = "A portrait drawn in words";
 
 /** The words from a JSON script inside the element, or nothing where there's none or it doesn't parse. */
 function scriptData(host: HTMLElement): { grid?: string; words?: Words } {
@@ -41,7 +39,7 @@ function define() {
     static observedAttributes = ["light", "label", "font", "turn"];
     #grid?: string;
     #words?: Words;
-    #unmount?: () => void;
+    #mounted?: Mounted;
     #canvas: HTMLCanvasElement;
     #children = new MutationObserver(() => this.#start());
 
@@ -52,10 +50,14 @@ function define() {
       style.textContent = STYLE;
       const slot = document.createElement("slot");
       slot.name = "still";
+      // The canvas has the name: the still picture is never read beside it, whatever its alt says.
+      const still = document.createElement("div");
+      still.setAttribute("aria-hidden", "true");
+      still.append(slot);
       this.#canvas = document.createElement("canvas");
       this.#canvas.setAttribute("part", "canvas");
       this.#canvas.setAttribute("role", "img");
-      root.append(style, slot, this.#canvas);
+      root.append(style, still, this.#canvas);
     }
 
     /** The grid: rows of base-36 strengths, "." for empty. Set it, or put it in the JSON script. */
@@ -77,6 +79,7 @@ function define() {
     }
 
     connectedCallback() {
+      this.#label();
       this.#children.observe(this, { childList: true, subtree: true, characterData: true });
       this.#start();
     }
@@ -88,6 +91,7 @@ function define() {
 
     attributeChangedCallback(name: string) {
       if (name === "label") this.#label();
+      else if (name !== "font" && this.#mounted) this.#mounted.set(this.#how());
       else this.#start();
     }
 
@@ -95,9 +99,14 @@ function define() {
       this.#canvas.setAttribute("aria-label", this.getAttribute("label") || DEFAULT_LABEL);
     }
 
+    /** What can change while it is drawn, from its attributes. */
+    #how() {
+      return { light: numberOf(this.getAttribute("light")), turn: this.getAttribute("turn") !== "off" };
+    }
+
     #stop() {
-      this.#unmount?.();
-      this.#unmount = undefined;
+      this.#mounted?.();
+      this.#mounted = undefined;
     }
 
     /** One engine at most: whatever was drawing stops, and a new one starts if the element has all it needs. */
@@ -106,13 +115,11 @@ function define() {
       const grid = this.grid;
       const words = this.words;
       if (!this.isConnected || !grid || !words?.length) return;
-      this.#label();
-      this.#unmount = mountPortrait(this.#canvas, {
+      this.#mounted = mountPortrait(this.#canvas, {
         grid,
         words,
-        light: numberOf(this.getAttribute("light")),
+        ...this.#how(),
         font: this.getAttribute("font") || undefined,
-        turn: this.getAttribute("turn") !== "off",
         pointerTarget: this,
         onFirstDraw: () => this.setAttribute("data-drawn", ""),
       });

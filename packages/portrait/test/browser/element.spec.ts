@@ -50,4 +50,30 @@ test.describe("the <word-portrait> element", () => {
     await settled(page, ELEMENT);
     await expect(page.getByRole("img", { name: "A ring drawn in words" })).toHaveCount(1);
   });
+
+  test("its still picture is never read beside it, whatever its alt says, and it has its name before it draws", async ({ page, browserName }) => {
+    await page.goto(`${ELEMENT}?still=1&wait=1&alt=A+ring`);
+    await expect(page.locator("word-portrait img[slot=still]")).toBeVisible();
+    await expect(page.getByRole("img", { name: "A ring drawn in words" })).toHaveCount(1);
+    await expect(page.locator("word-portrait slot").locator("..")).toHaveAttribute("aria-hidden", "true");
+    // What a screen reader is given, asked of the browser itself: Playwright's own roles don't follow a slot.
+    if (browserName !== "chromium") return;
+    const cdp = await page.context().newCDPSession(page);
+    const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+    const named = nodes.filter((n) => !n.ignored && n.role?.value === "image").map((n) => n.name?.value);
+    expect(named).toEqual(["A ring drawn in words"]);
+  });
+
+  test("a new light is drawn at once, by the portrait that is there", async ({ page }) => {
+    const half = await settled(page, `${ELEMENT}?light=0.5`);
+    await settled(page, ELEMENT);
+    const before = await page.evaluate(() => window.fills());
+    const now = await page.evaluate(() => {
+      document.querySelector("word-portrait")!.setAttribute("light", "0.5");
+      return window.pixels();
+    });
+    expect(now).toBe(half);
+    await frames(page);
+    expect((await page.evaluate(() => window.fills())) - before).toBe(1);
+  });
 });

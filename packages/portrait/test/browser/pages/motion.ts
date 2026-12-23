@@ -1,6 +1,6 @@
 // The bust, started as the components start it. ?turn=off keeps its head still; ?stop stops it before it can draw;
 // ?twice starts it twice on the one canvas; ?bad gives it no words; ?within names what listens for the pointer; ?aside
-// sets it half off the screen's right side.
+// sets it half off the screen's right side; ?pair draws a second beside it.
 import { mountPortrait } from "../../../src/index.js";
 import { bustGrid, bustWords } from "../../fixtures/bust.js";
 
@@ -24,5 +24,11 @@ const options = {
 if (query.has("twice")) mountPortrait(canvas, options);
 const stop = mountPortrait(canvas, options);
 if (query.has("stop")) stop();
+if (query.has("pair")) {
+  document.body.style.cssText = "display:flex;gap:200px";
+  const second = document.createElement("canvas");
+  document.body.append(second);
+  mountPortrait(second, { ...options, onFirstDraw: () => (document.body.dataset.second = "") });
+}
 document.body.dataset.ready = "";
-Object.assign(window, { stop, fills: () => fills, pixels: () => canvas.toDataURL() });
+Object.assign(window, { stop, change: stop.set, fills: () => fills, pixels: () => canvas.toDataURL() });

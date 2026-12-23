@@ -4,7 +4,7 @@
 // over within five seconds. With motion turned down it is one still picture. It starts once the page is idle.
 // The slot "still" holds a picture of it at rest on a light page, an <img alt="">: shown until it draws, and all there
 // is without JavaScript.
-import { gridRatio, type Words } from "@tasos/portrait";
+import { DEFAULT_LABEL, gridRatio, type Words } from "@tasos/portrait";
 import type { HTMLAttributes } from "astro/types";
 
 interface Props extends Omit<HTMLAttributes<"figure">, "class" | "style"> {
@@ -35,7 +35,7 @@ const { grid, words, label, light = 1, within, turn = true, class: className, st
     class="tds-portrait-canvas"
     data-part="word-portrait-canvas"
     role="img"
-    aria-label={label}
+    aria-label={label || DEFAULT_LABEL}
     data-grid={grid}
     data-words={JSON.stringify(words)}
     data-light={light}
@@ -45,10 +45,12 @@ const { grid, words, label, light = 1, within, turn = true, class: className, st
 
 <script>
   import { onTheme } from "@tasos/behaviour";
-  import { mountPortrait, type Words } from "@tasos/portrait";
+  import { mountPortrait, type Mounted, type Words } from "@tasos/portrait";
 
+  // Where mountPortrait keeps a canvas's portrait.
+  const RUNNING = Symbol.for("tasos.word-portrait");
   // Every portrait on the page, with what stops it.
-  const stops = new Map<HTMLCanvasElement, () => void>();
+  const stops = new Map<HTMLCanvasElement, Mounted>();
   const startAll = () => {
     // On a site with Astro's client router, the portraits of the page that has gone stop drawing and listening.
     for (const [canvas, stop] of stops) {
@@ -57,7 +59,14 @@ const { grid, words, label, light = 1, within, turn = true, class: className, st
       stops.delete(canvas);
     }
     for (const canvas of document.querySelectorAll<HTMLCanvasElement>("canvas.tds-portrait-canvas")) {
-      if (stops.has(canvas)) continue;
+      // Kept from the last page (transition:persist), it goes on as it was, whichever page's copy of this script
+      // started it; what it is within is this page's now.
+      const running = (canvas as { [RUNNING]?: Mounted })[RUNNING];
+      if (running) {
+        running.set({});
+        stops.set(canvas, running);
+        continue;
+      }
       const { grid = "", words = "[]", light, within, turn } = canvas.dataset;
       const stop = mountPortrait(canvas, {
         grid,

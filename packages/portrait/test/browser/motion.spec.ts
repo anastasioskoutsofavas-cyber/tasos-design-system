@@ -18,10 +18,10 @@ async function open(page: Page, query = "") {
 // The canvas's ink in half cells across and cells down: the face's shape, without its letters.
 const COLS = 176;
 const ROWS = 54;
-const ink = (page: Page) =>
+const ink = (page: Page, which = 0) =>
   page.evaluate(
-    ([cols, rows]) => {
-      const c = document.querySelector("canvas")!;
+    ([cols, rows, which]) => {
+      const c = document.querySelectorAll("canvas")[which];
       const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
       const g = new Array<number>(cols * rows).fill(0);
       for (let i = 0; i < d.length; i += 4) {
@@ -31,7 +31,7 @@ const ink = (page: Page) =>
       }
       return g;
     },
-    [COLS, ROWS],
+    [COLS, ROWS, which],
   );
 
 /**
@@ -107,6 +107,36 @@ test.describe("the portrait over time", () => {
     await away(page);
     await page.clock.runFor(4000);
     expect(await pixels(page)).toBe(front);
+  });
+
+  test("two on a page each turn about their own middle: toward a pointer between them, one right and one left", async ({ page }) => {
+    await open(page, "?pair");
+    await page.locator("body[data-second]").waitFor({ state: "attached" });
+    await page.clock.runFor(7000);
+    const [first, second] = [await ink(page, 0), await ink(page, 1)];
+    await page.mouse.move(500, 690);
+    await page.clock.runFor(4000);
+    expect(shift(first, await ink(page, 0))).toBeGreaterThanOrEqual(2);
+    expect(shift(second, await ink(page, 1))).toBeLessThanOrEqual(-2);
+  });
+
+  test("told to turn no more, it eases back to the front, and told to again, it turns", async ({ page }) => {
+    await open(page);
+    await page.clock.runFor(7000);
+    const front = await pixels(page);
+    await page.mouse.move(990, 690);
+    await page.clock.runFor(4000);
+    expect(await pixels(page)).not.toBe(front);
+    await page.evaluate(() => window.change({ turn: false }));
+    await page.clock.runFor(4000);
+    expect(await pixels(page)).toBe(front);
+    await page.mouse.move(980, 680);
+    await page.clock.runFor(4000);
+    expect(await pixels(page)).toBe(front);
+    await page.evaluate(() => window.change({ turn: true }));
+    await page.mouse.move(990, 690);
+    await page.clock.runFor(4000);
+    expect(await pixels(page)).not.toBe(front);
   });
 
   test("with its turn off it faces front wherever the pointer goes", async ({ page }) => {
@@ -188,6 +218,27 @@ test("off the screen's side when it draws, it is whole once the page is scrolled
   await page.evaluate(() => window.scrollTo(700, 0));
   await expect.poll(sides).toBeGreaterThan(0.8);
 });
+
+for (const [how, move] of [
+  ["at once", "translateX(-600px)"],
+  ["over a moment", "translateX(-600px);transition:transform 0.3s"],
+] as const)
+  test(`off the screen's side when it draws, it is whole once it is moved onto it ${how}, without a scroll`, async ({ page }) => {
+    await page.goto(PAGE + "?aside");
+    await page.locator("body[data-drawn]").waitFor({ state: "attached" });
+    await page.waitForTimeout(200);
+    await page.evaluate((css) => (document.querySelector("canvas")!.style.cssText += `;transform:${css}`), move);
+    /** How far the first ink is from the canvas's left side, and the last from its right: a bust is as wide on both. */
+    const bare = () =>
+      page.evaluate(() => {
+        const c = document.querySelector("canvas")!;
+        const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+        const inked = (x: number) => Array.from({ length: c.height }, (_, y) => d[(y * c.width + x) * 4]).some((v) => v < 200);
+        const xs = Array.from({ length: c.width }, (_, x) => x);
+        return { left: xs.findIndex(inked), right: xs.reverse().findIndex(inked) };
+      });
+    await expect.poll(async () => (await bare()).right).toBeLessThanOrEqual((await bare()).left + 8);
+  });
 
 test("started twice on one canvas, one portrait draws", async ({ page }) => {
   const redraws = async (query: string) => {

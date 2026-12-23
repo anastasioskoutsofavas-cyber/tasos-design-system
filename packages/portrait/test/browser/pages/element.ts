@@ -2,7 +2,7 @@
 //   data=json  its words in a JSON script inside it; otherwise set as properties
 //   light=…    its light attribute
 //   move=1     taken out of the page and put back after its first draw
-//   still=1    with a still picture; wait=1 holds its words back until window.give() is called
+//   still=1    with a still picture, its alt text alt=…; wait=1 holds its words back until window.give() is called
 import "../../../src/element.js";
 import type { WordPortraitElement } from "../../../src/element.js";
 import { ringGrid, ringWords } from "../../fixtures/ring.js";
@@ -16,7 +16,7 @@ if (q.has("light")) el.setAttribute("light", q.get("light")!);
 if (q.get("still") === "1") {
   const img = document.createElement("img");
   img.slot = "still";
-  img.alt = "";
+  img.alt = q.get("alt") ?? "";
   img.src = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#999"/></svg>');
   el.append(img);
 }

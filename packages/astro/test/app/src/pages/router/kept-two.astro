@@ -1,0 +1,26 @@
+---
+// A portrait the client router keeps between two pages, behind a heading, listening from the <header> round it: a
+// header of its own on each page.
+import "@tasos/cases/frame.css";
+import { ClientRouter } from "astro:transitions";
+import { cases } from "@tasos/cases";
+import WordPortrait from "@tasos/astro/WordPortrait.astro";
+
+const leaf = cases["word-portrait"][2].props as any;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kept, two</title>
+    <ClientRouter />
+  </head>
+  <body>
+    <header style="position:relative;width:300px;height:340px">
+      <WordPortrait {...leaf} within="header" style="width:300px" data-kept="" transition:persist="portrait" />
+      <h1 style="position:absolute;inset:0;margin:0">Behind this</h1>
+    </header>
+    <a href="/router/kept-one/">On</a>
+  </body>
+</html>

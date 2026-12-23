@@ -10,7 +10,7 @@ import {
   type TerminalStore,
   type Turn,
 } from "@tasos/behaviour";
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { Cursor } from "./Cursor.js";
 import { cx } from "./cx.js";
 import { InputBox } from "./InputBox.js";
@@ -104,6 +104,21 @@ export function Terminal<R = TerminalReply>({
   const [typed, setTyped] = useState<string | null>("");
   const log = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const other = useRef<HTMLDivElement>(null);
+  // Whether the visitor was in the prompt, or in what stood in its place, as it was taken away: React lets a ref go
+  // while its element is still on the page, with the focus still in it.
+  const held = useRef(false);
+  const promptRef = useCallback((el: HTMLFormElement | null) => {
+    if (!el) held.current = !!form.current?.contains(document.activeElement);
+    form.current = el;
+  }, []);
+  const otherRef = useCallback((el: HTMLDivElement | null) => {
+    // Nowhere, they are where the prompt left them; anywhere else on the page, they have gone on.
+    if (!el) held.current = !!other.current?.contains(document.activeElement) || (held.current && document.activeElement === document.body);
+    other.current = el;
+  }, []);
+  // What answers a key in the field, called once the page's own handlers have run.
+  const press = useRef<((e: KeyboardEvent) => void) | null>(null);
   // What the prompt remembers while something else is in its place.
   const [memory] = useState(promptMemory);
   // The caller's suggestions as they were first given: a new list each time it draws doesn't start the typing again.
@@ -113,7 +128,10 @@ export function Terminal<R = TerminalReply>({
   useEffect(() => followLog(log.current!), []);
   useEffect(() => {
     if (!prompting || !form.current) return;
-    return attachPrompt(form.current, { send: store.send, suggestions: words, suggest: setTyped, history, memory });
+    // The focus was lost with what they were in: they carry on typing where they were.
+    if (held.current && document.activeElement === document.body) form.current.querySelector("textarea")?.focus({ preventScroll: true });
+    held.current = false;
+    return attachPrompt(form.current, { send: store.send, suggestions: words, suggest: setTyped, history, memory, keys: (does) => void (press.current = does) });
   }, [prompting, store, words, history, memory]);
 
   const draw = (reply: R, turn: Turn<R>) =>
@@ -140,10 +158,11 @@ export function Terminal<R = TerminalReply>({
       </div>
       {prompting ? (
         <InputBox
-          ref={form}
+          ref={promptRef}
           className={cx(s.prompt, promptClassName)}
           role="search"
           aria-label={label}
+          onKeyDown={(e) => press.current?.(e.nativeEvent)}
           suggestion={
             typed === null || !words ? undefined : (
               <>
@@ -166,7 +185,7 @@ export function Terminal<R = TerminalReply>({
           />
         </InputBox>
       ) : (
-        <div data-part="terminal-instead">{instead}</div>
+        <div ref={otherRef} data-part="terminal-instead">{instead}</div>
       )}
       {status && <div data-part="terminal-status">{status}</div>}
     </div>
