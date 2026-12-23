@@ -59,6 +59,16 @@ export async function drawSections(walk: Walk) {
   }
 }
 
+/**
+ * Whether what stands on this is still to be laid out: new, or left by a Draw that stopped before it came to that. What
+ * is laid out is marked so, and is then a person's to move.
+ */
+function toLay(walk: Walk, on: SectionNode | ComponentSetNode | undefined, key: string, label: string, made: boolean) {
+  const left = on !== undefined && !note(on, "laid");
+  if (left && !walk.changes.some((c) => c.key === key || c.key.startsWith(`${key}/`))) walk.changes.push({ key, what: "change", says: `${label}: put in its place` });
+  return walk.write && on !== undefined && (left || made);
+}
+
 /** One thing on the page that isn't a part: a heading, a ground, a name, an example. */
 async function top(walk: Walk, section: SectionNode | undefined, key: string, layer: Layer, label: string, quiet = false, behind = false) {
   const there = walk.tops.get(key) ?? null;
@@ -121,7 +131,10 @@ async function drawPart(walk: Walk, c: Component) {
   await properties(walk, c, set);
   await describe(walk, c, set, fresh);
   if (await surroundings(walk, c, set, section, fresh)) moved = true;
-  if (moved && walk.write) arrange(walk, c, set, fresh);
+  if (toLay(walk, set, c.key, c.name, moved)) {
+    arrange(walk, c, set, !note(set, "laid"));
+    keep(set, "laid", "yes");
+  }
 }
 
 /** The part's properties, and which layer each reaches in every look. */
@@ -177,7 +190,7 @@ async function describe(walk: Walk, c: Component, set: ComponentSetNode, fresh: 
   const link = /^https?:/.test(c.story) ? c.story : "";
   await settle(walk, set, c.name, c.key, [
     { field: "name", want: c.name, theirs: true, now: () => set.name, set: () => void (set.name = c.name) },
-    { field: "description", want: about, now: () => set.description, set: () => void (set.description = about), says: "has a new description" },
+    { field: "description", want: about, now: () => set.description, set: () => void (set.description = about), says: "is new" },
     { field: "link", want: link, now: () => set.documentationLinks[0]?.uri ?? "", set: () => void (set.documentationLinks = link ? [{ uri: link }] : []) },
     { field: "fills", want: [], now: () => (set.fills as readonly Paint[]).map((p) => p.type), set: () => void (set.fills = []) },
   ], fresh);
@@ -284,7 +297,8 @@ export async function drawFoundations(walk: Walk, today: string) {
     const column: Layer = { name, kind: "frame", fields: { layoutMode: plainly("VERTICAL"), itemSpacing: plainly(8) }, layers: [heading(walk, "heading", name, 20), ...rows] };
     placed.push(await top(walk, section, `foundations/${name}`, column, `Foundations: ${name}`));
   }
-  if (!walk.write || !placed.some((p) => p.made)) return;
+  if (!toLay(walk, section, "foundations", "The Foundations", placed.some((p) => p.made))) return;
+  keep(section!, "laid", "yes");
   let [x, y, right] = [EDGE, EDGE, 0];
   placed.forEach(({ node }, i) => {
     const n = node as FrameNode;
@@ -321,7 +335,8 @@ export async function drawExamples(walk: Walk) {
   let made = false;
   for (const theme of THEMES) made = (await top(walk, section, `examples/ground/${theme}`, { name: `${theme.toLowerCase()} ground`, kind: "frame", fields: {}, fills: [paperOf(walk, theme)] }, `Examples: the ${theme.toLowerCase()} ground`, false, true)).made || made;
   for (const e of examples) made = (await top(walk, section, e.key, { ...e.tree, name: e.name }, `The example ${e.name}, ${e.theme.toLowerCase()}`)).made || made;
-  if (!made || !walk.write) return;
+  if (!toLay(walk, section, "examples", "The Examples", made)) return;
+  keep(section!, "laid", "yes");
   const at = (theme: string) => examples.filter((e) => e.theme === theme).map((e) => walk.tops.get(e.key) as InstanceNode);
   let x = EDGE;
   for (const theme of THEMES) {

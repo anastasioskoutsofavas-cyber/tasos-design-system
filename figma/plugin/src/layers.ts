@@ -335,7 +335,7 @@ function shapeSettings(walk: Walk, layer: Layer, n: FrameNode): Setting[] {
         fresh.remove();
         keep(n, "drawing", drawing);
       },
-      says: "has a new drawing",
+      says: "is new",
     },
     { field: "fills", want: [], now: () => (n.fills as readonly Paint[]).map((p) => p.type), set: () => void (n.fills = []) },
     { field: "clipsContent", want: false, now: () => n.clipsContent, set: () => void (n.clipsContent = false) },

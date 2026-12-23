@@ -108,7 +108,11 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     get name() { return this._name; }
     set name(v: string) {
       this.mine("name");
-      this._name = v;
+      // A slot and its property have one name, in every look.
+      const property = this.type === "SLOT" && !this.inCopy() && this._refs?.slotContentId;
+      const owner = property && (this._parent?._parent?.type === "COMPONENT_SET" ? this._parent._parent : this._parent);
+      if (owner && v !== this._name) owner.editComponentProperty(property, { name: v });
+      else this._name = v;
     }
     get parent() { return this._parent; }
     get children(): readonly Node[] {
@@ -166,7 +170,11 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       this._children!.splice(i, 1);
     }
     appendChild(n: Node) { this.adopt(n, (this._children?.length ?? 0) - (n._parent === this ? 1 : 0)); }
-    insertChild(i: number, n: Node) { this.adopt(n, i); }
+    insertChild(i: number, n: Node) {
+      // Figma counts the places before it takes the layer out of its own.
+      const from = n._parent === this ? this._children!.indexOf(n) : -1;
+      this.adopt(n, from >= 0 && from < i ? i - 1 : i);
+    }
     remove() {
       this.mine("remove");
       if (this._parent) this._parent.drop(this);
@@ -294,6 +302,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     }
     editComponentProperty(key: string, to: Any) {
       if (!this._defs?.[key]) throw new Error(`in editComponentProperty: no property ${key}`);
+      if (!Object.keys(to).length || (this._defs[key].type === "SLOT" && to.name === key.split("#")[0])) throw new Error("in editComponentProperty: Must pass in valid name, defaultValue, preferredValues, description, or slotSettings");
       if (to.defaultValue !== undefined && this._defs[key].type === "SLOT") throw new Error("in editComponentProperty: a slot has no default value");
       for (const p of to.preferredValues ?? []) if (!/^key-of-/.test(p.key)) throw new Error("in editComponentProperty: preferred values need a part's key");
       const next = to.name === undefined ? key : `${to.name}#${key.split("#")[1]}`;

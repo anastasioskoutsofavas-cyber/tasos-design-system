@@ -23,7 +23,9 @@ function claim(owner: Owner, slot: SlotNode, name: string) {
   const shared = propertyOf(owner, name);
   if (!shared) {
     if (!own) throw new Error(`The slot ${name} has no property. Take the slot out and draw again.`);
-    keep(owner, `property/${name}`, owner.editComponentProperty(own, { name }).split("#")[1]);
+    // It has the name of its layer already, and Figma refuses to give a slot the name it has.
+    const named = own.startsWith(`${name}#`) ? own : owner.editComponentProperty(own, { name });
+    keep(owner, `property/${name}`, named.split("#")[1]);
     return;
   }
   slot.componentPropertyReferences = { ...slot.componentPropertyReferences, slotContentId: shared } as SlotNode["componentPropertyReferences"];

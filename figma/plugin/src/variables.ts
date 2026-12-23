@@ -68,7 +68,7 @@ function settingsOf(walk: Walk, t: Token, v: Variable): Setting[] {
       },
       set: () => v.setValueForMode(mode, link ? figma.variables.createVariableAlias(walk.variables.get(link)!) : (t.value as VariableValue)),
     },
-    { field: "description", want: about, now: () => v.description, set: () => void (v.description = about), says: "has a new description" },
+    { field: "description", want: about, now: () => v.description, set: () => void (v.description = about), says: "is new" },
     { field: "nameInCode", want: css, now: () => v.codeSyntax.WEB ?? "", set: () => (css ? v.setVariableCodeSyntax("WEB", css) : v.removeVariableCodeSyntax("WEB")) },
   ];
   // A true or false has no places it is offered in.

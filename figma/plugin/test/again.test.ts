@@ -26,6 +26,9 @@ const later = (change: (k: Kit) => void) => {
 };
 const treeOf = (k: Kit, part: string, look = 0): Layer => k.components.find((c) => c.key === part)!.variants[look].tree;
 
+/** All that is on the page: what it is, where it is and how big. */
+const everything = () => page().findAll().map((n: Any) => `${keyOf(n)} ${n.type} at ${[n.x, n.y, n.width, n.height].map((v) => Math.round(v * 10) / 10)}`).sort();
+
 beforeEach(() => void open());
 
 test("one token changed in the code is one change, and only its variable is written", async () => {
@@ -121,11 +124,11 @@ test("a look left outside its set, by a stop or by hand, is taken back in", asyn
   expect(await plan(kit)).toEqual([]);
 });
 
-test("a Draw stopped at any point is finished by the next, with one of each thing", async () => {
+test("a Draw stopped at any point is finished by the next, with one of each thing, each in its place", async () => {
   await draw(kit);
-  const whole = page().findAll().map((n: Any) => `${keyOf(n)} ${n.type}`).sort();
+  const whole = everything();
   let stopped = 0;
-  for (let after = 0; after < 1200; after += 61) {
+  for (let after = 0; ; after += 47) {
     const { stopAfter } = open();
     stopAfter(after);
     try {
@@ -137,12 +140,12 @@ test("a Draw stopped at any point is finished by the next, with one of each thin
     stopped++;
     stopAfter(Infinity);
     await draw(kit);
-    expect(page().findAll().map((n: Any) => `${keyOf(n)} ${n.type}`).sort(), `stopped after ${after}`).toEqual(whole);
+    expect(everything(), `stopped after ${after}`).toEqual(whole);
     expect((await figma.variables.getLocalVariablesAsync()).length).toBe(kit.variables.length);
     expect(await figma.getLocalTextStylesAsync()).toHaveLength(kit.textStyles.length);
     expect(await plan(kit)).toEqual([]);
   }
-  expect(stopped).toBeGreaterThan(8);
+  expect(stopped).toBeGreaterThan(30);
 });
 
 test("a renamed layer, part, section or variable is still found, and keeps its new name", async () => {

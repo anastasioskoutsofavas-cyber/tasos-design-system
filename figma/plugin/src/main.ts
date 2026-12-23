@@ -14,7 +14,11 @@ figma.showUI(__html__, { width: 420, height: 560, themeColors: true });
 
 const post = (message: Record<string, unknown>) => figma.ui.postMessage(message);
 /** Lets the window show a line before the next piece of work holds everything up. */
-const tell = (text: string) => post({ say: "step", text });
+let doing = "";
+const tell = (text: string) => {
+  doing = text;
+  post({ say: "step", text });
+};
 
 /** The changes in few words: how many variables, and each part by name. */
 function summary(changes: Change[]) {
@@ -32,6 +36,7 @@ const today = () => {
 figma.ui.onmessage = async (message: Asked) => {
   if (busy) return;
   busy = true;
+  doing = "";
   try {
     if (message.ask === "plan") {
       kit = null;
@@ -52,7 +57,8 @@ figma.ui.onmessage = async (message: Asked) => {
       figma.viewport.scrollAndZoomIntoView(page.children);
     }
   } catch (e) {
-    post({ say: "stopped", text: e instanceof Error ? e.message : String(e) });
+    const why = e instanceof Error ? e.message : String(e);
+    post({ say: "stopped", text: doing ? `Stopped while ${doing[0].toLowerCase()}${doing.slice(1)}: ${why}. Choose the kit again to go on from there.` : why });
   }
   busy = false;
 };
