@@ -145,7 +145,7 @@ async function drawPart(walk: Walk, c: Component) {
     await drawLayer(walk, node, { ...v.tree, fields: v.tree.fields }, { parent: set!, index: 0, key, label: `${c.name}, ${name}`, quiet: made });
   }
   if (!set) return;
-  await properties(walk, c, set);
+  await properties(walk, c, set, fresh);
   await describe(walk, c, set, fresh);
   if (await surroundings(walk, c, set, section, fresh)) moved = true;
   if (toLay(walk, set, c.key, c.name, moved)) {
@@ -154,45 +154,51 @@ async function drawPart(walk: Walk, c: Component) {
   }
 }
 
-/** The part's properties, and which layer each reaches in every look. */
-async function properties(walk: Walk, c: Component, set: ComponentSetNode) {
+/** The part's properties, and which layer each reaches in every look. `quiet` is for a part just made. */
+async function properties(walk: Walk, c: Component, set: ComponentSetNode, quiet: boolean) {
   for (const p of c.props) {
     if (p.kind !== "TEXT") continue;
     const first = p.default ?? "";
     let id = propertyOf(set, p.name);
     const fresh = !id;
     if (!id) {
-      if (!note(set, `property/${p.name}`)) keep(set, `property/${p.name}`, "");
+      const lost = note(set, `property/${p.name}`) !== "";
+      if (!quiet) walk.changes.push({ key: `${c.key}/property/${p.name}`, ...(lost ? { what: "by hand", says: `${c.name}: its property ${p.name} was deleted by hand` } : { what: "make", says: `${c.name}: a property for its words, ${p.name}` }) });
+      walk.unexplained.push({ layer: c.name, field: "property", value: "not there", reason: `the code has ${p.name}` });
       if (!walk.write) continue;
       id = set.addComponentProperty(p.name, "TEXT", first);
       keep(set, `property/${p.name}`, id.split("#")[1]);
+      walk.made.add(id);
     }
     const property = id;
     const reach = c.variants.flatMap((v) => {
       const key = `${c.key}/${lookName(v.look)}`;
       const variant = set.children.find((n) => keyOf(n) === key) as ComponentNode | undefined;
-      return variant ? reached(v.tree, variant, p.name) : [];
+      return variant ? reached(v.tree, variant, p.name, `${c.name}, ${lookName(v.look)}`) : [];
     });
-    for (const t of reach) {
-      if (t.componentPropertyReferences?.characters === property) continue;
-      if (walk.write) t.componentPropertyReferences = { ...t.componentPropertyReferences, characters: property };
-      else walk.changes.push({ key: c.key, what: "change", says: `${c.name}: its ${p.name} reach ${t.name} again` });
+    for (const { text, label } of reach) {
+      await settle(walk, text, label, keyOf(text), [{
+        field: "property",
+        want: p.name,
+        now: () => (text.componentPropertyReferences?.characters === property ? p.name : null),
+        set: () => void (text.componentPropertyReferences = { ...text.componentPropertyReferences, characters: property }),
+      }], fresh || walk.made.has(text.id));
     }
     // New first words take away an underline someone put on, in every look at once: each then has its style's.
-    if (reach.some((t) => walk.underlined.has(t.id))) for (const words of [`${first} `, first]) set.editComponentProperty(property, { defaultValue: words });
+    if (reach.some(({ text }) => walk.underlined.has(text.id))) for (const words of [`${first} `, first]) set.editComponentProperty(property, { defaultValue: words });
     await settle(walk, set, `${c.name}: ${p.name}`, c.key, [
       { field: `first ${p.name}`, want: first, now: () => String(set.componentPropertyDefinitions[property].defaultValue), set: () => void set.editComponentProperty(property, { defaultValue: first }) },
     ], fresh);
   }
 }
 
-/** The text layers of a look that a property reaches. */
-function reached(layer: Layer, node: SceneNode, prop: string): TextNode[] {
-  if (layer.kind === "text") return layer.prop === prop ? [node as TextNode] : [];
+/** The text layers of a look that a property reaches, and what each is called to a person. */
+function reached(layer: Layer, node: SceneNode, prop: string, label: string): { text: TextNode; label: string }[] {
+  if (layer.kind === "text") return layer.prop === prop ? [{ text: node as TextNode, label }] : [];
   if (!layer.layers || !("children" in node)) return [];
   return layer.layers.flatMap((l) => {
     const child = mine(node, `${keyOf(node)}/${l.name}`, l);
-    return child ? reached(l, child, prop) : [];
+    return child ? reached(l, child, prop, `${label}, ${l.name}`) : [];
   });
 }
 

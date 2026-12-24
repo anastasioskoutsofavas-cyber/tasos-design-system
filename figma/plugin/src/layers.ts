@@ -78,6 +78,7 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
     // Made, named, keyed and put in its place with nothing in between, so that a stop never leaves a stray layer.
     node = create(walk, layer, at.parent);
     mark(node, at.key);
+    walk.made.add(node.id);
     // Figma names a slot after its property.
     node.name = layer.kind === "slot" ? layer.prop! : layer.name;
     if (layer.kind === "shape") keep(node, "drawing", svgOf(layer));
@@ -141,6 +142,7 @@ async function drawInside(walk: Walk, parent: Parent, layers: Keyed[], at: At, s
     const away = node ? null : known ? (fits(child, known) ? known : null) : at.loose ? null : strayed(parent, key, child);
     if (away) {
       node = away;
+      walk.away.add(node.id);
       // One known by itself changes places when the code's name for it does, so it isn't said to be a person's doing.
       if (!child.key) walk.changes.push({ key, what: "by hand", says: `${label}: its place was changed by hand` });
       else if (!at.quiet) walk.changes.push({ key, what: "change", says: `${label}: put in its place` });
@@ -157,7 +159,7 @@ async function drawInside(walk: Walk, parent: Parent, layers: Keyed[], at: At, s
   const known = new Set(layers.map(keyFor));
   const ours = new Set(layers.flatMap((l) => there(l)?.id ?? []));
   for (const n of parent.children) {
-    if (ours.has(n.id) || (slot && isStart(walk, slot.of, n))) continue;
+    if (ours.has(n.id) || walk.away.has(n.id) || (slot && isStart(walk, slot.of, n))) continue;
     // Of another kind, and said already.
     if (known.has(keyOf(n)) && !walk.write && !layers.some((l) => keyFor(l) === keyOf(n) && there(l))) continue;
     // Another group's, or its token is gone: said where the Foundations are drawn.
@@ -313,8 +315,10 @@ function sizeSettings(walk: Walk, layer: Layer, n: Shaped): Setting[] {
   if (laid(layer) || fill) {
     const across = fill ?? (fields.width || spans(fields) ? "FIXED" : "HUG");
     const down = (fields.layoutSizingVertical?.value as "FILL" | undefined) ?? (fields.height || spans(fields, true) ? "FIXED" : "HUG");
-    settings.push({ field: "layoutSizingHorizontal", want: across, now: () => n.layoutSizingHorizontal, set: () => void (n.layoutSizingHorizontal = across) });
-    if (laid(layer)) settings.push({ field: "layoutSizingVertical", want: down, now: () => n.layoutSizingVertical, set: () => void (n.layoutSizingVertical = down) });
+    // A size still to be given fixes its side, so that it is all there is to say.
+    const given = (field: "width" | "height") => settings.some((s) => s.field === field && !same(s.now() as Held, s.want));
+    settings.push({ field: "layoutSizingHorizontal", want: across, now: () => (given("width") ? "FIXED" : n.layoutSizingHorizontal), set: () => void (n.layoutSizingHorizontal = across) });
+    if (laid(layer)) settings.push({ field: "layoutSizingVertical", want: down, now: () => (given("height") ? "FIXED" : n.layoutSizingVertical), set: () => void (n.layoutSizingVertical = down) });
   }
   return settings;
 }
@@ -489,9 +493,10 @@ function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
   if (fields.fontSize) settings.push({ field: "fontSize", want: fields.fontSize.value, now: () => Number(n.fontSize), set: () => void (n.fontSize = Number(fields.fontSize.value)) });
   const styled = walk.kit.textStyles.find((s) => s.key === layer.style)?.fields;
   const its = layer.style && !fields.textDecoration ? walk.styles.get(layer.style) : undefined;
-  const styles = its && n.textStyleId === its.id ? underlineSettings(its, styled as Fields) : [];
-  // Words with no line of their own are right when they show their style's, which is put right there, and said there.
-  const underline = underlineSettings(n, { ...styled, ...fields } as Fields, fields).map((s, i): Setting => (styles[i] ? { ...s, now: () => (same(s.now() as Held, styles[i].now() as Held) ? s.want : s.now()) } : s));
+  const styles = its ? underlineSettings(its, styled as Fields) : [];
+  // Words with no line of their own are right when they show their style's, which is put right there, and said there. A
+  // style still to be given brings its own.
+  const underline = underlineSettings(n, { ...styled, ...fields } as Fields, fields).map((s, i): Setting => (its ? { ...s, now: () => (n.textStyleId !== its.id || same(s.now() as Held, styles[i].now() as Held) ? s.want : s.now()) } : s));
   // Figma keeps the underline of words that come from a property with the property, so it is put right there.
   settings.push(...(layer.prop === undefined ? underline : underline.map((s) => ({ ...s, set: () => void walk.underlined.add(n.id) }))));
   const cut = fields.textTruncation ? "ENDING" : "DISABLED";
@@ -546,8 +551,10 @@ function copySettings(walk: Walk, layer: Layer, n: InstanceNode): Setting[] {
     ...(layer.fields.layoutSizingHorizontal ? [{ field: "layoutSizingHorizontal", want: "FILL", now: () => n.layoutSizingHorizontal, set: () => void (n.layoutSizingHorizontal = "FILL") }] : []),
     ...Object.entries(layer.set ?? {}).map(([name, words]): Setting => {
       const id = () => (set && propertyOf(set, name)) ?? "";
-      // In the examples a person may type their own.
-      return { field: name, want: words, theirs: keyOf(n).startsWith("example/"), now: () => (n.componentProperties[id()]?.value as string) ?? null, set: () => n.setProperties({ [id()]: words }) };
+      // In the examples a person may type their own, unless their property was deleted, and with it what they typed.
+      const theirs = keyOf(n).startsWith("example/") && !walk.made.has(id());
+      // A copy whose look or property was deleted has none to read. That is said there, and the words come back with it.
+      return { field: name, want: words, theirs, now: () => (n.componentProperties[id()]?.value as string) ?? words, set: () => n.setProperties({ [id()]: words }) };
     }),
   ];
 }

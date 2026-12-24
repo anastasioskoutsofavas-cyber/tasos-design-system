@@ -52,6 +52,10 @@ export interface Walk {
   tops: Map<string, SceneNode>;
   /** The keys of the parts' looks. */
   looks: Set<string>;
+  /** The ids of the layers and properties made in this pass: what they lacked until then is nobody's doing. */
+  made: Set<string>;
+  /** The ids of the layers found out of their place, which was said where they belong. */
+  away: Set<string>;
   /** Texts with an underline that is not their style's, whose words come from a property. */
   underlined: Set<string>;
   page: PageNode | null;
@@ -112,7 +116,7 @@ export async function settle(walk: Walk, thing: Thing, label: string, key: strin
     else if (s.why && right) walk.plain.push({ layer: label, field: wordFor(s.field), value: say(s.want), reason: s.why });
     const byHand = !s.figmas && s.field in last && !same(now, last[s.field]);
     if (!right && !(s.theirs && byHand)) {
-      walk.unexplained.push({ layer: label, field: wordFor(s.field), value: say(now), reason: `the code has ${say(s.want)}` });
+      walk.unexplained.push({ layer: label, field: wordFor(s.field), ...(s.says ? { value: "not the code's", reason: "the code has another" } : { value: say(now), reason: `the code has ${say(s.want)}` }) });
       if (!quiet) {
         const what = s.field ? `${label}: ${wordFor(s.field)}` : label;
         const says = byHand ? `${what} was changed by hand${s.says ? "" : ` from ${say(last[s.field])} to ${say(now)}`}` : s.says ? `${what} ${s.says}` : `${what} goes from ${say(now)} to ${say(s.want)}`;

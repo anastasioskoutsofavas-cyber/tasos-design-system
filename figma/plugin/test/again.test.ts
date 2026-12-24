@@ -60,6 +60,33 @@ test("a colour changed by hand is said before the yes, and the code's is written
   expect(Object.values(ink.valuesByMode)[0]).toMatchObject({ r: 0, g: 0, b: 0 });
 });
 
+test("new first words in the code are one change: the copies that had the old ones as their own keep them", async () => {
+  await draw(kit);
+  const next = later((k) => void (k.components.find((c) => c.key === "nav-link")!.props[0].default = "About"));
+  expect(await said(next)).toEqual(["Nav link: Words: first Words goes from Work to About"]);
+  expect((await draw(next)).map((c) => c.says)).toEqual(["Nav link: Words: first Words goes from Work to About"]);
+  expect(await said(next)).toEqual([]);
+  const words = drawn("nav-links").children[0].children[0].children.map((n: Any) => n.children[0].characters);
+  expect(words).toEqual(["notes:", "Work", "About", "Index"]);
+});
+
+test("a height new in the code is one change, though it also fixes how tall the part is", async () => {
+  await draw(kit);
+  const next = later((k) => void (treeOf(k, "chip").fields.height = { value: 60, plain: "layout" }));
+  expect(await said(next)).toEqual(["Chip, Theme=Light, Fill=Step: height goes from 28 to 60"]);
+  await draw(next);
+  expect([await said(next), drawn("chip").children[0].height]).toEqual([[], 60]);
+});
+
+test("a text's new style is all that is said: the underline comes with it", async () => {
+  await draw(kit);
+  const next = later((k) => void (treeOf(k, "chip").layers![0].style = "style/Body, underlined"));
+  expect(await said(next)).toEqual(["Chip, Theme=Light, Fill=Step, words: text style goes from Chip to Body, underlined"]);
+  await draw(next);
+  expect(await said(next)).toEqual([]);
+  expect(drawn("chip").children[0].children[0].textDecoration).toBe("UNDERLINE");
+});
+
 test("a value may move from a token to a plain one and back", async () => {
   await draw(kit);
   const plain = later((k) => {

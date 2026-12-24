@@ -29,7 +29,13 @@ const again = async (k = kit) => {
   file.again();
   const said = (await plan(k)).map((c) => c.says);
   file.again();
-  await draw(k);
+  const wrong = (await check(k)).unexplained;
+  file.again();
+  // What a person says yes to is what is done, all of it, and Check finds something wrong whenever there is something to do.
+  expect((await draw(k)).map((c) => c.says)).toEqual(said);
+  if (said.length) expect(wrong).not.toEqual([]);
+  file.again();
+  expect((await plan(k)).filter((c) => c.what !== "gone")).toEqual([]);
   return said;
 };
 /** What the Foundations showed of a token stays, as everything the code no longer has does. */
@@ -42,6 +48,76 @@ beforeEach(async () => {
   file = standIn({ fonts: [...FONTS, "Comic Neue Regular"] });
   (globalThis as Any).figma = file.figma;
   await draw(kit);
+});
+
+test("words taken off their part's property are named, tied again, and no longer a layer's own", async () => {
+  const words = drawn(CHIP).children[0];
+  const tied = words.componentPropertyReferences;
+  words.componentPropertyReferences = {};
+  await figma.loadFontAsync(words.fontName);
+  words.characters = "Mine";
+  expect(await named()).toEqual(["Chip, Theme=Light, Fill=Step, words: the code has Words"]);
+  expect(await again()).toEqual(["Chip, Theme=Light, Fill=Step, words: property was changed by hand from Words to nothing"]);
+  expect([words.componentPropertyReferences, words.characters]).toEqual([tied, "Drafts the reply"]);
+  expect(await again()).toEqual([]);
+});
+
+test("a property someone deleted is said once, and made again for every look", async () => {
+  const chip = drawn("chip");
+  const id = () => Object.keys(chip.componentPropertyDefinitions).find((p) => p.startsWith("Words#"))!;
+  chip.deleteComponentProperty(id());
+  expect(await named()).toEqual(["Chip: the code has Words"]);
+  expect(await again()).toEqual(["Chip: its property Words was deleted by hand"]);
+  expect(chip.children.map((look: Any) => look.children[0].componentPropertyReferences.characters)).toEqual(chip.children.map(id));
+  // Its copies had their words from the one that was deleted.
+  for (const e of kit.examples.filter((x) => x.key.startsWith("example/chip"))) expect(drawn(e.key).children[0].characters, e.key).toBe(Object.values(e.tree.set!)[0]);
+  expect(await again()).toEqual([]);
+});
+
+test("a look someone deleted is made again, and its copies copy it again: no more than that is said", async () => {
+  const gone = async (part: string, look: string) => {
+    drawn(part).children.find((n: Any) => n.name === look).remove();
+    const said = await again();
+    expect((await compareSizes(kit)).every((c) => c.ok)).toBe(true);
+    return said;
+  };
+  expect(await gone("path-title", "Theme=Dark")).toEqual(["Path title, Theme=Dark", "Nav, Theme=Dark, title-bar, path-title: look was changed by hand from path-title/Theme=Dark to one that was deleted"]);
+  expect(await gone("title-bar", "Theme=Light")).toEqual(["Title bar, Theme=Light", "Nav, Theme=Light, title-bar: look was changed by hand from title-bar/Theme=Light to one that was deleted"]);
+});
+
+test("a layer moved out of its slot is out of its place, not out of the code", async () => {
+  const look = drawn("nav-links").children[1];
+  look.appendChild(look.children[0].children[0]);
+  expect(await named()).toEqual(["Nav links, Theme=Dark, links, notes link: the code has it in Nav links, Theme=Dark, links"]);
+  expect(await again()).toEqual(["Nav links, Theme=Dark, links, notes link: its place was changed by hand"]);
+});
+
+test("a drawing changed by hand is named in words, not in its markup", async () => {
+  drawn("theme-switch").children[0].children[0].children[0].remove();
+  expect((await check(kit)).unexplained).toEqual([{ layer: "Theme switch, Theme=Light, State=Rest, moon", field: "drawing", value: "not the code's", reason: "the code has another" }]);
+  expect(await again()).toEqual(["Theme switch, Theme=Light, State=Rest, moon: drawing was changed by hand"]);
+});
+
+test("a look with a name Figma can't read stops the plugin with what to do", async () => {
+  drawn("chip").children[0].name = "The first one";
+  for (const f of [plan, check, draw]) await expect(f(kit)).rejects.toThrow("Chip has a look named The first one, and Figma can't read such a part. Call it Theme=Light, Fill=Step, as it was, and choose the kit again. Nothing was drawn.");
+});
+
+test("a property new in the code is said once, whatever looks come with it", async () => {
+  const before = later((k) => {
+    const part = k.components.find((c) => c.key === "title-text")!;
+    part.props = [];
+    for (const v of part.variants) delete v.tree.layers![0].prop;
+    const chip = k.components.find((c) => c.key === "chip")!;
+    chip.variants = chip.variants.slice(2);
+    k.examples = [];
+  });
+  file = standIn({ fonts: FONTS });
+  (globalThis as Any).figma = file.figma;
+  await draw(before);
+  const said = await again();
+  expect(said.filter((s) => /^(Title text|Chip)/.test(s))).toEqual(["Chip, Theme=Light, Fill=Step", "Chip, Theme=Light, Fill=Person", "Chip: the name of Theme=Light, Fill=Step", "Chip: the name of Theme=Light, Fill=Person", "Title text: a property for its words, Words"]);
+  expect(await again()).toEqual([]);
 });
 
 test("a part moved to another page is found there, and drawn on from there", async () => {

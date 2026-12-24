@@ -16,8 +16,15 @@ export interface Options {
 /** What drawing the kit would make or change, in the order it would be done. */
 export const plan = async (kit: Kit): Promise<Change[]> => (await walkOver(kit, false)).changes;
 
-/** Draws the kit, and gives back what was made or changed. */
-export const draw = async (kit: Kit, options: Options = {}): Promise<Change[]> => (await walkOver(kit, true, options)).changes;
+/**
+ * Draws the kit, and gives back what was made or changed: what the plan says at that moment. Drawing one thing can move
+ * another on the way, which is put right as it comes and is nobody's doing.
+ */
+export async function draw(kit: Kit, options: Options = {}): Promise<Change[]> {
+  const changes = await plan(kit);
+  await walkOver(kit, true, options);
+  return changes;
+}
 
 export async function walkOver(kit: Kit, write: boolean, { today = "", tell = () => {} }: Options = {}): Promise<Walk> {
   const page = (figma.root.children.find((p) => keyOf(p) === "page") as PageNode | undefined) ?? null;
@@ -25,7 +32,7 @@ export async function walkOver(kit: Kit, write: boolean, { today = "", tell = ()
   if (problems.length) throw new Error(`This kit can't be drawn. ${problems.join(" ")}`);
   if (!page && !(await isEmpty())) throw new Error("This file has other work in it. Open a new, empty design file and draw there. Nothing was drawn.");
   const font = await loadFonts(kit);
-  const walk: Walk = { kit, write, tell, font, page, changes: [], tied: 0, plain: [], unexplained: [], variables: new Map(), styles: new Map(), keys: new Map(), tops: new Map(), underlined: new Set(), looks: new Set(kit.components.flatMap((c) => c.variants.map((v) => `${c.key}/${lookName(v.look)}`))) };
+  const walk: Walk = { kit, write, tell, font, page, changes: [], tied: 0, plain: [], unexplained: [], variables: new Map(), styles: new Map(), keys: new Map(), tops: new Map(), made: new Set(), away: new Set(), underlined: new Set(), looks: new Set(kit.components.flatMap((c) => c.variants.map((v) => `${c.key}/${lookName(v.look)}`))) };
 
   if (page) await figma.setCurrentPageAsync(page);
   else if (write) {
@@ -64,10 +71,16 @@ export async function walkOver(kit: Kit, write: boolean, { today = "", tell = ()
   return walk;
 }
 
-/** Figma gives nothing about a part with two looks of one name, which a look made twice by hand can leave. */
+/** Figma gives nothing about a part with two looks of one name, which a look made twice by hand can leave, or with a name that isn't a look's. */
 function readable(walk: Walk) {
   for (const c of walk.kit.components) {
-    const names = (walk.tops.get(c.key) as ComponentSetNode | undefined)?.children.map((v) => v.name) ?? [];
+    const looks = (walk.tops.get(c.key) as ComponentSetNode | undefined)?.children ?? [];
+    const odd = looks.find((v) => v.name.split(", ").some((p) => !p.includes("=")));
+    if (odd) {
+      const was = keyOf(odd).slice(c.key.length + 1);
+      throw new Error(`${c.name} has a look named ${odd.name}, and Figma can't read such a part. Call it ${was ? `${was}, as it was` : `something like ${lookName(c.variants[0].look)}`}, and choose the kit again. Nothing was drawn.`);
+    }
+    const names = looks.map((v) => v.name);
     const twice = names.find((n, i) => names.indexOf(n) !== i);
     if (twice) throw new Error(`${c.name} has two looks with the same name, ${twice}, and Figma can't read such a part. Take one out, or give it another name, and choose the kit again. Nothing was drawn.`);
   }
