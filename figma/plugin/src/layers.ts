@@ -1,7 +1,7 @@
 // A layer of the kit as a layer in Figma: made if it isn't there, then brought to what the kit says, then its own layers.
 import { lookName, type Layer, type Look, type Rgba, type Value } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { isRow, keep, keyOf, mark, note } from "./keys.ts";
-import { gone, settle, type Held, type Setting, type Walk } from "./settle.ts";
+import { gone, same, settle, type Held, type Setting, type Walk } from "./settle.ts";
 import { filledByHand, isStart, propertyOf, slotIn, slotSetting, start } from "./slots.ts";
 
 type Fields = Layer["fields"];
@@ -452,24 +452,26 @@ function lineSettings(walk: Walk, layer: Layer, v: VectorNode): Setting[] {
 }
 
 /**
- * An underline and how far below it is, as a text style or a text has them. Figma's types leave the distance out of a
- * style, which has it all the same.
+ * An underline, how far below and how thick it is, as a text style or a text has them. Figma's types leave the last two out
+ * of a style, which has them all the same, and of a line through the words, which has neither.
  */
 export function underlineSettings(n: TextNode | TextStyle, fields: Fields, own: Fields = fields): Setting[] {
   const t = n as TextNode;
   const line = (fields.textDecoration?.value ?? "NONE") as TextDecoration;
   const settings: Setting[] = [{ field: "textDecoration", want: line, why: reason(own.textDecoration), now: () => String(t.textDecoration), set: () => void (t.textDecoration = line) }];
-  if (fields.textDecorationOffset) {
-    const value = Number(fields.textDecorationOffset.value);
+  if (line !== "UNDERLINE") return settings;
+  for (const [field, f] of [["underlineDistance", "textDecorationOffset"], ["underlineThickness", "textDecorationThickness"]] as const) {
+    const value = fields[f] && Number(fields[f].value);
     settings.push({
-      field: "underlineDistance",
-      want: value,
-      why: reason(own.textDecorationOffset),
+      field,
+      want: value ?? "Figma's own",
+      why: reason(own[f]),
       now: () => {
-        const o = t.textDecorationOffset;
-        return typeof o === "symbol" ? "different values" : o && o.unit === "PIXELS" ? o.value : "Figma's own";
+        const has = t[f];
+        if (typeof has === "symbol") return "different values";
+        return !has || has.unit === "AUTO" ? "Figma's own" : has.unit === "PIXELS" ? has.value : `${has.value}%`;
       },
-      set: () => void (t.textDecorationOffset = { unit: "PIXELS", value }),
+      set: () => void (t[f] = value === undefined ? { unit: "AUTO" } : { unit: "PIXELS", value }),
     });
   }
   return settings;
@@ -486,7 +488,10 @@ function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
   settings.push(paintSetting(walk, n, "fills", layer.fills ?? []));
   if (fields.fontSize) settings.push({ field: "fontSize", want: fields.fontSize.value, now: () => Number(n.fontSize), set: () => void (n.fontSize = Number(fields.fontSize.value)) });
   const styled = walk.kit.textStyles.find((s) => s.key === layer.style)?.fields;
-  const underline = underlineSettings(n, { ...styled, ...fields } as Fields, fields);
+  const its = layer.style && !fields.textDecoration ? walk.styles.get(layer.style) : undefined;
+  const styles = its && n.textStyleId === its.id ? underlineSettings(its, styled as Fields) : [];
+  // Words with no line of their own are right when they show their style's, which is put right there, and said there.
+  const underline = underlineSettings(n, { ...styled, ...fields } as Fields, fields).map((s, i): Setting => (styles[i] ? { ...s, now: () => (same(s.now() as Held, styles[i].now() as Held) ? s.want : s.now()) } : s));
   // Figma keeps the underline of words that come from a property with the property, so it is put right there.
   settings.push(...(layer.prop === undefined ? underline : underline.map((s) => ({ ...s, set: () => void walk.underlined.add(n.id) }))));
   const cut = fields.textTruncation ? "ENDING" : "DISABLED";

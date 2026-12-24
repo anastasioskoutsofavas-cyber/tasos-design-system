@@ -80,6 +80,12 @@ test("a tint is a second fill over the first, and a real shadow is noted, not dr
   expect((await sizes(".it{box-shadow:0 2px 4px red}")).notes).toEqual([expect.stringContaining("shadow")]);
 });
 
+test("corners of another shape than round are said, where there are any", async () => {
+  expect((await sizes(".it{border-radius:8px;corner-shape:squircle}")).notes).toEqual([expect.stringMatching(/^Its corners aren't round \(corner-shape\)/)]);
+  expect((await sizes(".it{border-radius:0 0 8px 0;corner-bottom-right-shape:bevel}")).notes).toHaveLength(1);
+  for (const css of ["border-radius:8px", "border-radius:8px;corner-shape:round", "corner-shape:squircle", "border-radius:0 8px;corner-top-left-shape:notch"]) expect((await sizes(`.it{${css}}`)).notes, css).toEqual([]);
+});
+
 test("a border or a ring written as a shadow is a line, tied to its tokens; one of nothing isn't mentioned", async () => {
   const none = "0 0 0 0 transparent, inset 0 0 0 0 red, 0 0 0 9px transparent";
   const m = await ties(`.it{border:0 solid red;border-radius:6px;box-shadow:${none}, 0 0 0 calc(var(--gap) - 10px) var(--blue), ${none}}`);
@@ -117,7 +123,7 @@ test("the pointer over a part, without a pointer", async () => {
   const p = await show(".it:hover{color:var(--teal);text-decoration:underline;text-underline-offset:4px}", { force: [{ selector: ".it", states: ["hover"] }] });
   const m = await tiesOf(p, ".it", "text", variables, "Light");
   expect(m.fills[0].tie).toBe("Colour light/teal");
-  expect(m.fields).toMatchObject({ textDecoration: { value: "UNDERLINE" }, textDecorationOffset: { value: 4 } });
+  expect(m.fields).toMatchObject({ textDecoration: { value: "UNDERLINE" }, textDecorationOffset: { value: 4 }, textDecorationThickness: { value: 1 } });
 });
 
 test("a state stays for every layer measured, not only the first", async () => {

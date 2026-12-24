@@ -151,3 +151,30 @@ test("a slot fills a column of its own width, empty or not", () => {
   const [copy] = c.createInstance().children;
   expect([copy.width, copy.height]).toEqual([200, 17]);
 });
+
+test("a text style holds an underline's thickness and distance: its texts have them, in copies and with new words", async () => {
+  const of = (t: Any) => [t.textDecoration, t.textDecorationThickness, t.textDecorationOffset];
+  const alone = make("Text");
+  await figma.loadFontAsync(alone.fontName);
+  expect(of(alone)).toEqual(["NONE", null, null]);
+  expect(() => (alone.textDecorationThickness = { unit: "PIXELS", value: 2 })).toThrow(/isn't underlined/);
+  alone.textDecoration = "UNDERLINE";
+  expect(of(alone)).toEqual(["UNDERLINE", { unit: "AUTO" }, { unit: "AUTO" }]);
+
+  const style = figma.createTextStyle() as Any;
+  style.textDecoration = "UNDERLINE";
+  style.textDecorationThickness = { unit: "PIXELS", value: 3 };
+  const three = ["UNDERLINE", { unit: "PIXELS", value: 3 }, { unit: "AUTO" }];
+  const part = make("Component");
+  const { text, says } = await worded(part, "Words");
+  await text.setTextStyleIdAsync(style.id);
+  const copy = part.createInstance();
+  says(copy, "Other words");
+  expect([of(text), of(copy.children[0])]).toEqual([three, three]);
+  // What a text has of its own is lost where its words are others.
+  text.textDecorationThickness = { unit: "PIXELS", value: 2 };
+  text.textDecorationOffset = { unit: "PIXELS", value: 4 };
+  const other = part.createInstance();
+  says(other, "Other words");
+  expect([of(text), of(other.children[0])]).toEqual([["UNDERLINE", { unit: "PIXELS", value: 2 }, { unit: "PIXELS", value: 4 }], three]);
+});

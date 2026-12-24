@@ -332,20 +332,21 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
 
   /**
    * Moves a text layer's type into its text style, the same wherever the style is used. Underlined, it is a style of its
-   * own: "Body, underlined 4px below".
+   * own: "Body, underlined 2px thick, 4px below", with what the CSS sets of that.
    * @param {Layer} made @param {string} base
    */
   const styled = (made, base) => {
-    const { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, textCase, textDecoration, textDecorationOffset, ...rest } = made.fields;
-    const name = !textDecoration ? base : `${base}, ${textDecoration.value === "UNDERLINE" ? "underlined" : "struck through"}${textDecorationOffset ? ` ${textDecorationOffset.value}px below` : ""}`;
+    const { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, textCase, textDecoration, textDecorationThickness: thick, textDecorationOffset, ...rest } = made.fields;
+    const set = [thick && !thick.plain?.includes("the browser's own") ? `${thick.value}px thick` : "", textDecorationOffset ? `${textDecorationOffset.value}px below` : ""].filter(Boolean).join(", ");
+    const name = !textDecoration ? base : `${base}, ${textDecoration.value === "UNDERLINE" ? "underlined" : "struck through"}${set && ` ${set}`}`;
     const key = `style/${name}`;
     /** @type {TextStyle} */
-    const style = { key, name, fields: /** @type {Record<TextField, import("./kit-format.mjs").Value<string | number>>} */ ({ fontFamily, fontSize, fontWeight, lineHeight, ...(letterSpacing ? { letterSpacing } : {}), ...(textCase ? { textCase } : {}), ...(textDecoration ? { textDecoration } : {}), ...(textDecorationOffset ? { textDecorationOffset } : {}) }) };
+    const style = { key, name, fields: /** @type {Record<TextField, import("./kit-format.mjs").Value<string | number>>} */ ({ fontFamily, fontSize, fontWeight, lineHeight, ...(letterSpacing ? { letterSpacing } : {}), ...(textCase ? { textCase } : {}), ...(textDecoration ? { textDecoration } : {}), ...(thick ? { textDecorationThickness: thick } : {}), ...(textDecorationOffset ? { textDecorationOffset } : {}) }) };
     const known = styles.get(key);
     /** @param {TextStyle} s */
     const type = (s) => JSON.stringify(Object.entries(s.fields).map(([f, { value, tie }]) => [f, value, tie]));
     if (known && type(known) !== type(style)) {
-      throw new Error(`${made.name} has the text style ${name}, but not its size, line, weight, font, capitals or space between letters. Give it a style of its own.`);
+      throw new Error(`${made.name} has the text style ${name}, but not its size, line, weight, font, capitals, space between letters or underline. Give it a style of its own.`);
     }
     styles.set(key, style);
     made.fields = rest;

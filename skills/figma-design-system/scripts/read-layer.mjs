@@ -41,11 +41,7 @@ export function readLayer(el, kind) {
     fields.lineHeight = s.lineHeight === "normal" ? { n: "AUTO", css: "line-height" } : { n: parseFloat(s.lineHeight), css: "line-height" };
     fields.fontWeight = { n: Number(s.fontWeight), css: "font-weight" };
     if (s.letterSpacing !== "normal") fields.letterSpacing = { n: parseFloat(s.letterSpacing), css: "letter-spacing" };
-    const line = s.textDecorationLine;
-    if (line === "underline" || line === "line-through") {
-      fields.textDecoration = { n: line === "underline" ? "UNDERLINE" : "STRIKETHROUGH", css: "text-decoration-line" };
-      if (s.textUnderlineOffset.endsWith("px")) fields.textDecorationOffset = { n: parseFloat(s.textUnderlineOffset), css: "text-underline-offset" };
-    }
+    underline();
     const cased = { uppercase: "UPPER", lowercase: "LOWER", capitalize: "TITLE" }[s.textTransform];
     if (cased) fields.textCase = { n: cased, css: "text-transform" };
     const align = { center: "CENTER", right: "RIGHT", end: s.direction === "rtl" ? "LEFT" : "RIGHT", justify: "JUSTIFIED" }[s.textAlign];
@@ -69,6 +65,38 @@ export function readLayer(el, kind) {
     if (s.textOverflow === "ellipsis") fields.textTruncation = { n: "ENDING", css: "text-overflow" };
     raw.fills.push({ c: rgb(s.color), css: "color" });
     return raw;
+  }
+
+  /**
+   * The line under words, or through them. The element that has it draws it through all it holds, but not into a box of its
+   * own in the line, or one out of the flow.
+   */
+  function underline() {
+    const at = { underline: "under", "line-through": "through", overline: "over" };
+    /** @type {{ line: keyof typeof at, e: Element, d: CSSStyleDeclaration }[]} The nearest first. */
+    const lines = [];
+    for (let e = /** @type {Element | null} */ (el); e; e = e.parentElement) {
+      const d = getComputedStyle(e);
+      for (const line of /** @type {(keyof typeof at)[]} */ (d.textDecorationLine.split(" "))) if (at[line] && d.display !== "contents" && seen(d.textDecorationColor)) lines.push({ line, e, d });
+      if (/^(-webkit-)?inline-|^ruby-text/.test(d.display) || d.float !== "none" || /absolute|fixed/.test(d.position)) break;
+    }
+    const drawn = lines.find(({ line }) => line !== "overline");
+    for (const line of new Set(lines.map((l) => l.line))) if (line !== drawn?.line) raw.notes.push(`Its words have a line ${at[line]} them${drawn ? " too" : ""}, which isn't drawn.`);
+    if (!drawn) return;
+    const { line, e, d } = drawn;
+    const from = (/** @type {string} */ css) => (e === el ? { css } : { css: "", says: `the <${e.localName}> round it has it` });
+    const under = line === "underline";
+    const thick = d.textDecorationThickness;
+    const size = parseFloat(d.fontSize);
+    fields.textDecoration = { n: under ? "UNDERLINE" : "STRIKETHROUGH", ...from("text-decoration-line") };
+    // Figma keeps a distance and a thickness for an underline only.
+    const own = [rgb(d.textDecorationColor) !== rgb(s.color) && "colour", d.textDecorationStyle !== "solid" && "pattern", !under && /^[\d.]/.test(thick) && "thickness"].filter(Boolean);
+    if (own.length) raw.notes.push(`The line ${at[line]} its words has a ${own.join(" and a ")} of its own; it is drawn plain, in the words' colour.`);
+    if (!under) return;
+    if (d.textUnderlineOffset.endsWith("px")) fields.textDecorationOffset = { n: parseFloat(d.textUnderlineOffset), ...from("text-underline-offset") };
+    // Left to itself, the browser draws a tenth of the letters' size, in whole points of the screen. The font's own, Figma asks for too.
+    if (thick === "auto") fields.textDecorationThickness = { n: Math.floor(Math.max(1, size / 10) * devicePixelRatio) / devicePixelRatio, css: "", says: `the browser's own for letters of ${size}px` };
+    else if (/^[\d.]/.test(thick)) fields.textDecorationThickness = { n: thick.endsWith("%") ? (parseFloat(thick) * size) / 100 : parseFloat(thick), ...from("text-decoration-thickness") };
   }
 
   const px = (/** @type {string[]} */ ...names) => names.reduce((n, p) => n + (parseFloat(s.getPropertyValue(p)) || 0), 0);
@@ -160,6 +188,9 @@ export function readLayer(el, kind) {
   if (radii.every((r) => r === radii[0])) {
     if (radii[0]) fields.cornerRadius = { n: radii[0], css: corners[0] };
   } else corners.forEach((c, i) => void (fields[["topLeft", "topRight", "bottomLeft", "bottomRight"][i] + "Radius"] = { n: radii[i], css: c }));
+  // A browser that doesn't know the property says nothing of it.
+  const other = (/** @type {string} */ c) => !/^(round|superellipse\(1\))?$/.test(s.getPropertyValue(c.replace("border", "corner").replace("radius", "shape")));
+  if (corners.some((c, i) => radii[i] && other(c))) raw.notes.push("Its corners aren't round (corner-shape); they are drawn round.");
 
   // The browser gives a line that isn't drawn a width of its own, so its style is asked first.
   const width = (/** @type {string} */ side) => ({ n: parseFloat(s.getPropertyValue(`border-${side.toLowerCase()}-width`)), css: `border-${side.toLowerCase()}-width` });

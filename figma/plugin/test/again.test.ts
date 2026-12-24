@@ -228,6 +228,35 @@ test("capitals and the space between letters are the text style's, and go when t
   expect([style.textCase, style.letterSpacing.value, await plan(kit)]).toEqual(["ORIGINAL", 0, []]);
 });
 
+test("an underline is as thick as the code's, whoever changed it, and Figma's own where the code leaves it to the font", async () => {
+  const under = (k: Kit) => k.textStyles.find((s) => s.name === "Body, underlined")!.fields;
+  const thick = later((k) => void (under(k).textDecorationThickness = { value: 2, plain: "text-decoration-thickness: 2px" }));
+  await draw(thick);
+  const style = (await figma.getLocalTextStylesAsync()).find((s) => s.name === "Body, underlined") as Any;
+  const words = () => drawn("link").children[0].children[0];
+  expect([style.textDecorationThickness, words().textDecorationThickness, await plan(thick)]).toEqual([{ unit: "PIXELS", value: 2 }, { unit: "PIXELS", value: 2 }, []]);
+  expect((await check(thick)).plain).toContainEqual({ layer: "The text style Body, underlined", field: "underline thickness", value: "2", reason: "text-decoration-thickness: 2px" });
+  style.textDecorationThickness = { unit: "PERCENT", value: 10 };
+  expect(await said(thick)).toEqual(["The text style Body, underlined: underline thickness was changed by hand from 2 to 10%"]);
+  await draw(thick);
+  expect(style.textDecorationThickness).toEqual({ unit: "PIXELS", value: 2 });
+  const font = later((k) => void delete under(k).textDecorationThickness);
+  expect(await said(font)).toEqual(["The text style Body, underlined: underline thickness goes from 2 to Figma's own"]);
+  await draw(font);
+  expect([style.textDecorationThickness, await plan(font)]).toEqual([{ unit: "AUTO" }, []]);
+});
+
+test("an underline that becomes a line through the words leaves its thickness and distance, which Figma has only for the first", async () => {
+  await draw(kit);
+  const through = later((k) => {
+    for (const s of k.textStyles) if (s.fields.textDecoration) Object.assign(s.fields, { textDecoration: { value: "STRIKETHROUGH", plain: "text-decoration: line-through" }, textDecorationThickness: { value: 2, plain: "x" }, textDecorationOffset: { value: 4, plain: "x" } });
+  });
+  await draw(through);
+  const styles = (await figma.getLocalTextStylesAsync()).filter((s) => s.name.includes("underlined")) as Any[];
+  expect(styles.map((s) => [s.textDecoration, s.textDecorationThickness, s.textDecorationOffset])).toEqual(Array(2).fill(["STRIKETHROUGH", null, null]));
+  expect(await plan(through)).toEqual([]);
+});
+
 test("words that take the room they are given break into lines there, and go back to one line", async () => {
   const words = (k: Kit) => treeOf(k, "chip").layers!.find((l) => l.kind === "text")!;
   const fills = later((k) => void Object.assign(words(k).fields, { layoutSizingHorizontal: { value: "FILL", plain: "layout" }, textAlignHorizontal: { value: "CENTER", plain: "text-align: center" } }));

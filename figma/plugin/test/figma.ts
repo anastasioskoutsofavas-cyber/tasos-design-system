@@ -104,7 +104,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       } else Object.assign(this._raw, { sizeH: "FIXED", sizeV: "FIXED" });
       if (["COMPONENT", "COMPONENT_SET"].includes(type)) Object.assign(this._raw, { description: "", documentationLinks: [] });
       if (type === "TEXT") {
-        Object.assign(this._raw, { characters: "", fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textDecoration: null, textDecorationOffset: null, textAutoResize: "WIDTH_AND_HEIGHT", textAlignHorizontal: "LEFT", textTruncation: "DISABLED", maxLines: null, textStyleId: "", hyperlink: null, fills: [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }], strokeAlign: "OUTSIDE", sizeH: "HUG", sizeV: "HUG" });
+        Object.assign(this._raw, { characters: "", fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textDecoration: null, textDecorationOffset: null, textDecorationThickness: null, textAutoResize: "WIDTH_AND_HEIGHT", textAlignHorizontal: "LEFT", textTruncation: "DISABLED", maxLines: null, textStyleId: "", hyperlink: null, fills: [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }], strokeAlign: "OUTSIDE", sizeH: "HUG", sizeV: "HUG" });
       }
       Object.seal(this);
     }
@@ -380,22 +380,29 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     }
     /** New words from a property: the text keeps its style and loses an underline of its own. */
     reword(words: string) {
-      Object.assign(this._raw, { characters: words, textDecoration: null, textDecorationOffset: null });
+      Object.assign(this._raw, { characters: words, textDecoration: null, textDecorationOffset: null, textDecorationThickness: null });
     }
-    /** Where a text's own underline is kept: with its words, so with the property they come from, for every look at once. */
+    /**
+     * Where a text's own underline is kept: with its words, so with the property they come from, for every look at once. A
+     * copy that says something else has none of it.
+     */
     get kept(): Any {
       const key = this._refs?.characters;
       if (!key) return this._raw;
       let up = this._parent!;
       while (up.type !== "COMPONENT" && up.type !== "INSTANCE") up = up._parent!;
+      const id = key.split("#")[1];
+      if (up.type === "INSTANCE" && (up._props[id] ?? null) !== null) return this._raw;
       const owner = up.type === "INSTANCE" ? up.owner() : up._parent?.type === "COMPONENT_SET" ? up._parent : up;
-      return (owner._over[key.split("#")[1]] ??= {});
+      return (owner._over[id] ??= {});
     }
     /** A text's underline: its own, or its style's. */
     get underline(): Any {
       const from = [this.kept, textStyles.get(this._raw.textStyleId)?._raw ?? {}].find((u) => u.textDecoration);
       const textDecoration = from?.textDecoration ?? "NONE";
-      return { textDecoration, textDecorationOffset: textDecoration === "UNDERLINE" ? (from.textDecorationOffset ?? { unit: "AUTO" }) : null };
+      // Only an underline has a distance and a thickness.
+      const has = (f: string) => (textDecoration === "UNDERLINE" ? (from[f] ?? { unit: "AUTO" }) : null);
+      return { textDecoration, textDecorationOffset: has("textDecorationOffset"), textDecorationThickness: has("textDecorationThickness") };
     }
     /** A new slot, with a property of its own on the part, which every look of a set shares. */
     createSlot() {
@@ -507,7 +514,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       needFont(this._raw.fontName);
       needFont(s._raw.fontName);
       this._raw.textStyleId = to;
-      Object.assign(this._raw, { fontName: s._raw.fontName, textDecoration: null, textDecorationOffset: null });
+      Object.assign(this._raw, { fontName: s._raw.fontName, textDecoration: null, textDecorationOffset: null, textDecorationThickness: null });
     }
     // What a page has.
     async loadAsync() { open.add(this); }
@@ -592,12 +599,12 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (["fontName", "fontSize", "lineHeight", "letterSpacing"].includes(f)) n._raw.textStyleId = "";
     }, (n) => (n.type === "TEXT" ? n._raw[f] : undefined));
   }
-  for (const f of ["textDecoration", "textDecorationOffset"]) {
+  for (const f of ["textDecoration", "textDecorationOffset", "textDecorationThickness"]) {
     field(f, (n, v) => {
       if (n.type !== "TEXT") throw new TypeError(`no such property ${f} on ${n.type} node`);
       n.mine(f);
       needFont(n._raw.fontName);
-      if (f === "textDecorationOffset" && n.underline.textDecoration !== "UNDERLINE") throw new Error("in set_textDecorationOffset: the text isn't underlined");
+      if (f !== "textDecoration" && n.underline.textDecoration !== "UNDERLINE") throw new Error(`in set_${f}: the text isn't underlined`);
       Object.assign(n.kept, n.underline, { [f]: v });
     }, (n) => (n.type === "TEXT" ? n.underline[f] : undefined));
   }
@@ -657,7 +664,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     _name = "Text style";
     description = "";
     _bound: Record<string, Any> = {};
-    _raw: Record<string, Any> = { fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textCase: "ORIGINAL", textDecoration: "NONE", textDecorationOffset: null };
+    _raw: Record<string, Any> = { fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textCase: "ORIGINAL", textDecoration: "NONE", textDecorationOffset: null, textDecorationThickness: null };
     constructor() {
       super();
       Object.seal(this);
@@ -690,12 +697,12 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     });
   }
 
-  for (const f of ["textDecoration", "textDecorationOffset"]) {
+  for (const f of ["textDecoration", "textDecorationOffset", "textDecorationThickness"]) {
     Object.defineProperty(TextStyle.prototype, f, {
-      get() { return f === "textDecorationOffset" && this._raw.textDecoration === "UNDERLINE" ? (this._raw[f] ?? { unit: "AUTO" }) : this._raw[f]; },
+      get() { return f === "textDecoration" ? this._raw[f] : this._raw.textDecoration === "UNDERLINE" ? (this._raw[f] ?? { unit: "AUTO" }) : null; },
       set(v) {
         needFont(this._raw.fontName);
-        if (f === "textDecorationOffset" && this._raw.textDecoration !== "UNDERLINE") throw new Error("in set_textDecorationOffset: the style isn't underlined");
+        if (f !== "textDecoration" && this._raw.textDecoration !== "UNDERLINE") throw new Error(`in set_${f}: the style isn't underlined`);
         this._raw[f] = v;
       },
     });

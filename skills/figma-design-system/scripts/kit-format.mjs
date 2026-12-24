@@ -31,7 +31,7 @@ export const FORMAT = 2;
 /**
  * A text style. An underline belongs here and not to a layer: Figma keeps a layer's own underline with its words, so
  * words that come from a property would have one underline in every look.
- * @typedef {{ key: string, name: string, fields: Record<TextField, Value<string | number>> & { letterSpacing?: Value<string | number>, textCase?: Value<string | number>, textDecoration?: Value<string | number>, textDecorationOffset?: Value<string | number> } }} TextStyle
+ * @typedef {{ key: string, name: string, fields: Record<TextField, Value<string | number>> & { letterSpacing?: Value<string | number>, textCase?: Value<string | number>, textDecoration?: Value<string | number>, textDecorationThickness?: Value<string | number>, textDecorationOffset?: Value<string | number> } }} TextStyle
  */
 /** @typedef {Record<string, string>} Look */
 /**

@@ -1,10 +1,11 @@
 // What is wrong with the settings, with the code's commit or with the Storybook's age is said before a browser opens, all
 // of it at once: a person, or an agent, puts it right in one go.
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { generate, type Settings } from "../scripts/generate.mjs";
 import fern from "./other-project/settings.mjs";
@@ -82,22 +83,25 @@ test("a Storybook is older than the code when a file changed after it was built,
 });
 
 const script = fileURLToPath(new URL("../scripts/generate.mjs", import.meta.url));
-const run = (...args: string[]) => spawnSync(process.execPath, [script, ...args], { cwd: folder, encoding: "utf8" });
+/** The command itself, as a person runs it: how it ended and what it said. A busy computer starts it slowly. */
+const run = (...args: string[]) =>
+  promisify(execFile)(process.execPath, [script, ...args], { cwd: folder }).then(({ stderr }) => ({ status: 0, stderr }), (e) => ({ status: e.code as number, stderr: e.stderr as string }));
+const SLOW = { timeout: 30_000 };
 
-test("run with nothing, or with something it doesn't know, it says how to run it and makes nothing", () => {
+test("run with nothing, or with something it doesn't know, it says how to run it and makes nothing", SLOW, async () => {
   put("settings.mjs", "throw new Error('It read the settings.')");
-  for (const args of [[], ["--check"], ["settings.mjs", "--chek"], ["settings.mjs", "other.mjs"]]) {
-    const { status, stderr } = run(...args);
+  const said = await Promise.all([[], ["--check"], ["settings.mjs", "--chek"], ["settings.mjs", "other.mjs"]].map((args) => run(...args)));
+  for (const { status, stderr } of said) {
     expect(stderr).toMatch(/node generate\.mjs settings\.mjs.*--check/);
     expect(stderr).not.toContain("It read the settings.");
     expect(status).toBe(1);
   }
-  expect(run("settings.mjs", "--chek").stderr).toContain('"--chek"');
+  expect(said[2].stderr).toContain('"--chek"');
 });
 
-test("settings that can't be read say where they go wrong", () => {
+test("settings that can't be read say where they go wrong", SLOW, async () => {
   put("settings.mjs", "export default {\n  project: 'fern',\n  parts: [{ looks: { Theme } }],\n};\n");
-  expect(run("settings.mjs").stderr).toMatch(/settings\.mjs can't be read.*Theme is not defined\n.*settings\.mjs:3/s);
+  expect((await run("settings.mjs")).stderr).toMatch(/settings\.mjs can't be read.*Theme is not defined\n.*settings\.mjs:3/s);
   put("settings.mjs", "export default {\n  project: 'fern'\n  parts: [],\n};\n");
-  expect(run("--check", "settings.mjs").stderr).toMatch(/settings\.mjs can't be read.*settings\.mjs:3.*SyntaxError/s);
+  expect((await run("--check", "settings.mjs")).stderr).toMatch(/settings\.mjs can't be read.*settings\.mjs:3.*SyntaxError/s);
 });

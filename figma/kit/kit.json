@@ -3301,6 +3301,10 @@
     "textDecoration": {
      "value": "UNDERLINE",
      "plain": "the browser's own"
+    },
+    "textDecorationThickness": {
+     "value": 1,
+     "plain": "worked out from --type-body-size (the browser's own for letters of 14px)"
     }
    }
   },
@@ -3371,6 +3375,10 @@
     "textDecoration": {
      "value": "UNDERLINE",
      "plain": "text-decoration-line: underline"
+    },
+    "textDecorationThickness": {
+     "value": 1,
+     "plain": "worked out from --term-title-size (the browser's own for letters of 13px)"
     },
     "textDecorationOffset": {
      "value": 4,
@@ -5389,7 +5397,7 @@
        },
        "counterAxisAlignItems": {
         "value": "MIN",
-        "plain": "layout: align-items: center"
+        "plain": "layout: the browser's own"
        },
        "primaryAxisAlignItems": {
         "value": "MIN",
@@ -5465,7 +5473,7 @@
        },
        "counterAxisAlignItems": {
         "value": "MIN",
-        "plain": "layout: align-items: center"
+        "plain": "layout: the browser's own"
        },
        "primaryAxisAlignItems": {
         "value": "MIN",
@@ -6198,7 +6206,7 @@
        },
        "primaryAxisAlignItems": {
         "value": "MAX",
-        "plain": "layout: margin: 0"
+        "plain": "layout: margin-inline-start: auto"
        },
        "itemSpacing": {
         "value": 16,
@@ -6308,7 +6316,7 @@
        },
        "primaryAxisAlignItems": {
         "value": "MAX",
-        "plain": "layout: margin: 0"
+        "plain": "layout: margin-inline-start: auto"
        },
        "itemSpacing": {
         "value": 16,
