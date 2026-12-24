@@ -132,11 +132,30 @@ test("tokens that only one part's example loads are read too", async () => {
   expect(of("Colour dark/card-edge")?.value).toEqual({ link: "Colour dark/page" });
 });
 
+test("a theme that follows only the computer's own setting is read, and measured, in both", async () => {
+  const css = `:root{${PAGE}--copy:#111111} @media (prefers-color-scheme: dark){:root{--page:#000000;--copy:#eeeeee}} .it{background:var(--page)}`;
+  const { of } = await read(css, "computer");
+  expect(["light/page", "dark/page", "light/copy", "dark/copy"].map((k) => of(`Colour ${k}`)?.code)).toEqual(["#ffffff", "#000000", "#111111", "#eeeeee"]);
+  const pair = await read(":root{color-scheme:light dark;--page:light-dark(#ffffff,#000000)}", "computer");
+  expect(["light", "dark"].map((k) => pair.of(`Colour ${k}/page`)?.value)).toEqual([rgb(255, 255, 255), rgb(0, 0, 0)]);
+  const ground = async (theme: "Light" | "Dark") => (await browser.show(page(css), { root: ".it", dark: "computer", theme })).locator(".it").evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect([await ground("Dark"), await ground("Light")]).toEqual(["rgb(0, 0, 0)", "rgb(255, 255, 255)"]);
+});
+
+test("a theme with a switch of its own is read with the computer set the same way, from before the page loads", async () => {
+  const { of } = await read(`:root{${PAGE}--edge:#dddddd} ${DARK} @media (prefers-color-scheme: dark){:root{--edge:#222222}}`);
+  expect([of("Colour light/edge")?.code, of("Colour dark/edge")?.code]).toEqual(["#dddddd", "#222222"]);
+  const asks = `data:text/html,${encodeURIComponent('<!doctype html><script>document.documentElement.dataset.saw=matchMedia("(prefers-color-scheme: dark)").matches</script><div class="it">Words</div>')}`;
+  const saw = async (theme: "Light" | "Dark") => (await browser.show(asks, { root: ".it", dark: night, theme })).locator(":root").getAttribute("data-saw");
+  expect([await saw("Dark"), await saw("Light")]).toEqual(["true", "false"]);
+});
+
 test("a page with no tokens stops the kit, and so does a dark theme that changes no colour", async () => {
   await expect(read(".card{--page:#fff}")).rejects.toThrow(/no CSS variables.*:root/);
   const said = async (css: string) => sameInBoth((await read(css)).variables, night);
   expect(await said(`:root{${PAGE}} ${DARK}`)).toBeUndefined();
-  expect(await said(`:root{${PAGE}} @media (prefers-color-scheme: dark){:root{--page:#000000}}`)).toMatch(/No colour changes.*data-mode="night"/);
+  expect(await said(`:root{${PAGE}} [data-mode="dusk"]{--page:#000000}`)).toMatch(/No colour changes.*data-mode="night".*"computer"/);
+  expect(sameInBoth((await read(`:root{${PAGE}} ${DARK}`, "computer")).variables, "computer")).toMatch(/No colour changes when the computer is set to dark/);
   expect(await said(`:root{${PAGE}--copy:#111111} [data-mode="night"]{--copy:#111}`)).toMatch(/No colour changes/);
   // One text in both themes, and another colour in each.
   expect(await said(`:root{color-scheme:light;--page:light-dark(#ffffff,#000000)} [data-mode="night"]{color-scheme:dark}`)).toBeUndefined();

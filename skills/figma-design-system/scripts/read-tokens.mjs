@@ -328,6 +328,6 @@ export function sameInBoth(variables, dark) {
   const real = (v) => (typeof v === "object" && "link" in v ? real(byKey.get(v.link)) : v);
   const light = new Map(variables.filter((v) => v.collection === "Colour light").map((v) => [v.name, JSON.stringify(real(v.value))]));
   if (variables.some((v) => v.collection === "Colour dark" && light.get(v.name) !== JSON.stringify(real(v.value)))) return;
-  const how = "class" in dark ? `class="${dark.class}"` : `${dark.attribute}="${dark.on}"`;
-  return `No colour changes when the dark theme is turned on with ${how} on the page's root. Check "dark" in the settings. A design system with no dark theme, or one that only follows the computer's own setting, can't be drawn yet.`;
+  const how = dark === "computer" ? "when the computer is set to dark" : `when the dark theme is turned on with ${"class" in dark ? `class="${dark.class}"` : `${dark.attribute}="${dark.on}"`} on the page's root`;
+  return `No colour changes ${how}. Check "dark" in the settings: an attribute or a class on the page's root, or "computer" when only the computer's own setting turns it on. A design system with no dark theme can't be drawn yet.`;
 }

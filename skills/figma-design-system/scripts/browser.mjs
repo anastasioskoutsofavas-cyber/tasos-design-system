@@ -5,8 +5,8 @@ import { join } from "node:path";
 
 /** @typedef {import("playwright").Page} Page */
 /** @typedef {import("playwright").CDPSession} CDPSession */
-/** How a project turns its dark theme on, on the page's root: an attribute's value, or a class. */
-/** @typedef {{ attribute: string, on: string, off?: string } | { class: string }} Dark */
+/** How a project turns its dark theme on: an attribute's value or a class on the page's root, or only the computer's own setting. */
+/** @typedef {{ attribute: string, on: string, off?: string } | { class: string } | "computer"} Dark */
 /**
  * @typedef {{
  *   root: string, dark: Dark, theme?: "Light" | "Dark",
@@ -41,9 +41,14 @@ function playwright(from) {
 /** Nothing moves while it is measured. */
 const STILL = "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}";
 
+/** The computer's own setting, light or dark: a page may follow it alone, or beside a switch of its own. @param {Page} page @param {boolean} night */
+const setComputer = (page, night) => page.emulateMedia({ colorScheme: night ? "dark" : "light" });
+
 /** Turns the dark theme on or off, on a page that is shown. @param {Page} page @param {Dark} dark @param {boolean} night */
-export const turn = (page, dark, night) =>
-  page.evaluate(
+export async function turn(page, dark, night) {
+  await setComputer(page, night);
+  if (dark === "computer") return;
+  await page.evaluate(
     ({ dark, night }) => {
       const el = document.documentElement;
       if ("class" in dark) el.classList.toggle(dark.class, night);
@@ -53,6 +58,7 @@ export const turn = (page, dark, night) =>
     },
     { dark, night },
   );
+}
 
 /** A page that shows one example after another. @param {import("playwright").BrowserContext} context */
 async function shower(context) {
@@ -65,6 +71,8 @@ async function shower(context) {
    * @param {string} url @param {How} how
    */
   return async (url, { root, dark, theme = "Light", force = [] }) => {
+    // Before it loads: a script may ask the computer's setting only then.
+    await setComputer(page, theme === "Dark");
     const answer = await page.goto(url, { waitUntil: "load" });
     if (answer && !answer.ok() && answer.status() !== 304) throw new Error(`${url} isn't there (${answer.status()}).`);
     await page.waitForSelector(root, { state: "attached", timeout: 10_000 }).catch((cause) => {
