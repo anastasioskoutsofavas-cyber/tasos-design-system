@@ -295,6 +295,9 @@ function sizeSettings(walk: Walk, layer: Layer, n: Shaped): Setting[] {
   return settings;
 }
 
+/** The paints that show. Figma starts a new part with a white that is hidden, and a person can hide any. */
+export const shownOf = (paints: unknown) => (paints as readonly Paint[]).filter((p) => p.visible !== false);
+
 function paintSetting(walk: Walk, n: SceneNode & MinimalFillsMixin, field: "fills" | "strokes", list: Value<Rgba>[]): Setting {
   const paints = n as unknown as Record<"fills" | "strokes", readonly Paint[] | symbol>;
   return {
@@ -304,7 +307,7 @@ function paintSetting(walk: Walk, n: SceneNode & MinimalFillsMixin, field: "fill
     now: () => {
       const now = paints[field];
       if (typeof now === "symbol") return "different values";
-      return now.map((p): Held => {
+      return shownOf(now).map((p): Held => {
         if (p.type !== "SOLID") return `a ${p.type.toLowerCase().replace(/_/g, " ")}`;
         const id = p.boundVariables?.color?.id;
         return id ? { tie: walk.keys.get(id) ?? "a variable that isn't the kit's" } : { ...p.color, a: p.opacity ?? 1 };
@@ -397,7 +400,7 @@ function shapeSettings(walk: Walk, layer: Layer, n: FrameNode): Setting[] {
       },
       says: "is new",
     },
-    { field: "fills", want: [], now: () => (n.fills as readonly Paint[]).map((p) => p.type), set: () => void (n.fills = []) },
+    { field: "fills", want: [], now: () => shownOf(n.fills).map((p) => p.type), set: () => void (n.fills = []) },
     { field: "clipsContent", want: false, now: () => n.clipsContent, set: () => void (n.clipsContent = false) },
     ...sizeSettings(walk, layer, n),
     tieable(walk, n, "opacity", layer.fields.opacity, 1, (v) => void (n.opacity = v ?? 1)),

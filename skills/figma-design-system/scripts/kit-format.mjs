@@ -78,6 +78,15 @@ export const lookName = (/** @type {Look} */ look) =>
     .map(([k, v]) => `${k}=${v}`)
     .join(", ");
 
+/** Words the plugin keeps for what it draws round the parts: it finds everything in a file again by its key. */
+const KEPT = ["stamp", "section", "example", "examples", "foundations"];
+/** What is wrong with a part's key, with one to use instead. @param {{ key: string, name: string }} part @returns {string[]} */
+export function wrongKey({ key, name }) {
+  const wrong = !key ? "empty" : key.includes("/") ? `"${key}", and a key can't have a "/" in it` : KEPT.includes(key) ? `"${key}", a word the plugin keeps for itself` : "";
+  const other = KEPT.includes(key) ? `${key}-part` : (key || name).toLowerCase().replace(/[^a-z\d]+/g, "-");
+  return wrong ? [`${name}'s key is ${wrong}. Give it another, such as "${other}": its name can stay.`] : [];
+}
+
 /**
  * What is wrong with a kit, each in a sentence that names it: none when it can be drawn.
  * @param {unknown} given
@@ -131,6 +140,10 @@ export function checkKit(given, project) {
     for (const [f, v] of Object.entries(layer.fields)) value(where, `${layer.name}'s ${f}`, v);
     for (const v of layer.fills ?? []) value(where, `${layer.name}'s fill`, v);
     for (const v of layer.strokes ?? []) value(where, `${layer.name}'s line`, v);
+    if (layer.place === "outside") {
+      const missing = ["strokeWeight", "insetX", "insetY"].filter((f) => !layer.fields[f]);
+      if (missing.length) problems.push(`${where}: ${layer.name} is a line outside its part, and has no ${missing.join(" and ")}.`);
+    }
     if (layer.style !== undefined && !styles.has(layer.style)) problems.push(`${where}: ${layer.name} has the text style ${layer.style}, which isn't in the kit.`);
     if (layer.prop !== undefined && !props.some((p) => p.name === layer.prop)) problems.push(`${where}: ${layer.name} is reached by ${layer.prop}, which isn't one of its properties.`);
     if (layer.prop !== undefined && layer.fields.textDecoration) problems.push(`${where}: ${layer.name} is underlined and reached by ${layer.prop}. Figma would underline every look: put the underline in a text style.`);
@@ -154,6 +167,7 @@ export function checkKit(given, project) {
   };
   for (const c of kit.components) {
     const looks = new Set();
+    problems.push(...wrongKey(c));
     for (const p of c.props) for (const o of p.offers ?? []) if (!parts.has(o)) problems.push(`${c.name}'s ${p.name} offers ${o}, which isn't in the kit.`);
     for (const v of c.variants) {
       const look = lookName(v.look);

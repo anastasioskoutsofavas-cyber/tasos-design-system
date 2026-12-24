@@ -59,6 +59,31 @@ test("a part moved to another page is found there, and drawn on from there", asy
   expect([every("lights").length, page().findAll().includes(drawn("lights")), other.children]).toEqual([1, true, [chip]]);
 });
 
+test("sections a person has moved stay where they are; one that grows moves only those in its way, right or down", async () => {
+  const at = (name: string) => drawn(`section/${name}`);
+  const names = ["Foundations", "Atoms", "Molecules", "Organisms", "Examples"];
+  const places = () => names.map((n) => [Math.round(at(n).x), Math.round(at(n).y)]);
+  // Examples first, Molecules under Atoms, Organisms far to the left.
+  Object.assign(at("Examples"), { x: -3000, y: -2000 });
+  Object.assign(at("Molecules"), { x: at("Atoms").x, y: at("Atoms").height + 40 });
+  Object.assign(at("Organisms"), { x: -9000, y: 700 });
+  const before = places();
+  const space = later((k) => void Object.assign(k.variables.find((v) => v.key === "Size and type/space/3")!, { value: 13 }));
+  await again(space);
+  expect(places()).toEqual(before);
+  // More looks of Link: Atoms is wider and taller.
+  const more = later((k) => {
+    const link = k.components.find((c) => c.key === "link")!;
+    for (const v of [...link.variants]) link.variants.push({ ...structuredClone(v), look: { ...v.look, State: `${v.look.State} again` } });
+    for (const v of link.variants) v.tree.fields.height = { value: 400, plain: "height: 400px" };
+  });
+  await again(more);
+  const [foundations, atoms, molecules, organisms, examples] = places();
+  expect([foundations, atoms, organisms, examples]).toEqual([before[0], before[1], before[3], before[4]]);
+  // It was 40 under Atoms, and still is.
+  expect(molecules).toEqual([before[2][0], Math.round(at("Atoms").height) + 40]);
+});
+
 test("a part put in a frame, and a copy of it taken apart beside it, are told from one another", async () => {
   const chip = drawn("chip");
   const apart = figma.createFrame() as Any;
@@ -217,6 +242,17 @@ test("a layer hidden by hand is shown again in a part, and is no reason for a se
   // On the page itself, a person may hide what they like.
   drawn("chip/heading").visible = false;
   expect([await again(), drawn("chip/heading").visible]).toEqual([[], false]);
+});
+
+test("a colour hidden by hand is said and shown again, in a part and round it", async () => {
+  const hide = (n: Any) => void (n.fills = n.fills.map((p: Any) => ({ ...p, visible: false })));
+  const [words, ground, section] = [drawn(CHIP).children.find((n: Any) => n.type === "TEXT"), drawn("chip/ground/Light"), drawn("section/Atoms")];
+  [words, ground, section].forEach(hide);
+  const said = await again();
+  expect(said).toHaveLength(3);
+  expect(said.every((s) => / was changed by hand from .* to nothing$/.test(s))).toBe(true);
+  expect([words, ground, section].map((n) => n.fills.map((p: Any) => p.visible))).toEqual([[true], [true], [true]]);
+  expect(await again()).toEqual([]);
 });
 
 test("the plugin sees layers hidden inside copies", () => {

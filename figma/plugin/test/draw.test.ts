@@ -81,6 +81,8 @@ const tieOf = (n: Any, field: string) => {
   if (field === "strokeWeight" && n.type !== "VECTOR") return b.strokeTopWeight?.id;
   return (field === "cornerRadius" ? b.topLeftRadius : Array.isArray(b[field]) ? b[field][0] : b[field])?.id;
 };
+/** The colours of a layer that show. */
+const seen = (paints: Any) => (paints ?? []).filter((p: Any) => p.visible);
 /** A copy's slot, by its property. */
 const slotOf = (n: Any, name: string) => n.findOne((x: Any) => x.type === "SLOT" && x.componentPropertyReferences.slotContentId.startsWith(`${name}#`));
 const each = (visit: (c: Component, layer: Layer, node: Any) => void) => {
@@ -119,7 +121,7 @@ test("every value the code ties to a token is tied to its variable, and every pl
     // A copy's own colours are its part's, looked at there.
     if (l.kind !== "copy") for (const [k, list] of [["fills", l.fills ?? []], ["strokes", l.strokes ?? []]] as const) {
       const on = l.kind === "shape" ? n.children[0] : n;
-      expect(on[k].map((p: Any) => p.boundVariables.color?.id), `${c.key} ${l.name} ${k}`).toEqual(list.map((v) => v.tie && all.get(v.tie).id));
+      expect(seen(on[k]).map((p: Any) => p.boundVariables.color?.id), `${c.key} ${l.name} ${k}`).toEqual(list.map((v) => v.tie && all.get(v.tie).id));
       tied += list.length;
     }
   });
@@ -132,10 +134,19 @@ test("a light part is tied only to light colours, a dark one only to dark", asyn
   const names = new Map((await figma.variables.getLocalVariablesAsync()).map((v) => [v.id, keyOf(v)]));
   for (const c of kit.components) {
     for (const v of drawn(c.key).children) {
-      const colours = [v, ...v.findAll()].flatMap((n: Any) => [...(n.fills ?? []), ...(n.strokes ?? [])]).map((p: Any) => names.get(p.boundVariables.color.id)!.split("/")[0]);
+      const colours = [v, ...v.findAll()].flatMap((n: Any) => seen([...(n.fills ?? []), ...(n.strokes ?? [])])).map((p: Any) => names.get(p.boundVariables.color.id)!.split("/")[0]);
       expect(new Set(colours), `${c.key} ${v.name}`).toEqual(new Set([v.name.includes("Theme=Light") ? "Colour light" : "Colour dark"]));
     }
   }
+});
+
+test("a part whose own colour is plain white is drawn white, though Figma gives a new part a white that is hidden", async () => {
+  const next = structuredClone(kit);
+  const chip = next.components.find((c) => c.key === "chip")!;
+  chip.variants[0].tree.fills = [{ value: { r: 1, g: 1, b: 1, a: 1 }, plain: "background: #fff" }];
+  await draw(next);
+  expect(seen(drawn("chip").children[0].fills).map((p: Any) => p.color)).toEqual([{ r: 1, g: 1, b: 1 }]);
+  expect(await plan(next)).toEqual([]);
 });
 
 test("a part is as big as in the browser: Chip counts its lines, the switch keeps its 24px", async () => {
@@ -273,7 +284,7 @@ test("one page with five sections, side by side, each as big as what it holds", 
   expect(figma.root.children).toHaveLength(1);
   const sections = page().children;
   expect(sections.map((s: Any) => [s.type, s.name])).toEqual(["Foundations", "Atoms", "Molecules", "Organisms", "Examples"].map((n) => ["SECTION", n]));
-  sections.slice(1).forEach((s: Any, i: number) => expect(s.x).toBeGreaterThan(sections[i].x + sections[i].width));
+  sections.slice(1).forEach((s: Any, i: number) => expect(s.x - sections[i].x - sections[i].width).toBeCloseTo(96, 1));
   for (const s of sections) for (const n of s.children) {
     expect(n.x + n.width, `${s.name}: ${n.name}`).toBeLessThanOrEqual(s.width);
     expect(n.y + n.height, `${s.name}: ${n.name}`).toBeLessThanOrEqual(s.height);

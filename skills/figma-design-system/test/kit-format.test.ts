@@ -110,6 +110,22 @@ describe("a kit is refused", () => {
     expect(spoiled((k) => void k.components.push({ ...k.components[1] }))).toEqual([expect.stringContaining("card")]);
   });
 
+  test.each(["stamp", "section", "example", "examples", "foundations", "", "form/button"])("when a part's key is a word the plugin keeps for itself, or can't be one: %j", (key) => {
+    const said = spoiled((k) => {
+      Object.assign(k.components[1], { key });
+      k.examples = [];
+    });
+    expect(said).toEqual([expect.stringMatching(/^Card's key.*another/)]);
+  });
+
+  test("when a line that lies outside its part doesn't say how wide it is, or how far", () => {
+    const ring = (fields: Layer["fields"]) => spoiled((k) => void frame(k).layers!.push({ name: "ring", kind: "frame", place: "outside", fields }));
+    const [line, x, y] = [2, 1, 1].map((value) => ({ value, plain: "x" }));
+    expect(ring({ strokeWeight: line, insetX: x, insetY: y })).toEqual([]);
+    expect(ring({ insetX: x, insetY: y })).toEqual([expect.stringMatching(/Label.*ring.*strokeWeight/)]);
+    expect(ring({ strokeWeight: line })).toEqual([expect.stringMatching(/Label.*ring.*insetX and insetY/)]);
+  });
+
   test("when a colour is in one theme only", () => {
     const said = spoiled((k) => void k.variables.push({ ...k.variables[0], key: "Colour light/color/lost", name: "color/lost" }));
     expect(said).toEqual([expect.stringMatching(/color\/lost.*Colour dark/)]);

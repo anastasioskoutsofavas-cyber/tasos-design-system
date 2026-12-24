@@ -2,7 +2,7 @@
 // are copies of which other part. The skill proposes it and a person confirms it. It never holds a size or a colour:
 // those are measured, so a part in Figma can't be a drawing by hand.
 import { otherFont } from "./browser.mjs";
-import { lookName } from "./kit-format.mjs";
+import { lookName, wrongKey } from "./kit-format.mjs";
 import { tiesOf } from "./ties.mjs";
 
 /** @typedef {import("playwright").Page} Page */
@@ -42,6 +42,7 @@ export function checkMaps(maps) {
   /** @type {string[]} */
   const problems = [];
   for (const m of maps) {
+    problems.push(...wrongKey(m));
     if (!m.looks.Theme || String(m.looks.Theme) !== "Light,Dark") problems.push(`${m.name} needs Theme: Light and Dark. Without modes, each part has a light and a dark look.`);
     for (const p of m.props) if (p.kind === "TEXT" && !p.default) problems.push(`${m.name}'s ${p.name} needs words to start with (default).`);
     const walk = (/** @type {MapLayer} */ l) => {
@@ -50,6 +51,7 @@ export function checkMaps(maps) {
           problems.push(`${m.name}: ${l.name} has ${k}. A map says what a part is made of; how it looks is measured.`);
         }
       }
+      if (l.place && !["row", "centred"].includes(l.place)) problems.push(`${m.name}: ${l.name} has the place "${l.place}". A map can only say "centred"; a line that lies outside its part is measured.`);
       if (l.kind === "text" && !l.style) problems.push(`${m.name}: ${l.name} is text and names no text style. Give it one, such as "Body".`);
       [...(l.layers ?? []), ...Object.values(l.slots ?? {}).flat()].forEach(walk);
     };

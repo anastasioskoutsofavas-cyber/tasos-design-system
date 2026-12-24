@@ -92,7 +92,8 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (["FRAME", "COMPONENT", "COMPONENT_SET", "SECTION", "PAGE", "SLOT"].includes(type)) this._children = [];
       this._raw = { x: 0, y: 0, width: 100, height: 100, visible: true };
       if (type !== "PAGE" && type !== "SECTION") {
-        Object.assign(this._raw, { fills: ["RECTANGLE", "FRAME"].includes(type) ? [{ type: "SOLID", color: { r: 1, g: 1, b: 1 } }] : [], strokes: [], strokeWeight: 1, strokeAlign: "INSIDE", opacity: 1, layoutPositioning: "AUTO", constraints: { horizontal: "MIN", vertical: "MIN" }, minWidth: null, maxWidth: null, minHeight: null, maxHeight: null });
+        // A new part's white is there but hidden, where a frame's shows.
+        Object.assign(this._raw, { fills: ["RECTANGLE", "FRAME", "COMPONENT"].includes(type) ? [{ type: "SOLID", color: { r: 1, g: 1, b: 1 }, opacity: 1, visible: type !== "COMPONENT", boundVariables: {} }] : [], strokes: [], strokeWeight: 1, strokeAlign: "INSIDE", opacity: 1, layoutPositioning: "AUTO", constraints: { horizontal: "MIN", vertical: "MIN" }, minWidth: null, maxWidth: null, minHeight: null, maxHeight: null });
         for (const c of ["topLeft", "topRight", "bottomLeft", "bottomRight"]) this._raw[`${c}Radius`] = 0;
         for (const s of ["Top", "Right", "Bottom", "Left"]) this._raw[`stroke${s}Weight`] = 1;
       }

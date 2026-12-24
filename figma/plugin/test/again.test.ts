@@ -153,6 +153,33 @@ test.each([0, 1, 2, 3])("a Draw stopped at any point is finished by the next, wi
   expect(stopped).toBeGreaterThan(7);
 }, 60_000);
 
+test("a part's link leads to its Storybook, whatever stopped the Draw that made it, and follows the code to a new one", async () => {
+  const linked = (key: string) => drawn(`${key}/link`)?.hyperlink;
+  const until = async (step: number) => {
+    const { stopAfter } = open();
+    stopAfter(step);
+    await draw(kit).catch(() => {});
+    stopAfter(Infinity);
+  };
+  // The first step at which the link is there. It leads nowhere yet.
+  let [low, high] = [0, 4096];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    await until(middle);
+    if (drawn("link/link")) high = middle;
+    else low = middle + 1;
+  }
+  await until(low);
+  expect([drawn("link/link").type, linked("link")]).toEqual(["TEXT", null]);
+  await draw(kit);
+  expect(linked("link")).toEqual({ type: "URL", value: kit.components.find((c) => c.key === "link")!.story });
+  const next = later((k) => void (k.components.find((c) => c.key === "chip")!.story = "https://example.org/?path=/story/chip"));
+  expect(await said(next)).toEqual(["Chip: link goes from https://tasos.outboxed.net/system/storybook/react/?path=/story/molecules-chip--step to https://example.org/?path=/story/chip", "Chip: its link: address is new"]);
+  await draw(next);
+  expect(linked("chip")).toEqual({ type: "URL", value: "https://example.org/?path=/story/chip" });
+  expect(await plan(next)).toEqual([]);
+});
+
 test("a renamed layer, part, section or variable is still found, and keeps its new name", async () => {
   await draw(kit);
   const count = page().findAll().length;

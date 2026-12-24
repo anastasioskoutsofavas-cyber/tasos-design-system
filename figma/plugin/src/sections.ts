@@ -3,7 +3,7 @@
 // unless something new needs room.
 import { heldIn, insideOut, lookName, type Component, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { keep, keyOf, mark, note } from "./keys.ts";
-import { drawLayer, mine, plainly, tiedTo } from "./layers.ts";
+import { drawLayer, mine, plainly, shownOf, tiedTo } from "./layers.ts";
 import { settle, type Walk } from "./settle.ts";
 import { offers, propertyOf } from "./slots.ts";
 
@@ -67,7 +67,7 @@ export async function drawSections(walk: Walk) {
       {
         field: "fills",
         want: [{ tie: paper.tie! }],
-        now: () => (section.fills as readonly Paint[]).map((p) => ({ tie: (p.type === "SOLID" && p.boundVariables?.color && walk.keys.get(p.boundVariables.color.id)) || "none of the kit's" })),
+        now: () => shownOf(section.fills).map((p) => ({ tie: (p.type === "SOLID" && p.boundVariables?.color && walk.keys.get(p.boundVariables.color.id)) || "none of the kit's" })),
         set: () => void (section.fills = [figma.variables.setBoundVariableForPaint({ type: "SOLID", color: { r: 1, g: 1, b: 1 } }, "color", walk.variables.get(paper.tie!)!)]),
       },
     ], fresh);
@@ -209,7 +209,7 @@ async function describe(walk: Walk, c: Component, set: ComponentSetNode, fresh: 
     { field: "name", want: c.name, theirs: true, now: () => set.name, set: () => void (set.name = c.name) },
     { field: "description", want: about, now: () => set.description, set: () => void (set.description = about), says: "is new" },
     { field: "link", want: link, now: () => set.documentationLinks[0]?.uri ?? "", set: () => void (set.documentationLinks = link ? [{ uri: link }] : []) },
-    { field: "fills", want: [], now: () => (set.fills as readonly Paint[]).map((p) => p.type), set: () => void (set.fills = []) },
+    { field: "fills", want: [], now: () => shownOf(set.fills).map((p) => p.type), set: () => void (set.fills = []) },
   ], fresh);
 }
 
@@ -227,7 +227,15 @@ async function surroundings(walk: Walk, c: Component, set: ComponentSetNode, sec
   await put("about", { ...words(walk, `${c.name}, description`, c.about), fields: { width: plainly(640) } }, "its description");
   if (/^https?:/.test(c.story)) {
     const link = await put("link", { ...words(walk, `${c.name}, link`, "Open in Storybook"), fields: { textDecoration: plainly("UNDERLINE") } }, "its link");
-    if (link.made) (link.node as TextNode).hyperlink = { type: "URL", value: c.story };
+    const text = link.node as TextNode | null;
+    // Settled as its words are, so that a Draw stopped before it, and a new address in the code, are both put right.
+    if (text) await settle(walk, text, `${c.name}: its link`, `${c.key}/link`, [{
+      field: "address",
+      want: c.story,
+      now: () => (text.hyperlink as HyperlinkTarget | null)?.value ?? "",
+      set: () => void (text.hyperlink = { type: "URL", value: c.story }),
+      says: "is new",
+    }], link.made);
   }
   for (const v of c.variants) {
     const { Theme, ...rest } = v.look;
@@ -369,16 +377,27 @@ export async function drawExamples(walk: Walk) {
   }
 }
 
-/** Grows each section round what it holds, and moves the ones after it out of the way. */
+/**
+ * Grows each section round what it holds. One that was beside or under another, and is now in its way, moves on right or
+ * down, and keeps the room it had, up to what the plugin gives. The rest stay: a person may have put them anywhere.
+ */
 export function fitSections(walk: Walk) {
-  let after = 0;
-  for (const name of SECTIONS) {
-    const s = walk.tops.get(`section/${name}`) as SectionNode | undefined;
-    if (!s) continue;
+  const all = SECTIONS.flatMap((name) => (walk.tops.get(`section/${name}`) as SectionNode | undefined) ?? []);
+  const had = new Map(all.map((s) => [s, { x: s.x, y: s.y, width: s.width, height: s.height }]));
+  for (const s of all) {
+    const fitted = note(s, "fitted") !== "";
     const right = s.children.reduce((x, n) => Math.max(x, n.x + n.width), 320);
-    s.resizeWithoutConstraints(Math.max(right + EDGE, note(s, "fitted") ? s.width : 0), Math.max(bottom(s) + EDGE, note(s, "fitted") ? s.height : 0));
+    s.resizeWithoutConstraints(Math.max(right + EDGE, fitted ? s.width : 0), Math.max(bottom(s) + EDGE, fitted ? s.height : 0));
     keep(s, "fitted", "yes");
-    if (s.x < after) s.x = after;
-    after = s.x + s.width + APART;
+  }
+  // Who was beside whom is asked of where they were, so no two can push each other on. One that moves down can come beside
+  // another, so it is gone through again, once for each section.
+  for (let round = 0; round < all.length; round++) for (const [at, size, side, breadth] of [["x", "width", "y", "height"], ["y", "height", "x", "width"]] as const) {
+    for (const o of [...all].sort((a, b) => had.get(a)![at] - had.get(b)![at])) for (const s of all) {
+      const gap = had.get(o)![at] - had.get(s)![at] - had.get(s)![size];
+      const next = s[at] + s[size] + Math.min(gap, APART);
+      const facing = o[side] < s[side] + s[breadth] && s[side] < o[side] + o[breadth];
+      if (o !== s && o.parent === s.parent && gap >= 0 && facing && next > o[at] + 0.01) o[at] = next;
+    }
   }
 }
