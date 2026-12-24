@@ -2,6 +2,7 @@
 // a browser draws a 1.5px line as 1px and says so when asked; at twice, it is 1.5.
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { fontFirst } from "./translate.mjs";
 
 /** @typedef {import("playwright").Page} Page */
@@ -112,6 +113,8 @@ async function settleFonts(page, chosen) {
 
 /** Storybook puts this in a story's place when the story fails. */
 const FAILED = "body.sb-show-errordisplay";
+/** What it keeps in each page for itself, hidden. A part's root may be a plain "button" or "h1", and those are in there too. */
+const ITS_OWN = ".sb-preparing-story, .sb-preparing-docs, .sb-nopreview, .sb-errordisplay";
 
 /**
  * A page that shows one example after another.
@@ -134,12 +137,25 @@ async function shower(context, fonts, lost) {
     await setComputer(page, theme === "Dark");
     const answer = await page.goto(url, { waitUntil: "load" });
     if (answer && !answer.ok() && answer.status() !== 304) throw new Error(`${url} isn't there (${answer.status()}).`);
+    const miss = (/** @type {string} */ says) => {
+      const error = new Error(`${url} ${says}`);
+      lost.set(`${url} ${root}`, error);
+      return error;
+    };
+    // A Storybook says when a story is there: its `play` is over by then, and its decorators' effects have run, one of which may set a theme.
+    const told = await page.waitForFunction((failed) => {
+      const { __STORYBOOK_ADDONS_CHANNEL__: channel } = /** @type {{ __STORYBOOK_ADDONS_CHANNEL__?: { last(name: string): any } }} */ (globalThis);
+      return (!channel || document.querySelector(failed) || channel.last("storyRendered")) && { play: channel?.last("playFunctionThrewException")?.[0]?.message };
+    }, FAILED, { timeout: 10_000 }).then((h) => h.jsonValue(), () => undefined);
+    if (!told) throw miss("hasn't finished after 10 seconds: its play function, or what it loads, still runs.");
+    if (told.play) throw miss(`isn't as its play function would have it: ${stripVTControlCharacters(told.play).split("\n")[0]}`);
+    await page.evaluate(({ own, failed }) => {
+      if (!document.querySelector(failed)) for (const el of document.querySelectorAll(own)) el.remove();
+    }, { own: ITS_OWN, failed: FAILED });
     await page.waitForSelector(`${root}, ${FAILED}`, { state: "attached", timeout: 10_000 }).catch(() => undefined);
     if (!(await page.locator(root).count().catch(() => 0)) || (await page.locator(FAILED).count())) {
       const words = await page.locator(`${FAILED} #error-message`).textContent({ timeout: 1000 }).catch(() => "");
-      const miss = new Error(words ? `${url} shows an error: ${words.trim()}` : `${url} shows no ${root}. Check "root" in its map.`);
-      lost.set(`${url} ${root}`, miss);
-      throw miss;
+      throw miss(words ? `shows an error: ${words.trim()}` : `shows no ${root}. Check "root" in its map.`);
     }
     await page.addStyleTag({ content: STILL });
     await turn(page, dark, theme === "Dark");
