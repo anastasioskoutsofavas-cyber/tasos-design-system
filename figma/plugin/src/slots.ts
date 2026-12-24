@@ -87,11 +87,15 @@ export async function offers(walk: Walk, c: Component) {
       const part = walk.tops.get(o) as ComponentSetNode | undefined;
       return part ? [[part.key, o] as const] : [];
     }));
+    const now = () => (set.componentPropertyDefinitions[id].preferredValues ?? []).map((v) => sets.get(v.key) ?? "another part");
+    // In a copied or imported file every part has a new key, and the slots still hold the old ones.
+    const copied = now().length > 0 && now().every((o) => o === "another part");
     await settle(walk, set, `${c.name}: ${p.name}`, c.key, [
       {
         field: `what ${p.name} offers`,
+        ...(copied ? { figmas: true, says: "points at the parts of the file this one was copied from" } : {}),
         want: p.offers ?? [],
-        now: () => (set.componentPropertyDefinitions[id].preferredValues ?? []).map((v) => sets.get(v.key) ?? "another part"),
+        now,
         set: () => void set.editComponentProperty(id, { preferredValues: [...sets.keys()].map((key) => ({ type: "COMPONENT_SET" as const, key })) }),
       },
     ], fresh);

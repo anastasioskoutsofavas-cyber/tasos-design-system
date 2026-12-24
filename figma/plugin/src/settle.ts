@@ -17,6 +17,8 @@ export interface Setting {
   theirs?: boolean;
   /** Said in place of the two values, when they are too long to read. */
   says?: string;
+  /** Figma changed it, not a person. */
+  figmas?: boolean;
 }
 
 export interface Change {
@@ -105,7 +107,7 @@ export async function settle(walk: Walk, thing: Thing, label: string, key: strin
     const right = same(now, s.want);
     if (isTie(s.want) || (Array.isArray(s.want) && s.want.length && s.want.every(isTie))) walk.tied += right ? 1 : 0;
     else if (s.why && right) walk.plain.push({ layer: label, field: wordFor(s.field), value: say(s.want), reason: s.why });
-    const byHand = s.field in last && !same(now, last[s.field]);
+    const byHand = !s.figmas && s.field in last && !same(now, last[s.field]);
     if (!right && !(s.theirs && byHand)) {
       walk.unexplained.push({ layer: label, field: wordFor(s.field), value: say(now), reason: `the code has ${say(s.want)}` });
       if (!quiet) {

@@ -222,3 +222,18 @@ test("a layer hidden by hand is shown again in a part, and is no reason for a se
 test("the plugin sees layers hidden inside copies", () => {
   expect(readFileSync(new URL("../src/main.ts", import.meta.url), "utf8")).not.toMatch(/skipInvisibleInstanceChildren = true/);
 });
+
+test("a copied file's slots still offer the first file's parts: that isn't called a change by hand, and Draw points them at its own", async () => {
+  // Figma gives every part of an imported file a new key, and leaves the old ones in the slots.
+  const bar = drawn("title-bar");
+  const [id] = Object.entries(bar.componentPropertyDefinitions as Any).find(([k, d]: Any) => d.type === "SLOT" && k.startsWith("Title#"))! as [string, Any];
+  const offered = () => bar.componentPropertyDefinitions[id].preferredValues.map((v: Any) => v.key);
+  const own = offered();
+  bar.editComponentProperty(id, { preferredValues: own.map((_: string, i: number) => ({ type: "COMPONENT_SET", key: `key-of-another-file-${i}` })) });
+  expect(await again()).toEqual(["Title bar: Title: what Title offers points at the parts of the file this one was copied from"]);
+  expect(offered()).toEqual(own);
+  expect(await again()).toEqual([]);
+  // One taken out by a person is still theirs, and said so.
+  bar.editComponentProperty(id, { preferredValues: [{ type: "COMPONENT_SET", key: own[0] }] });
+  expect((await again())[0]).toMatch(/what Title offers was changed by hand/);
+});
