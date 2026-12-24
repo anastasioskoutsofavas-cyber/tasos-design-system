@@ -71,14 +71,16 @@ export function readLayer(el, kind) {
     return raw;
   }
 
+  const px = (/** @type {string[]} */ ...names) => names.reduce((n, p) => n + (parseFloat(s.getPropertyValue(p)) || 0), 0);
   // A size is a layer's own only when its CSS sets it; otherwise its content, or its place, makes it.
   for (const [field, css] of /** @type {const} */ ([["width", "width"], ["height", "height"], ["minWidth", "min-width"], ["minHeight", "min-height"], ["maxWidth", "max-width"], ["maxHeight", "max-height"]])) {
     const v = String(typed.get(css));
+    const round = s.boxSizing === "border-box" || kind === "shape" ? 0 : (/width/.test(css) ? ["left", "right"] : ["top", "bottom"]).reduce((n, side) => n + px(`padding-${side}`, `border-${side}-width`), 0);
     if (/^[\d.]+px$/.test(v)) {
-      if (parseFloat(v) || field === "width" || field === "height") fields[field] = { n: parseFloat(v), css };
+      if (parseFloat(v) || field === "width" || field === "height") fields[field] = { n: parseFloat(v) + round, css, ...(round ? { says: "with its padding and border" } : {}) };
     } else if (field === "maxWidth" && v !== "none" && el instanceof HTMLElement) {
       // A share of its place: what it comes to where it is drawn.
-      fields[field] = { n: given(el, { "max-width": "none", width: v }, () => parseFloat(s.width)), css, says: "worked out where it is drawn" };
+      fields[field] = { n: given(el, { "max-width": "none", width: v }, () => parseFloat(s.width)) + round, css, says: "worked out where it is drawn" };
     }
   }
   if (kind === "frame" && s.overflowX !== "visible") fields.overflow = { n: "HIDDEN", css: "overflow-x" };
@@ -161,10 +163,11 @@ export function readLayer(el, kind) {
 
   // The browser gives a line that isn't drawn a width of its own, so its style is asked first.
   const width = (/** @type {string} */ side) => ({ n: parseFloat(s.getPropertyValue(`border-${side.toLowerCase()}-width`)), css: `border-${side.toLowerCase()}-width` });
-  const sides = ["Top", "Right", "Bottom", "Left"].filter((side) => {
-    const [style, colour] = ["style", "color"].map((p) => s.getPropertyValue(`border-${side.toLowerCase()}-${p}`));
-    return style !== "none" && style !== "hidden" && seen(colour) && width(side).n > 0;
-  });
+  const lines = ["Top", "Right", "Bottom", "Left"].filter((side) => !/none|hidden/.test(s.getPropertyValue(`border-${side.toLowerCase()}-style`)) && width(side).n > 0);
+  const shown = lines.filter((side) => seen(s.getPropertyValue(`border-${side.toLowerCase()}-color`)));
+  // One that nobody sees takes its room all the same: as a line of no colour, or beside one that is seen, as padding.
+  const sides = shown.length ? shown : lines;
+  for (const side of lines) if (!sides.includes(side)) give(side, width(side).n, "a line nobody sees");
   if (sides.length === 4 && sides.every((side) => width(side).n === width("Top").n)) fields.strokeWeight = width("Top");
   else for (const side of sides) fields[`stroke${side}Weight`] = width(side);
   if (sides.length) {
@@ -216,17 +219,40 @@ export function readLayer(el, kind) {
     return found;
   }
 
+  /** Makes room at an edge part of the padding there. @param {string} side @param {number} n @param {string} what */
+  function give(side, n, what) {
+    const field = `padding${side}`;
+    const has = fields[field];
+    if (Math.abs(n) < 0.05) return;
+    const sum = Math.round((Number(has?.n ?? 0) + n) * 100) / 100;
+    if (sum > 0) fields[field] = { n: sum, css: has?.css ?? "", says: [has?.says, has ? `with ${what}` : what].filter(Boolean).join(", ") };
+    else delete fields[field];
+  }
+
   /** How what it holds is laid out: what the CSS of a flex row says, or else what is seen of anything simple enough. */
   function layout() {
     if (s.display === "inline") return;
     const DIFFER = "The gaps between what it holds differ; Figma has one for all.";
+    const APART = "What it holds stands away from its edges by margins of its own, which aren't drawn.";
     const flex = /flex/.test(s.display);
     const items = [...el.childNodes].flatMap(placed);
+    const [first, last] = [items[0], items[items.length - 1]];
     const down = flex ? s.flexDirection.startsWith("column") : items.length > 1 && items.every((b, i) => !i || b.y >= items[i - 1].y + items[i - 1].h - 0.5);
     const along = items.map((b) => (down ? { at: b.y, size: b.h } : { at: b.x, size: b.w }));
     const gaps = along.slice(1).map((b, i) => b.at - along[i].at - along[i].size);
     const even = gaps.every((g) => Math.abs(g - gaps[0]) < 0.1);
     const spaced = (/** @type {number} */ n) => void (fields.itemSpacing = { n: Math.round(n * 100) / 100, css: "", says: "the space between what it holds" });
+    const [start, end, before, after] = down ? ["Top", "Bottom", "Left", "Right"] : ["Left", "Right", "Top", "Bottom"];
+    const same = (/** @type {number[]} */ all) => all.every((n) => Math.abs(n - all[0]) < 0.5);
+    /**
+     * The room at each edge that margins make: before the first thing and after the last, and at the sides what all have.
+     * @param {(b: Placed, side: string) => number} margin @returns {{ room: Record<string, number>, differ: boolean }}
+     */
+    const margins = (margin) => {
+      const sides = [before, after].map((side) => items.map((b) => Math.max(margin(b, side), -px(`padding-${side.toLowerCase()}`))));
+      return { room: { [start]: margin(first, start), [end]: margin(last, end), ...Object.fromEntries([before, after].map((side, i) => [side, same(sides[i]) ? sides[i][0] : 0])) }, differ: !sides.every(same) };
+    };
+    const MARGIN = "a margin of what it holds";
 
     if (flex) {
       const at = (/** @type {string} */ v) => (/center|space-(around|evenly)/.test(v) ? "CENTER" : /end/.test(v) ? "MAX" : "MIN");
@@ -240,6 +266,11 @@ export function readLayer(el, kind) {
       if (n) fields.itemSpacing = { n, css };
       if (s.flexDirection.endsWith("reverse")) return void raw.notes.push("What it holds is turned round on the page; it is drawn in the order of the code.");
       if (s.flexWrap !== "nowrap" && gaps.some((g) => g < -0.5)) return void raw.notes.push("What it holds runs over more than one line; it is drawn in one.");
+      if (first) {
+        const { room, differ } = margins((b, side) => b.m[side]);
+        for (const [side, n] of Object.entries(room)) give(side, n, MARGIN);
+        if (differ) raw.notes.push(APART);
+      }
       const auto = [...el.children].some((c) => ["left", "right", "top", "bottom"].some((side) => String(c.computedStyleMap().get(`margin-${side}`)) === "auto"));
       if (s.justifyContent === "space-between" || auto || gaps.every((g) => Math.abs(g - n) < 0.1)) return;
       if (even) spaced(gaps[0]);
@@ -247,31 +278,50 @@ export function readLayer(el, kind) {
       return;
     }
 
-    if (!items.length) return;
+    if (!first) return;
     if (!down && gaps.some((g) => g < -0.5)) return void raw.notes.push("What it holds is in neither a row nor a column; it is drawn in a row.");
     const r = el.getBoundingClientRect();
-    const px = (/** @type {string} */ p) => parseFloat(s.getPropertyValue(p));
-    const [left, top] = [r.x + px("border-left-width") + px("padding-left"), r.y + px("border-top-width") + px("padding-top")];
-    const [right, bottom] = [r.right - px("border-right-width") - px("padding-right"), r.bottom - px("border-bottom-width") - px("padding-bottom")];
+    const [left, top] = [r.x + px("border-left-width", "padding-left"), r.y + px("border-top-width", "padding-top")];
+    const [right, bottom] = [r.right - px("border-right-width", "padding-right"), r.bottom - px("border-bottom-width", "padding-bottom")];
+    const away = (/** @type {Placed} */ b, /** @type {string} */ side) => ({ Left: b.x - left, Right: right - b.x - b.w, Top: b.y - top, Bottom: bottom - b.y - b.h })[side] ?? 0;
+    // A margin can go through its box's edge, and is then outside it.
+    const { room, differ } = margins((b, side) => (b.m[side] > 0 ? Math.max(0, Math.min(b.m[side], away(b, side))) : Math.min(0, Math.max(b.m[side], away(b, side)))));
+    for (const [side, n] of Object.entries(room)) give(side, n, MARGIN);
+    const rest = (/** @type {Placed} */ b, /** @type {string} */ side) => away(b, side) - room[side];
+    const stand = (/** @type {string} */ side, /** @type {number} */ n) => {
+      give(side, n, "how far what it holds stands from its edge");
+      room[side] += n;
+    };
+    // As tall as what it holds, a box has no room to spare: what is left is a margin's deeper in, or the line's they stand in.
+    const spare = ["Top", "Bottom"].map((side) => Math.min(...items.map((b) => rest(b, side))));
+    const natural = { height: "auto", "min-height": "0", "align-self": "start", flex: "none", ...(/absolute|fixed/.test(s.position) ? { bottom: "auto" } : {}) };
+    if (spare.some((n) => n > 0.5) && Math.abs(given(el, natural, () => el.getBoundingClientRect().height) - r.height) < 0.5) {
+      stand("Top", spare[0]);
+      stand("Bottom", spare[1]);
+    }
     /** Where things stand in the room there is, by what is left before and after each. @param {number[][]} rooms */
     const stands = (rooms) =>
       rooms.every(([a]) => Math.abs(a) <= 0.5) ? "MIN" : rooms.every(([a, b]) => Math.abs(a - b) <= 1) ? "CENTER" : rooms.every(([, b]) => Math.abs(b) <= 0.5) ? "MAX" : undefined;
-    const [first, last] = [items[0], items[items.length - 1]];
-    const main = stands([down ? [first.y - top, bottom - last.y - last.h] : [first.x - left, right - last.x - last.w]]);
-    const cross = stands(items.map((b) => (down ? [b.x - left, right - b.x - b.w] : [b.y - top, bottom - b.y - b.h])));
-    if (items.length === 1 && main === "MIN" && cross === "MIN") return;
+    const main = stands([[rest(first, start), rest(last, end)]]);
+    const cross = stands(items.map((b) => [rest(b, before), rest(b, after)]));
+    // Neither at the start, in the middle nor at the end, it stands as far from the start as it does.
+    if (!main) stand(start, rest(first, start));
+    const alike = (down || items.length === 1) && same(items.map((b) => rest(b, before)));
+    if (!cross && alike) stand(before, rest(first, before));
+    if (items.length === 1 && (main ?? "MIN") === "MIN" && (cross ?? "MIN") === "MIN") return;
     fields.layoutMode = { n: down ? "VERTICAL" : "HORIZONTAL", css: "display", says: "layout" };
     fields.primaryAxisAlignItems = { n: main ?? "MIN", css: "", says: "layout" };
-    fields.counterAxisAlignItems = { n: cross ?? (down ? "MIN" : "BASELINE"), css: "", says: "layout" };
+    fields.counterAxisAlignItems = { n: cross ?? (down || alike ? "MIN" : "BASELINE"), css: "", says: "layout" };
     if (gaps.length && even && gaps[0] > 0.05) spaced(gaps[0]);
     if (!even) raw.notes.push(DIFFER);
-    if (!main || (!cross && (down || items.length === 1))) raw.notes.push("What it holds stands away from its edges by margins of its own, which aren't drawn.");
+    if (down && (differ || (!cross && !alike))) raw.notes.push(APART);
   }
 
   /**
    * The room each thing in the flow takes: words, and what stands among them, are as tall as their line. One that is moved
-   * (translate, or a relative position) still takes it where it was.
-   * @param {Node} n @returns {{ x: number, y: number, w: number, h: number }[]}
+   * (translate, or a relative position) still takes it where it was. `m`: its margins; one that takes what is left (auto) is none.
+   * @typedef {{ x: number, y: number, w: number, h: number, m: Record<string, number> }} Placed
+   * @param {Node} n @returns {Placed[]}
    */
   function placed(n) {
     const it = n instanceof Element ? n : undefined;
@@ -286,6 +336,11 @@ export function readLayer(el, kind) {
     if (!r.width && !r.height) return [];
     const inline = !it || (c.display === "inline" && !it.matches("svg,img,video,canvas"));
     const over = (inline && (parseFloat(c.lineHeight) - (it ?? range).getClientRects()[0].height) / 2) || 0;
-    return [{ x: r.x, y: r.y - over, w: r.width, h: r.height + 2 * over }];
+    const m = Object.fromEntries(["Left", "Right", "Top", "Bottom"].map((side) => {
+      const css = `margin-${side.toLowerCase()}`;
+      const none = !it || String(it.computedStyleMap().get(css)) === "auto" || (inline && /Top|Bottom/.test(side));
+      return [side, none ? 0 : parseFloat(c.getPropertyValue(css))];
+    }));
+    return [{ x: r.x, y: r.y - over, w: r.width, h: r.height + 2 * over, m }];
   }
 }

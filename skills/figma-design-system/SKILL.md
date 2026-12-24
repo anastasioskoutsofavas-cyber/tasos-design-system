@@ -109,7 +109,7 @@ Tokens that never become CSS variables, such as ones kept in JavaScript, need a 
 | `slots` | for a copy: what it holds in its part's slots, `{ Body: [layers] }` |
 | `layers` | what is inside, in order. For a slot, what it holds at first |
 | `place` | only to put right what was measured. A layer its CSS takes out of the row (`position: absolute`), or moves (`translate`) in a box of its own size, keeps its distance from the sides, or from the middle, by itself. `"centred"` holds one over the middle, `"row"` keeps one in the row |
-| `wide`, `fill` | a part that fills its page; a layer that takes what is left of its row |
+| `wide`, `fill` | `wide`: the part fills its page. `fill`: the layer takes what is left of its row. In a box with a width of its own that is measured, so say it only in one without |
 | `bare` | a box that only holds: what is in it is measured, it isn't |
 
 **Slot or words?** Look at how the part is used. If its type is `string`, or every use in the code and the stories passes plain words, it is a `TEXT` property. If any use passes an element, a list or another part, it is a `SLOT`. When the type allows more than the uses show, say so in the list under your table. `offers` names the parts that usually go in a slot.

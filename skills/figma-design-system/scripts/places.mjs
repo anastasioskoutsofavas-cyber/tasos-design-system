@@ -1,6 +1,6 @@
-// Where a layer stands when its CSS takes it out of the row, or moves it from there. Which sides it keeps its distance from
-// is found by asking the page: make the box that holds it larger, and see what stays. It works through wrappers, margins,
-// shares of a size and moves, which reading the CSS would not.
+// Where a layer stands in the box that holds it: whether it fills it, and where it is when its CSS takes it out of the row,
+// or moves it from there. Both are found by asking the page: make the box larger, and see what grows and what stays. It
+// works through wrappers, margins, shares of a size and moves, which reading the CSS would not.
 import { declarations } from "./measure.mjs";
 
 /** @typedef {import("playwright").Page} Page */
@@ -16,9 +16,10 @@ import { declarations } from "./measure.mjs";
  * Runs in the page.
  * @param {{ find: string | Copied, box: string | null, root: string, words: boolean }} what `box`: the element of the
  *   layer that holds it, if it has one; `words`: it is its element's own words
- * @returns {{ paint: number, out?: boolean, moves?: From[], sides?: Partial<Record<Side, number>>, by?: Partial<Record<Side, From>> }}
- *   `paint`: how late the browser paints it; `out`: it is out of the row; `moves`: in the row, but moved from its place
- *   there, by these; `by`: what puts it as far from a side as it is
+ * @returns {{ paint: number, grows?: boolean, beyond?: Record<string, number>, out?: boolean, moves?: From[], sides?: Partial<Record<Side, number>>, by?: Partial<Record<Side, From>> }}
+ *   `paint`: how late the browser paints it; `grows`: it is in the row, and gets all the width its box gets, which shows;
+ *   `beyond`: how much of it a margin pulls out of the box, at which side; `out`: it is out of the row; `moves`: in the
+ *   row, but moved from its place there, by these; `by`: what puts it as far from a side as it is
  */
 function standing({ find, box: at, root, words }) {
   const one = (/** @type {string} */ s) => document.querySelector(s);
@@ -81,14 +82,41 @@ function standing({ find, box: at, root, words }) {
       return names.flatMap((css, way) => (Math.abs(is[way] - was[way]) < 0.5 ? [] : [{ way, path: pathOf(e), css }]));
     });
   });
-  if (!out && !moves.length) return { paint };
-  const how = out ? { paint, out: true } : { paint, moves };
-  const set = ["left", "right", "top", "bottom"].filter((side) => out && !auto(out, side));
+  const how = { paint, ...(out ? { out: true } : moves.length ? { moves } : {}) };
   // A box that isn't drawn has no sides.
   if (!box?.getClientRects().length || !inside) return how;
 
   const own = [...el.childNodes].filter((n) => words && n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
   const px = (/** @type {Element} */ e, /** @type {string[]} */ ...names) => names.reduce((n, p) => n + parseFloat(getComputedStyle(e).getPropertyValue(p)), 0);
+  /** The block an element's words stand in. */
+  const blockOf = (/** @type {Element} */ e) => {
+    let block = e;
+    while (getComputedStyle(block).display === "inline" && block.parentElement) block = block.parentElement;
+    return block;
+  };
+  const size = () => [box.getBoundingClientRect().width, box.getBoundingClientRect().height];
+  const MORE = 8;
+  // A box in a line of text has no width of its own to change.
+  const larger = getComputedStyle(box).display === "inline" ? ["padding-right", "padding-bottom"] : ["width", "height"];
+  const free = { flex: "none", "min-width": "0", "max-width": "none", "min-height": "0", "max-height": "none" };
+  /** What is measured while the box is larger, for a moment. @template T @param {() => T} measure @returns {T} */
+  const grown = (measure) => given(box, { ...free, ...Object.fromEntries(larger.map((p) => [p, `${px(box, p) + MORE}px`])) }, measure);
+
+  if (!out) {
+    const block = words ? blockOf(el) : el;
+    const wide = () => block.getBoundingClientRect().width;
+    // Words at the start of their block stand there however wide it is.
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const shows = !words || (block !== box && /center|right|end/.test(getComputedStyle(el).textAlign) && block.clientWidth - px(block, "padding-left", "padding-right") - range.getBoundingClientRect().width > 1);
+    const grows = shows && Math.abs(grown(wide) - wide() - MORE) < 0.5;
+    const [a, b] = [el.getBoundingClientRect(), box.getBoundingClientRect()];
+    const past = { Left: b.left + px(box, "border-left-width") - a.left, Right: a.right - b.right + px(box, "border-right-width"), Top: b.top + px(box, "border-top-width") - a.top, Bottom: a.bottom - b.bottom + px(box, "border-bottom-width") };
+    const beyond = Object.fromEntries(Object.entries(past).filter(([side, n]) => !moves.length && n > 0.5 && chain.some((e) => px(e, `margin-${side.toLowerCase()}`) < 0)));
+    Object.assign(how, grows ? { grows } : {}, Object.keys(beyond).length ? { beyond } : {});
+    if (!moves.length) return how;
+  }
+  const set = ["left", "right", "top", "bottom"].filter((side) => out && !auto(out, side));
   /** A layer's edges in Figma, where words, and a box that stands in a line of them, are as tall as the line. @param {Element} e @param {Range} [range] */
   const edges = (e, range) => {
     const r = (range ?? e).getBoundingClientRect();
@@ -108,8 +136,7 @@ function standing({ find, box: at, root, words }) {
     const lines = new Set([...range.getClientRects()].filter((r) => r.width).map((r) => Math.round(r.top)));
     if (lines.size < 2 && getComputedStyle(el).textOverflow !== "ellipsis") return e;
     // Words that break, or are cut short, do so at the edges of their block.
-    let block = el;
-    while (getComputedStyle(block).display === "inline" && block.parentElement) block = block.parentElement;
+    const block = blockOf(el);
     const b = block.getBoundingClientRect();
     return { ...e, left: b.left + px(block, "padding-left", "border-left-width"), right: b.right - px(block, "padding-right", "border-right-width") };
   };
@@ -119,13 +146,8 @@ function standing({ find, box: at, root, words }) {
     return { left: a.left - b.left, right: b.right - a.right, top: a.top - b.top, bottom: b.bottom - a.bottom };
   };
 
-  const size = () => [box.getBoundingClientRect().width, box.getBoundingClientRect().height];
   const [before, small] = [now(), size()];
-  const MORE = 8;
-  // A box in a line of text has no width of its own to change.
-  const larger = getComputedStyle(box).display === "inline" ? ["padding-right", "padding-bottom"] : ["width", "height"];
-  const free = { flex: "none", "min-width": "0", "max-width": "none", "min-height": "0", "max-height": "none" };
-  const [after, large] = given(box, { ...free, ...Object.fromEntries(larger.map((p) => [p, `${px(box, p) + MORE}px`])) }, () => [now(), size()]);
+  const [after, large] = grown(() => [now(), size()]);
 
   /** @type {Partial<Record<Side, number>>} */
   const sides = {};
@@ -153,14 +175,15 @@ function standing({ find, box: at, root, words }) {
 }
 
 /**
- * How late a layer is painted; whether its CSS takes it `out` of the row, or what moves it (`moved`) from its place there;
- * and then how far it is from the sides it keeps to, or from the middle. There are no such `fields` where the box that
- * holds it has no element of its own to measure from.
+ * How late a layer is painted; whether it `grows` with its box, and how much of it a margin pulls out of that (`beyond`);
+ * whether its CSS takes it `out` of the row, or what moves it (`moved`) from its place there, and then how far it is from
+ * the sides it keeps to, or from the middle. There are no such `fields` where the box that holds it has no element of its
+ * own to measure from.
  * @param {Page} page @param {Parameters<typeof standing>[0]} what
- * @returns {Promise<{ paint: number, out?: boolean, moved?: string, fields?: Record<string, import("./kit-format.mjs").Value<number>> }>}
+ * @returns {Promise<{ paint: number, grows?: boolean, beyond?: Record<string, number>, out?: boolean, moved?: string, fields?: Record<string, import("./kit-format.mjs").Value<number>> }>}
  */
 export async function placeOf(page, what) {
-  const { paint, out, moves = [], sides, by = {} } = await page.evaluate(standing, what);
+  const { moves = [], sides, by = {}, ...how } = await page.evaluate(standing, what);
   /** @type {Map<string, (css: string) => string>} */
   const written = new Map();
   for (const { path } of [...moves, ...Object.values(by)]) if (!written.has(path)) written.set(path, await declarations(page, path));
@@ -170,7 +193,7 @@ export async function placeOf(page, what) {
     const from = by[/** @type {Side} */ (side)];
     return [side, { value: Math.round(n * 100) / 100 + 0, plain: `${from ? says(from) : "measured where it is drawn"}. Figma can't tie a layer's place` }];
   });
-  return { paint, ...(out ? { out } : {}), ...(moved ? { moved } : {}), ...(sides ? { fields: Object.fromEntries(fields) } : {}) };
+  return { ...how, ...(moved ? { moved } : {}), ...(sides ? { fields: Object.fromEntries(fields) } : {}) };
 }
 
 /**

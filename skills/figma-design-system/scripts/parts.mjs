@@ -17,7 +17,7 @@ import { tiesOf } from "./ties.mjs";
  * A layer of a part. `at` finds its element inside the part's own ("" or nothing is the part itself, or for a copy the
  * element its own part is found by); a text layer is that element's own words. `place` puts right what is measured. `style` names its text style, one
  * for each size when the part has sizes. `look` picks a copy's look from the part's. `wide` is a part
- * that fills its place, `fill` a layer that fills what is left of its row. `slots` is what a copy holds in its part's
+ * that fills its place, `fill` a layer that fills what is left of its row, where measuring doesn't find it. `slots` is what a copy holds in its part's
  * slots. `bare` is a box that is another layer's: only what it holds is measured. A slot with no `at` has no element of
  * its own; what it holds stands in the row the slot is in, so it has that row's direction, alignment and gap.
  * @typedef {{
@@ -119,20 +119,26 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
   const theme = /** @type {"Light" | "Dark"} */ (look.Theme);
   const where = `${map.name}, ${lookName(look)}`;
 
-  /** @param {MapLayer} l @param {Layer} [row] the layer it is in @param {Layer["fields"]} [own] how far it is from the sides of that one, when it is out of its row @returns {Promise<Layer>} */
-  const layer = async (l, row, own) => {
+  /**
+   * @param {MapLayer} l @param {Layer} [row] the layer it is in
+   * @param {{ own?: Layer["fields"], fills?: boolean, beyond?: Record<string, number> }} [there] how it stands in that one:
+   *   how far from its sides, when it is out of its row; whether it fills it; and how much of it a margin pulls out of it
+   * @returns {Promise<Layer>}
+   */
+  const layer = async (l, row, { own, fills, beyond = {} } = {}) => {
     const place = own ? "own" : l.place;
     /** @type {Layer} */
     const made = { name: l.name, kind: l.kind, ...(place ? { place } : {}), fields: { ...own }, ...(l.prop ? { prop: l.prop } : {}) };
     const selector = within(root, l.at);
     // What is out of the row can't fill it.
-    const fill = l.fill && (!place || place === "row");
+    const fill = (l.fill || fills) && (!place || place === "row");
     if (fill) made.fields.layoutSizingHorizontal = { value: "FILL", plain: "layout" };
     if (l.kind === "copy") {
       made.of = l.of;
       made.look = l.look ? l.look(look) : { Theme: theme };
       if (l.set) made.set = l.set;
       for (const [name, held] of Object.entries(l.slots ?? {})) (made.slots ??= {})[name] = await hold(held);
+      said(made, pulled(made, beyond, row));
       return made;
     }
     const placeless = l.kind === "slot" && l.at === undefined;
@@ -148,7 +154,7 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
       if (!m.painted && l.kind !== "text") made.strokes = m.strokes;
       if (m.path) made.path = m.path;
       ringed(made, m, l);
-      if (m.notes.length) made.note = m.notes.join(" ");
+      said(made, [...m.notes, ...pulled(made, beyond, row)]);
       if (l.wide) made.fields.width = { value: (await boxOf(page, selector)).width, plain: "it fills its place; this is the width it is drawn at" };
       if (l.kind === "text") {
         made.words = await wordsOf(page, selector);
@@ -163,6 +169,14 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
       }
     }
     const inside = await hold(l.layers ?? [], made, placeless ? undefined : selector);
+    const { left, right, top, bottom } = made.fields;
+    if (l.kind !== "text" && l.kind !== "shape" && !placeless && !l.bare && !inside.some((i) => (i.place ?? "row") === "row")) {
+      // Figma gives a box with nothing in its row 100 by 100.
+      const size = await boxOf(page, selector);
+      const drawn = (/** @type {number} */ n, /** @type {string[]} */ ...sides) => ({ value: n - sides.reduce((sum, side) => sum + (beyond[side] ?? 0), 0), plain: "nothing in it makes its size: this is as it is drawn" });
+      if (!made.fields.width && !fill && !(left && right)) made.fields.width = drawn(size.width, "Left", "Right");
+      if (!made.fields.height && !(top && bottom)) made.fields.height = drawn(size.height, "Top", "Bottom");
+    }
     // The keyboard's ring is drawn over what a box holds, a shadow under it.
     const rings = made.layers ?? [];
     const under = rings.filter((r) => r.name !== FOCUS);
@@ -194,20 +208,44 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
       const find = l.at === undefined && l.kind !== "text" ? copied(l) : within(root, l.at);
       found.push({ l, ...(find ? await placeOf(page, { find, box: box ?? null, root, words: l.kind === "text" }) : { paint: 0 }) });
     }
-    const { width, left, right, height, top, bottom } = row?.fields ?? {};
+    const { width, left, right, height, top, bottom, layoutSizingHorizontal } = row?.fields ?? {};
     const sized = (width || (left && right)) && (height || (top && bottom));
     const inRow = found.filter(({ l, out, fields }) => (l.place ? l.place === "row" : !out || !fields));
     const inside = [];
-    for (const { l, paint, out, moved, fields } of found) {
+    for (const { l, paint, grows, beyond, out, moved, fields } of found) {
       // Moved, it can leave the row only when no other layer, and not the box, would take the room it leaves.
       const own = l.place || !(out || (sized && inRow.length === 1)) ? undefined : fields;
-      const made = await layer(l, row, own);
-      const note = l.place || own ? "" : out ? "Its CSS gives it a place of its own; it is drawn in the row." : moved ? `Its CSS moves it (${moved}); it is drawn where it was before that.` : "";
-      if (note) made.note = [made.note, note].filter(Boolean).join(" ");
+      // A box as wide as what it holds has no width to give.
+      const fills = grows && l.kind !== "shape" && Boolean(width || (left && right) || layoutSizingHorizontal);
+      const made = await layer(l, row, { own, fills, beyond });
+      if (!l.place && !own) said(made, out ? ["Its CSS gives it a place of its own; it is drawn in the row."] : moved ? [`Its CSS moves it (${moved}); it is drawn where it was before that.`] : []);
       inside.push({ layer: made, paint, own: Boolean(own) });
     }
     return inOrder(inside);
   };
+
+  /** @param {Layer} made @param {string[]} notes */
+  const said = (made, notes) => {
+    if (notes.length) made.note = [made.note, ...notes].filter(Boolean).join(" ");
+  };
+
+  /**
+   * Takes off a layer's padding what a margin pulls out of the box it is in, where nobody sees that part of it: the box
+   * hides it, or it shows nothing but what it holds. Otherwise it is said.
+   * @param {Layer} made @param {Record<string, number>} beyond @param {Layer} [box] @returns {string[]}
+   */
+  const pulled = (made, beyond, box) =>
+    Object.entries(beyond).flatMap(([side, n]) => {
+      const field = `padding${side}`;
+      const has = made.fields[field];
+      const left = Math.round((Number(has?.value ?? 0) - n) * 100) / 100;
+      const seen = !box?.fields.overflow && (made.fills?.length || made.strokes?.some((v) => v.value.a) || made.layers?.length);
+      const by = Math.round(n * 100) / 100;
+      if (!has || left < 0 || seen || made.fields[/Left|Right/.test(side) ? "width" : "height"]) return [`A margin puts ${by}px of it outside its box, which isn't drawn.`];
+      if (left) made.fields[field] = { value: left, plain: `without the ${by}px outside its box: ${has.tie ? has.tie.replace("Size and type/", "") : has.plain}` };
+      else delete made.fields[field];
+      return [];
+    });
 
   /**
    * Gives a layer the rings round it, each a layer of its own.

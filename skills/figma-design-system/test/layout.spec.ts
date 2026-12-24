@@ -28,6 +28,9 @@ const two = '<div class="it"><p>One</p><p>Two</p></div>';
 const values = (fields: Record<string, { value: unknown }>, ...names: string[]) => names.map((n) => fields[n]?.value);
 const LAID = ["layoutMode", "primaryAxisAlignItems", "counterAxisAlignItems", "itemSpacing"];
 
+/** A font under the name the words here have, for the tests that draw them. */
+const font = () => `@font-face{font-family:"Fern Sans";src:url(data:font/woff2;base64,${readFileSync(new URL("../../../website/src/fonts/jetbrains-mono-latin-700.woff2", import.meta.url)).toString("base64")})}`;
+
 /** A part drawn from its map. Its font isn't loaded here, so its words are left out of what is measured. */
 async function drawn(css: string, html: string, layers: MapLayer[], parts: PartMap[] = []) {
   const styles = new Map<string, TextStyle>();
@@ -157,8 +160,7 @@ test("a layer in a box that stands in a line of text is measured from the line",
 });
 
 test("words kept to both sides stand in the room between them as the browser has them", async () => {
-  const file = readFileSync(new URL("../../../website/src/fonts/jetbrains-mono-latin-700.woff2", import.meta.url)).toString("base64");
-  const { layer } = await drawn(`@font-face{font-family:"Fern Sans";src:url(data:font/woff2;base64,${file})} .it{position:relative;width:100px;height:40px} b{position:absolute;left:4px;right:6px;top:0;font:700 10px/12px "Fern Sans";text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}`, '<div class="it"><b>One</b></div>', [{ name: "words", kind: "text", at: "b", style: "Small", fill: true }]);
+  const { layer } = await drawn(`${font()} .it{position:relative;width:100px;height:40px} b{position:absolute;left:4px;right:6px;top:0;font:700 10px/12px "Fern Sans";text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}`, '<div class="it"><b>One</b></div>', [{ name: "words", kind: "text", at: "b", style: "Small", fill: true }]);
   expect(stands(layer("words"))).toEqual({ place: "own", left: 4, right: 6, top: 0 });
   expect([layer("words").fields.textAlignHorizontal.value, layer("words").fields.layoutSizingHorizontal]).toEqual(["CENTER", undefined]);
 });
@@ -207,6 +209,123 @@ test("one that is moved beside others, or in a box as big as what it holds, is d
   // Beside one that is out of the row it is alone in it.
   const beside = await drawn(`${css} .it{position:relative;width:60px;height:20px} i{position:absolute;right:0;top:0}`, '<div class="it"><b class="up"></b><i></i></div>', both);
   expect([stands(beside.layer("first")), stands(beside.layer("second"))]).toEqual([{ place: "own", left: 5, top: -3 }, { place: "own", right: 0, top: 0 }]);
+});
+
+const PADDING = ["paddingLeft", "paddingRight", "paddingTop", "paddingBottom"];
+
+test("the margins of the first and the last thing in a row are room at its ends", async () => {
+  const icon = await box(".it{display:flex;padding:0 12px} b,i{width:8px;height:8px} b{margin-left:-4px} i{margin:0 6px 0 3px}", '<div class="it"><b></b><i></i></div>');
+  expect(values(icon.fields, ...PADDING, "itemSpacing")).toEqual([8, 18, undefined, undefined, 3]);
+  expect([icon.fields.paddingLeft.plain, icon.notes]).toEqual(["with a margin of what it holds: padding: 0 12px", []]);
+  // A column whose things all have it at their sides too. Alone, it is the token's.
+  const column = await box(".it{display:flex;flex-direction:column} p{margin:var(--gap)}", two);
+  expect(values(column.fields, ...PADDING, "itemSpacing")).toEqual([12, 12, 12, 12, 24]);
+  expect([...PADDING.map((p) => column.fields[p].tie), column.notes]).toEqual([...PADDING.map(() => "Size and type/gap"), []]);
+});
+
+test("so are those of blocks, where the page has them inside the box", async () => {
+  const margins = "p{margin:8px 5px}";
+  const inside = await box(`.it{overflow:hidden} ${margins}`, two);
+  expect(values(inside.fields, ...LAID, ...PADDING)).toEqual(["VERTICAL", "MIN", "MIN", 8, 5, 5, 8, 8]);
+  // Those above and below go through a box with no edge of its own.
+  expect(values((await box(margins, two)).fields, ...PADDING)).toEqual([5, 5, undefined, undefined]);
+  const full = await box(".it{padding:16px} p{margin:0 -16px -4px}", '<div class="it"><p>One</p></div>');
+  expect([values(full.fields, ...PADDING), full.notes]).toEqual([[undefined, undefined, 16, 12], []]);
+  // In a box with a height of its own, only the margin under the last is, not all that is left there.
+  expect(values((await box(`.it{overflow:hidden;height:200px} ${margins}`, two)).fields, ...PADDING, "primaryAxisAlignItems")).toEqual([5, 5, 8, 8, "MIN"]);
+  // As tall as what it holds, all that is left is some margin's, or the line's that they stand in.
+  const deep = await box(".it{overflow:hidden} p{margin:8px 0 6px}", '<div class="it"><div><p>One</p></div></div>');
+  expect([values(deep.fields, ...PADDING), deep.fields.paddingTop.plain, deep.notes]).toEqual([[undefined, undefined, 8, 6], "how far what it holds stands from its edge", []]);
+  const line = await box(".it{line-height:30px} b{display:inline-block;vertical-align:middle;width:16px;height:16px}", '<div class="it"><b></b><b></b></div>');
+  const { height } = (await (await show(".it{line-height:30px} b{display:inline-block;vertical-align:middle;width:16px;height:16px}", '<div class="it"><b></b><b></b></div>')).locator(".it").boundingBox())!;
+  expect(Number(line.fields.paddingTop.value) + 16 + Number(line.fields.paddingBottom.value)).toBeCloseTo(height, 1);
+});
+
+test("room that is no margin's isn't padding, and margins that differ are said", async () => {
+  const centred = await box(".it{display:block;width:200px;height:60px;border:0;padding:0;font:inherit}", '<button class="it">Go</button>');
+  expect(values(centred.fields, ...PADDING)).toEqual([undefined, undefined, undefined, undefined]);
+  for (const css of ["", ".it{display:flex;flex-direction:column}"]) {
+    const m = await box(`${css} p+p{margin-left:20px}`, two);
+    expect([values(m.fields, ...PADDING), m.notes]).toEqual([[undefined, undefined, undefined, undefined], [expect.stringMatching(/margins of its own/)]]);
+  }
+});
+
+test("what a margin pulls out of its box is left out of the layer that loses it", async () => {
+  const header = async (css: string) => {
+    const { tree, layer } = await drawn(`.it{display:flex;flex-direction:column;width:200px} p{margin:-8px 0;padding:10px 16px} b{display:block;width:20px;height:20px} ${css}`, '<div class="it"><p><b></b></p><div>Two</div></div>', [{ name: "header", kind: "frame", at: "p", layers: [{ name: "mark", kind: "frame", at: "b" }] }]);
+    expect(values(tree.fields, ...PADDING, "itemSpacing")).toEqual([undefined, undefined, undefined, undefined, -8]);
+    return layer("header");
+  };
+  const cut = await header(".it{overflow:hidden} p{background:var(--red)}");
+  expect([values(cut.fields, ...PADDING), cut.note]).toEqual([[16, 16, 2, 10], undefined]);
+  expect(cut.fields.paddingTop.plain).toBe("without the 8px outside its box: padding: 10px 16px");
+  expect(values((await header("")).fields, ...PADDING)).toEqual([16, 16, 2, 10]);
+  const SAID = "A margin puts 8px of it outside its box, which isn't drawn.";
+  const seen = await header("p{background:var(--red)}");
+  expect([values(seen.fields, ...PADDING), seen.note]).toEqual([[16, 16, 10, 10], SAID]);
+  // With a height of its own, or no padding to give up, it can't be made smaller.
+  expect((await header(".it{overflow:hidden} p{height:40px}")).note).toBe(SAID);
+  expect((await header(".it{overflow:hidden} p{padding:0 16px}")).note).toBe(SAID);
+  // Out of what is round the part, it is the whole part all the same.
+  const { tree } = await drawn(".it{margin:-8px;padding:10px;width:60px;height:40px}", '<div style="overflow:hidden"><div class="it"></div></div>', []);
+  expect([values(tree.fields, ...PADDING), tree.note]).toEqual([[10, 10, 10, 10], undefined]);
+});
+
+test("a size is the whole box's, also where the CSS gives it without the padding and the border", async () => {
+  const m = await box(".it{box-sizing:content-box;width:36px;min-height:20px;padding:2px 3px;border:1px solid var(--ink)}", two);
+  expect(m.fields).toMatchObject({ width: { value: 44, plain: "with its padding and border: width: 36px" }, minHeight: { value: 26 } });
+});
+
+test("a line nobody sees still takes its room: as a line of no colour, or beside one that is seen, as padding", async () => {
+  const none = await box(".it{border:1px solid transparent;padding:4px}", two);
+  expect(none.fields).toMatchObject({ strokeWeight: { value: 1, plain: "border: 1px solid transparent" }, paddingLeft: { value: 4, plain: "padding: 4px" } });
+  expect([none.strokes.map((s) => s.value.a), none.notes]).toEqual([[0], []]);
+  const top = await box(".it{border:2px solid transparent;border-top-color:var(--red);padding:4px 0}", two);
+  expect(values(top.fields, "strokeTopWeight", "strokeBottomWeight", "strokeWeight", ...PADDING)).toEqual([2, undefined, undefined, 2, 2, 4, 6]);
+  expect([top.strokes.map((s) => s.tie), top.fields.paddingBottom.plain]).toEqual([["Colour light/red"], "with a line nobody sees: padding: 4px 0"]);
+});
+
+const FILLS = { value: "FILL", plain: "layout" };
+
+test("a layer that grows with its box fills it, where the box has a width of its own", async () => {
+  const css = "p,u,i,s,b{display:block;height:8px} u{width:20px} s{max-width:50px} b{width:50%}";
+  const html = '<div class="it"><p></p><u></u><i class="dot"></i><s></s><b></b></div>';
+  const dot = { key: "dot", name: "dot", level: "Atoms", about: "", looks: { Theme: ["Light", "Dark"] }, story: "", root: ".dot", props: [], tree: { name: "dot", kind: "frame" } } as PartMap;
+  const layers: MapLayer[] = [{ name: "line", kind: "frame", at: "p" }, { name: "short", kind: "frame", at: "u" }, { name: "copy", kind: "copy", of: "dot" }, { name: "stops", kind: "frame", at: "s" }, { name: "half", kind: "frame", at: "b" }];
+  const across = async (more: string) => {
+    const { layer } = await drawn(css + more, html, layers, [dot]);
+    return layers.map(({ name }) => [layer(name).fields.layoutSizingHorizontal, layer(name).fields.width?.value]);
+  };
+  expect(await across(".it{width:200px;padding:0 10px}")).toEqual([[FILLS, undefined], [undefined, 20], [FILLS, undefined], [undefined, 50], [undefined, 90]]);
+  // As big as what it holds, a box would have nothing to give them.
+  expect((await across("")).map(([fills]) => fills)).toEqual(layers.map(() => undefined));
+  const row = await drawn(".it{display:flex;width:200px} p{flex:1} b{width:20px}", '<div class="it"><p></p><b></b></div>', [{ name: "rest", kind: "frame", at: "p" }, { name: "end", kind: "frame", at: "b" }]);
+  expect([row.layer("rest").fields.layoutSizingHorizontal, row.layer("end").fields.layoutSizingHorizontal]).toEqual([FILLS, undefined]);
+});
+
+test("words fill their box only where that shows: they stand in its middle or at its end", async () => {
+  const words = async (css: string) => {
+    const { layer } = await drawn(`${font()} .it{width:200px} p{font:700 10px/12px "Fern Sans";${css}}`, '<div class="it"><p>One</p></div>', [{ name: "words", kind: "text", at: "p", style: "Small" }]);
+    return [layer("words").fields.layoutSizingHorizontal, layer("words").fields.textAlignHorizontal?.value];
+  };
+  expect(await words("text-align:center")).toEqual([FILLS, "CENTER"]);
+  expect(await words("text-align:right")).toEqual([FILLS, "RIGHT"]);
+  expect(await words("")).toEqual([undefined, undefined]);
+  expect(await words("text-align:center;width:fit-content")).toEqual([undefined, undefined]);
+});
+
+test("a box with nothing in its row is as big as it is drawn: Figma would make it 100 by 100", async () => {
+  const css = ".it{position:relative;display:flex;height:40px;gap:4px} i{width:1px} u{position:relative;padding:3px 9px} s{position:absolute;right:0;top:0;width:4px;height:4px} b{position:absolute;left:0;top:0;width:50%;height:100%}";
+  const { tree, layer } = await drawn(css, '<div class="it"><i></i><u><s></s></u><b></b></div>', [{ name: "line", kind: "frame", at: "i" }, { name: "holder", kind: "frame", at: "u", layers: [{ name: "dot", kind: "frame", at: "u s" }] }, { name: "half", kind: "frame", at: "b" }]);
+  const AS = "nothing in it makes its size: this is as it is drawn";
+  expect([layer("line").fields.width, layer("line").fields.height]).toEqual([{ value: 1, plain: "width: 1px" }, { value: 40, plain: AS }]);
+  expect([layer("holder").fields.width, layer("holder").fields.height]).toEqual([{ value: 18, plain: AS }, { value: 40, plain: AS }]);
+  // Out of the row, it is as tall as its two sides leave it.
+  const { width } = (await (await show(css, '<div class="it"><i></i><u><s></s></u><b></b></div>')).locator("b").boundingBox())!;
+  expect([layer("half").fields.width, layer("half").fields.height, layer("half").fields.bottom.value]).toEqual([{ value: width, plain: AS }, undefined, 0]);
+  expect(tree.fields.width).toBeUndefined();
+  const alone = await drawn(".it{height:12px;width:50%}", '<div style="width:300px"><div class="it"></div></div>', []);
+  expect(values(alone.tree.fields, "width", "height")).toEqual([150, 12]);
 });
 
 test("a value is explained by the element's own CSS, and by what is round it only where that is passed on", async () => {
