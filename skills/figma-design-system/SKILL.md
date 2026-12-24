@@ -108,7 +108,7 @@ Tokens that never become CSS variables, such as ones kept in JavaScript, need a 
 | `of`, `look`, `set` | for a copy: which part, in which look (one value for every look that part has), with which words |
 | `slots` | for a copy: what it holds in its part's slots, `{ Body: [layers] }` |
 | `layers` | what is inside, in order. For a slot, what it holds at first |
-| `place` | only to put right what was measured. A layer its CSS takes out of the row (`position: absolute`) keeps its distance from the sides, or from the middle, by itself. `"centred"` holds one over the middle, `"row"` keeps one in the row |
+| `place` | only to put right what was measured. A layer its CSS takes out of the row (`position: absolute`), or moves (`translate`) in a box of its own size, keeps its distance from the sides, or from the middle, by itself. `"centred"` holds one over the middle, `"row"` keeps one in the row |
 | `wide`, `fill` | a part that fills its page; a layer that takes what is left of its row |
 | `bare` | a box that only holds: what is in it is measured, it isn't |
 

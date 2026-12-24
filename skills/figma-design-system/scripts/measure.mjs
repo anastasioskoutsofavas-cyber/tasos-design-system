@@ -75,14 +75,19 @@ const writers = (css) => {
   if (/-radius$/.test(css)) own.push("border-radius");
   if (css === "column-gap" || css === "row-gap") own.push("gap");
   if (css === "line-height") own.push("font");
-  if (/^padding-(left|right)$/.test(css)) own.push("padding-inline");
-  if (/^padding-(top|bottom)$/.test(css)) own.push("padding-block");
-  if (css === "min-height") own.push("min-block-size");
-  if (css === "width") own.push("inline-size");
-  const logical = { left: "inset-inline-start", right: "inset-inline-end", top: "inset-block-start", bottom: "inset-block-end" }[css];
-  if (logical) own.push(logical, logical.replace(/-\w+$/, ""), "inset");
+  // The same by where a line starts and ends, instead of left and right.
+  const [, what = "inset", side, of = ""] = /^(?:(margin|padding|border)-)?(left|right|top|bottom)(-width|-style|-color)?$/.exec(css) ?? [];
+  if (side) {
+    const way = `${what}-${/left|right/.test(side) ? "inline" : "block"}`;
+    const end = `${way}-${/left|top/.test(side) ? "start" : "end"}`;
+    own.push(end + of, end, way + of, way, what);
+  }
+  if (/^(min-|max-)?(width|height)$/.test(css)) own.push(css.replace("width", "inline-size").replace("height", "block-size"));
   return own;
 };
+
+/** What an element takes from the one it is in, where nothing says it for the element itself. */
+const PASSED_ON = /^(color$|fill|stroke|font|line-height|letter-spacing|text-(align|transform|underline-offset))/;
 
 /**
  * The declaration that gave an element each property, as the stylesheet writes it: "padding: 3px var(--space-3)".
@@ -91,15 +96,16 @@ const writers = (css) => {
  */
 export async function declarations(page, selector) {
   const nodeId = await nodeOf(page, selector);
-  const { inlineStyle, matchedCSSRules = [], inherited = [] } = await sessionOf(page).send("CSS.getMatchedStylesForNode", { nodeId });
+  const { inlineStyle, attributesStyle, matchedCSSRules = [], inherited = [] } = await sessionOf(page).send("CSS.getMatchedStylesForNode", { nodeId });
   /** The rules for one element, and last what is set on it. A font put there for the drawing is no one's writing. @param {typeof matchedCSSRules} rules @param {typeof inlineStyle} set */
   const written = (rules, set) => [...rules.map(({ rule: { origin, style } }) => ({ origin, style })), ...(set ? [{ origin: "regular", style: { cssProperties: set.cssProperties.filter((p) => asWritten(p.value).written === p.value) } }] : [])];
-  const own = written(matchedCSSRules, inlineStyle);
+  // What the markup itself says (width="10") is weaker than any rule.
+  const markup = (attributesStyle?.cssProperties ?? []).map((p) => ({ ...p, text: p.text ?? p.value }));
+  const own = [{ origin: "regular", style: { cssProperties: markup } }, ...written(matchedCSSRules, inlineStyle)];
   const from = [own, ...inherited.map((i) => written(i.matchedCSSRules, i.inlineStyle))];
   return (css) => {
     const names = writers(css);
-    // Where an element stands is never taken from the one it is in.
-    for (const rules of names.includes("inset") ? [own] : from) {
+    for (const rules of PASSED_ON.test(css) ? from : [own]) {
       // The rules come weakest first.
       for (const { origin, style } of [...rules].reverse()) {
         const found = origin === "regular" && [...style.cssProperties].reverse().find((p) => names.includes(p.name) && p.text && !p.disabled);

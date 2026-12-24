@@ -188,13 +188,22 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
       const alike = held.filter((c) => mine && of(c) === mine);
       return mine ? { of: mine, nth: alike.indexOf(l), many: alike.length, parts: parts.filter((p) => p !== map).map((p) => rootOf(p)), beside: held.flatMap((c) => (c.at === undefined ? [] : [within(root, c.at)])) } : undefined;
     };
-    const inside = [];
+    /** @type {({ l: MapLayer } & Awaited<ReturnType<typeof placeOf>>)[]} */
+    const found = [];
     for (const l of held) {
       const find = l.at === undefined && l.kind !== "text" ? copied(l) : within(root, l.at);
-      const { paint, out, fields } = find ? await placeOf(page, { find, box: box ?? null, root, words: l.kind === "text" }) : { paint: 0, out: false, fields: undefined };
-      const own = l.place ? undefined : fields;
+      found.push({ l, ...(find ? await placeOf(page, { find, box: box ?? null, root, words: l.kind === "text" }) : { paint: 0 }) });
+    }
+    const { width, left, right, height, top, bottom } = row?.fields ?? {};
+    const sized = (width || (left && right)) && (height || (top && bottom));
+    const inRow = found.filter(({ l, out, fields }) => (l.place ? l.place === "row" : !out || !fields));
+    const inside = [];
+    for (const { l, paint, out, moved, fields } of found) {
+      // Moved, it can leave the row only when no other layer, and not the box, would take the room it leaves.
+      const own = l.place || !(out || (sized && inRow.length === 1)) ? undefined : fields;
       const made = await layer(l, row, own);
-      if (out && !own && !l.place) made.note = [made.note, "Its CSS gives it a place of its own; it is drawn in the row."].filter(Boolean).join(" ");
+      const note = l.place || own ? "" : out ? "Its CSS gives it a place of its own; it is drawn in the row." : moved ? `Its CSS moves it (${moved}); it is drawn where it was before that.` : "";
+      if (note) made.note = [made.note, note].filter(Boolean).join(" ");
       inside.push({ layer: made, paint, own: Boolean(own) });
     }
     return inOrder(inside);

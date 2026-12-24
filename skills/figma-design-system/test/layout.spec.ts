@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { openBrowser } from "../scripts/browser.mjs";
 import type { Layer, TextStyle, Variable } from "../scripts/kit-format.mjs";
+import { declarations } from "../scripts/measure.mjs";
 import { layersOf, type MapLayer, type PartMap } from "../scripts/parts.mjs";
 import { placeOf } from "../scripts/places.mjs";
 import { readTokens } from "../scripts/read-tokens.mjs";
@@ -174,6 +175,59 @@ test("a place set on the element itself is named, and never one of the elements 
   const { layer } = await drawn(css, '<div class="it"><b style="left: 12px; width: 9px"></b></div>', [{ name: "mark", kind: "frame", at: "b" }]);
   expect([layer("mark").fields.left.plain, layer("mark").fields.top.plain]).toEqual(["left: 12px. Figma can't tie a layer's place", "measured where it is drawn. Figma can't tie a layer's place"]);
   expect(layer("mark").fields.width).toEqual({ value: 9, plain: "width: 9px" });
+});
+
+for (const [css, says] of [
+  ["translate:1rem", "translate: 1rem"],
+  ["transform:translateX(16px)", "transform: translateX(16px)"],
+  ["position:relative;left:16px", "left: 16px"],
+  ["position:relative;inset-inline-end:-16px", "inset-inline-end: -16px"],
+]) {
+  test(`a thumb that ${says} moves along its track stands where that puts it`, async () => {
+    const track = ".it{display:flex;align-items:center;box-sizing:border-box;width:36px;height:20px;border:1px solid var(--ink);padding:2px} b{display:block;width:14px;height:14px}";
+    const { layer, tree } = await drawn(`${track} b{${css}}`, '<div class="it"><b></b></div>', [{ name: "thumb", kind: "frame", at: "b", fill: true }]);
+    expect(stands(layer("thumb"))).toEqual({ place: "own", left: 19, middleY: 0 });
+    expect([layer("thumb").fields.left.plain, layer("thumb").fields.middleY.plain]).toEqual([`${says}. Figma can't tie a layer's place`, "measured where it is drawn. Figma can't tie a layer's place"]);
+    expect([layer("thumb").note, layer("thumb").fields.layoutSizingHorizontal, tree.note, tree.fields.paddingLeft.value]).toEqual([undefined, undefined, undefined, 2]);
+  });
+}
+
+test("one that is moved beside others, or in a box as big as what it holds, is drawn where it was before that, and says so", async () => {
+  const css = ".it{display:flex;gap:4px} b,i{display:block;width:8px;height:8px} .up{position:relative;top:-3px;left:5px}";
+  const both: MapLayer[] = [{ name: "first", kind: "frame", at: "b" }, { name: "second", kind: "frame", at: "i" }];
+  const row = await drawn(css, '<div class="it"><b class="up"></b><i></i></div>', both);
+  expect([stands(row.layer("first")), stands(row.layer("second"))]).toEqual([{ place: undefined }, { place: undefined }]);
+  expect(row.layer("first").note).toBe("Its CSS moves it (left: 5px, top: -3px); it is drawn where it was before that.");
+  // The space between them is the row's, not what the move left.
+  expect([row.layer("second").note, row.tree.note, row.tree.fields.itemSpacing.value]).toEqual([undefined, undefined, 4]);
+  const alone = await drawn(css, '<div class="it"><b class="up"></b></div>', both.slice(0, 1));
+  expect([stands(alone.layer("first")), alone.layer("first").note]).toEqual([{ place: undefined }, expect.stringMatching(/moves it/)]);
+  const said = await drawn(css, '<div class="it"><b class="up"></b></div>', [{ ...both[0], place: "row" }]);
+  expect([stands(said.layer("first")), said.layer("first").note]).toEqual([{ place: "row" }, undefined]);
+  // Beside one that is out of the row it is alone in it.
+  const beside = await drawn(`${css} .it{position:relative;width:60px;height:20px} i{position:absolute;right:0;top:0}`, '<div class="it"><b class="up"></b><i></i></div>', both);
+  expect([stands(beside.layer("first")), stands(beside.layer("second"))]).toEqual([{ place: "own", left: 5, top: -3 }, { place: "own", right: 0, top: 0 }]);
+});
+
+test("a value is explained by the element's own CSS, and by what is round it only where that is passed on", async () => {
+  const css = ".out{display:flex;align-items:center;gap:var(--gap);padding:3px;color:var(--red)} .it{display:flex;justify-content:flex-start}";
+  const m = await box(css, '<div class="out" style="letter-spacing: 1px"><div class="it">One</div></div>');
+  expect([m.fields.counterAxisAlignItems, m.fields.primaryAxisAlignItems].map((f) => [f.value, f.plain])).toEqual([["MIN", "layout: the browser's own"], ["MIN", "layout: justify-content: flex-start"]]);
+  const p = await show(css, '<div class="out" style="letter-spacing: 1px"><div class="it">One</div></div>');
+  const wrote = await declarations(p, ".it");
+  expect(["color", "letter-spacing", "padding-left", "column-gap", "display"].map(wrote)).toEqual(["color: var(--red)", "letter-spacing: 1px", "the browser's own", "the browser's own", "display: flex"]);
+});
+
+test("a value written for the start or the end of a line is found as well as one for its left or right", async () => {
+  const css = ".it{margin-inline-start:auto;padding-inline:4px;padding-block-end:3px;border-inline-end:2px solid red;border-block-width:1px;inline-size:90px;max-block-size:80px;inset-inline:5px}";
+  const wrote = await declarations(await show(css, '<div class="it">One</div>'), ".it");
+  expect(["margin-left", "padding-left", "padding-right", "padding-bottom", "border-right-width", "border-right-color", "border-top-width", "width", "max-height", "left"].map(wrote)).toEqual(["margin-inline-start: auto", "padding-inline: 4px", "padding-inline: 4px", "padding-block-end: 3px", "border-inline-end: 2px solid red", "border-inline-end: 2px solid red", "border-block-width: 1px", "inline-size: 90px", "max-block-size: 80px", "inset-inline: 5px"]);
+});
+
+test("a size in the markup of a drawing is its own, unless a rule gives it another", async () => {
+  const p = await show(".it{width:60px} .big{height:12px}", '<div class="it"><svg class="big" width="10" height="10" viewBox="0 0 10 10"><path d="M0 0h10"/></svg></div>');
+  const wrote = await declarations(p, ".it svg");
+  expect([wrote("width"), wrote("height")]).toEqual(["width: 10", "height: 12px"]);
 });
 
 test("a layer over the others comes after them, as the browser paints it, and one under them before", async () => {

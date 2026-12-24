@@ -1,10 +1,11 @@
-// Where a layer stands when its CSS takes it out of the row. Which sides it keeps its distance from is found by asking the
-// page: make the box that holds it larger, and see what stays. It works through wrappers, margins, shares of a size and
-// moves, which reading the CSS would not.
+// Where a layer stands when its CSS takes it out of the row, or moves it from there. Which sides it keeps its distance from
+// is found by asking the page: make the box that holds it larger, and see what stays. It works through wrappers, margins,
+// shares of a size and moves, which reading the CSS would not.
 import { declarations } from "./measure.mjs";
 
 /** @typedef {import("playwright").Page} Page */
 /** @typedef {"left" | "right" | "middleX" | "top" | "bottom" | "middleY"} Side */
+/** @typedef {{ path: string, css: string }} From a CSS property, and the element that has it */
 /**
  * A copy whose place in the code the map leaves out: the `nth` of `many` whose elements are `of` its part. One in another
  * of the `parts`, or in a layer `beside` it, is theirs.
@@ -15,8 +16,9 @@ import { declarations } from "./measure.mjs";
  * Runs in the page.
  * @param {{ find: string | Copied, box: string | null, root: string, words: boolean }} what `box`: the element of the
  *   layer that holds it, if it has one; `words`: it is its element's own words
- * @returns {{ paint: number, out?: boolean, path?: string, set?: Side[], sides?: Partial<Record<Side, number>> }} `paint`: how
- *   late the browser paints it; `out`: it is out of the row; `path`: what takes it out, and which sides are `set` on that
+ * @returns {{ paint: number, out?: boolean, moves?: From[], sides?: Partial<Record<Side, number>>, by?: Partial<Record<Side, From>> }}
+ *   `paint`: how late the browser paints it; `out`: it is out of the row; `moves`: in the row, but moved from its place
+ *   there, by these; `by`: what puts it as far from a side as it is
  */
 function standing({ find, box: at, root, words }) {
   const one = (/** @type {string} */ s) => document.querySelector(s);
@@ -35,7 +37,10 @@ function standing({ find, box: at, root, words }) {
   /** @type {Element | null} */
   let out = null;
   let paint = 0;
+  /** @type {HTMLElement[]} */
+  const chain = [];
   for (let e = el; e && e !== (inside ? box : one(root)); e = e.parentElement) {
+    chain.push(/** @type {HTMLElement} */ (e));
     const s = getComputedStyle(e);
     if (/absolute|fixed/.test(s.position)) out = e;
     const inRow = /flex|grid/.test(e.parentElement ? getComputedStyle(e.parentElement).display : "");
@@ -43,9 +48,44 @@ function standing({ find, box: at, root, words }) {
     // The outermost says: what is in it is painted with it.
     if (raised || (inRow && s.zIndex !== "auto")) paint = (parseInt(s.zIndex) || 0) + 0.5;
   }
-  // One that isn't drawn stands nowhere, and a box that isn't has no sides.
-  if (!el?.getClientRects().length || !out) return { paint };
-  if (!box?.getClientRects().length || !inside) return { paint, out: true };
+  // One that isn't drawn stands nowhere.
+  if (!el?.getClientRects().length) return { paint };
+
+  /** What is measured while an element has other styles, for a moment. @template T @param {HTMLElement} e @param {Record<string, string>} styles @param {() => T} measure */
+  const given = (e, styles, measure) => {
+    const was = e.getAttribute("style");
+    for (const [p, v] of Object.entries(styles)) e.style.setProperty(p, v, "important");
+    const found = measure();
+    if (was === null) e.removeAttribute("style");
+    else e.setAttribute("style", was);
+    return found;
+  };
+  const auto = (/** @type {Element} */ e, /** @type {string} */ side) => String(e.computedStyleMap().get(side)) === "auto";
+  const pathOf = (/** @type {Element} */ of) => {
+    const steps = [];
+    for (let e = of; e.parentElement; e = e.parentElement) steps.unshift(`:nth-child(${[...e.parentElement.children].indexOf(e) + 1})`);
+    return [":root", ...steps].join(" > ");
+  };
+  const spot = () => [el.getBoundingClientRect().x, el.getBoundingClientRect().y];
+  // What moves it from where the layout puts it, across or down: each is taken out for a moment.
+  const moves = (out ? [] : chain).flatMap((e) => {
+    const s = getComputedStyle(e);
+    /** @type {{ to: Record<string, string>, names: string[] }[]} */
+    const ways = [
+      ...(s.translate === "none" ? [] : [{ to: { translate: "none" }, names: ["translate", "translate"] }]),
+      ...(/^matrix\(1, 0, 0, 1,/.test(s.transform) ? [{ to: { transform: "none" }, names: ["transform", "transform"] }] : []),
+      ...(s.position === "relative" ? [{ to: { inset: "auto" }, names: [auto(e, "left") ? "right" : "left", auto(e, "top") ? "bottom" : "top"] }] : []),
+    ];
+    return ways.flatMap(({ to, names }) => {
+      const [is, was] = [spot(), given(e, to, spot)];
+      return names.flatMap((css, way) => (Math.abs(is[way] - was[way]) < 0.5 ? [] : [{ way, path: pathOf(e), css }]));
+    });
+  });
+  if (!out && !moves.length) return { paint };
+  const how = out ? { paint, out: true } : { paint, moves };
+  const set = ["left", "right", "top", "bottom"].filter((side) => out && !auto(out, side));
+  // A box that isn't drawn has no sides.
+  if (!box?.getClientRects().length || !inside) return how;
 
   const own = [...el.childNodes].filter((n) => words && n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
   const px = (/** @type {Element} */ e, /** @type {string[]} */ ...names) => names.reduce((n, p) => n + parseFloat(getComputedStyle(e).getPropertyValue(p)), 0);
@@ -81,19 +121,16 @@ function standing({ find, box: at, root, words }) {
 
   const size = () => [box.getBoundingClientRect().width, box.getBoundingClientRect().height];
   const [before, small] = [now(), size()];
-  const was = box.getAttribute("style");
   const MORE = 8;
   // A box in a line of text has no width of its own to change.
   const larger = getComputedStyle(box).display === "inline" ? ["padding-right", "padding-bottom"] : ["width", "height"];
-  /** @type {[string, string][]} */
-  const to = [...larger.map((p) => /** @type {[string, string]} */ ([p, `${px(box, p) + MORE}px`])), ["flex", "none"], ["min-width", "0"], ["max-width", "none"], ["min-height", "0"], ["max-height", "none"]];
-  for (const [p, v] of to) box.style.setProperty(p, v, "important");
-  const [after, large] = [now(), size()];
-  if (was === null) box.removeAttribute("style");
-  else box.setAttribute("style", was);
+  const free = { flex: "none", "min-width": "0", "max-width": "none", "min-height": "0", "max-height": "none" };
+  const [after, large] = given(box, { ...free, ...Object.fromEntries(larger.map((p) => [p, `${px(box, p) + MORE}px`])) }, () => [now(), size()]);
 
   /** @type {Partial<Record<Side, number>>} */
   const sides = {};
+  /** @type {Partial<Record<Side, From>>} */
+  const by = {};
   for (const [way, [near, far, middle]] of /** @type {[Side, Side, Side][]} */ ([["left", "right", "middleX"], ["top", "bottom", "middleY"]]).entries()) {
     const grew = large[way] - small[way];
     // Some boxes won't grow: then it is as far from their start as it is drawn.
@@ -106,29 +143,34 @@ function standing({ find, box: at, root, words }) {
       if (alike || a < b) sides[near] = before[near];
       if (alike || b < a) sides[far] = before[far];
     }
+    for (const side of [near, far, middle].filter((s) => s in sides)) {
+      const css = [side, near, far].find((s) => s !== middle && set.includes(s));
+      const from = out && css ? { path: pathOf(out), css } : moves.find((m) => m.way === way);
+      if (from) by[side] = from;
+    }
   }
-  const typed = out.computedStyleMap();
-  const set = /** @type {Side[]} */ (["left", "right", "top", "bottom"].filter((side) => String(typed.get(side)) !== "auto"));
-  const steps = [];
-  for (let e = out; e.parentElement; e = e.parentElement) steps.unshift(`:nth-child(${[...e.parentElement.children].indexOf(e) + 1})`);
-  return { paint, out: true, path: [":root", ...steps].join(" > "), set, sides };
+  return { ...how, sides, by };
 }
 
 /**
- * How late a layer is painted, whether its CSS takes it out of the row, and then how far it is from the sides it keeps to,
- * or from the middle. There are no such `fields` where the box that holds it has no element of its own to measure from.
+ * How late a layer is painted; whether its CSS takes it `out` of the row, or what moves it (`moved`) from its place there;
+ * and then how far it is from the sides it keeps to, or from the middle. There are no such `fields` where the box that
+ * holds it has no element of its own to measure from.
  * @param {Page} page @param {Parameters<typeof standing>[0]} what
- * @returns {Promise<{ paint: number, out: boolean, fields?: Record<string, import("./kit-format.mjs").Value<number>> }>}
+ * @returns {Promise<{ paint: number, out?: boolean, moved?: string, fields?: Record<string, import("./kit-format.mjs").Value<number>> }>}
  */
 export async function placeOf(page, what) {
-  const { paint, out = false, path, set = [], sides } = await page.evaluate(standing, what);
-  if (!path || !sides) return { paint, out };
-  const wrote = await declarations(page, path);
-  const fields = Object.entries(sides).map(([side, n]) => {
-    const by = [side, .../left|right|middleX/.test(side) ? ["left", "right"] : ["top", "bottom"]].find((s) => set.includes(/** @type {Side} */ (s)));
-    return [side, { value: Math.round(n * 100) / 100 + 0, plain: `${by ? wrote(by) : "measured where it is drawn"}. Figma can't tie a layer's place` }];
+  const { paint, out, moves = [], sides, by = {} } = await page.evaluate(standing, what);
+  /** @type {Map<string, (css: string) => string>} */
+  const written = new Map();
+  for (const { path } of [...moves, ...Object.values(by)]) if (!written.has(path)) written.set(path, await declarations(page, path));
+  const says = (/** @type {From} */ { path, css }) => written.get(path)?.(css);
+  const moved = [...new Set(moves.map(says))].join(", ");
+  const fields = Object.entries(sides ?? {}).map(([side, n]) => {
+    const from = by[/** @type {Side} */ (side)];
+    return [side, { value: Math.round(n * 100) / 100 + 0, plain: `${from ? says(from) : "measured where it is drawn"}. Figma can't tie a layer's place` }];
   });
-  return { paint, out, fields: Object.fromEntries(fields) };
+  return { paint, ...(out ? { out } : {}), ...(moved ? { moved } : {}), ...(sides ? { fields: Object.fromEntries(fields) } : {}) };
 }
 
 /**

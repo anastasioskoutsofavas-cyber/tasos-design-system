@@ -78,12 +78,7 @@ export function readLayer(el, kind) {
       if (parseFloat(v) || field === "width" || field === "height") fields[field] = { n: parseFloat(v), css };
     } else if (field === "maxWidth" && v !== "none" && el instanceof HTMLElement) {
       // A share of its place: what it comes to where it is drawn.
-      const was = el.getAttribute("style");
-      el.style.setProperty("max-width", "none", "important");
-      el.style.setProperty("width", v, "important");
-      fields[field] = { n: parseFloat(s.width), css, says: "worked out where it is drawn" };
-      if (was === null) el.removeAttribute("style");
-      else el.setAttribute("style", was);
+      fields[field] = { n: given(el, { "max-width": "none", width: v }, () => parseFloat(s.width)), css, says: "worked out where it is drawn" };
     }
   }
   if (kind === "frame" && s.overflowX !== "visible") fields.overflow = { n: "HIDDEN", css: "overflow-x" };
@@ -211,6 +206,16 @@ export function readLayer(el, kind) {
   }
   return raw;
 
+  /** What is measured while an element has other styles, for a moment. @template T @param {Element} e @param {Record<string, string>} styles @param {() => T} measure */
+  function given(e, styles, measure) {
+    const was = e.getAttribute("style");
+    for (const [p, v] of Object.entries(styles)) /** @type {HTMLElement} */ (e).style.setProperty(p, v, "important");
+    const found = measure();
+    if (was === null) e.removeAttribute("style");
+    else e.setAttribute("style", was);
+    return found;
+  }
+
   /** How what it holds is laid out: what the CSS of a flex row says, or else what is seen of anything simple enough. */
   function layout() {
     if (s.display === "inline") return;
@@ -264,7 +269,8 @@ export function readLayer(el, kind) {
   }
 
   /**
-   * The room each thing in the flow takes: words, and what stands among them, are as tall as their line.
+   * The room each thing in the flow takes: words, and what stands among them, are as tall as their line. One that is moved
+   * (translate, or a relative position) still takes it where it was.
    * @param {Node} n @returns {{ x: number, y: number, w: number, h: number }[]}
    */
   function placed(n) {
@@ -275,7 +281,8 @@ export function readLayer(el, kind) {
     if (it && c.display === "contents") return [...it.childNodes].flatMap(placed);
     const range = document.createRange();
     range.selectNodeContents(n);
-    const r = (it ?? range).getBoundingClientRect();
+    const still = { translate: "none", ...(/^matrix\(1, 0, 0, 1,/.test(c.transform) ? { transform: "none" } : {}), ...(c.position === "relative" ? { inset: "auto" } : {}) };
+    const r = it ? given(it, still, () => it.getBoundingClientRect()) : range.getBoundingClientRect();
     if (!r.width && !r.height) return [];
     const inline = !it || (c.display === "inline" && !it.matches("svg,img,video,canvas"));
     const over = (inline && (parseFloat(c.lineHeight) - (it ?? range).getClientRects()[0].height) / 2) || 0;
