@@ -72,6 +72,14 @@ export const FORMAT = 2;
 const LISTS = /** @type {const} */ (["chosenFonts", "variables", "skipped", "textStyles", "components", "examples"]);
 const KIND = { COLOR: "object", FLOAT: "number", STRING: "string", BOOLEAN: "boolean" };
 
+/** Where Figma can offer a variable of each kind to someone choosing one. It refuses any other, and there a drawing would stop. @type {Record<"COLOR" | "FLOAT" | "STRING", string[]>} */
+export const OFFERED = {
+  COLOR: ["ALL_SCOPES", "ALL_FILLS", "FRAME_FILL", "SHAPE_FILL", "TEXT_FILL", "STROKE_COLOR", "EFFECT_COLOR"],
+  FLOAT: ["ALL_SCOPES", "TEXT_CONTENT", "WIDTH_HEIGHT", "GAP", "CORNER_RADIUS", "STROKE_FLOAT", "OPACITY", "EFFECT_FLOAT", "FONT_WEIGHT", "FONT_SIZE", "LINE_HEIGHT", "LETTER_SPACING", "PARAGRAPH_SPACING", "PARAGRAPH_INDENT"],
+  STRING: ["ALL_SCOPES", "TEXT_CONTENT", "FONT_FAMILY", "FONT_STYLE"],
+};
+const CALLED = { COLOR: "a colour", FLOAT: "a number", STRING: "words" };
+
 /** Whether a value is still the web's: a number with a unit, or a sum or a reference Figma can't work out. */
 const webs = (/** @type {unknown} */ v) =>
   typeof v === "string" && (/^-?(\d+\.?\d*|\.\d+)(px|r?em|%|ch|lh|v[wh]|vmin|vmax|m?s)$/.test(v.trim()) || /\b(calc|var)\(/.test(v));
@@ -123,6 +131,9 @@ export function checkKit(given, project) {
       if (!variables.has(v.value.link)) problems.push(`${v.key} is linked to ${v.value.link}, which isn't in the kit.`);
     } else if (webs(v.value)) problems.push(`${v.key} is ${v.value}: Figma needs it as a plain number.`);
     else if (typeof v.value !== KIND[v.type] || Number.isNaN(v.value)) problems.push(`${v.key} is ${v.value}, which isn't a ${v.type}.`);
+    // A true or false is offered nowhere, whatever its scopes say.
+    const odd = v.type === "BOOLEAN" ? [] : v.scopes.filter((s) => !OFFERED[/** @type {keyof typeof OFFERED} */ (v.type)].includes(s));
+    if (odd.length && v.type !== "BOOLEAN") problems.push(`${v.key} has ${odd.join(" and ")} in its scopes, and Figma offers ${CALLED[v.type]} only in ${OFFERED[v.type].join(", ")}.`);
   }
   for (const [here, there] of [["Colour light", "Colour dark"], ["Colour dark", "Colour light"]]) {
     const names = new Set(kit.variables.filter((v) => v.collection === there).map((v) => v.name));
@@ -139,11 +150,23 @@ export function checkKit(given, project) {
   };
   for (const s of kit.textStyles) for (const [f, v] of Object.entries(s.fields)) value(`The text style ${s.name}`, f, v);
 
+  /** The number a variable comes to, through its links. @param {string | undefined} key @param {number} [steps] @returns {number | undefined} */
+  const numberOf = (key, steps = 0) => {
+    const v = variables.get(key ?? "")?.value;
+    if (typeof v === "object" && "link" in v) return steps > variables.size ? undefined : numberOf(v.link, steps + 1);
+    return typeof v === "number" ? v : undefined;
+  };
+
   /** @param {string} where @param {Layer} layer @param {Prop[]} props */
   const walk = (where, layer, props) => {
     for (const [f, v] of Object.entries(layer.fields)) value(where, `${layer.name}'s ${f}`, v);
     for (const v of layer.fills ?? []) value(where, `${layer.name}'s fill`, v);
     for (const v of layer.strokes ?? []) value(where, `${layer.name}'s line`, v);
+    const seen = layer.fields.opacity;
+    const given = numberOf(seen?.tie);
+    if (given !== undefined && Math.abs(given - Number(seen.value) * 100) > 0.01) {
+      problems.push(`${where}: ${layer.name}'s opacity is ${seen.value}, tied to ${seen.tie}, which is ${given}. Figma takes a variable's number there as hundredths: it has to be ${Math.round(Number(seen.value) * 1e6) / 1e4}.`);
+    }
     if (layer.place === "outside") {
       const missing = ["strokeWeight", "insetX", "insetY"].filter((f) => !layer.fields[f]);
       if (missing.length) problems.push(`${where}: ${layer.name} is a line outside its part, and has no ${missing.join(" and ")}.`);

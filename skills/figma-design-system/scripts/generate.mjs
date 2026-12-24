@@ -10,6 +10,7 @@ import { openBrowser, sessionOf } from "./browser.mjs";
 import { FORMAT, checkKit, lookName } from "./kit-format.mjs";
 import { readTokens, sameInBoth } from "./read-tokens.mjs";
 import { boxOf, checkMaps, forLook, inWords, layersOf, looksOf, lostIn, setWords } from "./parts.mjs";
+import { inHundredths } from "./ties.mjs";
 import { wrongFonts } from "./translate.mjs";
 
 /** @typedef {import("./kit-format.mjs").Kit} Kit */
@@ -193,6 +194,7 @@ export async function generate(settings, { check = false } = {}) {
       })),
     ),
   };
+  inHundredths(kit);
   const cannot = checkKit(kit, settings.project);
   if (cannot.length) throw new Error(`The kit can't be drawn:\n${cannot.join("\n")}`);
 

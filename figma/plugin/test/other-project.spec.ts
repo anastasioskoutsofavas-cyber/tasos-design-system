@@ -223,8 +223,12 @@ test("the Card's slot offers the Button and starts with one", () => {
 });
 
 test("the plugin draws it, explains it, and has nothing to do the second time", async () => {
-  Object.assign(globalThis, { figma: standIn({ fonts: ["Nunito Sans Regular", "Nunito Sans Bold"] }).figma });
+  const { figma } = standIn({ fonts: ["Nunito Sans Regular", "Nunito Sans Bold"] });
+  Object.assign(globalThis, { figma });
   await draw(kit);
+  // The code's 0.8, by a variable Figma reads in hundredths.
+  const titles = figma.currentPage.findAll((n: { name: string; parent: { type: string } }) => n.name === "title" && n.parent.type === "COMPONENT");
+  expect(titles.map((n: { opacity: number }) => Math.round(n.opacity * 1000) / 1000)).toEqual([0.8, 0.8]);
   expect(await plan(kit)).toEqual([]);
   const { tied, unexplained } = await check(kit);
   expect(unexplained).toEqual([]);

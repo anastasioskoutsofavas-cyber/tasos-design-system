@@ -29,6 +29,7 @@
   --leading-2: 1.5rem;
   --weight-plain: 400;
   --weight-strong: 700;
+  --quiet: 0.8;
 }
 
 [data-mode="night"] {

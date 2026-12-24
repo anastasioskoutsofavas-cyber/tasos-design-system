@@ -16,8 +16,8 @@ import { declarations } from "./measure.mjs";
  * Runs in the page.
  * @param {{ find: string | Copied, box: string | null, root: string, words: boolean }} what `box`: the element of the
  *   layer that holds it, if it has one; `words`: it is its element's own words
- * @returns {{ paint: number, grows?: boolean, beyond?: Record<string, number>, out?: boolean, moves?: From[], sides?: Partial<Record<Side, number>>, by?: Partial<Record<Side, From>> }}
- *   `paint`: how late the browser paints it; `grows`: it is in the row, and gets all the width its box gets, which shows;
+ * @returns {{ paint: number, faded?: number, grows?: boolean, beyond?: Record<string, number>, out?: boolean, moves?: From[], sides?: Partial<Record<Side, number>>, by?: Partial<Record<Side, From>> }}
+ *   `paint`: how late the browser paints it; `faded`: how much of it the elements between leave to see; `grows`: it is in the row, and gets all the width its box gets, which shows;
  *   `beyond`: how much of it a margin pulls out of the box, at which side; `out`: it is out of the row; `moves`: in the
  *   row, but moved from its place there, by these; `by`: what puts it as far from a side as it is
  */
@@ -38,11 +38,13 @@ function standing({ find, box: at, root, words }) {
   /** @type {Element | null} */
   let out = null;
   let paint = 0;
+  let faded = 1;
   /** @type {HTMLElement[]} */
   const chain = [];
   for (let e = el; e && e !== (inside ? box : one(root)); e = e.parentElement) {
     chain.push(/** @type {HTMLElement} */ (e));
     const s = getComputedStyle(e);
+    if (e !== el) faded *= Number(s.opacity);
     if (/absolute|fixed/.test(s.position)) out = e;
     const inRow = /flex|grid/.test(e.parentElement ? getComputedStyle(e.parentElement).display : "");
     const raised = s.position !== "static" || s.opacity !== "1" || [s.transform, s.translate, s.scale, s.rotate, s.filter].some((v) => v !== "none");
@@ -82,7 +84,7 @@ function standing({ find, box: at, root, words }) {
       return names.flatMap((css, way) => (Math.abs(is[way] - was[way]) < 0.5 ? [] : [{ way, path: pathOf(e), css }]));
     });
   });
-  const how = { paint, ...(out ? { out: true } : moves.length ? { moves } : {}) };
+  const how = { paint, ...(faded < 1 ? { faded } : {}), ...(out ? { out: true } : moves.length ? { moves } : {}) };
   // A box that isn't drawn has no sides.
   if (!box?.getClientRects().length || !inside) return how;
 
@@ -175,12 +177,12 @@ function standing({ find, box: at, root, words }) {
 }
 
 /**
- * How late a layer is painted; whether it `grows` with its box, and how much of it a margin pulls out of that (`beyond`);
+ * How late a layer is painted; how much of it what is round it leaves to see (`faded`); whether it `grows` with its box, and how much of it a margin pulls out of that (`beyond`);
  * whether its CSS takes it `out` of the row, or what moves it (`moved`) from its place there, and then how far it is from
  * the sides it keeps to, or from the middle. There are no such `fields` where the box that holds it has no element of its
  * own to measure from.
  * @param {Page} page @param {Parameters<typeof standing>[0]} what
- * @returns {Promise<{ paint: number, grows?: boolean, beyond?: Record<string, number>, out?: boolean, moved?: string, fields?: Record<string, import("./kit-format.mjs").Value<number>> }>}
+ * @returns {Promise<{ paint: number, faded?: number, grows?: boolean, beyond?: Record<string, number>, out?: boolean, moved?: string, fields?: Record<string, import("./kit-format.mjs").Value<number>> }>}
  */
 export async function placeOf(page, what) {
   const { moves = [], sides, by = {}, ...how } = await page.evaluate(standing, what);

@@ -35,6 +35,7 @@ export function readLayer(el, kind) {
     return as;
   };
 
+  if (s.opacity !== "1") fields.opacity = { n: Number(s.opacity), css: "opacity" };
   if (kind === "text") {
     fields.fontFamily = { n: s.fontFamily, css: "font-family" };
     fields.fontSize = { n: parseFloat(s.fontSize), css: "font-size" };
@@ -116,7 +117,6 @@ export function readLayer(el, kind) {
   if (s.transform.startsWith("matrix3d") || (turned && turned.slice(1).join() !== "1,0,0,1") || s.rotate !== "none" || s.scale !== "none") {
     raw.notes.push("It is turned or made larger or smaller (transform), which isn't drawn.");
   }
-  if (s.opacity !== "1") fields.opacity = { n: Number(s.opacity), css: "opacity" };
 
   if (kind === "shape") {
     const svg = /** @type {SVGSVGElement} */ (el);

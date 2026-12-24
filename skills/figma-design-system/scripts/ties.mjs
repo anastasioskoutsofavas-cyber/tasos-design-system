@@ -1,5 +1,6 @@
 // Which token each value comes from, found by asking the page: change one token, and see which values move. It works
 // through inherit, currentColor and sums, and tells two tokens of one value apart, which reading the CSS would not.
+import { heldIn } from "./kit-format.mjs";
 import { declarations, inPage, readRaw, shape } from "./measure.mjs";
 import { readLayer } from "./read-layer.mjs";
 
@@ -118,6 +119,52 @@ export async function tiesOf(page, selector, kind, variables, theme) {
     if (tie) return { value: /** @type {typeof value} */ (valueOf(tie)), tie: tie.key };
     return { value, plain: `worked out from ${names.join(" and ")} (${said})` };
   });
+}
+
+/**
+ * What a variable gives a layer's opacity, Figma takes as hundredths: 0.5 would leave next to nothing to see. So a token
+ * for it is written that way, with all that share its number: those it links to or that link to it, and what it is at
+ * other widths. So is one only named for it. Where something else is tied to that number too, it stays as the code has
+ * it, and the layer has its own.
+ * @param {import("./kit-format.mjs").Kit} kit
+ */
+export function inHundredths(kit) {
+  /** @type {{ field: string, tie: string, fields: import("./kit-format.mjs").Layer["fields"] }[]} */
+  const ties = [];
+  const read = (/** @type {{ fields: object }} */ on) => {
+    const fields = /** @type {import("./kit-format.mjs").Layer["fields"]} */ (on.fields);
+    for (const [field, { tie }] of Object.entries(fields)) if (tie) ties.push({ field, tie, fields });
+  };
+  const walk = (/** @type {import("./kit-format.mjs").Layer} */ l) => {
+    read(l);
+    heldIn(l).forEach(walk);
+  };
+  kit.textStyles.forEach(read);
+  for (const c of kit.components) for (const v of c.variants) walk(v.tree);
+
+  const seen = ties.filter((t) => t.field === "opacity");
+  const named = kit.variables.filter((v) => v.type === "FLOAT" && /opacity/i.test(v.css ?? v.name));
+  // One over 1 says the project counts in hundredths itself.
+  const wanted = [...kit.variables.filter((v) => seen.some((t) => t.tie === v.key)), ...(named.some((v) => Number(v.value) > 1) ? [] : named)];
+  const links = (/** @type {Variable} */ a, /** @type {Variable} */ b) => typeof a.value === "object" && "link" in a.value && a.value.link === b.key;
+  /** @type {Map<string, Variable>} */
+  const now = new Map();
+  for (const v of wanted) {
+    if (now.has(v.key)) continue;
+    const alike = new Set([v]);
+    for (const a of alike) for (const b of kit.variables) if (links(a, b) || links(b, a) || (a.css && a.css === b.css)) alike.add(b);
+    const held = ties.filter((t) => [...alike].some((a) => a.key === t.tie));
+    if (held.every((t) => t.field === "opacity")) {
+      for (const a of alike) now.set(a.key, { ...a, scopes: ["OPACITY"], ...(typeof a.value === "number" ? { value: Math.round(a.value * 1e6) / 1e4 } : {}) });
+      continue;
+    }
+    for (const a of alike) now.set(a.key, { ...a, scopes: a.scopes.filter((s) => s !== "OPACITY") });
+    for (const { tie, fields } of held.filter((t) => t.field === "opacity")) {
+      const { value } = fields.opacity;
+      fields.opacity = { value, plain: `${kit.variables.find((a) => a.key === tie)?.css ?? tie} is ${value}. Figma would take it as hundredths, and something else is tied to that number too` };
+    }
+  }
+  kit.variables = kit.variables.map((v) => now.get(v.key) ?? v);
 }
 
 /** Whether two values are the same to the eye: a browser keeps a colour in 256 steps. @param {unknown} a @param {unknown} b @returns {boolean} */

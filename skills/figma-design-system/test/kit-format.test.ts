@@ -37,6 +37,12 @@ describe("a kit is refused", () => {
     expect(spoiled((k) => void (k.ground.paper = "color/paper"))).toEqual([expect.stringMatching(/paper.*color\/paper/)]);
   });
 
+  test("when a token is offered where Figma doesn't take its kind", () => {
+    expect(spoiled((k) => void (k.variables[3].scopes = ["STROKE_FLOAT"]))).toEqual([expect.stringMatching(/^Size and type\/prompt.*STROKE_FLOAT.*words.*TEXT_CONTENT/)]);
+    expect(spoiled((k) => void (k.variables[2].scopes = ["GAP", "Everywhere"]))).toEqual([expect.stringMatching(/^Size and type\/space\/2.*Everywhere.*number/)]);
+    expect(spoiled((k) => void (k.variables[2].scopes = ["ALL_SCOPES"]))).toEqual([]);
+  });
+
   test("when it has no text style: the names on the page are written in one", () => {
     const said = spoiled((k) => {
       k.textStyles = [];

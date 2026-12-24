@@ -175,11 +175,12 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
 
   /**
    * @param {MapLayer} l @param {Layer} [row] the layer it is in
-   * @param {{ own?: Layer["fields"], fills?: boolean, beyond?: Record<string, number> }} [there] how it stands in that one:
-   *   how far from its sides, when it is out of its row; whether it fills it; and how much of it a margin pulls out of it
+   * @param {{ own?: Layer["fields"], fills?: boolean, beyond?: Record<string, number>, same?: boolean }} [there] how it stands in
+   *   that one: how far from its sides, when it is out of its row; whether it fills it; how much of it a margin pulls out of
+   *   it; and whether both are one element
    * @returns {Promise<Layer>}
    */
-  const layer = async (l, row, { own, fills, beyond = {} } = {}) => {
+  const layer = async (l, row, { own, fills, beyond = {}, same } = {}) => {
     const place = own ? "own" : l.place;
     /** @type {Layer} */
     const made = { name: l.name, kind: l.kind, ...(place ? { place } : {}), fields: { ...own }, ...(l.prop ? { prop: l.prop } : {}) };
@@ -211,6 +212,8 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
       said(made, [...m.notes, ...pulled(made, beyond, row)]);
       if (l.wide) made.fields.width = { value: (await boxOf(page, selector)).width, plain: "it fills its place; this is the width it is drawn at" };
       if (l.kind === "text") {
+        // The box shows as much of its own words as of itself.
+        if (same) delete made.fields.opacity;
         made.words = await wordsOf(page, selector);
         const family = String(made.fields.fontFamily?.value);
         const other = await otherFont(page, selector, family);
@@ -269,12 +272,13 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
     const sized = (width || (left && right)) && (height || (top && bottom));
     const inRow = found.filter(({ l, out, fields }) => (l.place ? l.place === "row" : !out || !fields));
     const inside = [];
-    for (const { l, paint, grows, beyond, out, moved, fields } of found) {
+    for (const { l, paint, faded, grows, beyond, out, moved, fields } of found) {
       // Moved, it can leave the row only when no other layer, and not the box, would take the room it leaves.
       const own = l.place || !(out || (sized && inRow.length === 1)) ? undefined : fields;
       // A box as wide as what it holds has no width to give.
       const fills = grows && l.kind !== "shape" && Boolean(width || (left && right) || layoutSizingHorizontal);
-      const made = await layer(l, row, { own, fills, beyond });
+      const made = await layer(l, row, { own, fills, beyond, same: box === within(root, l.at) });
+      if (faded !== undefined) said(made, [`What is round it is partly seen through (opacity: ${Math.round(faded * 100) / 100}), which isn't drawn. Give that element a layer.`]);
       if (!l.place && !own) said(made, out ? ["Its CSS gives it a place of its own; it is drawn in the row."] : moved ? [`Its CSS moves it (${moved}); it is drawn where it was before that.`] : []);
       inside.push({ layer: made, paint, own: Boolean(own) });
     }

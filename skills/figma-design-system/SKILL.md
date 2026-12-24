@@ -96,7 +96,7 @@ export default {
 
 A variable's name comes from its CSS name. When two or more start with the same word, that word is a group: `--space-2` and `--space-4` become `space/2` and `space/4`; `--page` alone stays `page`. A token with another value on a wider screen is a variable for each width.
 
-Tokens that never become CSS variables, such as ones kept in JavaScript, need a small reader of your own: `tokens: () => ({ variables, skipped })` in the settings. The type is `Variable` in `scripts/kit-format.mjs`.
+Tokens that never become CSS variables, such as ones kept in JavaScript, need a small reader of your own: `tokens: () => ({ variables, skipped })` in the settings. The type is `Variable` in `scripts/kit-format.mjs`. Give an opacity as the code has it, 0.5: the scripts write it as Figma counts it, in hundredths.
 
 ## A layer
 

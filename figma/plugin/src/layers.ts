@@ -506,7 +506,7 @@ function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
     settings.push({ field: "textStyle", want: { tie: style }, now: () => ({ tie: walk.keys.get(String(n.textStyleId)) ?? "none of the kit's" }), set: () => n.setTextStyleIdAsync(walk.styles.get(style)!.id) });
   }
   if (layer.prop === undefined) settings.push({ field: "characters", want: layer.words ?? "", now: () => n.characters, set: () => void (n.characters = layer.words ?? "") });
-  settings.push(paintSetting(walk, n, "fills", layer.fills ?? []));
+  settings.push(paintSetting(walk, n, "fills", layer.fills ?? []), tieable(walk, n, "opacity", fields.opacity, 1, (v) => void (n.opacity = v ?? 1)));
   if (fields.fontSize) settings.push({ field: "fontSize", want: fields.fontSize.value, now: () => Number(n.fontSize), set: () => void (n.fontSize = Number(fields.fontSize.value)) });
   const styled = walk.kit.textStyles.find((s) => s.key === layer.style)?.fields;
   const its = layer.style && !fields.textDecoration ? walk.styles.get(layer.style) : undefined;

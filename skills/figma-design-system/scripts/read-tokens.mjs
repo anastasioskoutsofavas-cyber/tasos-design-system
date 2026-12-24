@@ -3,6 +3,7 @@
 // a Figma variable, a link to another where it names another, or a line in `skipped` with its reason.
 import { inPage } from "./measure.mjs";
 import { nodeOf, sessionOf, turn } from "./browser.mjs";
+import { OFFERED } from "./kit-format.mjs";
 import { ROUND, asWritten, toColour, translate } from "./translate.mjs";
 
 /** @typedef {import("playwright").Page} Page */
@@ -15,8 +16,9 @@ import { ROUND, asWritten, toColour, translate } from "./translate.mjs";
 
 export const COLOUR = ["FRAME_FILL", "SHAPE_FILL", "TEXT_FILL", "STROKE_COLOR"];
 
-/** Where Figma offers a number or words, by what the name says it is for. The first that fits. */
+/** Where Figma offers a number or words, by what the name says it is for. The first that fits, and takes its kind. */
 const PLACES = /** @type {[RegExp, string[]][]} */ ([
+  [/opacity/, ["OPACITY"]],
   [/radius|corner|round/, ["CORNER_RADIUS"]],
   [/weight/, ["FONT_WEIGHT"]],
   [/leading|line/, ["LINE_HEIGHT"]],
@@ -292,7 +294,7 @@ function asVariables(all, widths) {
           code: written,
           from: css,
           about: chosen ? `Drawn in ${chosen}, chosen for this file: the code's own font comes with a computer.` : "",
-          scopes: colour ? COLOUR : (PLACES.find(([says]) => says.test(css))?.[1] ?? []),
+          scopes: type === "COLOR" ? COLOUR : (PLACES.find(([says, [place]]) => says.test(css) && OFFERED[type].includes(place))?.[1] ?? []),
         });
       }
     }

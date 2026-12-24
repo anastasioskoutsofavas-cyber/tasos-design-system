@@ -83,6 +83,13 @@ test("fonts, and words in quotes", async () => {
   expect(why("--font-ui")).toContain("system-ui");
 });
 
+test("a token is offered only where Figma takes its kind: words with a number's name, or a number with a font's, are not", async () => {
+  const { of } = await read(`:root{${PAGE}--border-style:solid;--font-lg:18px;--text-opacity:0.6;--text-lg:18px;--sign-size:"M"} ${DARK}`);
+  expect(["border-style", "font-lg", "text-opacity", "text-lg", "sign-size"].map((n) => [of(`Size and type/${n}`)?.type, of(`Size and type/${n}`)?.scopes])).toEqual([
+    ["STRING", []], ["FLOAT", []], ["FLOAT", ["OPACITY"]], ["FLOAT", ["FONT_SIZE"]], ["STRING", []],
+  ]);
+});
+
 test("a value for each screen width is a variable each, however the width is written, and so is a link to it", async () => {
   const { variables, of } = await read(`:root{${PAGE}--gutter:16px;--pad:var(--gutter);--gap:8px;--same:1px} ${DARK}
     @media (min-width:48em){:root{--gutter:24px;--same:1px}} @media screen and (min-width:1200px){:root{--gutter:32px;@media (width < 1500px){--gap:12px}}} @media (max-width:499.98px){:root{--gap:4px}}`);

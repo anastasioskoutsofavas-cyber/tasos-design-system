@@ -439,6 +439,19 @@ test("capitals and the space between letters are part of the type", async () => 
   expect((await tiesOf(p, ".it", "text", variables, "Light")).fields).toMatchObject({ textCase: { value: "UPPER" }, letterSpacing: { value: 1 } });
 });
 
+test("words that are partly seen through are so in Figma, once: a box's own words are, with the box", async () => {
+  const css = `${font()} .it{font:16px/24px "Fern Sans"} .it p{margin:0;opacity:0.6}`;
+  const { layer } = await drawn(css, '<div class="it"><p>Quiet</p></div>', [{ name: "quiet", kind: "text", at: "> p", style: "Body" }]);
+  expect(layer("quiet").fields.opacity).toEqual({ value: 0.6, plain: "opacity: 0.6" });
+  const own = await drawn(`${css} .it{opacity:0.5}`, '<div class="it">Off</div>', [{ name: "words", kind: "text", style: "Body" }]);
+  expect([own.tree.fields.opacity?.value, own.layer("words").fields.opacity]).toEqual([0.5, undefined]);
+});
+
+test("what is seen through because of an element the map leaves out is said", async () => {
+  const { layer } = await drawn(".it p{margin:0} .it i{display:block;opacity:0.4}", '<div class="it"><i><p><b>One</b></p></i></div>', [{ name: "one", kind: "frame", at: "> i > p" }]);
+  expect(layer("one").note).toContain("What is round it is partly seen through (opacity: 0.4), which isn't drawn. Give that element a layer.");
+});
+
 test("words on several lines end where the browser ends them, and italics are said", async () => {
   const words = async (css: string) => tiesOf(await show(css, '<div class="it">Several words here</div>'), ".it", "text", variables, "Light");
   expect((await words(".it{font-style:italic}")).notes.join()).toMatch(/italic/);
