@@ -113,8 +113,8 @@ export async function layersOf({ page, root, map, look, variables, styles, over 
   const theme = /** @type {"Light" | "Dark"} */ (look.Theme);
   const where = `${map.name}, ${lookName(look)}`;
 
-  /** @param {MapLayer} l @param {Layer} [row] the layer it is in @returns {Promise<Layer>} */
-  const layer = async (l, row) => {
+  /** @param {MapLayer} l @param {Layer} [row] the layer it is in @param {string} [rowAt] that one's element @returns {Promise<Layer>} */
+  const layer = async (l, row, rowAt) => {
     /** @type {Layer} */
     const made = { name: l.name, kind: l.kind, ...(l.place ? { place: l.place } : {}), fields: {}, ...(l.prop ? { prop: l.prop } : {}) };
     const selector = within(root, l.at);
@@ -137,9 +137,10 @@ export async function layersOf({ page, root, map, look, variables, styles, over 
         throw new Error(`${where}: ${l.name} can't be drawn. ${cause.message.split("\n")[0]}`, { cause });
       });
       Object.assign(made.fields, m.fields);
-      if (l.kind !== "text" || m.fills.length) made.fills = m.fills;
-      if (l.kind !== "text") made.strokes = m.strokes;
+      if (!m.painted && (l.kind !== "text" || m.fills.length)) made.fills = m.fills;
+      if (!m.painted && l.kind !== "text") made.strokes = m.strokes;
       if (m.path) made.path = m.path;
+      if (m.apart && l !== map.tree && !l.place && (l.at ?? "") !== rowAt) m.notes.push("Its CSS gives it a place of its own; it is drawn in the row.");
       if (m.notes.length) made.note = m.notes.join(" ");
       if (l.wide) made.fields.width = { value: (await boxOf(page, selector)).width, plain: "it fills its place; this is the width it is drawn at" };
       if (l.kind === "text") {
@@ -147,6 +148,9 @@ export async function layersOf({ page, root, map, look, variables, styles, over 
         const family = String(made.fields.fontFamily?.value);
         const other = await otherFont(page, selector, family);
         if (other) throw new Error(`${where}: ${l.name} names ${family}, but the browser drew it in ${other}. Load the font in your examples, or its sizes would be another font's.`);
+        // Which side its lines stand to shows only where they have room.
+        if (l.fill) delete made.fields.width;
+        if (!l.fill && !made.fields.width) delete made.fields.textAlignHorizontal;
         if (l.style) styled(made, forLook(l.style, look));
       }
       if (m.ring) {
@@ -165,7 +169,7 @@ export async function layersOf({ page, root, map, look, variables, styles, over 
       }
     }
     const inside = [];
-    for (const child of l.layers ?? []) inside.push(await layer(child, made));
+    for (const child of l.layers ?? []) inside.push(await layer(child, made, l.at ?? ""));
     if (inside.length || made.layers) made.layers = [...inside, ...(made.layers ?? [])];
     return made;
   };
@@ -176,16 +180,16 @@ export async function layersOf({ page, root, map, look, variables, styles, over 
    * @param {Layer} made @param {string} base
    */
   const styled = (made, base) => {
-    const { fontFamily, fontSize, fontWeight, lineHeight, textDecoration, textDecorationOffset, ...rest } = made.fields;
+    const { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, textCase, textDecoration, textDecorationOffset, ...rest } = made.fields;
     const name = !textDecoration ? base : `${base}, ${textDecoration.value === "UNDERLINE" ? "underlined" : "struck through"}${textDecorationOffset ? ` ${textDecorationOffset.value}px below` : ""}`;
     const key = `style/${name}`;
     /** @type {TextStyle} */
-    const style = { key, name, fields: /** @type {Record<TextField, import("./kit-format.mjs").Value<string | number>>} */ ({ fontFamily, fontSize, fontWeight, lineHeight, ...(textDecoration ? { textDecoration } : {}), ...(textDecorationOffset ? { textDecorationOffset } : {}) }) };
+    const style = { key, name, fields: /** @type {Record<TextField, import("./kit-format.mjs").Value<string | number>>} */ ({ fontFamily, fontSize, fontWeight, lineHeight, ...(letterSpacing ? { letterSpacing } : {}), ...(textCase ? { textCase } : {}), ...(textDecoration ? { textDecoration } : {}), ...(textDecorationOffset ? { textDecorationOffset } : {}) }) };
     const known = styles.get(key);
     /** @param {TextStyle} s */
-    const type = (s) => JSON.stringify(Object.values(s.fields).map(({ value, tie }) => [value, tie]));
+    const type = (s) => JSON.stringify(Object.entries(s.fields).map(([f, { value, tie }]) => [f, value, tie]));
     if (known && type(known) !== type(style)) {
-      throw new Error(`${where}: ${made.name} has the text style ${name}, but not its size, line, weight or font. Give it a style of its own.`);
+      throw new Error(`${where}: ${made.name} has the text style ${name}, but not its size, line, weight, font, capitals or space between letters. Give it a style of its own.`);
     }
     styles.set(key, style);
     made.fields = rest;

@@ -3,11 +3,11 @@
 
 /**
  * @typedef {{ n: number | string, css: string, says?: string }} RawValue
- * @typedef {{ c: string, css: string }} RawColour
+ * @typedef {{ c: string, css: string, says?: string }} RawColour
  * @typedef {{
- *   fields: Record<string, RawValue>, fills: RawColour[], strokes: RawColour[], notes: string[], path?: string,
+ *   fields: Record<string, RawValue>, fills: RawColour[], strokes: RawColour[], notes: string[], path?: string, painted?: boolean, apart?: boolean,
  *   ring?: { fields: Record<string, RawValue>, strokes: RawColour[] },
- * }} Raw
+ * }} Raw `apart`: its CSS takes it out of the row it is in. A drawing in several colours has them in its `path`, and `painted`.
  */
 
 /**
@@ -21,6 +21,7 @@ export function readLayer(el, kind) {
   /** @type {Raw} */
   const raw = { fields: {}, fills: [], strokes: [], notes: [] };
   const { fields } = raw;
+  if (/absolute|fixed/.test(s.position)) raw.apart = true;
   const seen = (/** @type {string} */ c) => c !== "none" && c !== "transparent" && !/^rgba\(.*, 0\)$|\/ 0\)$/.test(c);
   /** A colour as red, green and blue, whatever space it is written in: what a token is read as, too. */
   const rgb = (/** @type {string} */ c) => {
@@ -44,6 +45,26 @@ export function readLayer(el, kind) {
       fields.textDecoration = { n: line === "underline" ? "UNDERLINE" : "STRIKETHROUGH", css: "text-decoration-line" };
       if (s.textUnderlineOffset.endsWith("px")) fields.textDecorationOffset = { n: parseFloat(s.textUnderlineOffset), css: "text-underline-offset" };
     }
+    const cased = { uppercase: "UPPER", lowercase: "LOWER", capitalize: "TITLE" }[s.textTransform];
+    if (cased) fields.textCase = { n: cased, css: "text-transform" };
+    const align = { center: "CENTER", right: "RIGHT", end: s.direction === "rtl" ? "LEFT" : "RIGHT", justify: "JUSTIFIED" }[s.textAlign];
+    if (align) fields.textAlignHorizontal = { n: align, css: "text-align" };
+    // Words on several lines break where their block ends.
+    const tops = new Set();
+    for (const n of el.childNodes) {
+      if (n.nodeType !== Node.TEXT_NODE || !n.textContent?.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) if (r.width) tops.add(Math.round(r.top));
+    }
+    if (tops.size > 1) {
+      let block = el;
+      while (getComputedStyle(block).display === "inline" && block.parentElement) block = block.parentElement;
+      const b = getComputedStyle(block);
+      const sides = ["padding-left", "padding-right", "border-left-width", "border-right-width"].reduce((n, p) => n + parseFloat(b.getPropertyValue(p)), 0);
+      fields.width = { n: block.getBoundingClientRect().width - sides, css: "", says: "where its lines end" };
+    }
+    if (s.fontStyle !== "normal") raw.notes.push("Its words are in italics; they are drawn upright.");
     if (s.textOverflow === "ellipsis") fields.textTruncation = { n: "ENDING", css: "text-overflow" };
     raw.fills.push({ c: rgb(s.color), css: "color" });
     return raw;
@@ -65,27 +86,65 @@ export function readLayer(el, kind) {
     }
   }
   if (kind === "frame" && s.overflowX !== "visible") fields.overflow = { n: "HIDDEN", css: "overflow-x" };
+  const turned = /^matrix\(([^,]+), ([^,]+), ([^,]+), ([^,]+),/.exec(s.transform);
+  if (s.transform.startsWith("matrix3d") || (turned && turned.slice(1).join() !== "1,0,0,1") || s.rotate !== "none" || s.scale !== "none") {
+    raw.notes.push("It is turned or made larger or smaller (transform), which isn't drawn.");
+  }
   if (s.opacity !== "1") fields.opacity = { n: Number(s.opacity), css: "opacity" };
 
   if (kind === "shape") {
     const svg = /** @type {SVGSVGElement} */ (el);
     const box = svg.viewBox?.baseVal;
-    if (seen(s.fill)) raw.fills.push({ c: rgb(s.fill), css: "fill" });
-    if (seen(s.stroke)) {
-      raw.strokes.push({ c: rgb(s.stroke), css: "stroke" });
-      const shown = parseFloat(s.width);
-      const by = box?.width && shown ? shown / box.width : 1;
-      fields.strokeWeight = { n: parseFloat(s.strokeWidth) * by, css: "stroke-width", ...(by === 1 ? {} : { says: `in a drawing ${box.width} wide, shown at ${shown}` }) };
-    }
+    const shown = parseFloat(s.width);
+    const by = box?.width && shown ? shown / box.width : 1;
     const copy = /** @type {SVGSVGElement} */ (svg.cloneNode(true));
+    const DRAWS = "path,circle,rect,line,polyline,polygon,ellipse";
+    const copies = copy.querySelectorAll(DRAWS);
+    // What paints a drawing is asked of its pieces, since that is where a stylesheet may say it.
+    const pieces = [...svg.querySelectorAll(DRAWS)].flatMap((e, i) => {
+      if (e.closest("defs,clipPath,mask,symbol,pattern,marker")) return [];
+      const p = getComputedStyle(e);
+      const [fill, stroke] = [seen(p.fill) ? rgb(p.fill) : "none", seen(p.stroke) && parseFloat(p.strokeWidth) ? rgb(p.stroke) : "none"];
+      if ((fill === "none" && stroke === "none") || p.display === "none" || p.visibility === "hidden") {
+        copies[i].remove();
+        return [];
+      }
+      const faint = [p.opacity, p.fillOpacity, p.strokeOpacity];
+      return [{ copy: copies[i], fill, stroke, line: stroke === "none" ? 0 : parseFloat(p.strokeWidth), faint, join: p.strokeLinejoin, cap: p.strokeLinecap }];
+    });
+    const [one] = pieces;
+    const alike = pieces.every((p) => p.fill === one.fill && p.stroke === one.stroke && p.line === one.line && p.faint.every((n) => n === "1") && !/^url/.test(p.fill + p.stroke));
+    const linked = /#/.test(copy.innerHTML);
     for (const e of [copy, ...copy.querySelectorAll("*")]) {
-      for (const a of [...e.attributes]) if (/^(class|style|id|role|focusable|aria-.*|data-.*)$/.test(a.name)) e.removeAttribute(a.name);
+      for (const a of [...e.attributes]) if (/^(class|style|role|focusable|aria-.*|data-.*)$/.test(a.name) || (a.name === "id" && !linked)) e.removeAttribute(a.name);
+      if (alike) for (const a of ["fill", "stroke", "stroke-width"]) e.removeAttribute(a);
     }
     copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     copy.setAttribute("width", String(parseFloat(s.width)));
     copy.setAttribute("height", String(parseFloat(s.height)));
-    if (s.strokeLinejoin !== "miter") copy.setAttribute("stroke-linejoin", s.strokeLinejoin);
-    if (s.strokeLinecap !== "butt") copy.setAttribute("stroke-linecap", s.strokeLinecap);
+    const { join, cap } = one ?? { join: s.strokeLinejoin, cap: s.strokeLinecap };
+    if (join !== "miter") copy.setAttribute("stroke-linejoin", join);
+    if (cap !== "butt") copy.setAttribute("stroke-linecap", cap);
+    if (!one) raw.notes.push("It has no lines or fills of its own that can be drawn.");
+    else if (alike) {
+      const says = one.fill === (seen(s.fill) ? rgb(s.fill) : "none") && one.stroke === (seen(s.stroke) ? rgb(s.stroke) : "none") ? undefined : "set on its pieces";
+      if (one.fill !== "none") raw.fills.push({ c: one.fill, css: "fill", ...(says ? { says } : {}) });
+      if (one.stroke !== "none") {
+        raw.strokes.push({ c: one.stroke, css: "stroke", ...(says ? { says } : {}) });
+        fields.strokeWeight = { n: one.line * by, css: "stroke-width", ...(by === 1 ? {} : { says: `in a drawing ${box.width} wide, shown at ${shown}` }) };
+      }
+    } else {
+      raw.painted = true;
+      raw.notes.push("It is drawn in several colours, as they are now: none is tied to a variable.");
+      for (const { copy: e, fill, stroke, line, faint } of pieces) {
+        // A pattern or a gradient of its own stays as its markup has it.
+        for (const [a, v] of [["fill", fill], ["stroke", stroke], ["stroke-width", String(line)], ["opacity", faint[0]], ["fill-opacity", faint[1]], ["stroke-opacity", faint[2]]]) {
+          if (v === "1" && /opacity/.test(a)) e.removeAttribute(a);
+          else if (!/^url/.test(v)) e.setAttribute(a, v);
+        }
+      }
+    }
+    if (copy.querySelector("use")) raw.notes.push("It shows a drawing kept elsewhere in the page (use), which isn't drawn.");
     raw.path = copy.outerHTML;
     return raw;
   }
@@ -95,18 +154,7 @@ export function readLayer(el, kind) {
     const n = parseFloat(s.getPropertyValue(css));
     if (n) fields[`padding${side}`] = { n, css };
   }
-  if (/flex/.test(s.display)) {
-    const down = s.flexDirection.startsWith("column");
-    const at = (/** @type {string} */ v) => (/center/.test(v) ? "CENTER" : /end/.test(v) ? "MAX" : "MIN");
-    fields.layoutMode = { n: down ? "VERTICAL" : "HORIZONTAL", css: "display", says: "layout" };
-    fields.counterAxisAlignItems = { n: s.alignItems === "baseline" ? "BASELINE" : at(s.alignItems), css: "align-items", says: "layout" };
-    // Pushed to the end of the row it is in, a row in Figma fills its place and sets what it holds at the end.
-    const pushed = !down && String(typed.get("margin-left")) === "auto";
-    fields.primaryAxisAlignItems = { n: s.justifyContent === "space-between" ? "SPACE_BETWEEN" : pushed ? "MAX" : at(s.justifyContent), css: pushed ? "margin-left" : "justify-content", says: "layout" };
-    const css = down ? "row-gap" : "column-gap";
-    const n = parseFloat(s.getPropertyValue(css));
-    if (n) fields.itemSpacing = { n, css };
-  }
+  layout();
 
   const corners = ["top-left", "top-right", "bottom-left", "bottom-right"].map((c) => `border-${c}-radius`);
   const round = (/** @type {string} */ v) => (v.includes("%") ? (parseFloat(v) >= 50 ? 9999 : (parseFloat(v) / 100) * el.getBoundingClientRect().width) : parseFloat(v));
@@ -149,4 +197,75 @@ export function readLayer(el, kind) {
     if (raw.fields.cornerRadius) raw.ring.fields.cornerRadius = { ...raw.fields.cornerRadius };
   }
   return raw;
+
+  /** How what it holds is laid out: what the CSS of a flex row says, or else what is seen of anything simple enough. */
+  function layout() {
+    if (s.display === "inline") return;
+    const DIFFER = "The gaps between what it holds differ; Figma has one for all.";
+    const flex = /flex/.test(s.display);
+    const items = [...el.childNodes].flatMap(placed);
+    const down = flex ? s.flexDirection.startsWith("column") : items.length > 1 && items.every((b, i) => !i || b.y >= items[i - 1].y + items[i - 1].h - 0.5);
+    const along = items.map((b) => (down ? { at: b.y, size: b.h } : { at: b.x, size: b.w }));
+    const gaps = along.slice(1).map((b, i) => b.at - along[i].at - along[i].size);
+    const even = gaps.every((g) => Math.abs(g - gaps[0]) < 0.1);
+    const spaced = (/** @type {number} */ n) => void (fields.itemSpacing = { n: Math.round(n * 100) / 100, css: "", says: "the space between what it holds" });
+
+    if (flex) {
+      const at = (/** @type {string} */ v) => (/center|space-(around|evenly)/.test(v) ? "CENTER" : /end/.test(v) ? "MAX" : "MIN");
+      fields.layoutMode = { n: down ? "VERTICAL" : "HORIZONTAL", css: "display", says: "layout" };
+      fields.counterAxisAlignItems = { n: s.alignItems === "baseline" ? "BASELINE" : at(s.alignItems), css: "align-items", says: "layout" };
+      // Pushed to the end of the row it is in, a row in Figma fills its place and sets what it holds at the end.
+      const pushed = !down && String(typed.get("margin-left")) === "auto";
+      fields.primaryAxisAlignItems = { n: s.justifyContent === "space-between" ? "SPACE_BETWEEN" : pushed ? "MAX" : at(s.justifyContent), css: pushed ? "margin-left" : "justify-content", says: "layout" };
+      const css = down ? "row-gap" : "column-gap";
+      const n = parseFloat(s.getPropertyValue(css)) || 0;
+      if (n) fields.itemSpacing = { n, css };
+      if (s.flexDirection.endsWith("reverse")) return void raw.notes.push("What it holds is turned round on the page; it is drawn in the order of the code.");
+      if (s.flexWrap !== "nowrap" && gaps.some((g) => g < -0.5)) return void raw.notes.push("What it holds runs over more than one line; it is drawn in one.");
+      const auto = [...el.children].some((c) => ["left", "right", "top", "bottom"].some((side) => String(c.computedStyleMap().get(`margin-${side}`)) === "auto"));
+      if (s.justifyContent === "space-between" || auto || gaps.every((g) => Math.abs(g - n) < 0.1)) return;
+      if (even) spaced(gaps[0]);
+      else raw.notes.push(DIFFER);
+      return;
+    }
+
+    if (!items.length) return;
+    if (!down && gaps.some((g) => g < -0.5)) return void raw.notes.push("What it holds is in neither a row nor a column; it is drawn in a row.");
+    const r = el.getBoundingClientRect();
+    const px = (/** @type {string} */ p) => parseFloat(s.getPropertyValue(p));
+    const [left, top] = [r.x + px("border-left-width") + px("padding-left"), r.y + px("border-top-width") + px("padding-top")];
+    const [right, bottom] = [r.right - px("border-right-width") - px("padding-right"), r.bottom - px("border-bottom-width") - px("padding-bottom")];
+    /** Where things stand in the room there is, by what is left before and after each. @param {number[][]} rooms */
+    const stands = (rooms) =>
+      rooms.every(([a]) => Math.abs(a) <= 0.5) ? "MIN" : rooms.every(([a, b]) => Math.abs(a - b) <= 1) ? "CENTER" : rooms.every(([, b]) => Math.abs(b) <= 0.5) ? "MAX" : undefined;
+    const [first, last] = [items[0], items[items.length - 1]];
+    const main = stands([down ? [first.y - top, bottom - last.y - last.h] : [first.x - left, right - last.x - last.w]]);
+    const cross = stands(items.map((b) => (down ? [b.x - left, right - b.x - b.w] : [b.y - top, bottom - b.y - b.h])));
+    if (items.length === 1 && main === "MIN" && cross === "MIN") return;
+    fields.layoutMode = { n: down ? "VERTICAL" : "HORIZONTAL", css: "display", says: "layout" };
+    fields.primaryAxisAlignItems = { n: main ?? "MIN", css: "", says: "layout" };
+    fields.counterAxisAlignItems = { n: cross ?? (down ? "MIN" : "BASELINE"), css: "", says: "layout" };
+    if (gaps.length && even && gaps[0] > 0.05) spaced(gaps[0]);
+    if (!even) raw.notes.push(DIFFER);
+    if (!main || (!cross && (down || items.length === 1))) raw.notes.push("What it holds stands away from its edges by margins of its own, which aren't drawn.");
+  }
+
+  /**
+   * The room each thing in the flow takes: words, and what stands among them, are as tall as their line.
+   * @param {Node} n @returns {{ x: number, y: number, w: number, h: number }[]}
+   */
+  function placed(n) {
+    const it = n instanceof Element ? n : undefined;
+    if (!it && !(n.nodeType === Node.TEXT_NODE && n.textContent?.trim())) return [];
+    const c = getComputedStyle(it ?? el);
+    if (it && (c.display === "none" || /absolute|fixed/.test(c.position))) return [];
+    if (it && c.display === "contents") return [...it.childNodes].flatMap(placed);
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    const r = (it ?? range).getBoundingClientRect();
+    if (!r.width && !r.height) return [];
+    const inline = !it || (c.display === "inline" && !it.matches("svg,img,video,canvas"));
+    const over = (inline && (parseFloat(c.lineHeight) - (it ?? range).getClientRects()[0].height) / 2) || 0;
+    return [{ x: r.x, y: r.y - over, w: r.width, h: r.height + 2 * over }];
+  }
 }

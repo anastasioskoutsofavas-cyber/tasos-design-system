@@ -207,13 +207,7 @@ async function surroundings(walk: Walk, c: Component, set: ComponentSetNode, sec
   };
   for (const theme of THEMES) await put(`ground/${theme}`, { name: `${c.name}, ${theme.toLowerCase()} ground`, kind: "frame", fields: {}, fills: [paperOf(walk, theme)] }, `its ${theme.toLowerCase()} ground`, true);
   await put("heading", heading(walk, `${c.name}, heading`, c.name), "its heading");
-  const about = await put("about", words(walk, `${c.name}, description`, c.about), "its description");
-  if (about.made) {
-    const t = about.node as TextNode;
-    t.textAutoResize = "HEIGHT";
-    t.resize(640, t.height);
-    t.textAutoResize = "HEIGHT";
-  }
+  await put("about", { ...words(walk, `${c.name}, description`, c.about), fields: { width: plainly(640) } }, "its description");
   if (/^https?:/.test(c.story)) {
     const link = await put("link", { ...words(walk, `${c.name}, link`, "Open in Storybook"), fields: { textDecoration: plainly("UNDERLINE") } }, "its link");
     if (link.made) (link.node as TextNode).hyperlink = { type: "URL", value: c.story };

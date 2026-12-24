@@ -88,5 +88,26 @@ function settingsOf(walk: Walk, fields: Kit["textStyles"][number]["fields"], s: 
       set: () => (tie ? s.setBoundVariable(field, walk.variables.get(tie)!) : plain[field].write()),
     };
   });
-  return [...type, ...underlineSettings(s, fields as Parameters<typeof underlineSettings>[1])];
+  const { letterSpacing: space, textCase } = fields;
+  const cased = String(textCase?.value ?? "ORIGINAL") as TextStyle["textCase"];
+  const letters: Setting[] = [
+    {
+      field: "letterSpacing",
+      want: space?.tie ? { tie: space.tie } : (space?.value ?? 0),
+      why: space?.plain,
+      now: () => {
+        const id = s.boundVariables?.letterSpacing?.id;
+        if (id) return { tie: walk.keys.get(id) ?? "a variable that isn't the kit's" };
+        const { unit, value } = s.letterSpacing;
+        return unit === "PIXELS" || !value ? value : `${value}%`;
+      },
+      set: () => {
+        if (space?.tie) return s.setBoundVariable("letterSpacing", walk.variables.get(space.tie)!);
+        if (s.boundVariables?.letterSpacing) s.setBoundVariable("letterSpacing", null);
+        s.letterSpacing = { unit: "PIXELS", value: Number(space?.value ?? 0) };
+      },
+    },
+    { field: "textCase", want: cased, why: textCase?.plain, now: () => s.textCase, set: () => void (s.textCase = cased) },
+  ];
+  return [...type, ...letters, ...underlineSettings(s, fields as Parameters<typeof underlineSettings>[1])];
 }

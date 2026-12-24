@@ -1,6 +1,6 @@
 // The kit written from this system's own Storybook, as built: what Figma is told of each part is what the code draws.
 import { expect, test } from "@playwright/test";
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { generate, write } from "../../skills/figma-design-system/scripts/generate.mjs";
@@ -214,8 +214,11 @@ test("made again, it is the same to the byte", async () => {
 
 test("it is written whole, and pictures no part has any more are gone", () => {
   const out = join(mkdtempSync(join(tmpdir(), "kit-")), "kit");
-  mkdirSync(join(out, "pictures"), { recursive: true });
-  writeFileSync(join(out, "pictures", "old.png"), "");
+  // The last kit, with a look this one doesn't have.
+  const last = structuredClone(kit);
+  last.components[0].variants.push({ ...last.components[0].variants[0], picture: "pictures/old.png" });
+  write(out, { kit: last, pictures: new Map([...made.pictures, ["pictures/old.png", Buffer.from("old")]]) });
+  expect(readdirSync(join(out, "pictures"))).toContain("old.png");
   write(out, made);
   expect(JSON.parse(readFileSync(join(out, "kit.json"), "utf8"))).toEqual(kit);
   expect(readdirSync(join(out, "pictures")).sort()).toEqual(kit.components.flatMap((c) => c.variants.map((v) => v.picture.replace("pictures/", ""))).sort());

@@ -31,13 +31,14 @@ export const FORMAT = 1;
 /**
  * A text style. An underline belongs here and not to a layer: Figma keeps a layer's own underline with its words, so
  * words that come from a property would have one underline in every look.
- * @typedef {{ key: string, name: string, fields: Record<TextField, Value<string | number>> & { textDecoration?: Value<string | number>, textDecorationOffset?: Value<string | number> } }} TextStyle
+ * @typedef {{ key: string, name: string, fields: Record<TextField, Value<string | number>> & { letterSpacing?: Value<string | number>, textCase?: Value<string | number>, textDecoration?: Value<string | number>, textDecorationOffset?: Value<string | number> } }} TextStyle
  */
 /** @typedef {Record<string, string>} Look */
 /**
  * A layer. A `copy` is a copy `of` another part, in one of its looks, with its words `set`; a `slot` takes anything,
  * and `layers` is what it holds at first. `slots` is what a copy holds in its part's slots, by their property. `place` is where it sits: in its parent's row, centred over it, or outside its box.
- * `prop` names the part's property that reaches it, `style` its text style, `path` its drawing.
+ * `prop` names the part's property that reaches it, `style` its text style, `path` its drawing. A shape with neither fills
+ * nor strokes has its colours in its `path`.
  * @typedef {{
  *   name: string, kind: "frame" | "text" | "shape" | "copy" | "slot", place?: "row" | "centred" | "outside",
  *   fields: Record<string, Value<number | string>>, fills?: Value<Rgba>[], strokes?: Value<Rgba>[],

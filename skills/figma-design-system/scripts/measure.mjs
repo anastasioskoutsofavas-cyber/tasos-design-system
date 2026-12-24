@@ -12,7 +12,7 @@ import { translate } from "./translate.mjs";
 /**
  * @typedef {{
  *   fields: Record<string, Value<number | string>>, fills: Value<Rgba>[], strokes: Value<Rgba>[], notes: string[],
- *   path?: string, ring?: { fields: Record<string, Value<number | string>>, strokes: Value<Rgba>[] },
+ *   path?: string, painted?: boolean, apart?: boolean, ring?: { fields: Record<string, Value<number | string>>, strokes: Value<Rgba>[] },
  * }} Measured
  */
 
@@ -28,7 +28,7 @@ export async function readRaw(page, selector, kind) {
 export async function measure(page, selector, kind) {
   const raw = await readRaw(page, selector, kind);
   const wrote = await declarations(page, selector);
-  return shape(raw, (v, css, says) => ({ value: v, plain: [says, wrote(css)].filter(Boolean).join(": ") }));
+  return shape(raw, (v, css, says) => ({ value: v, plain: [says, css && wrote(css)].filter(Boolean).join(": ") }));
 }
 
 /**
@@ -44,12 +44,14 @@ export function shape(raw, make) {
       Object.entries(fields).map(([f, { n, css, says }]) => [f, make(f === "fontFamily" ? /** @type {string} */ (translate(String(n))) : n, css, says, `${at}${f}`)]),
     );
   /** @param {import("./read-layer.mjs").RawColour[]} colours @param {string} at */
-  const paints = (colours, at) => colours.map(({ c, css }, i) => make(/** @type {Rgba} */ (translate(c)), css, undefined, `${at}${i}`));
+  const paints = (colours, at) => colours.map(({ c, css, says }, i) => make(/** @type {Rgba} */ (translate(c)), css, says, `${at}${i}`));
   return {
     fields: values(raw.fields, "fields."),
     fills: paints(raw.fills, "fills."),
     strokes: paints(raw.strokes, "strokes."),
+    ...(raw.painted ? { painted: true } : {}),
     notes: raw.notes,
+    ...(raw.apart ? { apart: true } : {}),
     ...(raw.path ? { path: raw.path } : {}),
     ...(raw.ring ? { ring: { fields: values(raw.ring.fields, "ring.fields."), strokes: paints(raw.ring.strokes, "ring.strokes.") } } : {}),
   };

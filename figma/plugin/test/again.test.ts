@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Kit, Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
+import { lookName } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { check } from "../src/check.ts";
 import { draw, plan } from "../src/draw.ts";
 import { keyOf } from "../src/keys.ts";
@@ -186,6 +187,47 @@ test("a text style with no line height of its own has Figma's", async () => {
   await draw(kit);
   await draw(auto);
   expect([style.lineHeight, await plan(auto)]).toEqual([{ unit: "AUTO" }, []]);
+});
+
+test("capitals and the space between letters are the text style's, and go when the code drops them", async () => {
+  const wide = later((k) => void Object.assign(k.textStyles.find((s) => s.name === "Chip")!.fields, { textCase: { value: "UPPER", plain: "text-transform: uppercase" }, letterSpacing: { value: 1.5, plain: "letter-spacing: 1.5px" } }));
+  await draw(kit);
+  expect(await said(wide)).toEqual(["The text style Chip: letter spacing goes from 0 to 1.5", "The text style Chip: text case goes from ORIGINAL to UPPER"]);
+  await draw(wide);
+  const style = (await figma.getLocalTextStylesAsync()).find((s) => s.name === "Chip")!;
+  expect([style.textCase, style.letterSpacing]).toEqual(["UPPER", { unit: "PIXELS", value: 1.5 }]);
+  expect(await plan(wide)).toEqual([]);
+  await draw(kit);
+  expect([style.textCase, style.letterSpacing.value, await plan(kit)]).toEqual(["ORIGINAL", 0, []]);
+});
+
+test("words that take the room they are given break into lines there, and go back to one line", async () => {
+  const words = (k: Kit) => treeOf(k, "chip").layers!.find((l) => l.kind === "text")!;
+  const fills = later((k) => void Object.assign(words(k).fields, { layoutSizingHorizontal: { value: "FILL", plain: "layout" }, textAlignHorizontal: { value: "CENTER", plain: "text-align: center" } }));
+  const wide = later((k) => void Object.assign(words(k).fields, { width: { value: 60, plain: "where its lines end" } }));
+  const text = () => drawn(`chip/${lookName(kit.components.find((c) => c.key === "chip")!.variants[0].look)}/${words(kit).name}`);
+  await draw(fills);
+  expect([text().textAutoResize, text().layoutSizingHorizontal, text().textAlignHorizontal, await plan(fills)]).toEqual(["HEIGHT", "FILL", "CENTER", []]);
+  await draw(wide);
+  expect([text().textAutoResize, text().width, text().textAlignHorizontal, await plan(wide)]).toEqual(["HEIGHT", 60, "LEFT", []]);
+  await draw(kit);
+  expect([text().textAutoResize, await plan(kit)]).toEqual(["WIDTH_AND_HEIGHT", []]);
+});
+
+test("a drawing in several colours keeps each piece's own", async () => {
+  const path = '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="15" height="15"><path fill="#cc0000" stroke="none" d="M0 0h9v9z"/><path fill="none" stroke="#000000" stroke-width="2" d="M4 4h9v9z"/></svg>';
+  const many = later((k) => {
+    for (const l of k.components.flatMap((c) => c.variants.flatMap((v) => v.tree.layers ?? []))) if (l.kind === "shape") {
+      Object.assign(l, { path });
+      delete l.fills;
+      delete l.strokes;
+      delete l.fields.strokeWeight;
+    }
+  });
+  await draw(many);
+  const drawing = page().findAll((n: Any) => n.type === "VECTOR" && keyOf(n).startsWith("theme-switch/"));
+  expect(drawing.slice(0, 2).map((v: Any) => [v.fills.length, v.strokes.length])).toEqual([[1, 0], [0, 1]]);
+  expect(await plan(many)).toEqual([]);
 });
 
 test("a part moved on the page, or out of its section, is still found, and stays where a person put it", async () => {

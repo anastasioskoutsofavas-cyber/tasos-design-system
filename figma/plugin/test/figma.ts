@@ -100,7 +100,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       } else Object.assign(this._raw, { sizeH: "FIXED", sizeV: "FIXED" });
       if (["COMPONENT", "COMPONENT_SET"].includes(type)) Object.assign(this._raw, { description: "", documentationLinks: [] });
       if (type === "TEXT") {
-        Object.assign(this._raw, { characters: "", fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textDecoration: null, textDecorationOffset: null, textAutoResize: "WIDTH_AND_HEIGHT", textTruncation: "DISABLED", maxLines: null, textStyleId: "", hyperlink: null, fills: [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }], sizeH: "HUG", sizeV: "HUG" });
+        Object.assign(this._raw, { characters: "", fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textDecoration: null, textDecorationOffset: null, textAutoResize: "WIDTH_AND_HEIGHT", textAlignHorizontal: "LEFT", textTruncation: "DISABLED", maxLines: null, textStyleId: "", hyperlink: null, fills: [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }], sizeH: "HUG", sizeV: "HUG" });
       }
       Object.seal(this);
     }
@@ -216,7 +216,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     axis(h: boolean): number {
       const [field, size, min, max] = h ? ["width", "sizeH", "minWidth", "maxWidth"] : ["height", "sizeV", "minHeight", "maxHeight"];
       const held = (n: number) => Math.max(this.get(min) ?? 0, Math.min(this.get(max) ?? Infinity, n));
-      if (this.type === "TEXT" && !(h && this._raw.textAutoResize === "HEIGHT")) return held(this.words(h));
+      if (this.type === "TEXT" && !(h && this._raw.textAutoResize !== "WIDTH_AND_HEIGHT")) return held(this.words(h));
       const up = this._parent;
       if (this._raw[size] === "FILL" && up?.laid()) {
         const [a, b] = h ? ["Left", "Right"] : ["Top", "Bottom"];
@@ -529,12 +529,14 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
   const mixed = Symbol("figma.mixed");
   field("cornerRadius", (n, v) => corners.forEach((c) => n.put(c, v)), (n) => all(n, corners));
   field("strokeWeight", (n, v) => ["strokeWeight", ...sides].forEach((c) => n.put(c, v)), (n) => (n._bound.strokeWeight ? n.get("strokeWeight") : all(n, sides)));
-  for (const f of ["characters", "fontName", "fontSize", "lineHeight", "letterSpacing", "textAutoResize", "textTruncation", "maxLines", "hyperlink"]) {
+  for (const f of ["characters", "fontName", "fontSize", "lineHeight", "letterSpacing", "textAutoResize", "textAlignHorizontal", "textTruncation", "maxLines", "hyperlink"]) {
     field(f, (n, v) => {
       if (n.type !== "TEXT") throw new TypeError(`no such property ${f} on ${n.type} node`);
       needFont(f === "fontName" ? v : n._raw.fontName);
       if (f === "textAutoResize" && v !== "WIDTH_AND_HEIGHT") n._raw.width = n.width;
       n.stretching(() => n.put(f, v));
+      // Words on one line are as wide as they are, so they can't fill a row.
+      if (f === "textAutoResize") Object.assign(n._raw, v === "WIDTH_AND_HEIGHT" ? { sizeH: "HUG", sizeV: "HUG" } : v === "HEIGHT" ? { sizeV: "HUG" } : {});
       if (["fontName", "fontSize", "lineHeight", "letterSpacing"].includes(f)) n._raw.textStyleId = "";
     }, (n) => (n.type === "TEXT" ? n._raw[f] : undefined));
   }
@@ -597,7 +599,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     _name = "Text style";
     description = "";
     _bound: Record<string, Any> = {};
-    _raw: Record<string, Any> = { fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" }, textDecoration: "NONE", textDecorationOffset: null };
+    _raw: Record<string, Any> = { fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textCase: "ORIGINAL", textDecoration: "NONE", textDecorationOffset: null };
     constructor() {
       super();
       Object.seal(this);
@@ -619,9 +621,9 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     }
     remove() { textStyles.delete(this.id); }
   }
-  for (const f of ["fontName", "fontSize", "lineHeight"]) {
+  for (const f of ["fontName", "fontSize", "lineHeight", "letterSpacing", "textCase"]) {
     Object.defineProperty(TextStyle.prototype, f, {
-      get() { return f === "fontName" ? this._raw.fontName : f === "lineHeight" && this._bound[f] ? { unit: "PIXELS", value: f32(this.typeOf(f)) } : this.typeOf(f); },
+      get() { return f === "fontName" ? this._raw.fontName : (f === "lineHeight" || f === "letterSpacing") && this._bound[f] ? { unit: "PIXELS", value: f32(this.typeOf(f)) } : this.typeOf(f); },
       set(v) {
         needFont(f === "fontName" ? v : this._raw.fontName);
         this._raw[f] = v;

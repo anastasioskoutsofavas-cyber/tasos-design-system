@@ -138,9 +138,13 @@ function create(walk: Walk, layer: Layer, parent: BaseNode): SceneNode {
   return f;
 }
 
+/** A drawing in several colours has each piece's in its markup. */
+const painted = (layer: Layer) => !layer.fills && !layer.strokes;
+
 /** A shape's drawing, with lines and fills where the code has them: their colours are tied once it is in Figma. */
 function svgOf(layer: Layer) {
   const path = layer.path!;
+  if (painted(layer)) return path;
   const shown = Number(layer.fields.width?.value ?? 1);
   const wide = Number(/viewBox="[\d.-]+[ ,]+[\d.-]+[ ,]+([\d.]+)/.exec(path)?.[1] ?? shown);
   const line = Number(layer.fields.strokeWeight?.value ?? 0) * (wide / shown);
@@ -347,6 +351,7 @@ function shapeSettings(walk: Walk, layer: Layer, n: FrameNode): Setting[] {
 /** A drawing's own lines and fills. A piece the code leaves unpainted stays so. */
 function lineSettings(walk: Walk, layer: Layer, v: VectorNode): Setting[] {
   const settings: Setting[] = [];
+  if (painted(layer)) return settings;
   if ((v.fills as readonly Paint[]).length) settings.push(paintSetting(walk, v, "fills", layer.fills ?? []));
   if (v.strokes.length) settings.push(paintSetting(walk, v, "strokes", layer.strokes ?? []), lineWidth(walk, layer, v));
   return settings;
@@ -398,26 +403,31 @@ function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
   ];
   // Only a text that is cut short has a number of lines.
   settings.push(...(lines ? short : short.reverse()));
-  {
-    const { tie, value } = fields.letterSpacing ?? { value: 0 };
-    settings.push({
-      field: "letterSpacing",
-      want: tie ? { tie } : value,
-      why: reason(fields.letterSpacing),
-      now: () => {
-        const b = n.boundVariables?.letterSpacing?.[0];
-        if (b) return { tie: walk.keys.get(b.id) ?? "a variable that isn't the kit's" };
-        const l = n.letterSpacing;
-        return typeof l === "symbol" ? "different values" : l.unit === "PIXELS" ? l.value : l.value ? `${l.value}%` : 0;
-      },
-      set: () => {
-        if (tie) return n.setBoundVariable("letterSpacing", walk.variables.get(tie)!);
-        if (n.boundVariables?.letterSpacing) n.setBoundVariable("letterSpacing", null);
-        n.letterSpacing = { unit: "PIXELS", value: Number(value) };
-      },
-    });
-  }
+  settings.push(...roomSettings(walk, fields, n));
   return settings;
+}
+
+/** The room words have: as wide as they are, or a width, given or the row's, where they break into lines. */
+function roomSettings(walk: Walk, fields: Fields, n: TextNode): Setting[] {
+  const fill = fields.layoutSizingHorizontal?.value === "FILL";
+  const breaks = fill || Boolean(fields.width);
+  const how = breaks ? "HEIGHT" : "WIDTH_AND_HEIGHT";
+  const side = String(fields.textAlignHorizontal?.value ?? "LEFT") as TextNode["textAlignHorizontal"];
+  const settings: Setting[] = [
+    { field: "textAlignHorizontal", want: side, now: () => n.textAlignHorizontal, set: () => void (n.textAlignHorizontal = side) },
+    { field: "textAutoResize", want: how, now: () => n.textAutoResize, set: () => void (n.textAutoResize = how) },
+  ];
+  // Resizing fixes both sizes; the words then make the height again.
+  if (fields.width) {
+    const width = tieable(walk, n, "width", fields.width, null, (v) => n.resize(v!, n.height));
+    settings.unshift({ ...width, set: () => {
+      if (n.layoutSizingHorizontal === "FILL") n.layoutSizingHorizontal = "FIXED";
+      width.set();
+    } });
+  }
+  if (fill) settings.push({ field: "layoutSizingHorizontal", want: "FILL", now: () => n.layoutSizingHorizontal, set: () => void (n.layoutSizingHorizontal = "FILL") });
+  // Cut short on one line, words keep the size they have.
+  return fields.textTruncation && !breaks ? settings.slice(0, 1) : settings;
 }
 
 function copySettings(walk: Walk, layer: Layer, n: InstanceNode): Setting[] {

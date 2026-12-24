@@ -111,7 +111,7 @@ export async function tiesOf(page, selector, kind, variables, theme) {
     const all = moved[at] ?? [];
     // A token and the one it names both move it: the part uses the first.
     const names = all.filter((n) => !all.some((other) => other !== n && linkedTo(other).includes(n)));
-    const said = [says, wrote(css)].filter(Boolean).join(": ");
+    const said = [says, css && wrote(css)].filter(Boolean).join(": ");
     if (!names.length) return { value, plain: said };
     // Several variables can share a CSS name, one for each screen width or text size: the one with this value is meant.
     const tie = names.length === 1 ? offered.find((v) => v.css === names[0] && alike(valueOf(v), value)) : undefined;
