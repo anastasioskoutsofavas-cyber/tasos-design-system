@@ -71,11 +71,18 @@ export async function walkOver(kit: Kit, write: boolean, { today = "", tell = ()
   return walk;
 }
 
-/** Figma gives nothing about a part with two looks of one name, which a look made twice by hand can leave, or with a name that isn't a look's. */
+/** The properties a look's name gives, in any order. None when it isn't a look's name. */
+function givenBy(name: string) {
+  const parts = name.split(", ").map((p) => p.split("="));
+  return parts.every((p) => p.length > 1) ? parts.map(([property]) => property).sort().join() : null;
+}
+
+/** Figma gives nothing about a part whose looks don't all give the same properties, or with two of one name, which a look made twice by hand can leave. */
 function readable(walk: Walk) {
   for (const c of walk.kit.components) {
     const looks = (walk.tops.get(c.key) as ComponentSetNode | undefined)?.children ?? [];
-    const odd = looks.find((v) => v.name.split(", ").some((p) => !p.includes("=")));
+    const given = new Set(looks.map((v) => givenBy(v.name)));
+    const odd = given.size > 1 || given.has(null) ? looks.find((v) => givenBy(v.name) !== givenBy(lookName(c.variants[0].look))) : undefined;
     if (odd) {
       const was = keyOf(odd).slice(c.key.length + 1);
       throw new Error(`${c.name} has a look named ${odd.name}, and Figma can't read such a part. Call it ${was ? `${was}, as it was` : `something like ${lookName(c.variants[0].look)}`}, and choose the kit again. Nothing was drawn.`);

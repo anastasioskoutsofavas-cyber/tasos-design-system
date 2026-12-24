@@ -17,8 +17,18 @@ type Reference = { slotContentId?: string };
 const propertyOn = (slot: SlotNode) => (slot.componentPropertyReferences as Reference | null)?.slotContentId ?? null;
 const slotsIn = (node: SceneNode & ChildrenMixin) => node.findAll((n) => n.type === "SLOT") as SlotNode[];
 
+/** What a slot's property is on: the set of its part's looks. The slot may stand in a box of its look. */
+function ownerOf(slot: SlotNode): Owner {
+  let look = slot.parent!;
+  while (look.type !== "COMPONENT") look = look.parent!;
+  return look.parent?.type === "COMPONENT_SET" ? look.parent : look;
+}
+
+/** Whether a slot has lost its property. Figma gives it one only when it is made. */
+export const isBare = (slot: SlotNode) => !propertyOn(slot);
+
 /** Makes a look's slot the part's own by this name: the first look's names the property, the others share it. */
-function claim(owner: Owner, slot: SlotNode, name: string) {
+function claim(walk: Walk, owner: Owner, slot: SlotNode, name: string) {
   const own = propertyOn(slot);
   const shared = propertyOf(owner, name);
   if (!shared) {
@@ -26,6 +36,7 @@ function claim(owner: Owner, slot: SlotNode, name: string) {
     // It has the name of its layer already, and Figma refuses to give a slot the name it has.
     const named = own.startsWith(`${name}#`) ? own : owner.editComponentProperty(own, { name });
     keep(owner, `property/${name}`, named.split("#")[1]);
+    walk.made.add(named);
     return;
   }
   slot.componentPropertyReferences = { ...slot.componentPropertyReferences, slotContentId: shared } as SlotNode["componentPropertyReferences"];
@@ -34,17 +45,17 @@ function claim(owner: Owner, slot: SlotNode, name: string) {
 }
 
 /** The property a slot is under, as one more of its settings. */
-export function slotSetting(slot: SlotNode, name: string): Setting {
-  const look = slot.parent as ComponentNode;
-  const owner = look.parent?.type === "COMPONENT_SET" ? look.parent : look;
+export function slotSetting(walk: Walk, slot: SlotNode, name: string): Setting {
+  const owner = ownerOf(slot);
   return {
     field: "property",
     want: name,
     now: () => {
-      const on = propertyOn(slot);
-      return on && on === propertyOf(owner, name) ? name : on;
+      const [on, shared] = [propertyOn(slot), propertyOf(owner, name)];
+      // One deleted from the whole part is said there.
+      return on === shared ? name : on;
     },
-    set: () => claim(owner, slot, name),
+    set: () => claim(walk, owner, slot, name),
   };
 }
 
@@ -56,11 +67,12 @@ export function slotIn(copy: InstanceNode, owner: Owner, name: string): SlotNode
 
 /**
  * What a copy's slot starts with: what its part has in it. That goes, and the kit's own is drawn there. What a person
- * added stays. In a copy that was just made, all of it is the part's.
+ * added stays. In a copy, or a slot, that was just made, all of it is the part's.
  */
 export const isStart = (walk: Walk, of: string, n: SceneNode) => keyOf(n).startsWith(`${of}/`) && !walk.looks.has(keyOf(n)) && keyOf(n).includes("/", of.length + 1);
 export function start(walk: Walk, slot: SlotNode, name: string, of: string, made: boolean): Setting {
-  const first = () => slot.children.filter((n) => made || isStart(walk, of, n));
+  const all = made || walk.made.has(propertyOn(slot) ?? "");
+  const first = () => slot.children.filter((n) => all || isStart(walk, of, n));
   return {
     field: `what ${name} starts with`,
     want: [],

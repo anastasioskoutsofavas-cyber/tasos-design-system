@@ -2,7 +2,7 @@
 import { lookName, type Layer, type Look, type Rgba, type Value } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { isRow, keep, keyOf, mark, note } from "./keys.ts";
 import { gone, same, settle, type Held, type Setting, type Walk } from "./settle.ts";
-import { filledByHand, isStart, propertyOf, slotIn, slotSetting, start } from "./slots.ts";
+import { filledByHand, isBare, isStart, propertyOf, slotIn, slotSetting, start } from "./slots.ts";
 
 type Fields = Layer["fields"];
 /** A layer that may have a key of its own, by which it is found wherever it stands, in place of one made of its place. */
@@ -66,6 +66,14 @@ const holdsTheirs = (walk: Walk, n: SceneNode, key: string) => (n.type === "INST
 /** Draws a layer and all it holds, or says what it would do. Without `write`, a layer that isn't there is null. */
 export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer, at: At): Promise<SceneNode | null> {
   let quiet = at.quiet ?? false;
+  if (node && layer.kind === "slot" && walk.write && isBare(node as SlotNode)) {
+    // Its property was deleted, which is said of its part: another in its place takes all it holds.
+    const old = node as SlotNode;
+    node = made(walk, layer, { ...at, index: at.parent.children.indexOf(old) });
+    for (const n of old.children.slice()) (node as SlotNode).appendChild(n);
+    old.remove();
+    quiet = true;
+  }
   if (!node) {
     const { old } = at;
     const stays = old ? holdsTheirs(walk, old, at.key) : false;
@@ -75,16 +83,7 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
       walk.unexplained.push({ layer: at.label, field: "layer", value: old ? "of another kind" : "not there", reason: "the code has it" });
       return null;
     }
-    // Made, named, keyed and put in its place with nothing in between, so that a stop never leaves a stray layer.
-    node = create(walk, layer, at.parent);
-    mark(node, at.key);
-    walk.made.add(node.id);
-    // Figma names a slot after its property.
-    node.name = layer.kind === "slot" ? layer.prop! : layer.name;
-    if (layer.kind === "shape") keep(node, "drawing", svgOf(layer));
-    // A new slot is in its part already, after everything else.
-    const last = at.parent.children.length - (layer.kind === "slot" ? 1 : 0);
-    if (layer.kind !== "slot" || at.index < last) at.parent.insertChild(Math.min(at.index, last), node);
+    node = made(walk, layer, at);
     // Without its key it is a layer of the person's own.
     if (stays) keep(old!, "key", "");
     else old?.remove();
@@ -116,6 +115,20 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
   }
   // How far it is from a side is known once it holds what it holds.
   if (layer.place === "centred" || layer.place === "own") await settle(walk, node, at.label, at.key, placeSettings(layer, node as Frame), quiet);
+  return node;
+}
+
+/** Makes a layer, named, keyed and in its place with nothing in between, so that a stop never leaves a stray one. */
+function made(walk: Walk, layer: Layer, at: At): SceneNode {
+  const node = create(walk, layer, at.parent);
+  mark(node, at.key);
+  walk.made.add(node.id);
+  // Figma names a slot after its property.
+  node.name = layer.kind === "slot" ? layer.prop! : layer.name;
+  if (layer.kind === "shape") keep(node, "drawing", svgOf(layer));
+  // A new slot can be where it belongs already, after everything else.
+  const last = at.parent.children.length - (node.parent?.id === at.parent.id ? 1 : 0);
+  if (node.parent?.id !== at.parent.id || at.index < last) at.parent.insertChild(Math.min(at.index, last), node);
   return node;
 }
 
@@ -198,7 +211,11 @@ function original(walk: Walk, of: string, look: Look): ComponentNode {
 }
 
 function create(walk: Walk, layer: Layer, parent: BaseNode): SceneNode {
-  if (layer.kind === "slot") return (parent as ComponentNode).createSlot();
+  if (layer.kind === "slot") {
+    // Only the part itself can make one. In a box of the part, it is moved there.
+    while (parent.type !== "COMPONENT") parent = parent.parent!;
+    return parent.createSlot();
+  }
   if (layer.kind === "copy") return original(walk, layer.of!, layer.look!).createInstance();
   if (layer.kind === "shape") return figma.createNodeFromSvg(svgOf(layer));
   if (layer.kind === "text") {
@@ -234,7 +251,7 @@ function settingsOf(walk: Walk, layer: Layer, node: SceneNode): Setting[] {
   if (layer.kind === "text") return textSettings(walk, layer, node as TextNode);
   if (layer.kind === "shape") return shapeSettings(walk, layer, node as FrameNode);
   const n = node as Frame | RectangleNode;
-  return [...(laid(layer) ? layoutSettings(walk, layer.fields, n as Frame) : []), ...sizeSettings(walk, layer, n), ...paintSettings(walk, layer, n), ...(layer.place === "outside" ? ringSettings(layer, n) : []), ...(layer.kind === "slot" ? [slotSetting(node as SlotNode, layer.prop!)] : [])];
+  return [...(laid(layer) ? layoutSettings(walk, layer.fields, n as Frame) : []), ...sizeSettings(walk, layer, n), ...paintSettings(walk, layer, n), ...(layer.place === "outside" ? ringSettings(layer, n) : []), ...(layer.kind === "slot" ? [slotSetting(walk, node as SlotNode, layer.prop!)] : [])];
 }
 
 /** What a field of a layer holds, tied or plain, whichever of Figma's fields it is kept in. */

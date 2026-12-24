@@ -120,6 +120,8 @@ async function drawPart(walk: Walk, c: Component) {
     missing(c.name);
   }
   if (fresh && !walk.write) return;
+  // A slot's property is all the looks', and each look's slot is made anew without it.
+  for (const p of c.props) if (set && p.kind === "SLOT" && isLost(set, p.name)) sayLost(walk, c, p.name);
 
   for (const v of c.variants) {
     const name = lookName(v.look);
@@ -161,6 +163,13 @@ async function drawPart(walk: Walk, c: Component) {
   }
 }
 
+/** Whether a property the part once had is gone from it: a person deleted it. */
+const isLost = (set: ComponentSetNode, name: string) => note(set, `property/${name}`) !== "" && !propertyOf(set, name);
+function sayLost(walk: Walk, c: Component, name: string) {
+  walk.changes.push({ key: `${c.key}/property/${name}`, what: "by hand", says: `${c.name}: its property ${name} was deleted by hand` });
+  walk.unexplained.push({ layer: c.name, field: "property", value: "not there", reason: `the code has ${name}` });
+}
+
 /** The part's properties, and which layer each reaches in every look. `quiet` is for a part just made. */
 async function properties(walk: Walk, c: Component, set: ComponentSetNode, quiet: boolean) {
   for (const p of c.props) {
@@ -169,9 +178,11 @@ async function properties(walk: Walk, c: Component, set: ComponentSetNode, quiet
     let id = propertyOf(set, p.name);
     const fresh = !id;
     if (!id) {
-      const lost = note(set, `property/${p.name}`) !== "";
-      if (!quiet) walk.changes.push({ key: `${c.key}/property/${p.name}`, ...(lost ? { what: "by hand", says: `${c.name}: its property ${p.name} was deleted by hand` } : { what: "make", says: `${c.name}: a property for its words, ${p.name}` }) });
-      walk.unexplained.push({ layer: c.name, field: "property", value: "not there", reason: `the code has ${p.name}` });
+      if (isLost(set, p.name)) sayLost(walk, c, p.name);
+      else {
+        if (!quiet) walk.changes.push({ key: `${c.key}/property/${p.name}`, what: "make", says: `${c.name}: a property for its words, ${p.name}` });
+        walk.unexplained.push({ layer: c.name, field: "property", value: "not there", reason: `the code has ${p.name}` });
+      }
       if (!walk.write) continue;
       id = set.addComponentProperty(p.name, "TEXT", first);
       keep(set, `property/${p.name}`, id.split("#")[1]);

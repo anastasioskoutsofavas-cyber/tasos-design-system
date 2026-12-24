@@ -110,9 +110,55 @@ test("a drawing changed by hand is named in words, not in its markup", async () 
   expect(await again()).toEqual(["Theme switch, Theme=Light, State=Rest, moon: drawing was changed by hand"]);
 });
 
-test("a look with a name Figma can't read stops the plugin with what to do", async () => {
-  drawn("chip").children[0].name = "The first one";
-  for (const f of [plan, check, draw]) await expect(f(kit)).rejects.toThrow("Chip has a look named The first one, and Figma can't read such a part. Call it Theme=Light, Fill=Step, as it was, and choose the kit again. Nothing was drawn.");
+test("a slot inside a box of its part is drawn there, filled in copies, and found again", async () => {
+  const next = later((k) => {
+    const part = k.components.find((c) => c.key === "nav-links")!;
+    for (const v of part.variants) v.tree.layers = [{ name: "box", kind: "frame", fields: { layoutMode: { value: "VERTICAL", plain: "layout" } }, layers: v.tree.layers }];
+  });
+  file = standIn({ fonts: FONTS });
+  (globalThis as Any).figma = file.figma;
+  await draw(next);
+  const part = drawn("nav-links");
+  const slots = part.findAll((n: Any) => n.type === "SLOT");
+  expect(slots.map((n: Any) => [n.parent.name, n.componentPropertyReferences.slotContentId.split("#")[0], n.children.length])).toEqual(part.children.map(() => ["box", "Links", 4]));
+  expect(Object.values(part.componentPropertyDefinitions).filter((d: Any) => d.type === "SLOT")).toHaveLength(1);
+  const nav = drawn(`nav/${lookName(kit.components.find((c) => c.key === "nav")!.variants[0].look)}`);
+  expect(nav.findAll((n: Any) => n.type === "SLOT" && n.name === "Links").map((n: Any) => n.children.length)).toEqual([4]);
+  expect(await again(next)).toEqual([]);
+});
+
+test.each(["The first one", "Theme=Light", "Theme=Light, Fill=Step, Size=Big"])("a look someone named %s, which Figma can't read, stops the plugin with what to do", async (name) => {
+  drawn("chip").children[0].name = name;
+  for (const f of [plan, check, draw]) await expect(f(kit)).rejects.toThrow(`Chip has a look named ${name}, and Figma can't read such a part. Call it Theme=Light, Fill=Step, as it was, and choose the kit again. Nothing was drawn.`);
+});
+
+test("a look of a person's own that says too little is the one to put right, not ours", async () => {
+  const own = figma.createComponent();
+  own.name = "Theme=Light";
+  drawn("chip").insertChild(0, own);
+  await expect(plan(kit)).rejects.toThrow("Chip has a look named Theme=Light, and Figma can't read such a part. Call it something like Theme=Light, Fill=Step, and choose the kit again.");
+});
+
+test("a property someone gave every look is theirs, and stops nothing", async () => {
+  for (const look of drawn("chip").children) look.name += ", Size=Big";
+  expect(await again()).toEqual([]);
+});
+
+test("a slot's property someone deleted is said once, and made again in every look with what the slots held", async () => {
+  const bar = drawn("title-bar");
+  const slots = (n: Any) => n.findAll((c: Any) => c.type === "SLOT").map((c: Any) => [c.name, c.children.map((h: Any) => h.name)]);
+  const own = figma.createRectangle();
+  own.name = "Mine";
+  bar.children[0].findOne((n: Any) => n.name === "End").appendChild(own);
+  const nav = drawn(`nav/${lookName(kit.components.find((c) => c.key === "nav")!.variants[0].look)}`);
+  const [was, copied] = [bar.children.map(slots), slots(nav)];
+  const ids = () => Object.entries(bar.componentPropertyDefinitions as Any).flatMap(([id, d]: Any) => (d.type === "SLOT" ? [id] : []));
+  for (const id of ids()) bar.deleteComponentProperty(id);
+  expect((await named()).filter((s) => !/Mine/.test(s))).toEqual(["Title bar: the code has Title", "Title bar: the code has End"]);
+  expect(await again()).toEqual(["Title bar: its property Title was deleted by hand", "Title bar: its property End was deleted by hand"]);
+  expect([bar.children.map(slots), slots(nav), ids().map((id) => id.split("#")[0])]).toEqual([was, copied, ["Title", "End"]]);
+  for (const look of bar.children) expect(look.findAll((n: Any) => n.type === "SLOT").map((n: Any) => n.componentPropertyReferences.slotContentId)).toEqual(ids());
+  expect(await again()).toEqual([]);
 });
 
 test("a property new in the code is said once, whatever looks come with it", async () => {
