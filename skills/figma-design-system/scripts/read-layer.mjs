@@ -36,7 +36,7 @@ export function readLayer(el, kind) {
   if (kind === "text") {
     fields.fontFamily = { n: s.fontFamily, css: "font-family" };
     fields.fontSize = { n: parseFloat(s.fontSize), css: "font-size" };
-    if (s.lineHeight !== "normal") fields.lineHeight = { n: parseFloat(s.lineHeight), css: "line-height" };
+    fields.lineHeight = s.lineHeight === "normal" ? { n: "AUTO", css: "line-height" } : { n: parseFloat(s.lineHeight), css: "line-height" };
     fields.fontWeight = { n: Number(s.fontWeight), css: "font-weight" };
     if (s.letterSpacing !== "normal") fields.letterSpacing = { n: parseFloat(s.letterSpacing), css: "letter-spacing" };
     const line = s.textDecorationLine;

@@ -1,5 +1,8 @@
-import { expect, test } from "vitest";
-import { reportOf } from "../scripts/generate.mjs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { reportOf, roomFor, write } from "../scripts/generate.mjs";
 import type { Kit, Layer } from "../scripts/kit-format.mjs";
 
 const layer = (name: string, more: Partial<Layer> = {}): Layer => ({ name, kind: "frame", fields: {}, ...more });
@@ -30,4 +33,60 @@ test("a note in a copy's slot is said too, and each token that isn't a variable,
     "--fluid isn't a variable: Figma can't work out calc(100% - 2rem).",
     "Card, tag: Its line isn't solid; it is drawn solid.",
   ]);
+});
+
+let folder: string;
+beforeEach(() => void (folder = mkdtempSync(join(tmpdir(), "kit-"))));
+afterEach(() => rmSync(folder, { recursive: true, force: true }));
+
+/** A kit with these pictures, each holding its own name. */
+const made = (...names: string[]) => ({
+  kit: { format: 1, components: [{ variants: names.map((n) => ({ picture: `pictures/${n}.png` })) }] } as unknown as Kit,
+  pictures: new Map(names.map((n) => [`pictures/${n}.png`, Buffer.from(n)])),
+});
+const files = (at: string) => (readdirSync(at, { recursive: true }) as string[]).sort();
+
+test("a kit takes the place of the last one, and its old pictures go", () => {
+  const out = join(folder, "new", "kit");
+  write(out, made("a", "b"));
+  write(out, made("b", "c"));
+  expect(files(out)).toEqual(["kit.json", "pictures", "pictures/b.png", "pictures/c.png"]);
+  expect(files(join(folder, "new")).filter((f) => !f.startsWith("kit"))).toEqual([]);
+  expect(JSON.parse(readFileSync(join(out, "kit.json"), "utf8")).components[0].variants).toHaveLength(2);
+});
+
+test("a folder with other work in it is refused, by name, and nothing in it is touched", () => {
+  mkdirSync(join(folder, "pictures"));
+  writeFileSync(join(folder, "pictures", "holiday.png"), "mine");
+  writeFileSync(join(folder, "notes.md"), "mine");
+  expect(() => roomFor(folder)).toThrow(/other files.*notes\.md.*"out"/);
+  expect(() => write(folder, made("a"))).toThrow(/other files/);
+  expect(files(folder)).toEqual(["notes.md", "pictures", "pictures/holiday.png"]);
+  writeFileSync(join(folder, "kit.json"), '{"name":"another kind of kit"}');
+  expect(() => roomFor(folder)).toThrow(/other files/);
+});
+
+test("what a person put beside a kit, or among its pictures, stays", () => {
+  write(folder, made("a"));
+  writeFileSync(join(folder, "pictures", "holiday.png"), "mine");
+  writeFileSync(join(folder, "notes.md"), "mine");
+  write(folder, made("b"));
+  expect(files(folder)).toEqual(["kit.json", "notes.md", "pictures", "pictures/b.png", "pictures/holiday.png"]);
+});
+
+test("a kit that names a file outside its folder can't have it deleted", () => {
+  write(join(folder, "kit"), made("a"));
+  writeFileSync(join(folder, "mine.png"), "mine");
+  const old = JSON.parse(readFileSync(join(folder, "kit", "kit.json"), "utf8"));
+  old.components[0].variants[0].picture = "pictures/../../mine.png";
+  writeFileSync(join(folder, "kit", "kit.json"), JSON.stringify(old));
+  write(join(folder, "kit"), made("b"));
+  expect(readFileSync(join(folder, "mine.png"), "utf8")).toBe("mine");
+});
+
+test("an empty folder is used, whatever the computer keeps in it for itself", () => {
+  writeFileSync(join(folder, ".DS_Store"), "");
+  expect(() => roomFor(folder)).not.toThrow();
+  write(folder, made("a"));
+  expect(files(folder)).toContain("kit.json");
 });

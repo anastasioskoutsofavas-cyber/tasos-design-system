@@ -34,6 +34,12 @@ test("a map with no Theme, or words with nothing to say at first, is refused", (
   expect(checkMaps([{ ...label(), props: [{ name: "Words", kind: "TEXT" }] }])).toEqual([expect.stringMatching(/Label.*Words/)]);
 });
 
+test("text with no style is refused: Figma's text styles are where its type is kept", () => {
+  const map = label();
+  delete map.tree.layers![0].style;
+  expect(checkMaps([map])).toEqual([expect.stringMatching(/Label.*words.*text style/)]);
+});
+
 test("a part has a variant for each look, in order", () => {
   expect(looksOf(label())).toEqual([
     { Theme: "Light", Tone: "Quiet" },

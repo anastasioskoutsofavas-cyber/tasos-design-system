@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { openBrowser } from "../scripts/browser.mjs";
 import { measure, type Measured } from "../scripts/measure.mjs";
 import type { Variable } from "../scripts/kit-format.mjs";
-import { layersOf, type PartMap } from "../scripts/parts.mjs";
+import { boxOf, layersOf, type PartMap } from "../scripts/parts.mjs";
 import { readTokens } from "../scripts/read-tokens.mjs";
 import { probed, tiesOf } from "../scripts/ties.mjs";
 
@@ -133,6 +133,14 @@ test("text: its font, size, line, weight and colour", async () => {
     fontWeight: { value: 700, tie: "Size and type/bold" },
   });
   expect(m.fills).toEqual([{ value: { r: 0, g: 0, b: 0, a: 1 }, tie: "Colour light/ink" }]);
+});
+
+test("a line height the CSS doesn't set is Figma's own, and an inline part is as tall as its words", async () => {
+  const p = await show(".it{display:inline;line-height:normal;font-family:'Fern Sans'}");
+  expect((await tiesOf(p, ".it", "text", variables, "Light")).fields.lineHeight).toEqual({ value: "AUTO", plain: "line-height: normal" });
+  const box = await boxOf(p, ".it");
+  expect(box.height).toBeGreaterThan(10);
+  expect(box.over).toBe(0);
 });
 
 test("a round corner is tied", async () => {

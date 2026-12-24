@@ -103,6 +103,7 @@ export function checkKit(given, project) {
   for (const name of [kit.ground?.paper, kit.ground?.ink]) {
     if (!variables.has(`Colour light/${name}`)) problems.push(`The parts are shown on a paper and in an ink (ground), and ${name} isn't a colour in the kit.`);
   }
+  if (!kit.textStyles.length) problems.push("The kit has no text style, and the names on the page are written in one. Add a part with words in it.");
   for (const v of kit.variables) {
     if (typeof v.value === "object" && "link" in v.value) {
       if (!variables.has(v.value.link)) problems.push(`${v.key} is linked to ${v.value.link}, which isn't in the kit.`);

@@ -50,6 +50,7 @@ export function checkMaps(maps) {
           problems.push(`${m.name}: ${l.name} has ${k}. A map says what a part is made of; how it looks is measured.`);
         }
       }
+      if (l.kind === "text" && !l.style) problems.push(`${m.name}: ${l.name} is text and names no text style. Give it one, such as "Body".`);
       [...(l.layers ?? []), ...Object.values(l.slots ?? {}).flat()].forEach(walk);
     };
     walk(m.tree);
@@ -99,7 +100,7 @@ export const boxOf = (page, root) =>
   page.locator(root).first().evaluate((el) => {
     const r = el.getBoundingClientRect();
     const s = getComputedStyle(el);
-    const over = s.display === "inline" ? (parseFloat(s.lineHeight) - r.height) / 2 : 0;
+    const over = s.display === "inline" && s.lineHeight !== "normal" ? (parseFloat(s.lineHeight) - r.height) / 2 : 0;
     return { x: r.x, y: r.y - over, width: r.width, height: r.height + 2 * over, over };
   });
 

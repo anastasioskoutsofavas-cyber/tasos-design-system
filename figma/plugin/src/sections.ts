@@ -292,7 +292,7 @@ export async function drawFoundations(walk: Walk, today: string) {
     const value = colour ? THEMES.map((t) => String(kit.variables.find((o) => o.key === inTheme(v.key, t))?.code)).join(" and ") : String(v.code);
     add(colour ? `${title(v.name)}, colours` : title(v.name), row(v.name, [cell, words(walk, "name", v.name), words(walk, "value", value)]));
   }
-  for (const s of kit.textStyles) add("Text styles", row(s.name, [{ ...words(walk, "sample", s.name), style: s.key }, words(walk, "size", `${s.fields.fontSize.value} on ${s.fields.lineHeight.value}`)]));
+  for (const s of kit.textStyles) add("Text styles", row(s.name, [{ ...words(walk, "sample", s.name), style: s.key }, words(walk, "size", `${s.fields.fontSize.value} on ${String(s.fields.lineHeight.value).toLowerCase()}`)]));
   for (const [name, rows] of groups) {
     const column: Layer = { name, kind: "frame", fields: { layoutMode: plainly("VERTICAL"), itemSpacing: plainly(8) }, layers: [heading(walk, "heading", name, 20), ...rows] };
     placed.push(await top(walk, section, `foundations/${name}`, column, `Foundations: ${name}`));

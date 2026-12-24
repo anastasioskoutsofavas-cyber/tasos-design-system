@@ -58,6 +58,22 @@ test("a font the examples name but don't load stops the kit: its sizes would be 
   }
 });
 
+test("a stop says what to do: no Storybook, an address that isn't one, and a story it doesn't have", async () => {
+  const site = await serve();
+  const at = (storybook: string, more = {}) => expect(generate({ ...settings, ...more, folder, storybook })).rejects;
+  try {
+    await at(site.address, { parts: [{ ...settings.parts[0], story: "forms-button--gone" }] }).toThrow(/forms-button--gone, isn't in the Storybook\.\n.*Storybook at http.*running/);
+    await at(`${site.address}nothing/`).toThrow(/isn't a Storybook/);
+  } finally {
+    site.close();
+  }
+  await at(site.address).toThrow(/^No Storybook is running at http.*Start it/);
+});
+
+test("a folder of other files stops the kit before anything is measured", async () => {
+  await expect(generate({ ...settings, folder, out: join(folder, "src"), storybook: "http://127.0.0.1:1/" })).rejects.toThrow(/other files/);
+});
+
 test("a dark theme that changes nothing stops the kit: its dark half would be the light one again", async () => {
   const site = await serve();
   try {

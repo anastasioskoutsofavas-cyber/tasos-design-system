@@ -176,6 +176,18 @@ test("a variable's name follows the code's, and its key keeps it the same variab
   expect([space.name, (await figma.variables.getLocalVariablesAsync()).length]).toEqual(["space-3", count]);
 });
 
+test("a text style with no line height of its own has Figma's", async () => {
+  const auto = later((k) => void (k.textStyles.find((s) => s.name === "Chip")!.fields.lineHeight = { value: "AUTO", plain: "line-height: normal" }));
+  await draw(auto);
+  const style = (await figma.getLocalTextStylesAsync()).find((s) => s.name === "Chip")!;
+  expect(style.lineHeight).toEqual({ unit: "AUTO" });
+  expect(page().children[0].findAll((n: Any) => n.type === "TEXT").map((n: Any) => n.characters).filter((c: string) => /AUTO|NaN/.test(c))).toEqual([]);
+  expect(await plan(auto)).toEqual([]);
+  await draw(kit);
+  await draw(auto);
+  expect([style.lineHeight, await plan(auto)]).toEqual([{ unit: "AUTO" }, []]);
+});
+
 test("a part moved on the page, or out of its section, is still found, and stays where a person put it", async () => {
   await draw(kit);
   const of = (key: string): Any => page().findOne((n: Any) => keyOf(n) === key);

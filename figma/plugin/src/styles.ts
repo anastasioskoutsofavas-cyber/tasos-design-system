@@ -72,7 +72,7 @@ function settingsOf(walk: Walk, fields: Kit["textStyles"][number]["fields"], s: 
     fontFamily: { read: () => s.fontName.family, write: () => void (s.fontName = font) },
     fontWeight: { read: () => (s.fontName.style === font.style ? Number(fields.fontWeight.value) : s.fontName.style), write: () => void (s.fontName = font) },
     fontSize: { read: () => s.fontSize, write: () => void (s.fontSize = Number(fields.fontSize.value)) },
-    lineHeight: { read: () => (s.lineHeight.unit === "AUTO" ? "auto" : s.lineHeight.value), write: () => void (s.lineHeight = { unit: "PIXELS", value: Number(fields.lineHeight.value) }) },
+    lineHeight: { read: () => (s.lineHeight.unit === "AUTO" ? "AUTO" : s.lineHeight.value), write: () => void (s.lineHeight = fields.lineHeight.value === "AUTO" ? { unit: "AUTO" } : { unit: "PIXELS", value: Number(fields.lineHeight.value) }) },
   };
   const type = (Object.keys(plain) as TextField[]).map((field): Setting => {
     const { tie, value, plain: why } = fields[field];

@@ -36,6 +36,15 @@ describe("a kit is refused", () => {
     expect(spoiled((k) => void (k.ground.paper = "color/paper"))).toEqual([expect.stringMatching(/paper.*color\/paper/)]);
   });
 
+  test("when it has no text style: the names on the page are written in one", () => {
+    const said = spoiled((k) => {
+      k.textStyles = [];
+      k.components = [];
+      k.examples = [];
+    });
+    expect(said).toEqual([expect.stringMatching(/no text style.*part with words/i)]);
+  });
+
   test("when it is another project's", () => {
     expect(spoiled(() => {}, "other")).toEqual([expect.stringMatching(/small.*other/)]);
   });

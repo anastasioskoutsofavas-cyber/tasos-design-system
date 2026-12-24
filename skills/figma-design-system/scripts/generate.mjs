@@ -1,11 +1,11 @@
 // Writes the kit: node generate.mjs <settings.mjs>. The settings say where a project's tokens and examples are, how its
 // dark theme is turned on, and what each part is made of; everything else is measured. It writes all of the kit or none.
 import { execFileSync } from "node:child_process";
-import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { basename, dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { openBrowser } from "./browser.mjs";
+import { openBrowser, sessionOf } from "./browser.mjs";
 import { FORMAT, checkKit, lookName } from "./kit-format.mjs";
 import { readTokens, sameInBoth } from "./read-tokens.mjs";
 import { boxOf, checkMaps, forLook, layersOf, looksOf, setWords } from "./parts.mjs";
@@ -34,6 +34,7 @@ const ROOM = 8;
 export async function generate(settings) {
   const wrong = checkMaps(settings.parts);
   if (wrong.length) throw new Error(wrong.join("\n"));
+  roomFor(settings.out);
   const commit = sourceCommit(settings);
   const site = await examplesAt(settings);
   /** @type {Map<string, import("./kit-format.mjs").TextStyle>} */
@@ -71,8 +72,11 @@ export async function generate(settings) {
         });
         const { over, ...box } = await boxOf(page, root);
         const tree = await layersOf({ page, root, map, look, variables, styles, over });
-        const picture = `pictures/${[map.key, ...Object.values(look)].join("-").toLowerCase().replace(/[^\w-]+/g, "-")}.png`;
-        pictures.set(picture, await page.screenshot({ clip: { x: box.x - ROOM, y: box.y - ROOM, width: box.width + 2 * ROOM, height: box.height + 2 * ROOM }, scale: "device" }));
+        const called = [map.key, ...Object.values(look)].join("-").toLowerCase().replace(/[^\w-]+/g, "-");
+        // Two looks named in letters a file's name leaves out would share one.
+        let picture = `pictures/${called}.png`;
+        for (let n = 2; pictures.has(picture); n++) picture = `pictures/${called}-${n}.png`;
+        pictures.set(picture, await pictureOf(page, box));
         variants.push({ look, size: { width: box.width, height: box.height }, texts: 0, picture, tree });
       }
       const story = forLook(map.story, looksOf(map)[0]);
@@ -140,15 +144,70 @@ export function reportOf({ variables, skipped, components, commit }) {
   ];
 }
 
-/** Writes the kit and its pictures in place of the last, all at once. @param {string} out @param {{ kit: Kit, pictures: Map<string, Buffer> }} made */
+/**
+ * A part's picture, with room round it. What stands against the page's edge, or beyond the window, is brought in first:
+ * a browser takes no picture of what is over the edge.
+ * @param {import("playwright").Page} page @param {{ x: number, y: number, width: number, height: number }} box @returns {Promise<Buffer>}
+ */
+export async function pictureOf(page, box) {
+  const clip = { x: box.x - ROOM, y: box.y - ROOM, width: box.width + 2 * ROOM, height: box.height + 2 * ROOM };
+  const seen = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  if (clip.x >= 0 && clip.y >= 0 && clip.x + clip.width <= seen.width && clip.y + clip.height <= seen.height) return page.screenshot({ clip, scale: "device" });
+  const by = { x: Math.max(0, -clip.x), y: Math.max(0, -clip.y) };
+  await page.evaluate(({ by, right, bottom }) => {
+    document.documentElement.style.setProperty("transform", `translate(${by.x}px, ${by.y}px)`, "important");
+    // A page ends where its boxes do, not where a ring round the last one does: a speck past it makes room.
+    const speck = document.createElement("i");
+    speck.id = "picture-room";
+    speck.style.cssText = `all:initial;position:absolute;left:${right}px;top:${bottom}px;width:1px;height:1px`;
+    document.documentElement.append(speck);
+  }, { by, right: clip.x + clip.width, bottom: clip.y + clip.height });
+  try {
+    const { data } = await sessionOf(page).send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { ...clip, x: clip.x + by.x, y: clip.y + by.y, scale: 1 } });
+    return Buffer.from(data, "base64");
+  } finally {
+    await page.evaluate(() => {
+      document.documentElement.style.removeProperty("transform");
+      document.getElementById("picture-room")?.remove();
+    });
+  }
+}
+
+/** The pictures a kit in this folder names, or nothing when what is there isn't a kit. @param {string} out @returns {string[] | undefined} */
+function lastKit(out) {
+  try {
+    /** @type {Kit} */
+    const old = JSON.parse(readFileSync(join(out, "kit.json"), "utf8"));
+    if (typeof old.format !== "number") return;
+    return old.components.flatMap((c) => c.variants.map((v) => v.picture)).filter((p) => /^pictures\/[^/\\]+\.png$/.test(p));
+  } catch {
+    // No kit.json, or not one of these.
+  }
+}
+
+/** Stops when a folder holds other work: only one that is empty, or has a kit in it, takes the next. @param {string} out */
+export function roomFor(out) {
+  if (!existsSync(out) || lastKit(out)) return;
+  const others = readdirSync(out).filter((f) => !/^(\.DS_Store|Thumbs\.db|desktop\.ini)$/.test(f));
+  if (others.length) throw new Error(`${out} holds other files (${others.slice(0, 3).join(", ")}${others.length > 3 ? " and more" : ""}). Name a folder of the kit's own as "out" in the settings. Nothing was written.`);
+}
+
+/** Writes the kit and its pictures in place of the last. Only what the last kit named is taken away. @param {string} out @param {{ kit: Kit, pictures: Map<string, Buffer> }} made */
 export function write(out, { kit, pictures }) {
-  mkdirSync(dirname(out), { recursive: true });
+  roomFor(out);
+  const old = lastKit(out) ?? [];
+  mkdirSync(join(out, "pictures"), { recursive: true });
+  // Beside its place first, so that a kit cut short leaves the last one whole.
   const fresh = mkdtempSync(join(dirname(out), ".kit-"));
-  mkdirSync(join(fresh, "pictures"));
-  for (const [name, picture] of pictures) writeFileSync(join(fresh, name), picture);
-  writeFileSync(join(fresh, "kit.json"), `${JSON.stringify(kit, null, 1)}\n`);
-  rmSync(out, { recursive: true, force: true });
-  renameSync(fresh, out);
+  try {
+    mkdirSync(join(fresh, "pictures"));
+    for (const [name, picture] of pictures) writeFileSync(join(fresh, name), picture);
+    writeFileSync(join(fresh, "kit.json"), `${JSON.stringify(kit, null, 1)}\n`);
+    for (const name of [...pictures.keys(), "kit.json"]) renameSync(join(fresh, name), join(out, name));
+  } finally {
+    rmSync(fresh, { recursive: true, force: true });
+  }
+  for (const name of old) if (!pictures.has(name)) rmSync(join(out, name), { force: true });
 }
 
 /** The commit the kit describes: the last to touch its source, which must hold no change that isn't in one. @param {Settings} settings */
@@ -167,9 +226,11 @@ async function examplesAt({ storybook, build = "npm run build", parts, folder, s
   let base = storybook.replace(/\/?$/, "/");
   let close = () => {};
   if (remote) {
-    const answer = await fetch(`${base}index.json`);
-    if (!answer.ok) throw new Error(`There is no Storybook at ${base}.`);
-    index = await answer.json();
+    const answer = await fetch(`${base}index.json`).catch((cause) => {
+      throw new Error(`No Storybook is running at ${base}. Start it, then make the kit again.`, { cause });
+    });
+    index = await answer.json().catch(() => ({}));
+    if (!answer.ok || !index.entries) throw new Error(`What answers at ${base} isn't a Storybook: it has no index.json with stories in it. Check "storybook" in the settings.`);
   } else {
     const file = join(storybook, "index.json");
     if (!existsSync(file)) throw new Error(`The Storybook isn't built: there is no ${file}. Run: ${build}`);
@@ -181,7 +242,7 @@ async function examplesAt({ storybook, build = "npm run build", parts, folder, s
   const missing = parts.flatMap((p) => [...new Set(looksOf(p).map((l) => forLook(p.story, l)))].filter((s) => !index.entries[s]).map((s) => `${p.name}'s story, ${s}, isn't in the Storybook.`));
   if (missing.length) {
     close();
-    throw new Error(`${missing.join("\n")}\nIf it was renamed, change its part map; if it is new, run: ${build}`);
+    throw new Error(`${missing.join("\n")}\nIf it was renamed, change its part map; if it is new, ${remote ? `check that the Storybook at ${base} is running from the code you have now` : `run: ${build}`}`);
   }
   return { example: (/** @type {string} */ story) => `${base}iframe.html?viewMode=story&id=${story}`, close };
 }
