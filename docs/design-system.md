@@ -7,8 +7,8 @@ that turns it dark. It is built in Next.js from about 29 React components, most 
 content.
 
 This repository becomes that design, built the atomic way: tokens, then atoms, molecules and organisms. The same
-system is made in several frameworks, so a recruiter, a client or an award jury can see one design kept identical in
-each, and see that its author builds in all of them:
+system is made in several frameworks, so anyone can see one design kept identical in each, and see that its
+author builds in all of them:
 
 - **React, by hand.** The live site runs on these components. Next.js is the React version a visitor meets.
 - **Astro, by hand.** Each part is an `.astro` component, put together with slots. The page arrives as finished
