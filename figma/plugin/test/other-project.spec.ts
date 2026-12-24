@@ -58,11 +58,22 @@ test("a font the examples name but don't load stops the kit: its sizes would be 
   }
 });
 
+test("a dark theme that changes nothing stops the kit: its dark half would be the light one again", async () => {
+  const site = await serve();
+  try {
+    await expect(generate({ ...settings, dark: { class: "dark" }, folder, storybook: site.address })).rejects.toThrow(/^No colour changes when the dark theme is turned on with class="dark"/);
+    const own = () => ({ variables: kit.variables.map((v) => (v.collection === "Colour dark" ? { ...v, value: kit.variables.find((l) => l.collection === "Colour light" && l.name === v.name)!.value } : v)), skipped: [] });
+    await expect(generate({ ...settings, tokens: own, folder, storybook: site.address })).rejects.toThrow(/^No colour changes/);
+  } finally {
+    site.close();
+  }
+});
+
 test("a token that names another is a link, in each theme to its own", () => {
   const value = (key: string) => kit.variables.find((v) => v.key === key)?.value;
-  expect(value("Colour light/brand")).toEqual({ link: "Colour light/teal/600" });
-  expect(value("Colour dark/brand")).toEqual({ link: "Colour dark/teal/300" });
-  expect(value("Size and type/space/4")).toBe(16);
+  expect(value("Colour light/brand")).toEqual({ link: "Colour light/teal-600" });
+  expect(value("Colour dark/brand")).toEqual({ link: "Colour dark/teal-300" });
+  expect(value("Size and type/space-4")).toBe(16);
   expect(kit.skipped.map((s) => s.from)).toEqual(["--card-fluid"]);
 });
 
@@ -70,14 +81,14 @@ test("a part is tied to the token it names, not to the one behind it", () => {
   const small = look("button", "Theme=Light, Size=Small").tree;
   expect(small.fills).toMatchObject([{ tie: "Colour light/brand" }]);
   expect(look("button", "Theme=Dark, Size=Small").tree.fills).toMatchObject([{ tie: "Colour dark/brand" }]);
-  expect(small.fields).toMatchObject({ paddingLeft: { value: 16, tie: "Size and type/space/4" }, cornerRadius: { value: 6, tie: "Size and type/radius/2" } });
-  expect(look("button", "Theme=Light, Size=Large").tree.fields.paddingLeft).toMatchObject({ value: 24, tie: "Size and type/space/6" });
+  expect(small.fields).toMatchObject({ paddingLeft: { value: 16, tie: "Size and type/space-4" }, cornerRadius: { value: 6, tie: "Size and type/radius-2" } });
+  expect(look("button", "Theme=Light, Size=Large").tree.fields.paddingLeft).toMatchObject({ value: 24, tie: "Size and type/space-6" });
 });
 
 test("each size has a text style of its own", () => {
   const style = (name: string) => kit.textStyles.find((s) => s.name === name)?.fields;
-  expect(style("Button")).toMatchObject({ fontFamily: { value: "Nunito Sans", tie: "Size and type/font-ui" }, fontSize: { value: 14, tie: "Size and type/text/1" } });
-  expect(style("Button, large")).toMatchObject({ fontSize: { value: 16, tie: "Size and type/text/2" }, lineHeight: { value: 24, tie: "Size and type/leading/2" } });
+  expect(style("Button")).toMatchObject({ fontFamily: { value: "Nunito Sans", tie: "Size and type/font-ui" }, fontSize: { value: 14, tie: "Size and type/text-1" } });
+  expect(style("Button, large")).toMatchObject({ fontSize: { value: 16, tie: "Size and type/text-2" }, lineHeight: { value: 24, tie: "Size and type/leading-2" } });
 });
 
 test("the Card's slot offers the Button and starts with one", () => {

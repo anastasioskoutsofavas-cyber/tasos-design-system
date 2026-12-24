@@ -41,44 +41,60 @@ function playwright(from) {
 /** Nothing moves while it is measured. */
 const STILL = "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}";
 
-/** @param {{ from?: string, width?: number }} [options] `width`: the window's, which parts that fill their place take */
-export async function openBrowser({ from = process.cwd(), width = 1024 } = {}) {
-  const browser = await playwright(from).chromium.launch({ args: ["--force-device-scale-factor=2", `--window-size=${width},700`, "--hide-scrollbars"] });
-  const context = await browser.newContext({ viewport: null, reducedMotion: "reduce" });
+/** Turns the dark theme on or off, on a page that is shown. @param {Page} page @param {Dark} dark @param {boolean} night */
+export const turn = (page, dark, night) =>
+  page.evaluate(
+    ({ dark, night }) => {
+      const el = document.documentElement;
+      if ("class" in dark) el.classList.toggle(dark.class, night);
+      else if (night) el.setAttribute(dark.attribute, dark.on);
+      else if (dark.off) el.setAttribute(dark.attribute, dark.off);
+      else el.removeAttribute(dark.attribute);
+    },
+    { dark, night },
+  );
+
+/** A page that shows one example after another. @param {import("playwright").BrowserContext} context */
+async function shower(context) {
   const page = await context.newPage();
   const session = await context.newCDPSession(page);
   sessions.set(page, session);
 
+  /**
+   * Shows an example. The page is the same one each time.
+   * @param {string} url @param {How} how
+   */
+  return async (url, { root, dark, theme = "Light", force = [] }) => {
+    const answer = await page.goto(url, { waitUntil: "load" });
+    if (answer && !answer.ok() && answer.status() !== 304) throw new Error(`${url} isn't there (${answer.status()}).`);
+    await page.waitForSelector(root, { state: "attached", timeout: 10_000 }).catch((cause) => {
+      throw new Error(`${url} shows no ${root}.`, { cause });
+    });
+    await page.addStyleTag({ content: STILL });
+    await turn(page, dark, theme === "Dark");
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await session.send("DOM.enable");
+    await session.send("CSS.enable");
+    documents.set(page, (await session.send("DOM.getDocument", { depth: 0 })).root.nodeId);
+    for (const { selector, states } of force) {
+      await session.send("CSS.forcePseudoState", { nodeId: await nodeOf(page, selector), forcedPseudoClasses: states });
+    }
+    return page;
+  };
+}
+
+/** @param {{ from?: string, width?: number }} [options] `width`: the window's, which parts that fill their place take */
+export async function openBrowser({ from = process.cwd(), width = 1024 } = {}) {
+  const browser = await playwright(from).chromium.launch({ args: ["--force-device-scale-factor=2", `--window-size=${width},700`, "--hide-scrollbars"] });
+  const show = await shower(await browser.newContext({ viewport: null, reducedMotion: "reduce" }));
+  /** @type {typeof show | undefined} */
+  let sized;
   return {
-    /**
-     * Shows an example. The page is the same one each time.
-     * @param {string} url @param {How} how
-     */
-    async show(url, { root, dark, theme = "Light", force = [] }) {
-      const answer = await page.goto(url, { waitUntil: "load" });
-      if (answer && !answer.ok() && answer.status() !== 304) throw new Error(`${url} isn't there (${answer.status()}).`);
-      await page.waitForSelector(root, { state: "attached", timeout: 10_000 }).catch((cause) => {
-        throw new Error(`${url} shows no ${root}.`, { cause });
-      });
-      await page.addStyleTag({ content: STILL });
-      await page.evaluate(
-        ({ dark, night }) => {
-          const el = document.documentElement;
-          if ("class" in dark) el.classList.toggle(dark.class, night);
-          else if (night) el.setAttribute(dark.attribute, dark.on);
-          else if (dark.off) el.setAttribute(dark.attribute, dark.off);
-          else el.removeAttribute(dark.attribute);
-        },
-        { dark, night: theme === "Dark" },
-      );
-      await page.evaluate(() => document.fonts.ready.then(() => undefined));
-      await session.send("DOM.enable");
-      await session.send("CSS.enable");
-      documents.set(page, (await session.send("DOM.getDocument", { depth: 0 })).root.nodeId);
-      for (const { selector, states } of force) {
-        await session.send("CSS.forcePseudoState", { nodeId: await nodeOf(page, selector), forcedPseudoClasses: states });
-      }
-      return page;
+    show,
+    /** Shows an example in a window whose width can be changed, for a person who hasn't asked for less motion. @param {string} url @param {How} how */
+    async sized(url, how) {
+      sized ??= await shower(await browser.newContext({ viewport: { width: 1024, height: 700 }, reducedMotion: "no-preference" }));
+      return sized(url, how);
     },
     close: () => browser.close(),
   };

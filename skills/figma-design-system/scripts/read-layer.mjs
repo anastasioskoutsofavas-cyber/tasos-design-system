@@ -21,7 +21,17 @@ export function readLayer(el, kind) {
   /** @type {Raw} */
   const raw = { fields: {}, fills: [], strokes: [], notes: [] };
   const { fields } = raw;
-  const seen = (/** @type {string} */ c) => c !== "none" && c !== "transparent" && !/^rgba\(.*, 0\)$/.test(c);
+  const seen = (/** @type {string} */ c) => c !== "none" && c !== "transparent" && !/^rgba\(.*, 0\)$|\/ 0\)$/.test(c);
+  /** A colour as red, green and blue, whatever space it is written in: what a token is read as, too. */
+  const rgb = (/** @type {string} */ c) => {
+    if (!/^(?!rgba?\(|url\()[a-z-]+\(/.test(c)) return c;
+    const probe = document.createElement("i");
+    probe.style.setProperty("color", `color(from ${c} srgb r g b / alpha)`, "important");
+    document.documentElement.append(probe);
+    const as = getComputedStyle(probe).color;
+    probe.remove();
+    return as;
+  };
 
   if (kind === "text") {
     fields.fontFamily = { n: s.fontFamily, css: "font-family" };
@@ -35,7 +45,7 @@ export function readLayer(el, kind) {
       if (s.textUnderlineOffset.endsWith("px")) fields.textDecorationOffset = { n: parseFloat(s.textUnderlineOffset), css: "text-underline-offset" };
     }
     if (s.textOverflow === "ellipsis") fields.textTruncation = { n: "ENDING", css: "text-overflow" };
-    raw.fills.push({ c: s.color, css: "color" });
+    raw.fills.push({ c: rgb(s.color), css: "color" });
     return raw;
   }
 
@@ -60,9 +70,9 @@ export function readLayer(el, kind) {
   if (kind === "shape") {
     const svg = /** @type {SVGSVGElement} */ (el);
     const box = svg.viewBox?.baseVal;
-    if (seen(s.fill)) raw.fills.push({ c: s.fill, css: "fill" });
+    if (seen(s.fill)) raw.fills.push({ c: rgb(s.fill), css: "fill" });
     if (seen(s.stroke)) {
-      raw.strokes.push({ c: s.stroke, css: "stroke" });
+      raw.strokes.push({ c: rgb(s.stroke), css: "stroke" });
       const shown = parseFloat(s.width);
       const by = box?.width && shown ? shown / box.width : 1;
       fields.strokeWeight = { n: parseFloat(s.strokeWidth) * by, css: "stroke-width", ...(by === 1 ? {} : { says: `in a drawing ${box.width} wide, shown at ${shown}` }) };
@@ -115,26 +125,26 @@ export function readLayer(el, kind) {
   else for (const side of sides) fields[`stroke${side}Weight`] = width(side);
   if (sides.length) {
     const colours = [...new Set(sides.map((side) => s.getPropertyValue(`border-${side.toLowerCase()}-color`)))];
-    raw.strokes.push({ c: colours[0], css: `border-${sides[0].toLowerCase()}-color` });
+    raw.strokes.push({ c: rgb(colours[0]), css: `border-${sides[0].toLowerCase()}-color` });
     if (colours.length > 1) raw.notes.push("Its sides have lines of different colours; Figma draws one.");
     if (sides.some((side) => s.getPropertyValue(`border-${side.toLowerCase()}-style`) !== "solid")) raw.notes.push("Its line isn't solid; it is drawn solid.");
   }
 
-  if (seen(s.backgroundColor)) raw.fills.push({ c: s.backgroundColor, css: "background-color" });
+  if (seen(s.backgroundColor)) raw.fills.push({ c: rgb(s.backgroundColor), css: "background-color" });
   if (s.backgroundImage !== "none") raw.notes.push("It has a picture or a gradient behind it, which isn't drawn.");
   for (const shadow of s.boxShadow === "none" ? [] : s.boxShadow.split(/,(?![^(]*\))/)) {
-    const m = /^\s*(rgba?\([^)]*\)|color\([^)]*\))\s+(\S+) (\S+) (\S+) (\S+)( inset)?\s*$/.exec(shadow);
+    const m = /^\s*([a-z-]+\([^)]*\))\s+(\S+) (\S+) (\S+) (\S+)( inset)?\s*$/.exec(shadow);
     const box = el.getBoundingClientRect();
     // A flat inner shadow deeper than the box is a tint over it: a second fill.
     if (m?.[6] && [m[2], m[3], m[4]].every((v) => v === "0px") && parseFloat(m[5]) >= Math.max(box.width, box.height) / 2) {
-      if (seen(m[1])) raw.fills.push({ c: m[1], css: "box-shadow" });
+      if (seen(m[1])) raw.fills.push({ c: rgb(m[1]), css: "box-shadow" });
     } else raw.notes.push(`It has a shadow, which isn't drawn (${shadow.trim()}).`);
   }
 
   if (s.outlineStyle !== "none" && seen(s.outlineColor)) {
     raw.ring = {
       fields: { strokeWeight: { n: parseFloat(s.outlineWidth), css: "outline-width" }, offset: { n: parseFloat(s.outlineOffset), css: "outline-offset" } },
-      strokes: [{ c: s.outlineColor, css: "outline-color" }],
+      strokes: [{ c: rgb(s.outlineColor), css: "outline-color" }],
     };
     if (raw.fields.cornerRadius) raw.ring.fields.cornerRadius = { ...raw.fields.cornerRadius };
   }

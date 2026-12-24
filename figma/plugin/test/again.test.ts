@@ -166,6 +166,16 @@ test("a renamed layer, part, section or variable is still found, and keeps its n
   expect(page().findAll()).toHaveLength(count);
 });
 
+test("a variable's name follows the code's, and its key keeps it the same variable", async () => {
+  await draw(kit);
+  const space = await variable("Size and type/space/3");
+  const count = (await figma.variables.getLocalVariablesAsync()).length;
+  const next = later((k) => void (k.variables.find((v) => v.key === "Size and type/space/3")!.name = "space-3"));
+  expect(await said(next)).toContain("space-3 in Size and type: name goes from space/3 to space-3");
+  await draw(next);
+  expect([space.name, (await figma.variables.getLocalVariablesAsync()).length]).toEqual(["space-3", count]);
+});
+
 test("a part moved on the page, or out of its section, is still found, and stays where a person put it", async () => {
   await draw(kit);
   const of = (key: string): Any => page().findOne((n: Any) => keyOf(n) === key);

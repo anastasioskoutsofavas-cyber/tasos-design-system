@@ -2,7 +2,7 @@
 // (kind.website is ansi.blue) and some have no CSS name (the breakpoints, the Terminal window's columns), so they are
 // read from there and not from the stylesheet. Every entry ends as a variable, or in `skipped` with its reason; a test
 // counts both, and holds each value to the one the stylesheet gives its name.
-import { COLOUR } from "../skills/figma-design-system/scripts/css-tokens.mjs";
+import { COLOUR } from "../skills/figma-design-system/scripts/read-tokens.mjs";
 import { translate } from "../skills/figma-design-system/scripts/translate.mjs";
 
 /** @typedef {import("@tasos/tokens").Tokens} Tokens */

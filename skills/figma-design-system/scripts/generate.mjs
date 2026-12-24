@@ -7,6 +7,7 @@ import { basename, dirname, extname, join, normalize, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { openBrowser } from "./browser.mjs";
 import { FORMAT, checkKit, lookName } from "./kit-format.mjs";
+import { readTokens, sameInBoth } from "./read-tokens.mjs";
 import { boxOf, checkMaps, forLook, layersOf, looksOf, setWords } from "./parts.mjs";
 
 /** @typedef {import("./kit-format.mjs").Kit} Kit */
@@ -19,10 +20,10 @@ import { boxOf, checkMaps, forLook, layersOf, looksOf, setWords } from "./parts.
 /**
  * @typedef {{
  *   project: string, version: string, folder: string, source: string[],
- *   tokens: () => { variables: import("./kit-format.mjs").Variable[], skipped: import("./kit-format.mjs").Skipped[] },
+ *   tokens?: () => { variables: import("./kit-format.mjs").Variable[], skipped: import("./kit-format.mjs").Skipped[] },
  *   storybook: string, build?: string, link?: string, dark: import("./browser.mjs").Dark,
  *   ground: Kit["ground"], parts: import("./parts.mjs").PartMap[], examples?: ExampleMap[], out: string,
- * }} Settings `folder`: the repository; `source`: the folders in it that the kit describes; `storybook`: a built one's
+ * }} Settings `tokens`: only for tokens that aren't CSS variables on the page's root, which are read from there; `folder`: the repository; `source`: the folders in it that the kit describes; `storybook`: a built one's
  *   folder, or its address; `build`: the command that builds it; `link`: its public address, for each part's link
  */
 
@@ -35,7 +36,6 @@ export async function generate(settings) {
   if (wrong.length) throw new Error(wrong.join("\n"));
   const commit = sourceCommit(settings);
   const site = await examplesAt(settings);
-  const { variables, skipped } = settings.tokens();
   /** @type {Map<string, import("./kit-format.mjs").TextStyle>} */
   const styles = new Map();
   /** @type {Map<string, Buffer>} */
@@ -46,7 +46,14 @@ export async function generate(settings) {
     site.close();
     throw e;
   });
+  /** @type {{ variables: import("./kit-format.mjs").Variable[], skipped: import("./kit-format.mjs").Skipped[] }} */
+  let tokens;
   try {
+    const first = settings.parts.map((map) => ({ map, look: looksOf(map)[0] }));
+    tokens = settings.tokens?.() ?? (await readTokens(browser, first.map(({ map, look }) => ({ url: site.example(forLook(map.story, look)), root: forLook(map.root, look) })), settings.dark));
+    const same = sameInBoth(tokens.variables, settings.dark);
+    if (same) throw new Error(same);
+    const { variables } = tokens;
     for (const map of settings.parts) {
       /** @type {import("./kit-format.mjs").Variant[]} */
       const variants = [];
@@ -93,8 +100,7 @@ export async function generate(settings) {
     version: settings.version,
     commit,
     ground: settings.ground,
-    variables,
-    skipped,
+    ...tokens,
     textStyles: [...styles.values()].sort((a, b) => (a.name < b.name ? -1 : 1)),
     components,
     examples: (settings.examples ?? []).flatMap((e) =>

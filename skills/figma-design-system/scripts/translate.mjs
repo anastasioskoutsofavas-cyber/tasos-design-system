@@ -10,7 +10,7 @@ const REM = 16;
 /** How wide a letter is, against its size, in the monospaced fonts `ch` is used with. JetBrains Mono's is this exactly. */
 const LETTER = 0.6;
 /** A corner past any box: a circle or a pill, whatever its size. */
-const ROUND = 9999;
+export const ROUND = 9999;
 /** Fonts that come with a computer or name a kind of font: a file for everyone can't use them. */
 const SYSTEM = /^(ui-[\w-]+|system-ui|-apple-system|blinkmacsystemfont|sf (mono|pro.*)|menlo|monaco|consolas|courier( new)?|segoe ui.*|helvetica.*|arial|georgia|times.*|monospace|sans-serif|serif|cursive)$/i;
 
@@ -83,6 +83,13 @@ export function toColour(v) {
   if (rgb) {
     const [r, g, b] = rgb.slice(1, 4).map((n) => Number(n) / 255);
     return { r, g, b, a: rgb[4] === undefined ? 1 : Number(rgb[4]) / (rgb[5] ? 100 : 1) };
+  }
+  // How a browser writes a colour it was given in another space. One outside the screen's own is brought to its edge.
+  const srgb = /^color\(srgb ([^/)]+)(?:\/\s*([^)]+))?\)$/.exec(v);
+  if (srgb) {
+    const within = (/** @type {string} */ n) => Math.min(1, Math.max(0, Number(n) || 0));
+    const [r, g, b] = srgb[1].trim().split(/\s+/).map(within);
+    return { r, g, b, a: srgb[2] === undefined ? 1 : within(srgb[2].trim()) };
   }
   if (v === "transparent") return { r: 0, g: 0, b: 0, a: 0 };
 }

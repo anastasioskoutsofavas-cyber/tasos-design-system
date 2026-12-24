@@ -61,7 +61,7 @@ export const FORMAT = 1;
  * @typedef {{
  *   format: 1, project: string, version: string, commit: string, ground: { paper: string, ink: string }, variables: Variable[], skipped: Skipped[],
  *   textStyles: TextStyle[], components: Component[], examples: Example[],
- * }} Kit `ground`: the colours, by their name in both collections, that the parts are shown on and labelled in
+ * }} Kit `ground`: the colours, by their key without its collection, that the parts are shown on and labelled in
  */
 
 const LISTS = /** @type {const} */ (["variables", "skipped", "textStyles", "components", "examples"]);

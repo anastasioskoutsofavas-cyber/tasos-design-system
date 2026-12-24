@@ -1,20 +1,24 @@
 // What the skill measures, on small pages: a layer's values in Figma's words, and the token each comes from.
 import { expect, test } from "@playwright/test";
 import { openBrowser } from "../scripts/browser.mjs";
-import { cssTokens } from "../scripts/css-tokens.mjs";
 import { measure, type Measured } from "../scripts/measure.mjs";
+import type { Variable } from "../scripts/kit-format.mjs";
 import { layersOf, type PartMap } from "../scripts/parts.mjs";
+import { readTokens } from "../scripts/read-tokens.mjs";
 import { probed, tiesOf } from "../scripts/ties.mjs";
 
 let browser: Awaited<ReturnType<typeof openBrowser>>;
-test.beforeAll(async () => void (browser = await openBrowser()));
+let variables: Variable[];
+test.beforeAll(async () => {
+  browser = await openBrowser();
+  ({ variables } = await readTokens(browser, [{ url: page(""), root: ".it" }], dark));
+});
 test.afterAll(() => browser.close());
 test.describe.configure({ mode: "serial" });
 
 const TOKENS = `:root{--ink:#000000;--blue:#000000;--tint:rgb(0 0 0 / 0.05);--paper:#ffffff;--gap:12px;--pad:0.75rem;--round:50%;--two:2ch;--body:14px;--line:22px;
 --bold:700;--mono:"JetBrains Mono",monospace;--fast:240ms;--ease:cubic-bezier(0.2,0,0,1);--dash:5 4;--sign:"~ %";--brand:var(--teal);--teal:#0d9488;}
 [data-mode="night"]{--ink:#e4e4e4;--paper:#181818;--blue:#e4e4e4;}`;
-const { variables } = cssTokens(TOKENS, { dark: '[data-mode="night"]' });
 const dark = { attribute: "data-mode", on: "night" };
 
 /** A page with the tokens, this CSS, and one box. */
@@ -77,8 +81,8 @@ test("a part whose words can't be drawn is named", async () => {
 
 test("a dark theme turned on by a class", async () => {
   const css = ":root{--ink:#000000} .dark{--ink:#e4e4e4} .it{color:var(--ink);font:16px/20px 'Fern Sans'}";
-  const own = cssTokens(css, { dark: ".dark" }).variables;
   const url = `data:text/html,${encodeURIComponent(`<!doctype html><style>${css}</style><div class="it">Words</div>`)}`;
+  const own = (await readTokens(browser, [{ url, root: ".it" }], { class: "dark" })).variables;
   for (const [theme, value] of [["Light", 0], ["Dark", 228 / 255]] as const) {
     const m = await tiesOf(await browser.show(url, { root: ".it", dark: { class: "dark" }, theme }), ".it", "text", own, theme);
     expect(m.fills).toMatchObject([{ tie: `Colour ${theme.toLowerCase()}/ink`, value: { r: value } }]);

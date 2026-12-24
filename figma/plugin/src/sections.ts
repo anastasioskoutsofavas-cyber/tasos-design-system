@@ -288,8 +288,8 @@ export async function drawFoundations(walk: Walk, today: string) {
   for (const v of kit.variables) {
     if (v.collection === "Colour dark") continue;
     const colour = v.collection === "Colour light";
-    const cell: Layer = { name: "sample", kind: "frame", fields: { layoutMode: plainly("HORIZONTAL"), counterAxisAlignItems: plainly("CENTER"), width: plainly(colour ? 104 : 128), height: plainly(32) }, layers: colour ? THEMES.map((t) => swatch(walk, v.name, t)) : sample(walk, v) };
-    const value = colour ? THEMES.map((t) => String(kit.variables.find((o) => o.key === `Colour ${t.toLowerCase()}/${v.name}`)?.code)).join(" and ") : String(v.code);
+    const cell: Layer = { name: "sample", kind: "frame", fields: { layoutMode: plainly("HORIZONTAL"), counterAxisAlignItems: plainly("CENTER"), width: plainly(colour ? 104 : 128), height: plainly(32) }, layers: colour ? THEMES.map((t) => swatch(walk, inTheme(v.key, t), t)) : sample(walk, v) };
+    const value = colour ? THEMES.map((t) => String(kit.variables.find((o) => o.key === inTheme(v.key, t))?.code)).join(" and ") : String(v.code);
     add(colour ? `${title(v.name)}, colours` : title(v.name), row(v.name, [cell, words(walk, "name", v.name), words(walk, "value", value)]));
   }
   for (const s of kit.textStyles) add("Text styles", row(s.name, [{ ...words(walk, "sample", s.name), style: s.key }, words(walk, "size", `${s.fields.fontSize.value} on ${s.fields.lineHeight.value}`)]));
@@ -312,11 +312,13 @@ export async function drawFoundations(walk: Walk, today: string) {
 }
 
 const row = (name: string, layers: Layer[]): Layer => ({ name, kind: "frame", fields: { layoutMode: plainly("HORIZONTAL"), counterAxisAlignItems: plainly("CENTER"), itemSpacing: plainly(16) }, layers });
-const swatch = (walk: Walk, name: string, theme: (typeof THEMES)[number]): Layer => ({
+/** The same colour's key in either theme. */
+const inTheme = (light: string, theme: (typeof THEMES)[number]) => light.replace("Colour light/", `Colour ${theme.toLowerCase()}/`);
+const swatch = (walk: Walk, key: string, theme: (typeof THEMES)[number]): Layer => ({
   name: theme.toLowerCase(),
   kind: "frame",
   fields: { width: plainly(52), height: plainly(32), strokeWeight: plainly(1) },
-  fills: [paperOf(walk, theme), tiedTo(`Colour ${theme.toLowerCase()}/${name}`)],
+  fills: [paperOf(walk, theme), tiedTo(key)],
   strokes: [inkOf(walk, "Light")],
 });
 function sample(walk: Walk, v: Walk["kit"]["variables"][number]): Layer[] {

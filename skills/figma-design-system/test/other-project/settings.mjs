@@ -1,7 +1,5 @@
 // Fern's settings: what a person using the skill in a project of their own ends up with.
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { cssTokens } from "../../scripts/css-tokens.mjs";
 
 const here = (/** @type {string} */ path) => fileURLToPath(new URL(path, import.meta.url));
 const Theme = ["Light", "Dark"];
@@ -12,7 +10,6 @@ export default {
   version: "0.3.0",
   folder: here("."),
   source: ["src"],
-  tokens: () => cssTokens(readFileSync(here("./src/tokens.css"), "utf8"), { dark: '[data-mode="night"]' }),
   storybook: "http://127.0.0.1:6116/",
   dark: { attribute: "data-mode", on: "night" },
   ground: { paper: "page", ink: "copy" },

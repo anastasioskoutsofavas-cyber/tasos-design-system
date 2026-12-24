@@ -11,15 +11,16 @@ import { readLayer } from "./read-layer.mjs";
 /**
  * Runs in the page: changes each name in turn, and gives the places in the layer's reading that moved. With no element
  * it only says which names it could change.
- * @param {Element | null} el @param {{ kind: Kind, names: string[] }} what
+ * @param {Element | null} el @param {{ kind: Kind, names: { name: string, colour: boolean }[] }} what
  * @param {typeof readLayer} read
  */
 function probe(el, { kind, names }, read) {
   const root = document.documentElement;
   const style = root.getAttribute("style");
-  const other = (/** @type {string} */ v) =>
-    /^(#|rgb|hsl|color\(|transparent$)/.test(v)
-      ? "rgb(1, 2, 3)"
+  /** Another value of the same kind. A sum, or a value in a unit of its own, gets a little more added. */
+  const other = (/** @type {string} */ v, /** @type {boolean} */ colour) =>
+    colour
+      ? /^-?[\d.]+(deg)?\s+[\d.]+%/.test(v) ? "1 2% 3%" : "rgb(1, 2, 3)"
       : /^-?[\d.]+%$/.test(v)
         ? `${parseFloat(v) / 2 + 1}%`
         : /^-?[\d.]+[a-z]+$/.test(v)
@@ -34,7 +35,13 @@ function probe(el, { kind, names }, read) {
                   ? '"?"'
                   : /^[\w\s,"'-]+$/.test(v)
                     ? "fantasy"
-                    : undefined;
+                    : CSS.supports("text-indent", v)
+                      ? `calc(${v} + 3px)`
+                      : CSS.supports("transition-duration", v)
+                        ? `calc(${v} + 3ms)`
+                        : CSS.supports("scale", v)
+                          ? `calc(${v} + 100)`
+                          : undefined;
   /** @param {unknown} o @param {string} at @param {Record<string, string>} out */
   const flat = (o, at, out) => {
     if (typeof o === "object" && o !== null) {
@@ -51,9 +58,9 @@ function probe(el, { kind, names }, read) {
   const changed = [];
   /** @type {string[]} */
   const unchanged = [];
-  for (const name of names) {
+  for (const { name, colour } of names) {
     const v = getComputedStyle(root).getPropertyValue(name).trim();
-    const to = other(v);
+    const to = other(v, colour);
     if (!v || to === undefined) {
       unchanged.push(name);
       continue;
@@ -70,7 +77,7 @@ function probe(el, { kind, names }, read) {
 }
 
 /** @param {readonly Variable[]} variables */
-const cssNames = (variables) => [...new Set(variables.flatMap((v) => v.css ?? []))];
+const cssNames = (variables) => [...new Map(variables.flatMap((v) => (v.css ? [[v.css, { name: v.css, colour: v.type === "COLOR" }]] : []))).values()];
 const run = `return (${probe})(el, what, ${readLayer})`;
 
 /** Which tokens the page let be changed, and which not: a token nothing can change would be missing without a word. @param {Page} page @param {readonly Variable[]} variables */

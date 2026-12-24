@@ -71,6 +71,8 @@ function settingsOf(walk: Walk, t: Token, v: Variable): Setting[] {
     { field: "description", want: about, now: () => v.description, set: () => void (v.description = about), says: "is new" },
     { field: "nameInCode", want: css, now: () => v.codeSyntax.WEB ?? "", set: () => (css ? v.setVariableCodeSyntax("WEB", css) : v.removeVariableCodeSyntax("WEB")) },
   ];
+  // It says which group a token is in, so it can change with its neighbours. A person's own name for it stays.
+  settings.push({ field: "name", want: t.name, theirs: true, now: () => v.name, set: () => void (v.name = t.name) });
   // A true or false has no places it is offered in.
   if (t.type !== "BOOLEAN") {
     const places = [...t.scopes].sort().join(", ");
