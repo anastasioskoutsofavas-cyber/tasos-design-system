@@ -1,6 +1,6 @@
 // A stand-in for Figma, for the tests: as much of its plugin API as the plugin uses, and as strict. It refuses what
 // Figma refuses, with Figma's kind of message, and it works out sizes as auto layout does, near enough to compare them.
-// What real Figma does differently is first made to fail here, then fixed in the plugin.
+// What real Figma does differently is first made to fail here, then fixed in the plugin: figma.test.ts holds its answers.
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 interface Paint { type: string; color: { r: number; g: number; b: number }; opacity?: number; visible?: boolean; boundVariables?: Any }
@@ -93,17 +93,18 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       this._raw = { x: 0, y: 0, width: 100, height: 100, visible: true };
       if (type !== "PAGE" && type !== "SECTION") {
         // A new part's white is there but hidden, where a frame's shows.
-        Object.assign(this._raw, { fills: ["RECTANGLE", "FRAME", "COMPONENT"].includes(type) ? [{ type: "SOLID", color: { r: 1, g: 1, b: 1 }, opacity: 1, visible: type !== "COMPONENT", boundVariables: {} }] : [], strokes: [], strokeWeight: 1, strokeAlign: "INSIDE", opacity: 1, layoutPositioning: "AUTO", constraints: { horizontal: "MIN", vertical: "MIN" }, minWidth: null, maxWidth: null, minHeight: null, maxHeight: null });
-        for (const c of ["topLeft", "topRight", "bottomLeft", "bottomRight"]) this._raw[`${c}Radius`] = 0;
+        const white = f32(type === "RECTANGLE" ? 217 / 255 : 1);
+        Object.assign(this._raw, { fills: ["RECTANGLE", "FRAME", "COMPONENT"].includes(type) ? [{ type: "SOLID", color: { r: white, g: white, b: white }, opacity: 1, visible: type !== "COMPONENT", boundVariables: {} }] : [], strokes: [], strokeWeight: 1, strokeAlign: "INSIDE", opacity: 1, layoutPositioning: "AUTO", constraints: { horizontal: "MIN", vertical: "MIN" }, endX: 0, endY: 0, minWidth: null, maxWidth: null, minHeight: null, maxHeight: null });
+        for (const c of ["topLeft", "topRight", "bottomLeft", "bottomRight"]) this._raw[`${c}Radius`] = type === "COMPONENT_SET" ? 5 : 0;
         for (const s of ["Top", "Right", "Bottom", "Left"]) this._raw[`stroke${s}Weight`] = 1;
       }
       if (type === "SECTION") this._raw.fills = [];
       if (["FRAME", "COMPONENT", "COMPONENT_SET", "INSTANCE", "SLOT"].includes(type)) {
-        Object.assign(this._raw, { layoutMode: "NONE", itemSpacing: 0, paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0, primaryAxisAlignItems: "MIN", counterAxisAlignItems: "MIN", strokesIncludedInLayout: false, clipsContent: true, sizeH: "FIXED", sizeV: "FIXED" });
+        Object.assign(this._raw, { layoutMode: "NONE", itemSpacing: 0, paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0, primaryAxisAlignItems: "MIN", counterAxisAlignItems: "MIN", strokesIncludedInLayout: false, clipsContent: type !== "COMPONENT", sizeH: "FIXED", sizeV: "FIXED" });
       } else Object.assign(this._raw, { sizeH: "FIXED", sizeV: "FIXED" });
       if (["COMPONENT", "COMPONENT_SET"].includes(type)) Object.assign(this._raw, { description: "", documentationLinks: [] });
       if (type === "TEXT") {
-        Object.assign(this._raw, { characters: "", fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textDecoration: null, textDecorationOffset: null, textAutoResize: "WIDTH_AND_HEIGHT", textAlignHorizontal: "LEFT", textTruncation: "DISABLED", maxLines: null, textStyleId: "", hyperlink: null, fills: [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }], sizeH: "HUG", sizeV: "HUG" });
+        Object.assign(this._raw, { characters: "", fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textDecoration: null, textDecorationOffset: null, textAutoResize: "WIDTH_AND_HEIGHT", textAlignHorizontal: "LEFT", textTruncation: "DISABLED", maxLines: null, textStyleId: "", hyperlink: null, fills: [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }], strokeAlign: "OUTSIDE", sizeH: "HUG", sizeV: "HUG" });
       }
       Object.seal(this);
     }
@@ -118,7 +119,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       else this._name = v;
     }
     get parent() { return this._parent; }
-    /** Where it is on the page, and that with what sticks out of it: a line inside its edge adds nothing. */
+    /** Where it is on the page, and that with what sticks out of it: a line on its edge or outside it, clipped or not. */
     get absoluteBoundingBox(): Any {
       const up = this._parent && this._parent.type !== "PAGE" ? this._parent.absoluteBoundingBox : { x: 0, y: 0 };
       const me = this as Any;
@@ -126,6 +127,9 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     }
     get absoluteRenderBounds(): Any {
       const own = this.absoluteBoundingBox;
+      const out = { INSIDE: 0, CENTER: 0.5, OUTSIDE: 1 }[this._raw.strokeAlign as string] ?? 0;
+      const [top, right, bottom, left] = ["Top", "Right", "Bottom", "Left"].map((side) => (this._raw.strokes?.length ? out * this.get(`stroke${side}Weight`) : 0));
+      Object.assign(own, { x: own.x - left, y: own.y - top, width: own.width + left + right, height: own.height + top + bottom });
       if (!this._children || this._raw.clipsContent) return own;
       const all = [own, ...this.children.map((n: Any) => n.absoluteRenderBounds)];
       const [x, y] = [Math.min(...all.map((b) => b.x)), Math.min(...all.map((b) => b.y))];
@@ -192,7 +196,13 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       const i = this._children!.indexOf(n);
       if (i < 0) throw new Error("in remove: the slot was drawn again since this layer was read");
       this.touch();
-      this._children!.splice(i, 1);
+      this.emptying(() => this._children!.splice(i, 1));
+    }
+    /** Does something that may leave it with nothing in its row: it then keeps the size it had. */
+    emptying(change: () => void) {
+      const was = this.laid() && this.kids().length ? [f32(this.width), f32(this.height)] : null;
+      change();
+      if (was && !this.kids().length) [this._raw.width, this._raw.height] = was;
     }
     appendChild(n: Node) { this.adopt(n, (this._children?.length ?? 0) - (n._parent === this ? 1 : 0)); }
     insertChild(i: number, n: Node) {
@@ -218,7 +228,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     // Layout.
     laid() { return this._raw.layoutMode !== undefined && this._raw.layoutMode !== "NONE"; }
     lines(side: string) {
-      if (!this._raw.strokesIncludedInLayout || !this._raw.strokes.length) return 0;
+      if (!this._raw.strokesIncludedInLayout || !this._raw.strokes.length || this._raw.strokeAlign !== "INSIDE") return 0;
       return this._bound.strokeWeight ? this.get("strokeWeight") : this.get(`stroke${side}Weight`);
     }
     axis(h: boolean): number {
@@ -226,6 +236,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       // A copy is as big as its original with its own words, whether or not anyone has looked inside.
       if (this.type === "INSTANCE") this.drawn();
       const held = (n: number) => Math.max(this.get(min) ?? 0, Math.min(this.get(max) ?? Infinity, n));
+      if (this.pinned(h) === "STRETCH") return held(this._parent!.axis(h) - this._raw[h ? "x" : "y"] - this._raw[h ? "endX" : "endY"]);
       if (this.type === "TEXT" && !(h && this._raw.textAutoResize !== "WIDTH_AND_HEIGHT")) return held(this.words(h));
       const up = this._parent;
       if (this._raw[size] === "FILL" && up?.laid()) {
@@ -240,11 +251,21 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       }
       if (this._raw[size] !== "HUG" || !this.laid()) return held(this.get(field));
       const kids = this.kids();
+      if (!kids.length) return held(this.get(field));
       const sizes = kids.map((c) => (c._raw[size] === "FILL" ? 0 : c.axis(h)));
       const along = (this._raw.layoutMode === "HORIZONTAL") === h;
       const inner = along ? sizes.reduce((a, b) => a + b, 0) + Math.max(0, kids.length - 1) * this.get("itemSpacing") : Math.max(0, ...sizes);
       const [a, b] = h ? ["Left", "Right"] : ["Top", "Bottom"];
       return held(inner + this.get(`padding${a}`) + this.get(`padding${b}`) + this.lines(a) + this.lines(b));
+    }
+    /** What a layer out of the row is pinned to, across or down. */
+    pinned(h: boolean): string | null { return this._raw.layoutPositioning === "ABSOLUTE" ? this._raw.constraints[h ? "horizontal" : "vertical"] : null; }
+    /** Its place and size, one way. Its size is what is left between the two sides when it is pinned to both. */
+    stand(h: boolean, at: number, size: number) {
+      const [field, end, dim] = h ? ["x", "endX", "width"] : ["y", "endY", "height"];
+      const of = this.pinned(h) ? this._parent!.axis(h) : 0;
+      this._raw[field] = f32(at - ({ CENTER: (of - size) / 2, MAX: of - size }[this.pinned(h)!] ?? 0));
+      if (this.pinned(h) === "STRETCH") Object.assign(this._raw, { [end]: f32(of - at - size), [dim]: f32(size) });
     }
     kids() { return (this.type === "INSTANCE" ? this.drawn() : this._children!).filter((c) => c._raw.layoutPositioning !== "ABSOLUTE" && c._raw.visible); }
     words(h: boolean): number {
@@ -263,7 +284,10 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       // A tie is lost only where the size changes.
       if (f32(w) !== f32(this.width)) delete this._bound.width;
       if (f32(h) !== f32(this.height)) delete this._bound.height;
+      const { x, y } = this as Any;
       Object.assign(this._raw, { width: f32(w), height: f32(h), sizeH: "FIXED", sizeV: "FIXED" });
+      this.stand(true, x, w);
+      this.stand(false, y, h);
       if (this.type === "TEXT") this._raw.textAutoResize = "NONE";
     }
     resizeWithoutConstraints(w: number, h: number) {
@@ -356,7 +380,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     }
     /** New words from a property: the text keeps its style and loses an underline of its own. */
     reword(words: string) {
-      this.stretching(() => Object.assign(this._raw, { characters: words, textDecoration: null, textDecorationOffset: null }));
+      Object.assign(this._raw, { characters: words, textDecoration: null, textDecorationOffset: null });
     }
     /** Where a text's own underline is kept: with its words, so with the property they come from, for every look at once. */
     get kept(): Any {
@@ -372,17 +396,6 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       const from = [this.kept, textStyles.get(this._raw.textStyleId)?._raw ?? {}].find((u) => u.textDecoration);
       const textDecoration = from?.textDecoration ?? "NONE";
       return { textDecoration, textDecorationOffset: textDecoration === "UNDERLINE" ? (from.textDecorationOffset ?? { unit: "AUTO" }) : null };
-    }
-    /** Does something that may change the size of what this is in; what is pinned to both sides of it follows. */
-    stretching(change: () => void) {
-      const over: Any[] = [];
-      for (let up = this._parent; up && "layoutMode" in up._raw; up = up._parent) over.push({ up, width: up.width, height: up.height });
-      change();
-      for (const { up, width, height } of over) for (const c of up._children!) {
-        if (c._raw.layoutPositioning !== "ABSOLUTE") continue;
-        if (c._raw.constraints.horizontal === "STRETCH") c._raw.width = f32(c.width + up.width - width);
-        if (c._raw.constraints.vertical === "STRETCH") c._raw.height = f32(c.height + up.height - height);
-      }
     }
     /** A new slot, with a property of its own on the part, which every look of a set shares. */
     createSlot() {
@@ -482,7 +495,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         return slot;
       };
       const mine = this._raw.sizeH === "FILL";
-      for (const f of Object.keys(main._raw)) if (!(mine && f === "width") && !["x", "y", "visible", "layoutPositioning", "constraints", "description", "documentationLinks"].includes(f) && !(f === "sizeH" && this._raw.sizeH === "FILL")) this._raw[f] = main._raw[f];
+      for (const f of Object.keys(main._raw)) if (!(mine && f === "width") && !["x", "y", "endX", "endY", "visible", "layoutPositioning", "constraints", "description", "documentationLinks"].includes(f) && !(f === "sizeH" && this._raw.sizeH === "FILL")) this._raw[f] = main._raw[f];
       this._bound = main._bound;
       return main._children!.map((k) => same(k, this));
     }
@@ -529,16 +542,24 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
   // Plain fields, each read through its variable and written with a check.
   const field = (name: string, set: (n: Node, v: Any) => void = (n, v) => n.put(name, v), get: (n: Node) => Any = (n) => n.get(name)) =>
     Object.defineProperty(Node.prototype, name, { get() { return get(this); }, set(v) { set(this, v); }, configurable: true });
-  // What is pinned to the middle of what it is in stays there, whatever either's size.
-  for (const [f, size, side] of [["x", "width", "horizontal"], ["y", "height", "vertical"]]) {
-    const middle = (n: Node) => (n._raw.layoutPositioning === "ABSOLUTE" && n._raw.constraints[side] === "CENTER" ? ((n._parent as Any)[size] - (n as Any)[size]) / 2 : 0);
-    field(f, (n, v) => n.put(f, v - middle(n)), (n) => n._raw[f] + middle(n));
+  // A layer out of the row is kept by its distance from what it is pinned to, so it stays there whatever either's size.
+  for (const [f, h] of [["x", true], ["y", false]] as const) {
+    field(f, (n, v) => {
+      const size = n.pinned(h) && n.axis(h);
+      n.put(f, v);
+      if (size !== null) n.stand(h, v, size);
+    }, (n) => {
+      const to = n.pinned(h);
+      return f32(n._raw[f] + (to === "CENTER" ? (n._parent!.axis(h) - n.axis(h)) / 2 : to === "MAX" ? n._parent!.axis(h) - n.axis(h) : 0));
+    });
   }
-  for (const f of ["visible", "opacity", "itemSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "primaryAxisAlignItems", "counterAxisAlignItems", "strokesIncludedInLayout", "clipsContent", "minWidth", "maxWidth", "minHeight", "maxHeight", "description", "documentationLinks", "strokeAlign", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius", "strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight"]) field(f);
+  field("visible", (n, v) => (n._parent && n._parent.type !== "PAGE" ? n._parent.emptying(() => n.put("visible", v)) : n.put("visible", v)));
+  for (const f of ["opacity", "itemSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "primaryAxisAlignItems", "counterAxisAlignItems", "strokesIncludedInLayout", "clipsContent", "minWidth", "maxWidth", "minHeight", "maxHeight", "description", "documentationLinks", "strokeAlign", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius", "strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight"]) field(f);
   field("constraints", (n, v) => {
-    const at = [(n as Any).x, (n as Any).y];
+    const { x, y, width, height } = n as Any;
     n.put("constraints", copy(v));
-    [(n as Any).x, (n as Any).y] = at;
+    n.stand(true, x, width);
+    n.stand(false, y, height);
   }, (n) => deepFreeze(copy(n._raw.constraints ?? null)));
   for (const f of ["fills", "strokes"]) field(f, (n, v) => n.put(f, paints(v)), (n) => deepFreeze(copy(n._raw[f])));
   field("layoutMode", (n, v) => {
@@ -547,7 +568,10 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
   });
   field("layoutPositioning", (n, v) => {
     if (v === "ABSOLUTE" && !n._parent?.laid()) throw new Error("in set_layoutPositioning: Can only set layoutPositioning = ABSOLUTE if the parent node has layoutMode !== NONE");
-    n.put("layoutPositioning", v);
+    const { x, y, width, height } = n as Any;
+    n._parent?.emptying(() => n.put("layoutPositioning", v));
+    n.stand(true, x, width);
+    n.stand(false, y, height);
   });
   field("layoutSizingHorizontal", (n, v) => n.sizing("sizeH", v), (n) => n._raw.sizeH);
   field("layoutSizingVertical", (n, v) => n.sizing("sizeV", v), (n) => n._raw.sizeV);
@@ -562,7 +586,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (n.type !== "TEXT") throw new TypeError(`no such property ${f} on ${n.type} node`);
       needFont(f === "fontName" ? v : n._raw.fontName);
       if (f === "textAutoResize" && v !== "WIDTH_AND_HEIGHT") n._raw.width = n.width;
-      n.stretching(() => n.put(f, v));
+      n.put(f, v);
       // Words on one line are as wide as they are, so they can't fill a row.
       if (f === "textAutoResize") Object.assign(n._raw, v === "WIDTH_AND_HEIGHT" ? { sizeH: "HUG", sizeV: "HUG" } : v === "HEIGHT" ? { sizeV: "HUG" } : {});
       if (["fontName", "fontSize", "lineHeight", "letterSpacing"].includes(f)) n._raw.textStyleId = "";
