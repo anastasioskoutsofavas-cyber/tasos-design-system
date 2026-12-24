@@ -86,14 +86,14 @@ function together(found) {
 /**
  * Makes the kit. What stops it is said all at once, as far as it can be told: each part's first problem.
  * @param {Settings} settings
- * @param {{ check?: boolean }} [how] `check`: to see whether it can be made, so what only its commit waits for doesn't stop it
- * @returns {Promise<{ kit: Kit, pictures: Map<string, Buffer>, waits?: string }>} `waits`: what has to be done before the kit can be made
+ * @param {{ check?: boolean }} [how] `check`: to see whether it can be made, so what it only waits for doesn't stop it
+ * @returns {Promise<{ kit: Kit, pictures: Map<string, Buffer>, waits: string[] }>} `waits`: what has to be done before the kit can be made: a commit, a font
  */
 export async function generate(settings, { check = false } = {}) {
   const wrong = wrongSettings(settings);
   if (wrong.length) throw new Error(wrong.join("\n"));
   const { commit, files, waits, problems } = sourceOf(settings);
-  if (waits && !check) problems.push(waits);
+  if (!check) problems.push(...waits);
   try {
     roomFor(settings.out);
   } catch (e) {
@@ -124,6 +124,9 @@ export async function generate(settings, { check = false } = {}) {
     const { variables } = tokens;
     /** @type {{ part: string, says: string, why: string }[]} */
     const found = [];
+    /** The fonts a person chose that this computer doesn't have. @type {Set<string>} */
+    const lacking = new Set();
+    const lacks = (/** @type {string} */ font) => Object.values(settings.fonts ?? {}).includes(font) && Boolean(lacking.add(font));
     const same = variables.length || !lost.length ? sameInBoth(variables, settings.dark) : undefined;
     if (same) found.push({ part: "", says: same, why: same });
     for (const map of settings.parts) {
@@ -145,7 +148,7 @@ export async function generate(settings, { check = false } = {}) {
           if (missing.length) throw new Error(`${missing.join(" ")} Check "at" in its map.`);
           await setWords(page, root, map);
           const box = await boxOf(page, root);
-          const tree = await layersOf({ page, root, map, look, variables, styles, parts: settings.parts });
+          const tree = await layersOf({ page, root, map, look, variables, styles, parts: settings.parts, lacks });
           const called = [map.key, ...Object.values(look)].join("-").toLowerCase().replace(/[^\w-]+/g, "-");
           // Two looks named in letters a file's name leaves out would share one.
           let picture = `pictures/${called}.png`;
@@ -159,6 +162,9 @@ export async function generate(settings, { check = false } = {}) {
         }
       }
     }
+    const install = [...lacking].map((font) => `${font}, the font chosen for Figma, isn't on this computer. Install it and run this again, or choose another in "fonts": without it, every size would be another font's.`);
+    if (check) waits.push(...install);
+    else found.push(...install.map((why) => ({ part: "", says: why, why })));
     if (found.length) throw new Error(together(found));
     if (lost.length) throw lost[0];
   } finally {
@@ -195,7 +201,7 @@ export async function generate(settings, { check = false } = {}) {
   const texts = (l, filled = {}) => (l.kind === "text" ? 1 : 0) + (l.of ? texts(copied(l), l.slots) : (filled[l.prop ?? ""] ?? l.layers ?? []).reduce((n, c) => n + texts(c, filled), 0));
   const copied = (/** @type {Layer} */ l) => /** @type {Kit["components"][number]} */ (components.find((c) => c.key === l.of)).variants[0].tree;
   for (const c of components) for (const v of c.variants) v.texts = texts(v.tree);
-  return { kit, pictures, ...(waits ? { waits } : {}) };
+  return { kit, pictures, waits };
 }
 
 /**
@@ -291,10 +297,10 @@ export function write(out, { kit, pictures }) {
 /**
  * The commit the kit describes, the last to touch its source, and the files it is made of: those git keeps or would keep, so
  * none that a build writes. `waits` is what has to be done before there is such a commit; `problems` are the settings'.
- * @param {Settings} settings @returns {{ commit: string, files: string[], waits?: string, problems: string[] }}
+ * @param {Settings} settings @returns {{ commit: string, files: string[], waits: string[], problems: string[] }}
  */
 function sourceOf({ folder, source }) {
-  if (!existsSync(folder)) return { commit: "", files: [], problems: [`"folder" in the settings is ${folder}, and there is no such folder.`] };
+  if (!existsSync(folder)) return { commit: "", files: [], waits: [], problems: [`"folder" in the settings is ${folder}, and there is no such folder.`] };
   const git = (/** @type {string[]} */ ...args) => execFileSync("git", args, { cwd: folder, encoding: "utf8", stdio: "pipe", maxBuffer: Infinity });
   const there = source.filter((name) => existsSync(join(folder, name)));
   const problems = source.filter((name) => !there.includes(name)).map((name) => `"source" in the settings names ${name}, and there is nothing by that name in ${folder}.`);
@@ -305,12 +311,12 @@ function sourceOf({ folder, source }) {
       return kept;
     });
     const changed = there.length ? git("status", "--porcelain", "--", ...there).trimEnd() : "";
-    if (changed) return { commit: "", files, problems, waits: `The code has changes that aren't in a commit, so the kit couldn't say which code it describes:\n${changed}` };
-    return { commit: there.length ? git("log", "-1", "--format=%h", "--abbrev=10", "--", ...there).trim() : "", files, problems };
+    if (changed) return { commit: "", files, problems, waits: [`The code has changes that aren't in a commit, so the kit couldn't say which code it describes:\n${changed}`] };
+    return { commit: there.length ? git("log", "-1", "--format=%h", "--abbrev=10", "--", ...there).trim() : "", files, waits: [], problems };
   } catch (e) {
     const { stderr, message } = /** @type {Error & { stderr?: string }} */ (e);
     const says = (stderr || message).trim().split("\n").at(-1)?.replace(/^fatal: /, "");
-    return { commit: "", files: [], problems, waits: `The kit names the commit it describes, and git can't say which that is: ${says}` };
+    return { commit: "", files: [], problems, waits: [`The kit names the commit it describes, and git can't say which that is: ${says}`] };
   }
 }
 
@@ -388,7 +394,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     });
     const { waits, ...made } = await generate(settings, { check });
     const [size, ...rest] = reportOf(made.kit);
-    if (check) console.log([`Checked, and nothing was written. ${waits ? "" : "The kit can be made: "}${size}`, ...(waits ? [waits] : []), ...rest].join("\n"));
+    if (check) console.log([`Checked, and nothing was written. ${waits.length ? "" : "The kit can be made: "}${size}`, ...waits, ...rest].join("\n"));
     else {
       write(settings.out, made);
       console.log(`${basename(settings.out)}: ${[size, ...rest].join("\n")}`);

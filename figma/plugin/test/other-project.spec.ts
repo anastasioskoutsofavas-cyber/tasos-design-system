@@ -81,6 +81,26 @@ test("a font that comes with a computer is drawn in the one a person chose, and 
   }
 });
 
+test("a chosen font this computer doesn't have is waited for, as a commit is: said once, and a check goes on to the rest", async () => {
+  const site = await serve({ fonts: false, tokens: (css) => css.replace('"Nunito Sans", system-ui', "system-ui") });
+  const lacking = { ...settings, folder, storybook: site.address, fonts: { "sans-serif": "Nowhere Sans" } };
+  const waits = ['Nowhere Sans, the font chosen for Figma, isn\'t on this computer. Install it and run this again, or choose another in "fonts": without it, every size would be another font\'s.'];
+  const [button, card] = settings.parts;
+  const lost = { ...card, tree: { ...card.tree, layers: [{ ...card.tree.layers![0], at: "> .fern-card__titel" }, ...card.tree.layers!.slice(1)] } };
+  try {
+    const checked = await generate(lacking, { check: true });
+    expect(checked.waits).toEqual(waits);
+    expect(reportOf(checked.kit)).toEqual([expect.stringMatching(/2 parts in 6 looks/), "Drawn in Nowhere Sans, chosen in place of fonts that come with a computer.", expect.stringMatching(/^--card-fluid/)]);
+    await expect(generate(lacking)).rejects.toThrow(new Error(waits[0]));
+    const said = (how: object) => generate({ ...lacking, parts: [button, lost] }, how).then(() => ["It made a kit."], (e: Error) => e.message.split("\n"));
+    const title = expect.stringMatching(/^Card, Theme=Light: title isn't in its story/);
+    expect(await said({})).toEqual([title, ...waits]);
+    expect(await said({ check: true })).toEqual([title]);
+  } finally {
+    site.close();
+  }
+});
+
 test("a stop says what to do: no Storybook, an address that isn't one, and a story it doesn't have", async () => {
   const site = await serve();
   const at = (storybook: string, more = {}) => expect(generate({ ...settings, ...more, folder, storybook })).rejects;

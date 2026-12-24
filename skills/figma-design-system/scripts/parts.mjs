@@ -164,10 +164,13 @@ export const boxOf = (page, root) =>
 
 /**
  * A part's layers in the look the page shows, measured and tied.
- * @param {{ page: Page, root: string, map: PartMap, look: Look, variables: readonly Variable[], styles: Map<string, TextStyle>, parts: readonly PartMap[] }} at `parts`: all the kit's, of which some are copied here
+ * @param {{
+ *   page: Page, root: string, map: PartMap, look: Look, variables: readonly Variable[], styles: Map<string, TextStyle>, parts: readonly PartMap[],
+ *   lacks?: (font: string) => boolean,
+ * }} at `parts`: all the kit's, of which some are copied here; `lacks`: told of a font the words weren't drawn in, it says whether to go on without
  * @returns {Promise<Layer>}
  */
-export async function layersOf({ page, root, map, look, variables, styles, parts }) {
+export async function layersOf({ page, root, map, look, variables, styles, parts, lacks }) {
   const theme = /** @type {"Light" | "Dark"} */ (look.Theme);
 
   /**
@@ -211,7 +214,7 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
         made.words = await wordsOf(page, selector);
         const family = String(made.fields.fontFamily?.value);
         const other = await otherFont(page, selector, family);
-        if (other) {
+        if (other && !lacks?.(family)) {
           const why = `names ${family}, but the browser drew it in ${other}. Load the font in your examples, or install it on this computer, or its sizes would be another font's.`;
           throw new Error(`${l.name} ${why}`, { cause: new Error(why) });
         }
