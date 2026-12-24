@@ -2,9 +2,9 @@
 // parts in use. What is placed here is placed once: a person may move it, and drawing again leaves it where it is,
 // unless something new needs room.
 import { heldIn, insideOut, lookName, type Component, type Kit, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
-import { keep, keyOf, mark, note } from "./keys.ts";
-import { drawLayer, mine, plainly, shownOf, tiedTo } from "./layers.ts";
-import { settle, type Walk } from "./settle.ts";
+import { isRow, keep, keyOf, mark, note, rowKey } from "./keys.ts";
+import { drawLayer, mine, plainly, shownOf, tiedTo, type Keyed } from "./layers.ts";
+import { gone, learn, settle, type Walk } from "./settle.ts";
 import { offers, propertyOf } from "./slots.ts";
 
 export const SECTIONS = ["Foundations", "Atoms", "Molecules", "Organisms", "Examples"] as const;
@@ -302,28 +302,34 @@ export async function drawFoundations(walk: Walk, today: string) {
   const said = walk.tops.get("stamp") as TextNode | undefined;
   // The day is no change by itself: it is written when something else was drawn.
   const kept = said?.characters.startsWith(stampOf(kit, "")) ? said.characters : stampOf(kit, today);
+  // Where all of it stood, before the first row is drawn.
+  const had = new Map([...(said ? [said] : []), ...groupsOf(walk).values()].map((n) => [n as Box & BaseNode, boxOf(n)]));
   const placed = [await top(walk, section, "stamp", words(walk, "stamp", kept), "The stamp: version, commit and date")];
 
-  const groups = new Map<string, Layer[]>();
-  const add = (group: string, row: Layer) => void groups.set(group, [...(groups.get(group) ?? []), row]);
+  const groups = new Map<string, Keyed[]>();
+  const add = (group: string, row: Keyed) => void groups.set(group, [...(groups.get(group) ?? []), row]);
   const title = (name: string) => (name.includes("/") ? `${name[0].toUpperCase()}${name.slice(1, name.indexOf("/"))}` : "Others").replace(/-/g, " ");
   for (const v of kit.variables) {
     if (v.collection === "Colour dark") continue;
     const colour = v.collection === "Colour light";
     const cell: Layer = { name: "sample", kind: "frame", fields: { layoutMode: plainly("HORIZONTAL"), counterAxisAlignItems: plainly("CENTER"), width: plainly(colour ? 104 : 128), height: plainly(32) }, layers: colour ? THEMES.map((t) => swatch(walk, inTheme(v.key, t), t)) : sample(walk, v) };
     const value = colour ? THEMES.map((t) => String(kit.variables.find((o) => o.key === inTheme(v.key, t))?.code)).join(" and ") : String(v.code);
-    add(colour ? `${title(v.name)}, colours` : title(v.name), row(v.name, [cell, words(walk, "name", v.name), words(walk, "value", value)]));
+    add(colour ? `${title(v.name)}, colours` : title(v.name), row(v, [cell, words(walk, "name", v.name), words(walk, "value", value)]));
   }
-  for (const s of kit.textStyles) add("Text styles", row(s.name, [{ ...words(walk, "sample", s.name), style: s.key }, words(walk, "size", `${s.fields.fontSize.value} on ${String(s.fields.lineHeight.value).toLowerCase()}`)]));
+  for (const s of kit.textStyles) add("Text styles", row(s, [{ ...words(walk, "sample", s.name), style: s.key }, words(walk, "size", `${s.fields.fontSize.value} on ${String(s.fields.lineHeight.value).toLowerCase()}`)]));
+  leaveLast(walk, groups);
   for (const [name, rows] of groups) {
     const column: Layer = { name, kind: "frame", fields: { layoutMode: plainly("VERTICAL"), itemSpacing: plainly(8) }, layers: [heading(walk, "heading", name, 20), ...rows] };
     placed.push(await top(walk, section, `foundations/${name}`, column, `Foundations: ${name}`));
   }
-  if (!toLay(walk, section, "foundations", "The Foundations", placed.some((p) => p.made))) return;
+  leaveLast(walk, groups);
+  sayLeft(walk, groups);
+  if (!toLay(walk, section, "foundations", "The Foundations", placed.some((p) => p.made))) return walk.write ? makeRoom(had) : undefined;
   keep(section!, "laid", "yes");
+  // Those the code no longer has come after the rest.
+  const left = [...groupsOf(walk)].filter(([name, n]) => !groups.has(name) && n.parent?.id === section!.id).map(([, n]) => n);
   let [x, y, right] = [EDGE, EDGE, 0];
-  placed.forEach(({ node }, i) => {
-    const n = node as FrameNode;
+  [...placed.map((p) => p.node as FrameNode), ...left].forEach((n, i) => {
     if (i && y > EDGE * 2.5 && y + n.height > 1600) [x, y] = [x + right + APART, EDGE * 2.5];
     if (y === EDGE * 2.5) right = 0;
     n.x = x;
@@ -333,7 +339,42 @@ export async function drawFoundations(walk: Walk, today: string) {
   });
 }
 
-const row = (name: string, layers: Layer[]): Layer => ({ name, kind: "frame", fields: { layoutMode: plainly("HORIZONTAL"), counterAxisAlignItems: plainly("CENTER"), itemSpacing: plainly(16) }, layers });
+/** The groups that are on the page, by name. */
+const groupsOf = (walk: Walk) => new Map([...walk.tops].flatMap(([key, n]) => (/^foundations\/[^/]+$/.test(key) && n.type === "FRAME" ? [[key.split("/")[1], n] as const] : [])));
+
+/** Puts the rows that aren't a group's own last in it: the others are then in their order, each new one in its place. */
+function leaveLast(walk: Walk, groups: Map<string, Keyed[]>) {
+  if (!walk.write) return;
+  for (const [name, n] of groupsOf(walk)) {
+    const own = new Set(groups.get(name)?.map((r) => r.key));
+    for (const r of n.children.filter((c) => isRow(keyOf(c)) && !own.has(keyOf(c)))) n.appendChild(r);
+  }
+}
+
+const GONE = "no longer in the code";
+/** The rows of tokens the code dropped: marked while the token is still in the file, then said, as a group without rows is. */
+function sayLeft(walk: Walk, groups: Map<string, Keyed[]>) {
+  const known = new Set([...groups.values()].flat().map((r) => r.key));
+  const still = new Set([...walk.variables.keys(), ...walk.styles.keys()].map(rowKey));
+  for (const [key, row] of walk.tops) {
+    if (!isRow(key) || known.has(key)) continue;
+    const label = `Foundations, ${row.name}`;
+    const text = "children" in row && (row.children.find((c) => [`${key}/value`, `${key}/size`].includes(keyOf(c))) as TextNode | undefined);
+    if (!still.has(key)) gone(walk, key, label);
+    else if (text && text.characters !== GONE) {
+      walk.changes.push({ key, what: "change", says: `${label} is marked as ${GONE}` });
+      walk.unexplained.push({ layer: label, field: "words", value: text.characters, reason: "the code no longer has it" });
+      if (!walk.write) continue;
+      text.characters = GONE;
+      learn(text, "characters", GONE);
+    }
+  }
+  for (const [name, n] of groupsOf(walk)) {
+    if (!groups.has(name) && !n.children.some((c) => isRow(keyOf(c)) && !known.has(keyOf(c)))) gone(walk, keyOf(n), `Foundations: ${name}`);
+  }
+}
+
+const row = ({ key, name }: { key: string; name: string }, layers: Layer[]): Keyed => ({ key: rowKey(key), name, kind: "frame", fields: { layoutMode: plainly("HORIZONTAL"), counterAxisAlignItems: plainly("CENTER"), itemSpacing: plainly(16) }, layers });
 /** The same colour's key in either theme. */
 const inTheme = (light: string, theme: (typeof THEMES)[number]) => light.replace("Colour light/", `Colour ${theme.toLowerCase()}/`);
 const swatch = (walk: Walk, key: string, theme: (typeof THEMES)[number]): Layer => ({
@@ -380,27 +421,42 @@ export async function drawExamples(walk: Walk) {
   }
 }
 
-/**
- * Grows each section round what it holds. One that was beside or under another, and is now in its way, moves on right or
- * down, and keeps the room it had, up to what the plugin gives. The rest stay: a person may have put them anywhere.
- */
+interface Box { x: number; y: number; width: number; height: number }
+const boxOf = ({ x, y, width, height }: Box): Box => ({ x, y, width, height });
+
+/** Grows each section round what it holds. */
 export function fitSections(walk: Walk) {
   const all = SECTIONS.flatMap((name) => (walk.tops.get(`section/${name}`) as SectionNode | undefined) ?? []);
-  const had = new Map(all.map((s) => [s, { x: s.x, y: s.y, width: s.width, height: s.height }]));
+  const had = new Map(all.map((s) => [s as Box & BaseNode, boxOf(s)]));
   for (const s of all) {
     const fitted = note(s, "fitted") !== "";
     const right = s.children.reduce((x, n) => Math.max(x, n.x + n.width), 320);
     s.resizeWithoutConstraints(Math.max(right + EDGE, fitted ? s.width : 0), Math.max(bottom(s) + EDGE, fitted ? s.height : 0));
     keep(s, "fitted", "yes");
   }
+  makeRoom(had);
+}
+
+/**
+ * Moves on, right or down, what was beside or under another that has grown and is now in its way. It keeps the room it had,
+ * up to what the plugin gives. The rest stay: a person may have put them anywhere.
+ */
+function makeRoom(had: Map<Box & BaseNode, Box>) {
+  const all = [...had].map(([node, was]) => ({ node, was, is: boxOf(node), home: node.parent?.id }));
   // Who was beside whom is asked of where they were, so no two can push each other on. One that moves down can come beside
-  // another, so it is gone through again, once for each section.
-  for (let round = 0; round < all.length; round++) for (const [at, size, side, breadth] of [["x", "width", "y", "height"], ["y", "height", "x", "width"]] as const) {
-    for (const o of [...all].sort((a, b) => had.get(a)![at] - had.get(b)![at])) for (const s of all) {
-      const gap = had.get(o)![at] - had.get(s)![at] - had.get(s)![size];
-      const next = s[at] + s[size] + Math.min(gap, APART);
-      const facing = o[side] < s[side] + s[breadth] && s[side] < o[side] + o[breadth];
-      if (o !== s && o.parent === s.parent && gap >= 0 && facing && next > o[at] + 0.01) o[at] = next;
+  // another, so it is gone through again, once for each at most.
+  for (let round = 0, moved = true; moved && round < all.length; round++) {
+    moved = false;
+    for (const [at, size, side, breadth] of [["x", "width", "y", "height"], ["y", "height", "x", "width"]] as const) {
+      for (const o of [...all].sort((a, b) => a.was[at] - b.was[at])) for (const s of all) {
+        const gap = o.was[at] - s.was[at] - s.was[size];
+        const next = s.is[at] + s.is[size] + Math.min(gap, APART);
+        const facing = o.is[side] < s.is[side] + s.is[breadth] && s.is[side] < o.is[side] + o.is[breadth];
+        if (o === s || o.home !== s.home || gap < 0 || !facing || next <= o.is[at] + 0.01) continue;
+        o.is[at] = next;
+        moved = true;
+      }
     }
   }
+  for (const { node, is } of all) for (const at of ["x", "y"] as const) if (Math.abs(node[at] - is[at]) > 0.01) node[at] = is[at];
 }

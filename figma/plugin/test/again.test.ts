@@ -282,7 +282,8 @@ test("what the code no longer has is said and left, and nothing is ever deleted"
     k.variables = k.variables.filter((v) => v.name !== "terminal/typing/hold");
   });
   const changes = await plan(next);
-  expect(changes.every((c) => c.what === "gone")).toBe(true);
+  // All that is written about it is in the Foundations.
+  expect(changes.filter((c) => c.what !== "gone").map((c) => c.says)).toEqual(["Foundations, terminal/typing/hold is marked as no longer in the code", "Foundations, Body, underlined is marked as no longer in the code"]);
   expect(changes.map((c) => c.says)).toEqual(expect.arrayContaining([
     "Link is no longer in the code. It stays until you delete it",
     "Chip, Theme=Dark, Fill=Outcome is no longer in the code. It stays until you delete it",

@@ -1,10 +1,12 @@
 // A layer of the kit as a layer in Figma: made if it isn't there, then brought to what the kit says, then its own layers.
 import { lookName, type Layer, type Look, type Rgba, type Value } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
-import { keep, keyOf, mark, note } from "./keys.ts";
+import { isRow, keep, keyOf, mark, note } from "./keys.ts";
 import { gone, settle, type Held, type Setting, type Walk } from "./settle.ts";
 import { filledByHand, isStart, propertyOf, slotIn, slotSetting, start } from "./slots.ts";
 
 type Fields = Layer["fields"];
+/** A layer that may have a key of its own, by which it is found wherever it stands, in place of one made of its place. */
+export type Keyed = Layer & { key?: string };
 type Parent = SceneNode & ChildrenMixin;
 type Frame = FrameNode | ComponentNode | SlotNode;
 type Shaped = Frame | RectangleNode | VectorNode;
@@ -127,16 +129,21 @@ function rowSetting(n: Frame, inside: boolean): Setting {
 const shown = (n: SceneNode): Setting => ({ field: "visible", want: "shown", now: () => (n.visible ? "shown" : "hidden"), set: () => void (n.visible = true) });
 
 /** Draws what a layer holds, or a slot of a copy, each in its place. What a person added there stays, and Check names it. */
-async function drawInside(walk: Walk, parent: Parent, layers: Layer[], at: At, slot?: { copy: InstanceNode; of: string; name: string }) {
-  const keyFor = (l: Layer) => `${at.key}/${l.name}`;
+async function drawInside(walk: Walk, parent: Parent, layers: Keyed[], at: At, slot?: { copy: InstanceNode; of: string; name: string }) {
+  const keyFor = (l: Keyed) => l.key ?? `${at.key}/${l.name}`;
   // Looked up again each time: a slot in a copy is drawn anew when it first changes.
   const there = (l: Layer) => mine(parent, keyFor(l), l);
   for (const [index, child] of layers.entries()) {
     const key = keyFor(child);
     const label = `${at.label}, ${child.name}`;
     let node = there(child);
-    if (!node && !at.loose && (node = strayed(parent, key, child))) {
-      walk.changes.push({ key, what: "by hand", says: `${label}: its place was changed by hand` });
+    const known = child.key ? walk.tops.get(child.key) : undefined;
+    const away = node ? null : known ? (fits(child, known) ? known : null) : at.loose ? null : strayed(parent, key, child);
+    if (away) {
+      node = away;
+      // One known by itself changes places when the code's name for it does, so it isn't said to be a person's doing.
+      if (!child.key) walk.changes.push({ key, what: "by hand", says: `${label}: its place was changed by hand` });
+      else if (!at.quiet) walk.changes.push({ key, what: "change", says: `${label}: put in its place` });
       walk.unexplained.push({ layer: label, field: "layer", value: "in another place", reason: `the code has it in ${at.label}` });
       if (walk.write) {
         parent.insertChild(Math.min(index, parent.children.length), node);
@@ -144,7 +151,8 @@ async function drawInside(walk: Walk, parent: Parent, layers: Layer[], at: At, s
       }
     }
     const old = node ? null : (parent.children.find((c) => keyOf(c) === key) ?? null);
-    await drawLayer(walk, node, child, { parent, index, key, label, quiet: at.quiet, loose: at.loose, old });
+    const drawn = await drawLayer(walk, node, child, { parent, index, key, label, quiet: at.quiet, loose: at.loose, old });
+    if (drawn && child.key) await settle(walk, drawn, label, key, [{ field: "name", want: child.name, theirs: true, now: () => drawn.name, set: () => void (drawn.name = child.name) }], at.quiet);
   }
   const known = new Set(layers.map(keyFor));
   const ours = new Set(layers.flatMap((l) => there(l)?.id ?? []));
@@ -152,6 +160,8 @@ async function drawInside(walk: Walk, parent: Parent, layers: Layer[], at: At, s
     if (ours.has(n.id) || (slot && isStart(walk, slot.of, n))) continue;
     // Of another kind, and said already.
     if (known.has(keyOf(n)) && !walk.write && !layers.some((l) => keyFor(l) === keyOf(n) && there(l))) continue;
+    // Another group's, or its token is gone: said where the Foundations are drawn.
+    if (isRow(keyOf(n)) && !known.has(keyOf(n))) continue;
     if (keyOf(n).startsWith(`${at.key}/`) && !known.has(keyOf(n))) gone(walk, keyOf(n), `${at.label}, ${n.name}`);
     else walk.unexplained.push({ layer: `${at.label}, ${n.name}`, field: "layer", value: "there", reason: "the code doesn't have it" });
   }
@@ -170,6 +180,8 @@ async function drawInside(walk: Walk, parent: Parent, layers: Layer[], at: At, s
         if (n) parent.appendChild(n);
       }
     },
+    // A token that comes back stands last until then, which is nobody's doing, and a group's names are many.
+    ...(layers.some((l) => l.key) ? { figmas: true, says: "is put as the code has it" } : {}),
   }], at.quiet);
 }
 

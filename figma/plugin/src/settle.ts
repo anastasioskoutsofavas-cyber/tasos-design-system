@@ -58,6 +58,9 @@ export interface Walk {
   font: (family: string, weight: number) => FontName;
 }
 
+/** Notes a value given to a field outside `settle`, so that it isn't taken for a person's later. */
+export const learn = (thing: Thing, field: string, value: Held) => keep(thing, "last", JSON.stringify({ ...JSON.parse(note(thing, "last") || "{}"), [field]: value }));
+
 /** What the file has and the code no longer does: said, and left for a person to delete. */
 export function gone(walk: Walk, key: string, label: string) {
   walk.changes.push({ key, what: "gone", says: `${label} is no longer in the code. It stays until you delete it` });

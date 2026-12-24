@@ -1,9 +1,9 @@
 // Draws a kit in the file that is open, or says what drawing it would do. Both are one walk over the kit: the plan is
 // the walk without writing, so what a person says yes to is what is done.
 import { checkKit, lookName, type Kit } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
-import { keep, keyOf, mark, note } from "./keys.ts";
+import { keep, keyOf, mark, note, rowKey } from "./keys.ts";
 import { drawExamples, drawFoundations, drawParts, drawSections, fitSections, readPage, stampOf } from "./sections.ts";
-import { gone, type Change, type Walk } from "./settle.ts";
+import { gone, learn, type Change, type Walk } from "./settle.ts";
 import { drawStyles, loadFonts, loadWritten, readStyles } from "./styles.ts";
 import { drawVariables, readVariables } from "./variables.ts";
 
@@ -58,7 +58,7 @@ export async function walkOver(kit: Kit, write: boolean, { today = "", tell = ()
     const words = stampOf(kit, today);
     if (stamp.characters !== words) {
       stamp.characters = words;
-      keep(stamp, "last", JSON.stringify({ ...JSON.parse(note(stamp, "last")), characters: words }));
+      learn(stamp, "characters", words);
     }
   }
   return walk;
@@ -91,19 +91,19 @@ function sayGone(walk: Walk) {
 
 /** One line for each token and text style: what is written about it, there and in the Foundations, goes with its value. */
 function brief(walk: Walk): Change[] {
-  const tokens = new Map(walk.kit.variables.map((v) => [v.key, `/${v.name}/value`]));
-  for (const s of walk.kit.textStyles) tokens.set(s.key, `/${s.name}/size`);
+  const rows = new Map([...walk.kit.variables, ...walk.kit.textStyles].map((t) => [t.key, rowKey(t.key)]));
   const said = new Set<string>();
   const shown = new Set<string>();
   const kept = walk.changes.filter((c) => {
-    const line = c.what === "make" ? undefined : tokens.get(c.key);
-    if (line === undefined) return true;
-    shown.add(line);
+    const row = c.what === "make" ? undefined : rows.get(c.key);
+    if (row === undefined) return true;
+    shown.add(row);
     // A style's size and its line are two things to say; a token has only its value.
     if (c.key.startsWith("style/")) return true;
     return !said.has(c.key) && said.add(c.key);
   });
-  return kept.filter((c) => c.what !== "change" || !c.key.startsWith("foundations/") || ![...shown].some((line) => c.key.endsWith(line)));
+  // A row's key has three parts, and what the row holds has its row's key first.
+  return kept.filter((c) => c.what !== "change" || !shown.has(c.key.split("/", 3).join("/")));
 }
 
 /** Whether the file holds nothing yet: no layers on any page, no variables, no text styles. */

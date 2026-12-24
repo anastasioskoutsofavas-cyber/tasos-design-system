@@ -9,6 +9,13 @@ export interface Thing {
 
 export const keyOf = (thing: Thing): string => thing.getSharedPluginData(SPACE, "key");
 
+/**
+ * A token's row in the Foundations, one for both themes of a colour. It has the token's key, not one made of where it
+ * stands: a token's name, and the group that puts it in, can change.
+ */
+export const rowKey = (token: string) => `foundations/row/${token.replace(/^Colour dark\//, "Colour light/").replace(/\//g, "|")}`;
+export const isRow = (key: string) => /^foundations\/row\/[^/]+$/.test(key);
+
 /** Names a new thing. A copy starts with its original's data, so what was last drawn starts again too. */
 export function mark(thing: Thing, key: string) {
   thing.setSharedPluginData(SPACE, "key", key);

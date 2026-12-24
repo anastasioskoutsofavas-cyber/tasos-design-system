@@ -19,7 +19,7 @@ It draws a design system in Figma from a kit: real variables, text styles, compo
 
 ## Drawing again
 
-Make a new kit when the code changes, and choose it in the same file. The plugin finds what it drew before, even if you renamed or moved it, and lists what differs. If you changed a value by hand, it says so before it writes the code's value over it. What is no longer in the code is listed and left for you to delete.
+Make a new kit when the code changes, and choose it in the same file. The plugin finds what it drew before, even if you renamed or moved it, and lists what differs. If you changed a value by hand, it says so before it writes the code's value over it. What is no longer in the code is listed and left for you to delete; a token's row in the Foundations says so too, and a renamed token keeps its row.
 
 What you add yourself stays: a layer in a part, another link in a slot, a copy. Check lists each one the code doesn't have. A layer of the plugin's that you moved or hid inside a part goes back to how the code has it. A whole part can stand anywhere, on any page.
 
