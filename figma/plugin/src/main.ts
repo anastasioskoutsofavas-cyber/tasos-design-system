@@ -11,7 +11,6 @@ type Asked = { ask: "plan"; kit: string } | { ask: "draw" | "check" | "compare" 
 let kit: Kit | null = null;
 let busy = false;
 
-figma.skipInvisibleInstanceChildren = true;
 figma.showUI(__html__, { width: 560, height: 640, themeColors: true });
 
 const post = (message: Record<string, unknown>) => figma.ui.postMessage(message);
@@ -55,7 +54,7 @@ figma.ui.onmessage = async (message: Asked) => {
       }
       const changes = await plan(given);
       kit = given;
-      post({ say: "plan", project: `${kit.project} ${kit.version}`, drawn: compareSizes(kit).some((c) => c.figma), changes: summary(changes) });
+      post({ say: "plan", project: `${kit.project} ${kit.version}`, drawn: (await compareSizes(kit)).some((c) => c.figma), changes: summary(changes) });
     } else if (message.ask === "draw" && kit) {
       const changes = await draw(kit, { today: today(), tell });
       figma.commitUndo();
@@ -65,7 +64,7 @@ figma.ui.onmessage = async (message: Asked) => {
     } else if (message.ask === "check" && kit) {
       post({ say: "checked", ...(await check(kit)) });
     } else if (message.ask === "compare" && kit) {
-      post({ say: "compared", looks: compareSizes(kit) });
+      post({ say: "compared", looks: await compareSizes(kit) });
     }
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e);

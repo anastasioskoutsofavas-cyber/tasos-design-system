@@ -26,10 +26,12 @@ const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 export interface Options { fonts?: string[] }
 
-/** A new, empty file open in Figma. `stopAfter(n)` makes the n-th thing made or waited for from then on fail, as a plugin closed halfway. */
+/** A new, empty file open in Figma. `again()` is the plugin started anew on it. `stopAfter(n)` makes the n-th thing made or waited for from then on fail, as a plugin closed halfway. */
 export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mono Regular", "JetBrains Mono Bold"] }: Options = {}) {
   let ids = 1;
   let left = Infinity;
+  let skipHidden = false;
+  const open = new Set<Any>();
   const id = () => `1:${ids++}`;
   const making = () => {
     if (left-- <= 0) throw new Error("The plugin was closed");
@@ -88,7 +90,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       this.type = type;
       this._name = { FRAME: "Frame", RECTANGLE: "Rectangle", TEXT: "Text", VECTOR: "Vector", SECTION: "Section", COMPONENT: "Component" }[type] ?? type;
       if (["FRAME", "COMPONENT", "COMPONENT_SET", "SECTION", "PAGE", "SLOT"].includes(type)) this._children = [];
-      this._raw = { x: 0, y: 0, width: 100, height: 100 };
+      this._raw = { x: 0, y: 0, width: 100, height: 100, visible: true };
       if (type !== "PAGE" && type !== "SECTION") {
         Object.assign(this._raw, { fills: ["RECTANGLE", "FRAME"].includes(type) ? [{ type: "SOLID", color: { r: 1, g: 1, b: 1 } }] : [], strokes: [], strokeWeight: 1, strokeAlign: "INSIDE", opacity: 1, layoutPositioning: "AUTO", constraints: { horizontal: "MIN", vertical: "MIN" }, minWidth: null, maxWidth: null, minHeight: null, maxHeight: null });
         for (const c of ["topLeft", "topRight", "bottomLeft", "bottomRight"]) this._raw[`${c}Radius`] = 0;
@@ -133,9 +135,12 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       return new Uint8Array([137, 80, 78, 71]);
     }
     get children(): readonly Node[] {
-      if (this.type === "INSTANCE") return this.drawn();
+      // A page a plugin hasn't asked for keeps what it holds to itself.
+      if (this.type === "PAGE" && !open.has(this)) throw new Error("in get_children: Cannot access children on a page that has not been explicitly loaded. Call page.loadAsync() first.");
+      const seen = (all: Node[]) => (skipHidden && this.copied() ? all.filter((n) => n._raw.visible) : all);
+      if (this.type === "INSTANCE") return seen(this.drawn());
       if (!this._children) throw new TypeError(`in get_children: no such property on ${this.type} node`);
-      return Object.freeze([...this._children]);
+      return Object.freeze([...seen(this._children)]);
     }
     /** Every write passes here: is it this node's, and does this kind of node have it. */
     mine(field: string) {
@@ -178,6 +183,8 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         this._own = true;
       } else if (this.inCopy()) throw new Error("in appendChild: Cannot move node. New parent is an instance or is inside of an instance");
     }
+    /** Whether it is a copy, or anything in one, slots too. */
+    copied(): boolean { return this.type === "INSTANCE" || (this._parent?.copied() ?? false); }
     inCopy(): boolean { return this.type === "INSTANCE" || (this.type !== "SLOT" && (this._parent?.inCopy() ?? false)); }
     keeps(slot: Node): boolean { return this.type === "INSTANCE" ? [...this._slots.values()].includes(slot) : (this._parent?.keeps(slot) ?? false); }
     drop(n: Node) {
@@ -215,6 +222,8 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     }
     axis(h: boolean): number {
       const [field, size, min, max] = h ? ["width", "sizeH", "minWidth", "maxWidth"] : ["height", "sizeV", "minHeight", "maxHeight"];
+      // A copy is as big as its original with its own words, whether or not anyone has looked inside.
+      if (this.type === "INSTANCE") this.drawn();
       const held = (n: number) => Math.max(this.get(min) ?? 0, Math.min(this.get(max) ?? Infinity, n));
       if (this.type === "TEXT" && !(h && this._raw.textAutoResize !== "WIDTH_AND_HEIGHT")) return held(this.words(h));
       const up = this._parent;
@@ -236,7 +245,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       const [a, b] = h ? ["Left", "Right"] : ["Top", "Bottom"];
       return held(inner + this.get(`padding${a}`) + this.get(`padding${b}`) + this.lines(a) + this.lines(b));
     }
-    kids() { return (this.type === "INSTANCE" ? this.drawn() : this._children!).filter((c) => c._raw.layoutPositioning !== "ABSOLUTE"); }
+    kids() { return (this.type === "INSTANCE" ? this.drawn() : this._children!).filter((c) => c._raw.layoutPositioning !== "ABSOLUTE" && c._raw.visible); }
     words(h: boolean): number {
       const s = this._raw.textStyleId ? textStyles.get(this._raw.textStyleId) : this;
       const size = s.typeOf("fontSize");
@@ -304,6 +313,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (!this._defs) throw new TypeError("no such property");
       const all: Any = copy(this._defs);
       if (this.type === "COMPONENT_SET") {
+        if (new Set(this._children!.map((c) => c._name)).size < this._children!.length) throw new Error("in get_componentPropertyDefinitions: Component set has existing errors");
         for (const c of this._children!) for (const part of c._name.split(", ")) {
           const [k, v] = part.split("=");
           if (v === undefined) throw new Error("in get_componentPropertyDefinitions: Component set has existing errors");
@@ -471,7 +481,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         return slot;
       };
       const mine = this._raw.sizeH === "FILL";
-      for (const f of Object.keys(main._raw)) if (!(mine && f === "width") && !["x", "y", "layoutPositioning", "constraints", "description", "documentationLinks"].includes(f) && !(f === "sizeH" && this._raw.sizeH === "FILL")) this._raw[f] = main._raw[f];
+      for (const f of Object.keys(main._raw)) if (!(mine && f === "width") && !["x", "y", "visible", "layoutPositioning", "constraints", "description", "documentationLinks"].includes(f) && !(f === "sizeH" && this._raw.sizeH === "FILL")) this._raw[f] = main._raw[f];
       this._bound = main._bound;
       return main._children!.map((k) => same(k, this));
     }
@@ -486,7 +496,24 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       Object.assign(this._raw, { fontName: s._raw.fontName, textDecoration: null, textDecorationOffset: null });
     }
     // What a page has.
-    async loadAsync() {}
+    async loadAsync() { open.add(this); }
+
+    /** A second one beside it, with all that is written on it, as cmd+D makes. */
+    clone(): Node {
+      const twin = (n: Node): Node => {
+        const c = new Node(n.type);
+        Object.assign(c, { _name: n._name, _bound: { ...n._bound }, _refs: n._refs && { ...n._refs }, _main: n._main, _props: { ...n._props }, _shared: { ...n._shared }, _defs: n._defs && copy(n._defs) });
+        Object.assign(c._raw, n._raw);
+        if (n._children) c._children = n._children.map((k) => Object.assign(twin(k), { _parent: c }));
+        return c;
+      };
+      const c = twin(this);
+      const up = this._parent!;
+      up.insertChild(up._children!.indexOf(this) + 1, c);
+      return c;
+    }
+    getRangeAllFontNames() { return [copy(this._raw.fontName)]; }
+    get hasMissingFont() { return this.type === "TEXT" && !fonts.includes(`${this._raw.fontName.family} ${this._raw.fontName.style}`); }
   }
 
   const paints = (v: Any): Paint[] => {
@@ -506,7 +533,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     const middle = (n: Node) => (n._raw.layoutPositioning === "ABSOLUTE" && n._raw.constraints[side] === "CENTER" ? ((n._parent as Any)[size] - (n as Any)[size]) / 2 : 0);
     field(f, (n, v) => n.put(f, v - middle(n)), (n) => n._raw[f] + middle(n));
   }
-  for (const f of ["opacity", "itemSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "primaryAxisAlignItems", "counterAxisAlignItems", "strokesIncludedInLayout", "clipsContent", "minWidth", "maxWidth", "minHeight", "maxHeight", "description", "documentationLinks", "strokeAlign", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius", "strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight"]) field(f);
+  for (const f of ["visible", "opacity", "itemSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "primaryAxisAlignItems", "counterAxisAlignItems", "strokesIncludedInLayout", "clipsContent", "minWidth", "maxWidth", "minHeight", "maxHeight", "description", "documentationLinks", "strokeAlign", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius", "strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight"]) field(f);
   field("constraints", (n, v) => {
     const at = [(n as Any).x, (n as Any).y];
     n.put("constraints", copy(v));
@@ -556,16 +583,22 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     _scopes: string[] = ["ALL_SCOPES"];
     _code: Record<string, string> = {};
     description = "";
-    name: string;
+    _name: string;
     resolvedType: string;
     variableCollectionId: string;
     constructor(name: string, c: Any, type: string) {
       super();
-      this.name = name;
+      this._name = name;
       this.resolvedType = type;
       this.variableCollectionId = c.id;
       this._values[c.modes[0].modeId] = { COLOR: { r: 1, g: 1, b: 1, a: 1 }, FLOAT: 0, STRING: "", BOOLEAN: false }[type];
       Object.seal(this);
+    }
+    get name() { return this._name; }
+    set name(v: string) {
+      if (/[.{}]/.test(v)) throw new Error(`in set_name: invalid variable name ${v}`);
+      if (collections.get(this.variableCollectionId).variableIds.some((i: string) => i !== this.id && variables.get(i).name === v)) throw new Error("in set_name: duplicate variable name");
+      this._name = v;
     }
     get valuesByMode() { return deepFreeze(copy(this._values)); }
     get scopes() { return [...this._scopes]; }
@@ -645,6 +678,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
 
   let page = new Node("PAGE");
   page._name = "Page 1";
+  open.add(page);
   const pages = [page];
   const root = { children: pages, name: "Untitled" };
   const put = (type: string) => () => {
@@ -659,11 +693,14 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
   const figma = {
     mixed,
     root,
+    get skipInvisibleInstanceChildren() { return skipHidden; },
+    set skipInvisibleInstanceChildren(v: boolean) { skipHidden = v; },
     get currentPage() { return page; },
     set currentPage(_: Any) { throw new Error("Setting figma.currentPage is not supported with documentAccess: dynamic-page"); },
     async setCurrentPageAsync(p: Any) {
       await wait();
       page = p;
+      open.add(p);
     },
     createPage() {
       const p = new Node("PAGE");
@@ -756,5 +793,11 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     viewport: { scrollAndZoomIntoView() {} },
     commitUndo() {},
   };
-  return { figma: figma as unknown as PluginAPI, stopAfter: (n: number) => void (left = n) };
+  /** The plugin started anew on the same file: no font is loaded, and only the page that is open. */
+  const again = () => {
+    loaded.clear();
+    open.clear();
+    open.add(page);
+  };
+  return { figma: figma as unknown as PluginAPI, stopAfter: (n: number) => void (left = n), again };
 }

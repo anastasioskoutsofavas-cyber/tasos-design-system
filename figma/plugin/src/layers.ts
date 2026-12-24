@@ -2,7 +2,7 @@
 import { lookName, type Layer, type Look, type Rgba, type Value } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { keep, keyOf, mark, note } from "./keys.ts";
 import { gone, settle, type Held, type Setting, type Walk } from "./settle.ts";
-import { propertyOf, slotIn, slotSetting, strangers } from "./slots.ts";
+import { filledByHand, isStart, propertyOf, slotIn, slotSetting, start } from "./slots.ts";
 
 type Fields = Layer["fields"];
 type Parent = SceneNode & ChildrenMixin;
@@ -27,15 +27,50 @@ interface At {
   label: string;
   /** Its part was just made, which was said already. */
   quiet?: boolean;
+  /** On the page by itself, not in a part: a person may hide it. */
+  loose?: boolean;
+  /** What is there under its key, but of another kind. */
+  old?: SceneNode | null;
 }
+
+const laid = (layer: Layer) => Boolean(layer.kind === "slot" || layer.layers?.length || layer.fields.layoutMode);
+
+/** Whether a layer in Figma is of the kind the kit has: one of another kind can't be given its values. */
+function fits(layer: Layer, n: SceneNode) {
+  const drawing = n.type === "FRAME" && note(n, "drawing") !== "";
+  if (layer.kind === "frame") return laid(layer) ? n.type === "FRAME" && !drawing : n.type === "RECTANGLE";
+  return layer.kind === "shape" ? drawing : n.type === { text: "TEXT", copy: "INSTANCE", slot: "SLOT" }[layer.kind];
+}
+const KINDS = { frame: "a frame", shape: "a drawing", text: "text", copy: "a copy", slot: "a slot" };
+
+/** The kit's own layer in what holds it: the first with its key and of its kind. One after it is a person's double. */
+export const mine = (parent: ChildrenMixin, key: string, layer: Layer) => (parent.children as readonly SceneNode[]).find((n) => keyOf(n) === key && fits(layer, n)) ?? null;
+
+/** What can hold layers, of a part's own. What a copy holds is its part's. */
+const HOLDS = ["FRAME", "COMPONENT", "SLOT", "GROUP", "BOOLEAN_OPERATION", "SECTION"];
+/** Every layer under this one, but not what copies hold. */
+const under = (n: ChildrenMixin): SceneNode[] => (n.children as readonly SceneNode[]).flatMap((c) => [c, ...(HOLDS.includes(c.type) ? under(c as Parent) : [])]);
+
+/** The kit's own layer where a person moved it, somewhere else in its part. */
+function strayed(parent: Parent, key: string, layer: Layer) {
+  let root: BaseNode | null = parent;
+  if (!inCopy(parent)) while (root && root.type !== "COMPONENT") root = root.parent;
+  return (root && under(root as ComponentNode).find((n) => keyOf(n) === key && fits(layer, n))) || null;
+}
+
+/** Whether a layer holds anything that isn't the plugin's. */
+const holdsTheirs = (walk: Walk, n: SceneNode, key: string) => (n.type === "INSTANCE" ? filledByHand(walk, n) : HOLDS.includes(n.type) && under(n as Parent).some((c) => !keyOf(c).startsWith(`${key}/`)));
 
 /** Draws a layer and all it holds, or says what it would do. Without `write`, a layer that isn't there is null. */
 export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer, at: At): Promise<SceneNode | null> {
   let quiet = at.quiet ?? false;
   if (!node) {
-    if (!quiet) walk.changes.push({ key: at.key, what: "make", says: at.label });
+    const { old } = at;
+    const stays = old ? holdsTheirs(walk, old, at.key) : false;
+    if (old) walk.changes.push({ key: at.key, what: "change", says: `${at.label} is now ${KINDS[layer.kind]}${stays ? ". What was there holds something of yours, so it stays beside it" : ""}` });
+    else if (!quiet) walk.changes.push({ key: at.key, what: "make", says: at.label });
     if (!walk.write) {
-      walk.unexplained.push({ layer: at.label, field: "layer", value: "not there", reason: "the code has it" });
+      walk.unexplained.push({ layer: at.label, field: "layer", value: old ? "of another kind" : "not there", reason: "the code has it" });
       return null;
     }
     // Made, named, keyed and put in its place with nothing in between, so that a stop never leaves a stray layer.
@@ -47,9 +82,12 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
     // A new slot is in its part already, after everything else.
     const last = at.parent.children.length - (layer.kind === "slot" ? 1 : 0);
     if (layer.kind !== "slot" || at.index < last) at.parent.insertChild(Math.min(at.index, last), node);
+    // Without its key it is a layer of the person's own.
+    if (stays) keep(old!, "key", "");
+    else old?.remove();
     quiet = true;
   }
-  await settle(walk, node, at.label, at.key, settingsOf(walk, layer, node), quiet);
+  await settle(walk, node, at.label, at.key, [...(at.loose ? [] : [shown(node)]), ...settingsOf(walk, layer, node)], quiet);
   if (layer.kind === "shape") {
     const drawing = node as FrameNode;
     for (const [i, v] of drawing.children.entries()) {
@@ -61,7 +99,8 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
     }
     return node;
   }
-  if (layer.kind !== "copy" && laid(layer)) await drawInside(walk, node as Parent, layer.layers ?? [], at.key, at.label, quiet);
+  const inside = { ...at, quiet };
+  if (layer.kind !== "copy" && laid(layer)) await drawInside(walk, node as Parent, layer.layers ?? [], inside);
   for (const [name, held] of Object.entries(layer.slots ?? {})) {
     const part = walk.tops.get(layer.of!) as ComponentSetNode | undefined;
     const slot = part ? slotIn(node as InstanceNode, part, name) : null;
@@ -69,43 +108,62 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
       if (walk.write) throw new Error(`${at.label} has no slot ${name} to fill. Draw again to put it back.`);
       continue;
     }
-    const key = `${at.key}/${name}`;
-    await settle(walk, node, at.label, at.key, [strangers(slot, name, held.map((h) => `${key}/${h.name}`))], quiet);
-    await drawInside(walk, slot, held, key, at.label, quiet);
+    await settle(walk, node, at.label, at.key, [start(walk, slot, name, layer.of!, quiet)], quiet);
+    await drawInside(walk, slot, held, { ...inside, key: `${at.key}/${name}` }, { copy: node as InstanceNode, of: layer.of!, name });
   }
   // Its middle is known once it holds what it holds.
   if (layer.place === "centred") await settle(walk, node, at.label, at.key, middleSettings(node as Frame), quiet);
   return node;
 }
 
-/** Draws what a layer or a slot holds, each in its place. */
-async function drawInside(walk: Walk, parent: Parent, layers: Layer[], under: string, label: string, quiet: boolean) {
+/** On by default. The browser shows no part that is hidden, so none in the kit is. */
+const shown = (n: SceneNode): Setting => ({ field: "visible", want: "shown", now: () => (n.visible ? "shown" : "hidden"), set: () => void (n.visible = true) });
+
+/** Draws what a layer holds, or a slot of a copy, each in its place. What a person added there stays, and Check names it. */
+async function drawInside(walk: Walk, parent: Parent, layers: Layer[], at: At, slot?: { copy: InstanceNode; of: string; name: string }) {
+  const keyFor = (l: Layer) => `${at.key}/${l.name}`;
+  // Looked up again each time: a slot in a copy is drawn anew when it first changes.
+  const there = (l: Layer) => mine(parent, keyFor(l), l);
   for (const [index, child] of layers.entries()) {
-    const key = `${under}/${child.name}`;
-    await drawLayer(walk, parent.children.find((c) => keyOf(c) === key) ?? null, child, { parent, index, key, label: `${label}, ${child.name}`, quiet });
+    const key = keyFor(child);
+    const label = `${at.label}, ${child.name}`;
+    let node = there(child);
+    if (!node && !at.loose && (node = strayed(parent, key, child))) {
+      walk.changes.push({ key, what: "by hand", says: `${label}: was moved by hand. It goes back to its place` });
+      walk.unexplained.push({ layer: label, field: "layer", value: "in another place", reason: `the code has it in ${at.label}` });
+      if (walk.write) {
+        parent.insertChild(Math.min(index, parent.children.length), node);
+        node = there(child);
+      }
+    }
+    const old = node ? null : (parent.children.find((c) => keyOf(c) === key) ?? null);
+    await drawLayer(walk, node, child, { parent, index, key, label, quiet: at.quiet, loose: at.loose, old });
   }
-  // What else is in a copy is its part's, looked at there.
-  if (parent.type === "INSTANCE" || inCopy(parent)) return;
-  const known = new Set(layers.map((l) => `${under}/${l.name}`));
+  const known = new Set(layers.map(keyFor));
+  const ours = new Set(layers.flatMap((l) => there(l)?.id ?? []));
   for (const n of parent.children) {
-    if (known.has(keyOf(n))) continue;
-    if (keyOf(n).startsWith(`${under}/`)) gone(walk, keyOf(n), `${label}, ${n.name}`);
-    else walk.unexplained.push({ layer: `${label}, ${n.name}`, field: "layer", value: "there", reason: "the code doesn't have it" });
+    if (ours.has(n.id) || (slot && isStart(walk, slot.of, n))) continue;
+    // Of another kind, and said already.
+    if (known.has(keyOf(n)) && !walk.write && !layers.some((l) => keyFor(l) === keyOf(n) && there(l))) continue;
+    if (keyOf(n).startsWith(`${at.key}/`) && !known.has(keyOf(n))) gone(walk, keyOf(n), `${at.label}, ${n.name}`);
+    else walk.unexplained.push({ layer: `${at.label}, ${n.name}`, field: "layer", value: "there", reason: "the code doesn't have it" });
   }
-  const names = new Map(layers.map((l) => [`${under}/${l.name}`, l.name]));
-  const now = () => parent.children.flatMap((n) => names.get(keyOf(n)) ?? []);
-  const there = now();
-  await settle(walk, parent, label, under, [{
-    field: "order",
-    want: layers.flatMap((l) => (there.includes(l.name) ? l.name : [])).join(", "),
+  const now = () => {
+    const names = new Map(layers.map((l) => [there(l)?.id, l.name]));
+    return parent.children.flatMap((n) => names.get(n.id) ?? []);
+  };
+  const has = now();
+  await settle(walk, slot?.copy ?? parent, at.label, at.key, [{
+    field: slot ? `order of ${slot.name}` : "order",
+    want: layers.flatMap((l) => (has.includes(l.name) ? l.name : [])).join(", "),
     now: () => now().join(", "),
     set: () => {
-      for (const key of names.keys()) {
-        const n = parent.children.find((c) => keyOf(c) === key);
+      for (const l of layers) {
+        const n = there(l);
         if (n) parent.appendChild(n);
       }
     },
-  }], quiet);
+  }], at.quiet);
 }
 
 const inCopy = (n: BaseNode | null): boolean => n !== null && (n.type === "INSTANCE" || inCopy(n.parent));
@@ -117,8 +175,6 @@ function original(walk: Walk, of: string, look: Look): ComponentNode {
   if (!found) throw new Error(`There is no ${of} with ${lookName(look)} to copy. Draw again to put it back.`);
   return found as ComponentNode;
 }
-
-const laid = (layer: Layer) => Boolean(layer.kind === "slot" || layer.layers?.length || layer.fields.layoutMode);
 
 function create(walk: Walk, layer: Layer, parent: BaseNode): SceneNode {
   if (layer.kind === "slot") return (parent as ComponentNode).createSlot();

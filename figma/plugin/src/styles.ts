@@ -38,6 +38,33 @@ export async function loadFonts(kit: Kit): Promise<Walk["font"]> {
   };
 }
 
+/**
+ * The fonts of the texts and styles that are there already: Figma writes nothing on words whose own font isn't loaded, and
+ * a person may have put them in another. One this computer lacks stops everything before anything is written.
+ */
+export async function loadWritten(walk: Walk) {
+  const fonts = new Map<string, { font: FontName; where: string }>();
+  const add = (font: FontName, where: string) => void fonts.set(`${font.family} ${font.style}`, { font, where });
+  const look = (n: SceneNode) => {
+    if (n.type === "TEXT") {
+      if (!keyOf(n)) return;
+      const used = n.characters.length ? n.getRangeAllFontNames(0, n.characters.length) : [n.fontName as FontName];
+      if (n.hasMissingFont) throw new Error(`Figma can't find ${used.map((f) => `${f.family} ${f.style}`).join(" or ")}, which "${n.characters}" is written in. Install that font, or give those words another, and choose the kit again. Nothing was drawn.`);
+      used.forEach((f) => add(f, n.name));
+    } else if (n.type === "INSTANCE" ? keyOf(n) && !walk.looks.has(keyOf(n)) : ["FRAME", "COMPONENT_SET", "COMPONENT", "SLOT", "GROUP"].includes(n.type)) (n as FrameNode).children.forEach(look);
+  };
+  // What a section or a frame holds of ours is in the list by itself.
+  for (const n of walk.tops.values()) if (n.type !== "SECTION") look(n);
+  for (const s of walk.styles.values()) add(s.fontName, s.name);
+  for (const { font, where } of fonts.values()) {
+    try {
+      await figma.loadFontAsync(font);
+    } catch {
+      throw new Error(`Figma can't find ${font.family} ${font.style}, which ${where} is in. Install that font, or choose another there, and choose the kit again. Nothing was drawn.`);
+    }
+  }
+}
+
 export async function readStyles(walk: Walk) {
   for (const s of await figma.getLocalTextStylesAsync()) {
     const key = keyOf(s);

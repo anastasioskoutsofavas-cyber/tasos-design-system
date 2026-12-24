@@ -3,7 +3,7 @@
 // unless something new needs room.
 import { heldIn, insideOut, lookName, type Component, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { keep, keyOf, mark, note } from "./keys.ts";
-import { drawLayer, plainly, tiedTo } from "./layers.ts";
+import { drawLayer, mine, plainly, tiedTo } from "./layers.ts";
 import { settle, type Walk } from "./settle.ts";
 import { offers, propertyOf } from "./slots.ts";
 
@@ -18,17 +18,32 @@ const LABEL = 56;
 const paperOf = (walk: Walk, theme: string) => tiedTo(`Colour ${theme.toLowerCase()}/${walk.kit.ground.paper}`);
 const inkOf = (walk: Walk, theme: string) => tiedTo(`Colour ${theme.toLowerCase()}/${walk.kit.ground.ink}`);
 
-/** Everything the plugin put on the page, by key. It looks inside sections and frames, not inside parts or copies. */
-export function readPage(walk: Walk) {
+/**
+ * Everything the plugin put in the file, by key, on whichever page a person has moved it to; its own page comes first. It
+ * looks inside sections and frames, not inside parts or copies.
+ */
+export async function readPage(walk: Walk) {
+  if (!walk.page) return;
+  const parts = new Map(walk.kit.components.map((c) => [c.key, c.name]));
+  // A copy starts with its original's key, and keeps it when it is taken apart, so the key alone doesn't say what is ours.
+  const isIt = (key: string, n: SceneNode) => {
+    const type = key.startsWith("section/") ? "SECTION" : key.startsWith("example/") ? "INSTANCE" : parts.has(key) ? "COMPONENT_SET" : walk.looks.has(key) ? "COMPONENT" : null;
+    return type ? n.type === type : n.type !== "INSTANCE";
+  };
   const look = (nodes: readonly SceneNode[]) => {
     for (const n of nodes) {
       const key = keyOf(n);
-      // A copy starts with its original's key, so a copy a person made isn't the thing itself.
-      if (key && !walk.tops.has(key) && (n.type !== "INSTANCE" || key.startsWith("example/"))) walk.tops.set(key, n);
+      if (key && isIt(key, n)) {
+        if (!walk.tops.has(key)) walk.tops.set(key, n);
+        else if (parts.has(key)) walk.unexplained.push({ layer: `A second ${parts.get(key)}`, field: "layer", value: "there", reason: "the code has one" });
+      }
       if (n.type === "SECTION" || n.type === "FRAME" || n.type === "GROUP") look(n.children);
     }
   };
-  if (walk.page) look(walk.page.children);
+  for (const p of [walk.page, ...figma.root.children.filter((p) => p !== walk.page && p.id !== walk.page!.id)]) {
+    await p.loadAsync();
+    look(p.children);
+  }
 }
 
 export async function drawSections(walk: Walk) {
@@ -72,7 +87,7 @@ function toLay(walk: Walk, on: SectionNode | ComponentSetNode | undefined, key: 
 /** One thing on the page that isn't a part: a heading, a ground, a name, an example. */
 async function top(walk: Walk, section: SectionNode | undefined, key: string, layer: Layer, label: string, quiet = false, behind = false) {
   const there = walk.tops.get(key) ?? null;
-  const node = await drawLayer(walk, there, layer, { parent: section as SectionNode, index: behind ? 0 : Infinity, key, label, quiet });
+  const node = await drawLayer(walk, there, layer, { parent: section as SectionNode, index: behind ? 0 : Infinity, key, label, quiet, loose: true });
   if (node && !there) walk.tops.set(key, node);
   return { node, made: !there && node !== null };
 }
@@ -118,6 +133,8 @@ async function drawPart(walk: Walk, c: Component) {
       // Straight into its set, and the set straight into its section: a stop leaves no part outside one.
       if (set) set.appendChild(node);
       else {
+        // The section may be on another page than the one that is open.
+        section!.appendChild(node);
         set = figma.combineAsVariants([node], section!);
         mark(set, c.key);
         set.name = c.name;
@@ -174,7 +191,7 @@ function reached(layer: Layer, node: SceneNode, prop: string): TextNode[] {
   if (layer.kind === "text") return layer.prop === prop ? [node as TextNode] : [];
   if (!layer.layers || !("children" in node)) return [];
   return layer.layers.flatMap((l) => {
-    const child = node.children.find((n) => keyOf(n) === `${keyOf(node)}/${l.name}`);
+    const child = mine(node, `${keyOf(node)}/${l.name}`, l);
     return child ? reached(l, child, prop) : [];
   });
 }

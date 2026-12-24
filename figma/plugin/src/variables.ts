@@ -1,11 +1,13 @@
 // The kit's tokens as Figma variables. They are all made first and given their values after, so that a link finds the
 // variable it names whatever their order.
 import type { Kit } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
-import { keyOf, mark } from "./keys.ts";
+import { keep, keyOf, mark, note } from "./keys.ts";
 import { gone, settle, type Held, type Setting, type Walk } from "./settle.ts";
 
 type Token = Kit["variables"][number];
 const COLLECTIONS = ["Colour light", "Colour dark", "Size and type"] as const;
+
+const KINDS = { FLOAT: "a number", STRING: "words", COLOR: "a colour", BOOLEAN: "a true or false" };
 
 /** The file's variables, by key. */
 export async function readVariables(walk: Walk) {
@@ -21,6 +23,7 @@ export async function drawVariables(walk: Walk) {
   const collections = new Map<string, VariableCollection>();
   for (const c of await figma.variables.getLocalVariableCollectionsAsync()) if (keyOf(c)) collections.set(keyOf(c), c);
   const fresh = new Set<string>();
+  const again = await clearNames(walk);
   for (const name of COLLECTIONS) {
     const tokens = walk.kit.variables.filter((v) => v.collection === name);
     let collection = collections.get(name);
@@ -31,9 +34,9 @@ export async function drawVariables(walk: Walk) {
     }
     for (const t of tokens) {
       if (walk.variables.has(t.key)) continue;
-      walk.changes.push({ key: t.key, what: "make", says: `${t.name} in ${name}` });
+      if (!again.kinds.has(t.key)) walk.changes.push({ key: t.key, what: "make", says: `${t.name} in ${name}` });
       if (!walk.write || !collection) continue;
-      const v = figma.variables.createVariable(t.name, collection, t.type);
+      const v = figma.variables.createVariable(again.nameOf(t), collection, t.type);
       mark(v, t.key);
       walk.variables.set(t.key, v);
       walk.keys.set(v.id, t.key);
@@ -42,7 +45,7 @@ export async function drawVariables(walk: Walk) {
   }
   for (const t of walk.kit.variables) {
     const v = walk.variables.get(t.key);
-    if (v) await settle(walk, v, `${t.name} in ${t.collection}`, t.key, settingsOf(walk, t, v), fresh.has(t.key));
+    if (v) await settle(walk, v, `${t.name} in ${t.collection}`, t.key, settingsOf(walk, t, v, again.nameOf(t)), fresh.has(t.key));
   }
   const known = new Set(walk.kit.variables.map((t) => t.key));
   for (const [key, v] of walk.variables) {
@@ -50,7 +53,60 @@ export async function drawVariables(walk: Walk) {
   }
 }
 
-function settingsOf(walk: Walk, t: Token, v: Variable): Setting[] {
+/**
+ * Figma lets no two variables of a collection share a name, and none change its kind. So before any is made: one whose
+ * kind changed steps aside, and the names that change all change at once, since two may change places. A name that a
+ * person's variable has, or one the code no longer has, gets a "-" after it.
+ */
+async function clearNames(walk: Walk) {
+  const kinds = new Set<string>();
+  const theirs = new Map<string, Set<string>>();
+  const tokens = new Map(walk.kit.variables.map((t) => [t.key, t]));
+  const groups = new Map((await figma.variables.getLocalVariableCollectionsAsync()).map((c) => [c.id, keyOf(c)]));
+  const all = await figma.variables.getLocalVariablesAsync();
+  const take = (v: Variable, name = v.name) => {
+    const group = groups.get(v.variableCollectionId) ?? "";
+    theirs.set(group, (theirs.get(group) ?? new Set()).add(name));
+  };
+  const free = (group: string, name: string) => {
+    while (theirs.get(group)?.has(name)) name += "-";
+    return name;
+  };
+  const kept: [Variable, Token][] = [];
+  const aside: Variable[] = [];
+  for (const v of all) {
+    const t = walk.variables.get(keyOf(v))?.id === v.id ? tokens.get(keyOf(v)) : undefined;
+    const last = note(v, "last");
+    if (!t) take(v);
+    else if (v.resolvedType !== t.type) aside.push(v);
+    // A name a person gave is theirs, and stays.
+    else if (last && (JSON.parse(last).name ?? v.name) !== v.name && v.name !== t.name) take(v);
+    else kept.push([v, t]);
+  }
+  for (const v of aside) {
+    const t = tokens.get(keyOf(v))!;
+    walk.changes.push({ key: t.key, what: "change", says: `${t.name} in ${t.collection} is now ${KINDS[t.type]}. The old one stays as "${v.name} (was ${KINDS[v.resolvedType as Token["type"]]})" until you delete it` });
+    walk.unexplained.push({ layer: `${t.name} in ${t.collection}`, field: "kind", value: KINDS[v.resolvedType as Token["type"]], reason: `the code has ${KINDS[t.type]}` });
+    kinds.add(t.key);
+    walk.variables.delete(t.key);
+    walk.keys.delete(v.id);
+    if (!walk.write) continue;
+    v.name = free(t.collection, `${v.name} (was ${KINDS[v.resolvedType as Token["type"]]})`);
+    keep(v, "key", "");
+    take(v);
+  }
+  const nameOf = (t: Token) => free(t.collection, t.name);
+  const moving = kept.filter(([v, t]) => v.name !== nameOf(t));
+  for (const [v, t] of moving) walk.changes.push({ key: t.key, what: "change", says: `${t.name} in ${t.collection}: name goes from ${v.name} to ${nameOf(t)}` });
+  if (walk.write) {
+    // With nothing in between, so that a stop never leaves one halfway.
+    moving.forEach(([v], i) => void (v.name = `moving ${i} ${v.id.replace(/\W/g, " ")}`));
+    for (const [v, t] of moving) v.name = nameOf(t);
+  }
+  return { kinds, nameOf };
+}
+
+function settingsOf(walk: Walk, t: Token, v: Variable, name: string): Setting[] {
   const mode = Object.keys(v.valuesByMode)[0];
   const link = typeof t.value === "object" && "link" in t.value ? t.value.link : null;
   const css = t.css ? `var(${t.css})` : "";
@@ -72,7 +128,7 @@ function settingsOf(walk: Walk, t: Token, v: Variable): Setting[] {
     { field: "nameInCode", want: css, now: () => v.codeSyntax.WEB ?? "", set: () => (css ? v.setVariableCodeSyntax("WEB", css) : v.removeVariableCodeSyntax("WEB")) },
   ];
   // It says which group a token is in, so it can change with its neighbours. A person's own name for it stays.
-  settings.push({ field: "name", want: t.name, theirs: true, now: () => v.name, set: () => void (v.name = t.name) });
+  settings.push({ field: "name", want: name, theirs: true, now: () => v.name, set: () => void (v.name = name) });
   // A true or false has no places it is offered in.
   if (t.type !== "BOOLEAN") {
     const places = [...t.scopes].sort().join(", ");

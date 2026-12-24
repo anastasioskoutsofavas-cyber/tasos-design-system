@@ -6,7 +6,7 @@ import { lookName } from "../../../skills/figma-design-system/scripts/kit-format
 import { check } from "../src/check.ts";
 import { draw, plan } from "../src/draw.ts";
 import { keyOf } from "../src/keys.ts";
-import { standIn } from "./figma.ts";
+import { standIn, type Options } from "./figma.ts";
 
 // Each draws the whole kit, some of them many times: seconds, on a busy computer.
 vi.setConfig({ testTimeout: 30_000 });
@@ -14,8 +14,8 @@ vi.setConfig({ testTimeout: 30_000 });
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const kit: Kit = JSON.parse(readFileSync(new URL("../../kit/kit.json", import.meta.url), "utf8"));
 const page = () => figma.currentPage as Any;
-const open = () => {
-  const made = standIn();
+const open = (options?: Options) => {
+  const made = standIn(options);
   (globalThis as Any).figma = made.figma;
   return made;
 };

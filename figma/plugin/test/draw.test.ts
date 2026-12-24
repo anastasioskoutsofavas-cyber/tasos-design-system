@@ -233,18 +233,21 @@ test("a link taken out of a Nav's slot, or a slot taken out of Title bar, is put
   expect(await plan(kit)).toEqual([]);
 });
 
-test("what a person adds to a Nav's slot, or puts in another order there, is said, then put right", async () => {
+test("a Nav's own links put in another order, or its slot put back to what its part has, are said, then put right", async () => {
   await draw(kit);
   const links = () => slotOf(slotOf(drawn("nav").children[0].children[0], "End").children[0], "Links");
   const names = ["notes link", "work link", "about link", "index link"];
-  links().appendChild(drawn("nav-link").children[0].createInstance());
-  expect((await plan(kit)).map((c) => c.says)).toEqual(["Nav, Theme=Light, title-bar, nav-links: what else Links holds was changed by hand from nothing to Nav link"]);
-  await draw(kit);
-  expect(links().children.map((n: Any) => n.name)).toEqual(names);
   links().insertChild(0, links().children[3]);
-  expect(await plan(kit)).not.toEqual([]);
+  expect((await plan(kit)).map((c) => c.says)).toEqual(["Nav, Theme=Light, title-bar, nav-links: order of Links was changed by hand from notes link, work link, about link, index link to index link, notes link, work link, about link"]);
   await draw(kit);
   expect(links().children.map((n: Any) => n.name)).toEqual(names);
+  // As Figma's own "Reset slot" leaves it.
+  for (const n of [...links().children]) n.remove();
+  const start = drawn("nav-link").children[0].createInstance();
+  start.setSharedPluginData("tasos_ds", "key", "nav-links/Theme=Light/links/notes link");
+  links().appendChild(start);
+  await draw(kit);
+  expect([start.removed, links().children.map((n: Any) => n.name)]).toEqual([true, names]);
   expect(await plan(kit)).toEqual([]);
 });
 

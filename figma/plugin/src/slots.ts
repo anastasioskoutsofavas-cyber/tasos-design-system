@@ -55,26 +55,25 @@ export function slotIn(copy: InstanceNode, owner: Owner, name: string): SlotNode
 }
 
 /**
- * What a copy's slot holds that the kit doesn't put there: at first what its part has in it, later what a person added.
- * Those go. What is missing is drawn afterwards, each in its place, so the ones that stay have to be in order.
+ * What a copy's slot starts with: what its part has in it. That goes, and the kit's own is drawn there. What a person
+ * added stays. In a copy that was just made, all of it is the part's.
  */
-export function strangers(slot: SlotNode, name: string, wanted: string[]): Setting {
-  const others = () => slot.children.filter((n) => !wanted.includes(keyOf(n)));
-  const ordered = () => {
-    const at = slot.children.map((n) => wanted.indexOf(keyOf(n))).filter((i) => i >= 0);
-    return at.every((i, k) => !k || i > at[k - 1]);
-  };
+export const isStart = (walk: Walk, of: string, n: SceneNode) => keyOf(n).startsWith(`${of}/`) && !walk.looks.has(keyOf(n)) && keyOf(n).includes("/", of.length + 1);
+export function start(walk: Walk, slot: SlotNode, name: string, of: string, made: boolean): Setting {
+  const first = () => slot.children.filter((n) => made || isStart(walk, of, n));
   return {
-    field: `what else ${name} holds`,
+    field: `what ${name} starts with`,
     want: [],
-    now: () => [...others().map((n) => n.name), ...(ordered() ? [] : ["another order"])],
+    now: () => first().map((n) => n.name),
+    // Read again after each: a slot in a copy is drawn anew when it first changes.
     set: () => {
-      const all = !ordered();
-      // Read again after each: a slot in a copy is drawn anew when it first changes.
-      for (let n; (n = slot.children.find((c) => all || !wanted.includes(keyOf(c)))); ) n.remove();
+      for (let n; (n = first()[0]); ) n.remove();
     },
   };
 }
+
+/** Whether what a copy holds has something a person put there. */
+export const filledByHand = (walk: Walk, copy: InstanceNode) => slotsIn(copy).some((s) => s.children.some((n) => !keyOf(n) || walk.looks.has(keyOf(n))));
 
 /** Which parts Figma offers first for each slot. All parts have to be there, so it comes after them. */
 export async function offers(walk: Walk, c: Component) {
