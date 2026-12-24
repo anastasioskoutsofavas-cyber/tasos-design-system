@@ -2,6 +2,7 @@
 // tokens behind them are ties.mjs's to find.
 import { nodeOf, sessionOf } from "./browser.mjs";
 import { readLayer } from "./read-layer.mjs";
+import { withLines } from "./rings.mjs";
 import { asWritten, translate } from "./translate.mjs";
 
 /** @typedef {import("playwright").Page} Page */
@@ -12,8 +13,8 @@ import { asWritten, translate } from "./translate.mjs";
 /**
  * @typedef {{
  *   fields: Record<string, Value<number | string>>, fills: Value<Rgba>[], strokes: Value<Rgba>[], notes: string[],
- *   path?: string, painted?: boolean, apart?: boolean, ring?: { fields: Record<string, Value<number | string>>, strokes: Value<Rgba>[] },
- * }} Measured
+ *   path?: string, painted?: boolean, apart?: boolean, over?: number, ring?: import("./rings.mjs").Ring, rings?: import("./rings.mjs").Ring[],
+ * }} Measured `ring`: its outline; `rings`: the lines round it or inside it that the code draws as shadows, the lowest first
  */
 
 /** A function sent to the page as words, since it carries another inside it. @param {string[]} names @param {string} body @returns {any} */
@@ -47,18 +48,23 @@ export function shape(raw, make) {
         return [f, make(/** @type {string} */ (translate(list)), css, asWritten(list).chosen ? "chosen for Figma, in place of" : says, `${at}${f}`)];
       }),
     );
+  /** @param {import("./read-layer.mjs").RawColour} colour @param {string} at */
+  const paint = ({ c, css, says }, at) => make(/** @type {Rgba} */ (translate(c)), css, says, at);
   /** @param {import("./read-layer.mjs").RawColour[]} colours @param {string} at */
-  const paints = (colours, at) => colours.map(({ c, css, says }, i) => make(/** @type {Rgba} */ (translate(c)), css, says, `${at}${i}`));
-  return {
+  const paints = (colours, at) => colours.map((c, i) => paint(c, `${at}${i}`));
+  // Which of them can be seen is asked once each is tied: to find a tie, a token's colour is made another.
+  const flats = Object.entries(raw.flats ?? {}).map(([i, { spread, colour, ...how }]) => ({ ...how, ...values({ spread }, `flats.${i}.`), colour: paint(colour, `flats.${i}.colour`) }));
+  return withLines({
     fields: values(raw.fields, "fields."),
     fills: paints(raw.fills, "fills."),
     strokes: paints(raw.strokes, "strokes."),
     ...(raw.painted ? { painted: true } : {}),
     notes: raw.notes,
     ...(raw.apart ? { apart: true } : {}),
+    ...(raw.over ? { over: raw.over } : {}),
     ...(raw.path ? { path: raw.path } : {}),
     ...(raw.ring ? { ring: { fields: values(raw.ring.fields, "ring.fields."), strokes: paints(raw.ring.strokes, "ring.strokes.") } } : {}),
-  };
+  }, /** @type {import("./rings.mjs").Flat[]} */ (flats));
 }
 
 /** The shorthands that set a property, as well as itself. @param {string} css */

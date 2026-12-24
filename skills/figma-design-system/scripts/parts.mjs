@@ -70,6 +70,9 @@ export const forLook = (v, look) => (typeof v === "function" ? /** @type {(look:
 /** @param {string} root @param {string | undefined} at */
 const within = (root, at) => (at ? `${root} ${at}` : root);
 
+/** The keyboard's ring, as every part calls it. */
+const FOCUS = "focus-ring";
+
 /** A part's element and all it holds, for each of its text layers. @param {MapLayer} l @returns {MapLayer[]} */
 const flat = (l) => [l, ...(l.layers ?? []).flatMap(flat)];
 
@@ -103,15 +106,15 @@ export const boxOf = (page, root) =>
     const r = el.getBoundingClientRect();
     const s = getComputedStyle(el);
     const over = s.display === "inline" && s.lineHeight !== "normal" ? (parseFloat(s.lineHeight) - r.height) / 2 : 0;
-    return { x: r.x, y: r.y - over, width: r.width, height: r.height + 2 * over, over };
+    return { x: r.x, y: r.y - over, width: r.width, height: r.height + 2 * over };
   });
 
 /**
  * A part's layers in the look the page shows, measured and tied.
- * @param {{ page: Page, root: string, map: PartMap, look: Look, variables: readonly Variable[], styles: Map<string, TextStyle>, over: number }} at
+ * @param {{ page: Page, root: string, map: PartMap, look: Look, variables: readonly Variable[], styles: Map<string, TextStyle> }} at
  * @returns {Promise<Layer>}
  */
-export async function layersOf({ page, root, map, look, variables, styles, over }) {
+export async function layersOf({ page, root, map, look, variables, styles }) {
   const theme = /** @type {"Light" | "Dark"} */ (look.Theme);
   const where = `${map.name}, ${lookName(look)}`;
 
@@ -143,6 +146,7 @@ export async function layersOf({ page, root, map, look, variables, styles, over 
       if (!m.painted && l.kind !== "text") made.strokes = m.strokes;
       if (m.path) made.path = m.path;
       if (m.apart && l !== map.tree && !l.place && (l.at ?? "") !== rowAt) m.notes.push("Its CSS gives it a place of its own; it is drawn in the row.");
+      ringed(made, m, l);
       if (m.notes.length) made.note = m.notes.join(" ");
       if (l.wide) made.fields.width = { value: (await boxOf(page, selector)).width, plain: "it fills its place; this is the width it is drawn at" };
       if (l.kind === "text") {
@@ -155,25 +159,43 @@ export async function layersOf({ page, root, map, look, variables, styles, over 
         if (!l.fill && !made.fields.width) delete made.fields.textAlignHorizontal;
         if (l.style) styled(made, forLook(l.style, look));
       }
-      if (m.ring) {
-        const { strokeWeight, offset, ...rest } = m.ring.fields;
-        const away = /** @type {number} */ (offset.value);
-        const why = `${offset.tie ? `${offset.tie.replace("Size and type/", "")} is ${away}` : offset.plain}. Figma can't tie a layer's place`;
-        made.layers = [
-          {
-            name: "focus-ring",
-            kind: "frame",
-            place: "outside",
-            fields: { strokeWeight, ...rest, insetX: { value: away, plain: why }, insetY: { value: away - over, plain: over ? `${why}; measured from the line the letters sit in` : why } },
-            strokes: m.ring.strokes,
-          },
-        ];
-      }
     }
     const inside = [];
     for (const child of l.layers ?? []) inside.push(await layer(child, made, l.at ?? ""));
-    if (inside.length || made.layers) made.layers = [...inside, ...(made.layers ?? [])];
+    // The keyboard's ring is drawn over what a box holds, a shadow under it.
+    const rings = made.layers ?? [];
+    const under = rings.filter((r) => r.name !== FOCUS);
+    if (inside.length || rings.length) made.layers = [...under, ...inside, ...rings.filter((r) => r.name === FOCUS)];
     return made;
+  };
+
+  /**
+   * Gives a layer the rings round it, each a layer of its own.
+   * @param {Layer} made @param {import("./measure.mjs").Measured} m @param {MapLayer} l
+   */
+  const ringed = (made, m, l) => {
+    const { over = 0 } = m;
+    const taken = new Set((l.layers ?? []).map((c) => c.name));
+    const free = (/** @type {string} */ name) => {
+      let as = name;
+      for (let n = 2; taken.has(as); n++) as = `${name}-${n}`;
+      taken.add(as);
+      return as;
+    };
+    /** @param {string} name @param {import("./rings.mjs").Ring} ring @returns {Layer} */
+    const ring = (name, { fields: { strokeWeight, offset, ...rest }, strokes }) => {
+      const away = Number(offset.value);
+      const why = `${offset.tie ? `${offset.tie.replace("Size and type/", "")} is ${away}` : offset.plain}. Figma can't tie a layer's place`;
+      const fields = { strokeWeight, ...rest, insetX: { value: away, plain: why }, insetY: { value: away - over, plain: over ? `${why}; measured from the line the letters sit in` : why } };
+      return { name, kind: "frame", place: "outside", fields, strokes };
+    };
+    const rings = [...(m.rings ?? []).map((r) => ring(free("ring"), r)), ...(m.ring ? [ring(FOCUS, m.ring)] : [])];
+    if (!rings.length) return;
+    if (l.kind === "slot") return void m.notes.push("It has a ring round it, which isn't drawn: a slot holds only what is put in it.");
+    if (made.fields.overflow && rings.some(({ fields: f }) => Number(f.insetX.value) + Number(f.strokeWeight.value) > 0)) {
+      m.notes.push("Its ring lies outside it, and Figma hides that with all else that runs over its edge (overflow).");
+    }
+    made.layers = rings;
   };
 
   /**

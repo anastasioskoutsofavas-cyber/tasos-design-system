@@ -175,6 +175,26 @@ test("the keyboard's ring lies outside its part, doesn't move it, and follows it
   expect(ring.width).toBeCloseTo(focus.width + 8, 2);
 });
 
+test("a border the code draws as a shadow is a line outside its part, which is as big as before", async () => {
+  const chip = (k: Kit) => k.components.find((c) => c.key === "chip")!.variants[0].tree;
+  const plainChip = structuredClone(kit);
+  chip(plainChip).strokes = [];
+  delete chip(plainChip).fields.strokeWeight;
+  await draw(plainChip);
+  const { width, height } = drawn("chip").children[0];
+  const shadow = structuredClone(plainChip);
+  Object.assign(chip(shadow), { strokes: [{ value: { r: 1, g: 0, b: 0, a: 1 }, plain: "box-shadow" }] });
+  Object.assign(chip(shadow).fields, { strokeWeight: { value: 3, plain: "box-shadow" }, strokeAlign: { value: "OUTSIDE", plain: "a shadow takes no room" } });
+  await draw(shadow);
+  const step = drawn("chip").children[0];
+  expect([step.width, step.height, step.strokeAlign, step.strokesIncludedInLayout]).toEqual([width, height, "OUTSIDE", false]);
+  expect(await plan(shadow)).toEqual([]);
+  // A border as a border again: inside, and counted.
+  await draw(kit);
+  expect([step.strokeAlign, step.strokesIncludedInLayout, step.width > width]).toEqual(["INSIDE", true, true]);
+  expect(await plan(kit)).toEqual([]);
+});
+
 test("the moon is outlined in the light and filled in the dark", async () => {
   await draw(kit);
   const moon = (look: string) => drawn("theme-switch").children.find((v: Any) => v.name === look).children[0];

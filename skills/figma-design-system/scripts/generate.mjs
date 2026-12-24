@@ -72,8 +72,8 @@ export async function generate(settings) {
         await setWords(page, root, map).catch((cause) => {
           throw new Error(`${map.name}, ${lookName(look)}: its words couldn't be set. ${cause.message.split("\n")[0]}`, { cause });
         });
-        const { over, ...box } = await boxOf(page, root);
-        const tree = await layersOf({ page, root, map, look, variables, styles, over });
+        const box = await boxOf(page, root);
+        const tree = await layersOf({ page, root, map, look, variables, styles });
         const called = [map.key, ...Object.values(look)].join("-").toLowerCase().replace(/[^\w-]+/g, "-");
         // Two looks named in letters a file's name leaves out would share one.
         let picture = `pictures/${called}.png`;

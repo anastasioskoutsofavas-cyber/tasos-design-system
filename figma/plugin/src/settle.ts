@@ -89,7 +89,7 @@ export function say(v: Held): string {
 }
 
 const WORDS: Record<string, string> = {
-  fills: "fill", strokes: "line", characters: "words", itemSpacing: "gap", cornerRadius: "corners", strokeWeight: "line's width", textStyle: "text style",
+  fills: "fill", strokes: "line", characters: "words", itemSpacing: "gap", cornerRadius: "corners", strokeWeight: "line's width", strokeAlign: "line's side", textStyle: "text style",
   paddingLeft: "left padding", paddingRight: "right padding", paddingTop: "top padding", paddingBottom: "bottom padding", textDecoration: "underline", visible: "visibility",
 };
 const wordFor = (field: string) => WORDS[field] ?? (field.includes(" ") ? field : field.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`));

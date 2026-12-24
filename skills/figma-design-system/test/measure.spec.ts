@@ -43,6 +43,14 @@ test("a line that isn't drawn has no width", async () => {
   expect(m.ring).toBeUndefined();
 });
 
+test("a line of no width is no line, on every side or on some", async () => {
+  // Many a reset gives every box a solid line of nothing.
+  const none = await sizes(".it{border:0 solid red}");
+  expect([Object.keys(none.fields).filter((f) => f.startsWith("stroke")), none.strokes]).toEqual([[], []]);
+  const under = await sizes(".it{border:0 solid red;border-bottom:2px solid var(--ink)}");
+  expect([Object.keys(under.fields).filter((f) => f.startsWith("stroke")), under.strokes]).toEqual([["strokeBottomWeight"], [{ value: { r: 0, g: 0, b: 0, a: 1 }, plain: "border-bottom: 2px solid var(--ink)" }]]);
+});
+
 test("a line on one side is that side's", async () => {
   const m = await sizes(".it{border-bottom:1px solid var(--ink)}");
   expect(m.fields.strokeBottomWeight.value).toBe(1);
@@ -72,10 +80,20 @@ test("a tint is a second fill over the first, and a real shadow is noted, not dr
   expect((await sizes(".it{box-shadow:0 2px 4px red}")).notes).toEqual([expect.stringContaining("shadow")]);
 });
 
+test("a border or a ring written as a shadow is a line, tied to its tokens; one of nothing isn't mentioned", async () => {
+  const none = "0 0 0 0 transparent, inset 0 0 0 0 red, 0 0 0 9px transparent";
+  const m = await ties(`.it{border:0 solid red;border-radius:6px;box-shadow:${none}, 0 0 0 calc(var(--gap) - 10px) var(--blue), ${none}}`);
+  expect([m.strokes.map((s) => s.tie), m.fields.strokeWeight.value, m.fields.strokeAlign.value, m.notes]).toEqual([["Colour light/blue"], 2, "OUTSIDE", []]);
+  expect(m.fields.strokeWeight.plain).toContain("--gap");
+  const gap = await ties(`.it{box-shadow:0 0 0 2px var(--paper), 0 0 0 var(--gap) var(--ink), 0 4px 8px red}`);
+  expect([gap.strokes[0].tie, gap.rings!.map((r) => [r.strokes[0].tie, r.fields.strokeWeight.value, r.fields.offset.value])]).toEqual(["Colour light/paper", [["Colour light/ink", 10, 2]]]);
+  expect(gap.notes).toEqual([expect.stringMatching(/0px 4px 8px/)]);
+});
+
 test("a part whose words can't be drawn is named", async () => {
   const p = await show(".it{font-family:Georgia}");
   const map = { key: "note", name: "Note", level: "Atoms", about: "", looks: { Theme: ["Light", "Dark"] }, story: "", root: ".it", props: [], tree: { name: "note", kind: "frame", layers: [{ name: "words", kind: "text", style: "Note" }] } } as const;
-  const drawing = layersOf({ page: p, root: ".it", map: map as unknown as PartMap, look: { Theme: "Light" }, variables, styles: new Map(), over: 0 });
+  const drawing = layersOf({ page: p, root: ".it", map: map as unknown as PartMap, look: { Theme: "Light" }, variables, styles: new Map() });
   await expect(drawing).rejects.toThrow(/^Note, Theme=Light: words can't be drawn\. Georgia comes with a computer/);
 });
 
@@ -138,9 +156,8 @@ test("text: its font, size, line, weight and colour", async () => {
 test("a line height the CSS doesn't set is Figma's own, and an inline part is as tall as its words", async () => {
   const p = await show(".it{display:inline;line-height:normal;font-family:'Fern Sans'}");
   expect((await tiesOf(p, ".it", "text", variables, "Light")).fields.lineHeight).toEqual({ value: "AUTO", plain: "line-height: normal" });
-  const box = await boxOf(p, ".it");
-  expect(box.height).toBeGreaterThan(10);
-  expect(box.over).toBe(0);
+  expect((await boxOf(p, ".it")).height).toBeGreaterThan(10);
+  expect((await tiesOf(p, ".it", "frame", variables, "Light")).over).toBeUndefined();
 });
 
 test("a round corner is tied", async () => {

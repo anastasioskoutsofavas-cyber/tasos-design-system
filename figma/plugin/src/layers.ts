@@ -259,7 +259,8 @@ function layoutSettings(walk: Walk, fields: Fields, n: Frame): Setting[] {
     word("primaryAxisAlignItems", "MIN"),
     word("counterAxisAlignItems", "MIN"),
     yes("clipsContent", fields.overflow?.value === "HIDDEN"),
-    yes("strokesIncludedInLayout", true),
+    // A line that says which side it lies on is a shadow in the code, which takes no room.
+    yes("strokesIncludedInLayout", !fields.strokeAlign),
     ...(["paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "itemSpacing"] as const).map((f) => tieable(walk, n, f, fields[f], 0, (v) => void (n[f] = v ?? 0))),
   ];
 }
@@ -327,7 +328,8 @@ function paintSettings(walk: Walk, layer: Layer, n: Frame | RectangleNode): Sett
   const { fields } = layer;
   const settings = [paintSetting(walk, n, "fills", layer.fills ?? []), paintSetting(walk, n, "strokes", layer.strokes ?? [])];
   if (layer.strokes?.length) {
-    settings.push({ field: "strokeAlign", want: "INSIDE", now: () => n.strokeAlign, set: () => void (n.strokeAlign = "INSIDE") });
+    const side = (fields.strokeAlign?.value ?? "INSIDE") as "INSIDE" | "OUTSIDE";
+    settings.push({ field: "strokeAlign", want: side, why: reason(fields.strokeAlign), now: () => n.strokeAlign, set: () => void (n.strokeAlign = side) });
     if (SIDES.some((s) => fields[s])) for (const s of SIDES) settings.push(tieable(walk, n, s, fields[s], 0, (v) => void (n[s] = v ?? 0)));
     else settings.push(lineWidth(walk, layer, n));
   }

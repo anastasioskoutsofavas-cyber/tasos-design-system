@@ -38,7 +38,8 @@ export const FORMAT = 2;
  * A layer. A `copy` is a copy `of` another part, in one of its looks, with its words `set`; a `slot` takes anything,
  * and `layers` is what it holds at first. `slots` is what a copy holds in its part's slots, by their property. `place` is where it sits: in its parent's row, centred over it, or outside its box.
  * `prop` names the part's property that reaches it, `style` its text style, `path` its drawing. A shape with neither fills
- * nor strokes has its colours in its `path`.
+ * nor strokes has its colours in its `path`. Its line lies inside its edge and takes room, unless `fields.strokeAlign`
+ * says which side it is on: the code then draws it as a shadow, which takes none.
  * @typedef {{
  *   name: string, kind: "frame" | "text" | "shape" | "copy" | "slot", place?: "row" | "centred" | "outside",
  *   fields: Record<string, Value<number | string>>, fills?: Value<Rgba>[], strokes?: Value<Rgba>[],

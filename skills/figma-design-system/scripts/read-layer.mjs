@@ -5,9 +5,11 @@
  * @typedef {{ n: number | string, css: string, says?: string }} RawValue
  * @typedef {{ c: string, css: string, says?: string }} RawColour
  * @typedef {{
- *   fields: Record<string, RawValue>, fills: RawColour[], strokes: RawColour[], notes: string[], path?: string, painted?: boolean, apart?: boolean,
+ *   fields: Record<string, RawValue>, fills: RawColour[], strokes: RawColour[], notes: string[], path?: string, painted?: boolean, apart?: boolean, over?: number,
  *   ring?: { fields: Record<string, RawValue>, strokes: RawColour[] },
- * }} Raw `apart`: its CSS takes it out of the row it is in. A drawing in several colours has them in its `path`, and `painted`.
+ *   flats?: Record<string, { spread: RawValue, colour: RawColour, text: string, inset?: boolean, covers?: boolean }>,
+ * }} Raw `apart`: its CSS takes it out of the row it is in; `over`: standing in a line of text, how much further it reaches in Figma, above and below, where a box is as tall as its line. A drawing in several colours has them in its `path`, and `painted`.
+ *   `flats`: its shadows that are neither soft nor moved, each by its place in the list, which stays when another comes or goes
  */
 
 /**
@@ -164,11 +166,11 @@ export function readLayer(el, kind) {
   } else corners.forEach((c, i) => void (fields[["topLeft", "topRight", "bottomLeft", "bottomRight"][i] + "Radius"] = { n: radii[i], css: c }));
 
   // The browser gives a line that isn't drawn a width of its own, so its style is asked first.
+  const width = (/** @type {string} */ side) => ({ n: parseFloat(s.getPropertyValue(`border-${side.toLowerCase()}-width`)), css: `border-${side.toLowerCase()}-width` });
   const sides = ["Top", "Right", "Bottom", "Left"].filter((side) => {
     const [style, colour] = ["style", "color"].map((p) => s.getPropertyValue(`border-${side.toLowerCase()}-${p}`));
-    return style !== "none" && style !== "hidden" && seen(colour);
+    return style !== "none" && style !== "hidden" && seen(colour) && width(side).n > 0;
   });
-  const width = (/** @type {string} */ side) => ({ n: parseFloat(s.getPropertyValue(`border-${side.toLowerCase()}-width`)), css: `border-${side.toLowerCase()}-width` });
   if (sides.length === 4 && sides.every((side) => width(side).n === width("Top").n)) fields.strokeWeight = width("Top");
   else for (const side of sides) fields[`stroke${side}Weight`] = width(side);
   if (sides.length) {
@@ -180,16 +182,28 @@ export function readLayer(el, kind) {
 
   if (seen(s.backgroundColor)) raw.fills.push({ c: rgb(s.backgroundColor), css: "background-color" });
   if (s.backgroundImage !== "none") raw.notes.push("It has a picture or a gradient behind it, which isn't drawn.");
-  for (const shadow of s.boxShadow === "none" ? [] : s.boxShadow.split(/,(?![^(]*\))/)) {
-    const m = /^\s*([a-z-]+\([^)]*\))\s+(\S+) (\S+) (\S+) (\S+)( inset)?\s*$/.exec(shadow);
-    const box = el.getBoundingClientRect();
-    // A flat inner shadow deeper than the box is a tint over it: a second fill.
-    if (m?.[6] && [m[2], m[3], m[4]].every((v) => v === "0px") && parseFloat(m[5]) >= Math.max(box.width, box.height) / 2) {
-      if (seen(m[1])) raw.fills.push({ c: rgb(m[1]), css: "box-shadow" });
-    } else raw.notes.push(`It has a shadow, which isn't drawn (${shadow.trim()}).`);
+  const box = el.getBoundingClientRect();
+  if (s.display === "inline" && s.lineHeight !== "normal") {
+    const tall = ["line-height", "padding-top", "padding-bottom", "border-top-width", "border-bottom-width"].reduce((n, p) => n + parseFloat(s.getPropertyValue(p)), 0);
+    if (tall !== box.height) raw.over = (tall - box.height) / 2;
+  }
+  for (const [i, shadow] of s.boxShadow === "none" ? [] : s.boxShadow.split(/,(?![^(]*\))/).entries()) {
+    const text = shadow.trim();
+    const [, colour, x, y, blur, reach, inset] = /^([a-z-]+\([^)]*\))\s+(\S+) (\S+) (\S+) (\S+)( inset)?$/.exec(text) ?? [];
+    const flat = [x, y, blur].every((v) => v === "0px");
+    const spread = parseFloat(reach);
+    // One of nothing, as many a stylesheet keeps in case, is no shadow.
+    if (colour && (!seen(colour) || (flat && spread <= 0))) continue;
+    if (!flat) {
+      raw.notes.push(`It has a shadow, which isn't drawn (${text}).`);
+      continue;
+    }
+    // One inside, and deeper than the box, is a tint over it.
+    const covers = Boolean(inset) && spread >= Math.max(box.width, box.height) / 2;
+    (raw.flats ??= {})[i] = { spread: { n: spread, css: "box-shadow" }, colour: { c: rgb(colour), css: "box-shadow" }, text, ...(inset ? { inset: true } : {}), ...(covers ? { covers } : {}) };
   }
 
-  if (s.outlineStyle !== "none" && seen(s.outlineColor)) {
+  if (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) && seen(s.outlineColor)) {
     raw.ring = {
       fields: { strokeWeight: { n: parseFloat(s.outlineWidth), css: "outline-width" }, offset: { n: parseFloat(s.outlineOffset), css: "outline-offset" } },
       strokes: [{ c: rgb(s.outlineColor), css: "outline-color" }],

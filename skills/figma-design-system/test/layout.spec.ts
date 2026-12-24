@@ -29,7 +29,7 @@ const LAID = ["layoutMode", "primaryAxisAlignItems", "counterAxisAlignItems", "i
 async function drawn(css: string, html: string, layers: MapLayer[]) {
   const styles = new Map<string, TextStyle>();
   const tree = await layersOf({
-    page: await show(css, html), root: ".it", look: { Theme: "Light" }, variables, styles, over: 0,
+    page: await show(css, html), root: ".it", look: { Theme: "Light" }, variables, styles,
     map: { key: "it", name: "It", level: "Atoms", about: "", looks: { Theme: ["Light", "Dark"] }, story: "", root: ".it", props: [], tree: { name: "it", kind: "frame", layers } },
   });
   return { tree, styles, layer: (name: string) => tree.layers?.find((l) => l.name === name) as Layer };
@@ -78,6 +78,35 @@ test("a layer taken out of the row is said, unless the map says where it stands"
   const { layer, tree } = await drawn(css, '<div class="it"><b></b><i></i></div>', [{ name: "badge", kind: "frame", at: "b" }, { name: "mark", kind: "frame", at: "i", place: "centred" }]);
   expect(layer("badge").note).toMatch(/place of its own/);
   expect([layer("mark").note, tree.note]).toEqual([undefined, undefined]);
+});
+
+test("rings lie under what a part holds, and the keyboard's over it, each with a name of its own", async () => {
+  const css = ".it{border:1px solid var(--ink);outline:2px solid var(--red);outline-offset:1px;box-shadow:0 0 0 2px var(--paper), 0 0 0 4px var(--red)}";
+  const { tree, layer } = await drawn(css, '<div class="it"><b></b></div>', [{ name: "ring", kind: "frame", at: "b" }]);
+  expect(tree.layers!.map((l) => l.name)).toEqual(["ring-2", "ring-3", "ring", "focus-ring"]);
+  expect(layer("ring-2")).toMatchObject({ kind: "frame", place: "outside", strokes: [{ tie: "Colour light/red" }], fields: { strokeWeight: { value: 2 }, insetX: { value: 2, plain: expect.stringMatching(/can't tie a layer's place/) }, insetY: { value: 2 } } });
+  expect(layer("ring-3")).toMatchObject({ strokes: [{ tie: "Colour light/paper" }], fields: { strokeWeight: { value: 2 }, insetX: { value: 0 } } });
+  expect(tree.note).toBeUndefined();
+});
+
+test("a ring that Figma cuts off, or that a slot can't hold, is said", async () => {
+  const ring = "box-shadow:0 0 0 1px var(--red), 0 0 0 3px var(--ink)";
+  const cut = await drawn(`.it{overflow:hidden;${ring}}`, '<div class="it"></div>', []);
+  expect(cut.tree.note).toMatch(/^Its ring lies outside it, and Figma hides that/);
+  // Its own line isn't cut, and neither is a ring inside it.
+  expect((await drawn(".it{overflow:hidden;box-shadow:0 0 0 1px var(--red), inset 0 0 0 1px var(--ink)}", '<div class="it"></div>', [])).tree.note).toBeUndefined();
+  const { layer } = await drawn(`b{display:block;${ring}}`, '<div class="it"><b></b></div>', [{ name: "body", kind: "slot", at: "b", prop: "Body" }]);
+  expect([layer("body").strokes!.map((s) => s.tie), layer("body").layers, layer("body").note]).toEqual([["Colour light/red"], undefined, expect.stringMatching(/ring.*slot/)]);
+});
+
+test("a part in a line of text has its ring where the browser draws it, and not round the line", async () => {
+  const css = ".it{line-height:30px;padding:3px 0;box-shadow:0 0 0 2px var(--red)}";
+  const html = '<p><a class="it">Words</a></p>';
+  const { tree } = await drawn(css, html, []);
+  // In Figma it is as tall as its line, 30, and its padding, 6.
+  const { height } = (await (await show(css, html)).locator(".it").boundingBox())!;
+  expect(height).toBeLessThan(30);
+  expect(tree.layers).toMatchObject([{ name: "ring", fields: { insetX: { value: 0 }, insetY: { value: (height - 36) / 2 } } }]);
 });
 
 test("a drawing coloured on its pieces, not on itself, has their colours", async () => {
