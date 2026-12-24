@@ -109,12 +109,15 @@ export async function nodeOf(page, selector) {
 
 /**
  * The font an element's words were drawn in, when it isn't the one they name: a page can name a font it never loads,
- * and is then as wide as another. A font the page loads itself is taken at its word, since its file may call it by
- * another name.
+ * and is then as wide as another. A font the page loads under that name is taken at its word, since its file may call it by
+ * another; one it loads under another name is another font.
  * @param {Page} page @param {string} selector @param {string} family @returns {Promise<string | undefined>}
  */
 export async function otherFont(page, selector, family) {
   const { fonts } = await sessionOf(page).send("CSS.getPlatformFontsForNode", { nodeId: await nodeOf(page, selector) });
-  const found = fonts.some((f) => f.isCustomFont || f.familyName.toLowerCase().startsWith(family.toLowerCase()));
+  const named = family.toLowerCase();
+  const loaded = await page.evaluate((name) => [...document.fonts].some((f) => f.status === "loaded" && f.family.replace(/^["']|["']$/g, "").toLowerCase() === name), named);
+  // A computer's own may have its weight after its name: "Inter Medium", but not "Interstate".
+  const found = fonts.some((f) => (f.isCustomFont ? loaded : `${f.familyName.toLowerCase()} `.startsWith(`${named} `)));
   return found || !fonts.length ? undefined : fonts[0].familyName.replace(/^\.SF NS.*/, "the system's own font");
 }

@@ -7,13 +7,13 @@ Every size and colour is measured in a browser from your own examples, and tied 
 ## What it needs
 
 - React components with a Storybook, built or running (version 7 or later)
-- Tokens as CSS variables, set on `:root`
+- Tokens as CSS variables, set on `:root`. They are read from the browser, so any colour format CSS has will do
 - A dark theme turned on by a class or an attribute on the page's root, such as `class="dark"` or `data-theme="dark"`
 - A font Figma can load, such as one from Google Fonts or one installed on your computer, named in your CSS. A list of system fonts alone (`system-ui, Arial`) can't be drawn
 - The project in git, because the kit names the commit it describes
 - Playwright in the project: `npm install --save-dev @playwright/test && npx playwright install chromium`
 - An agent that reads skills, such as Claude Code
-- For drawing: a free Figma account and the Figma desktop app
+- For drawing: a free Figma account, the Figma desktop app, and the plugin, which you build once from its repository
 
 ## Five steps
 
@@ -23,11 +23,11 @@ Every size and colour is measured in a browser from your own examples, and tied 
 4. It writes a folder called `kit`, and tells you which tokens Figma can't hold, and why.
 5. Open the plugin in a new, empty Figma file, choose that folder, and press Draw.
 
-When the code changes, make the kit again and draw again in the same file. The plugin lists what differs and changes only that.
+When the code changes, make the kit again and draw again in the same file. The plugin lists what differs and changes only that. What you added to the file yourself stays.
 
 ## What it can't do yet
 
-- Read tokens kept in the standard token file format, or in JavaScript, without a small reader of your own
+- Read tokens that never become CSS variables, such as ones in a token file or in JavaScript, without a small reader of your own
 - Read components in anything but React
 - Follow a dark theme that only the computer's own setting turns on (`prefers-color-scheme`)
 - Draw a design system that has no dark theme

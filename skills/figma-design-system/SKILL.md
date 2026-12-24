@@ -12,8 +12,8 @@ The scripts here measure a project's own examples in a browser and write a **kit
 ## The order of work
 
 1. **Look.** Find each of these in the project:
-   - the stylesheet that sets the tokens on `:root`, and the selector that changes them for dark
-   - what turns dark on: an attribute or a class on the page's root
+   - the tokens: CSS variables set on `:root`, whichever stylesheet they are in. The scripts read them from the browser, so there is no list to write
+   - what turns dark on: an attribute or a class on the page's root. If nothing does, or only the computer's own setting does, stop and tell the person: a kit needs a light and a dark look
    - the Storybook: a built folder with `index.json` in it, or a running address. Story ids are the keys of `entries` in `index.json`
    - each component's props and CSS
 2. **Write the settings** at `figma/settings.mjs`, from the example below. Start with three or four parts, small ones before the ones made of them.
@@ -27,16 +27,14 @@ The scripts here measure a project's own examples in a browser and write a **kit
    Every part is drawn in light and dark; say that once, above the table. Under it, list what you couldn't tell from the code. End with: "Is this what each part is made of? I'll make the kit once you say yes." **Your turn ends there.** The answer comes from the person; the names and the structure are theirs to live with in Figma.
 4. **Make the kit** after the yes: `node .claude/skills/figma-design-system/scripts/generate.mjs figma/settings.mjs`. It checks the settings, the stories and the fonts itself, and writes all of the kit or nothing, with the reason.
 5. **Read what it says.** It prints each token that isn't a variable, with its reason, and what Figma won't show, such as a shadow. Look at two or three of the pictures: the right part, in the right state, in the right font.
-6. **Tell the person** how many variables, parts and looks there are (a colour is two variables, one for light and one for dark), every line it printed in plain words, and the next step. If they don't have the plugin yet, it is in the same place as this skill: <https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/tree/main/figma/plugin>. Then: in the Figma desktop app, open a new, empty file, run the plugin "Design system from code", choose the kit's folder, read the list, press Draw, then Check, then Compare.
+6. **Tell the person** how many variables, parts and looks there are (a colour is two variables, one for light and one for dark), every line it printed in plain words, and the next step. If they don't have the plugin yet, it is in the same repository as this skill: <https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/tree/main/figma/plugin>. Its README says how to build it, once. Then: in the Figma desktop app, open a new, empty file, run the plugin "Design system from code", choose the kit's folder, read the list, press Draw, then Check, then Compare.
 
-To bring a Figma file up to date, do 4 to 6 again and choose the new kit in the same file. Ask again (3) only if the parts changed.
+To bring a Figma file up to date, do 4 to 6 again and choose the new kit in the same file. Ask again (3) only if the parts changed. What the person added or moved in Figma stays; a value they changed by hand is listed before the code's is written over it.
 
 ## The settings
 
 ```js
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { cssTokens } from "../.claude/skills/figma-design-system/scripts/css-tokens.mjs";
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const Theme = ["Light", "Dark"]; // every part has both
@@ -46,12 +44,11 @@ export default {
   version: "0.3.0",
   folder: here(".."), // the repository
   source: ["src"], // the folders the kit describes: they must be committed
-  tokens: () => cssTokens(readFileSync(here("../src/tokens.css"), "utf8"), { dark: '[data-mode="night"]' }),
   storybook: here("../storybook-static"), // or "http://localhost:6006/"
   build: "npm run build-storybook", // named in a message when a story is missing; leave it out for a running address
   dark: { attribute: "data-mode", on: "night" }, // add off: "day" if light has a value too; or { class: "dark" }
-  ground: { paper: "page", ink: "copy" }, // two colour variables: what parts are shown on, and labelled in
-  out: here("kit"),
+  ground: { paper: "page", ink: "copy" }, // two colour tokens, by their CSS names without the "--": what parts are shown on, and labelled in
+  out: here("kit"), // a folder of its own: the scripts write nothing in one that holds other files
   parts: [
     {
       key: "button", // never changes: Figma's part is found by it
@@ -94,9 +91,9 @@ export default {
 };
 ```
 
-A variable's name comes from its CSS name. When two or more start with the same word, that word is a group: `--space-2` and `--space-4` become `space/2` and `space/4`; `--page` alone stays `page`.
+A variable's name comes from its CSS name. When two or more start with the same word, that word is a group: `--space-2` and `--space-4` become `space/2` and `space/4`; `--page` alone stays `page`. A token with another value on a wider screen is a variable for each width.
 
-Tokens kept in JavaScript or a token file need a small reader that gives the same `{ variables, skipped }`. The type is `Variable` in `scripts/kit-format.mjs`.
+Tokens that never become CSS variables, such as ones kept in JavaScript, need a small reader of your own: `tokens: () => ({ variables, skipped })` in the settings. The type is `Variable` in `scripts/kit-format.mjs`.
 
 ## A layer
 
@@ -125,6 +122,8 @@ Tokens kept in JavaScript or a token file need a small reader that gives the sam
 | --- | --- |
 | The code has changes that aren't in a commit | Ask the person to commit, or whether you may. The kit names its commit |
 | … names X, but the browser drew it in Y | The examples don't load the font. Load it there; don't rename the token |
+| No colour changes when the dark theme is turned on | `dark` doesn't turn the theme on. Look at what the code puts on the page's root |
+| … holds other files | `out` names a folder that isn't the kit's. Give the kit a folder of its own |
 | … names only fonts that come with a computer | Figma needs a font it can load. Ask which one |
 | … has the text style X, but not its size, line, weight or font | Give that layer a style name of its own |
 | Its words aren't one piece of text of its own | `at` points at a box round the words. Point it at the element that holds them |
