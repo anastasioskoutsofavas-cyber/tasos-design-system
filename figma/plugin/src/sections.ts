@@ -114,7 +114,11 @@ async function drawPart(walk: Walk, c: Component) {
   let set = walk.tops.get(c.key) as ComponentSetNode | undefined;
   const fresh = !set;
   let moved = fresh;
-  if (fresh) walk.changes.push({ key: c.key, what: "make", says: `${c.name}, in ${c.variants.length} looks` });
+  const missing = (layer: string) => walk.unexplained.push({ layer, field: "layer", value: "not there", reason: "the code has it" });
+  if (fresh) {
+    walk.changes.push({ key: c.key, what: "make", says: `${c.name}, in ${c.variants.length} looks` });
+    missing(c.name);
+  }
   if (fresh && !walk.write) return;
 
   for (const v of c.variants) {
@@ -123,7 +127,10 @@ async function drawPart(walk: Walk, c: Component) {
     let node = set?.children.find((n) => keyOf(n) === key) as ComponentNode | undefined;
     const made = !node;
     if (!node) {
-      if (!fresh) walk.changes.push({ key, what: "make", says: `${c.name}, ${name}` });
+      if (!fresh) {
+        walk.changes.push({ key, what: "make", says: `${c.name}, ${name}` });
+        missing(`${c.name}, ${name}`);
+      }
       if (!walk.write) continue;
       // One that is outside its set, after a stop or by hand, goes back in.
       node = (walk.tops.get(key) as ComponentNode | undefined) ?? figma.createComponent();

@@ -85,6 +85,18 @@ test("a look someone deleted is made again, and its copies copy it again: no mor
   expect(await gone("title-bar", "Theme=Light")).toEqual(["Title bar, Theme=Light", "Nav, Theme=Light, title-bar: look was changed by hand from title-bar/Theme=Light to one that was deleted"]);
 });
 
+test("Check names a look and a whole part that someone deleted", async () => {
+  drawn("link").children[1].remove();
+  drawn("theme-switch").remove();
+  const wrong = (await check(kit)).unexplained.filter((f) => f.field === "layer");
+  expect(wrong).toEqual([
+    { layer: "Link, Theme=Light, State=Hover", field: "layer", value: "not there", reason: "the code has it" },
+    { layer: "Theme switch", field: "layer", value: "not there", reason: "the code has it" },
+  ]);
+  await again();
+  expect(await named()).toEqual([]);
+});
+
 test("a layer moved out of its slot is out of its place, not out of the code", async () => {
   const look = drawn("nav-links").children[1];
   look.appendChild(look.children[0].children[0]);
