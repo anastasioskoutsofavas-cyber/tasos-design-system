@@ -3,7 +3,7 @@
 // a Figma variable, a link to another where it names another, or a line in `skipped` with its reason.
 import { inPage } from "./measure.mjs";
 import { nodeOf, sessionOf, turn } from "./browser.mjs";
-import { OFFERED } from "./kit-format.mjs";
+import { OFFERED, webs } from "./kit-format.mjs";
 import { ROUND, asWritten, toColour, translate } from "./translate.mjs";
 
 /** @typedef {import("playwright").Page} Page */
@@ -13,6 +13,8 @@ import { ROUND, asWritten, toColour, translate } from "./translate.mjs";
 /** What a name holds in one theme at one width: the CSS that sets it, what the page makes of that, and its value or why it has none. */
 /** @typedef {{ code: string, text: string, value?: Rgba | number | string, reason?: string }} Read */
 /** @typedef {"Light" | "Dark"} Theme */
+
+const ONLY_DARK = "It is set only in the dark theme";
 
 export const COLOUR = ["FRAME_FILL", "SHAPE_FILL", "TEXT_FILL", "STROKE_COLOR"];
 
@@ -34,13 +36,20 @@ const PLACES = /** @type {[RegExp, string[]][]} */ ([
 function edges() {
   /** @type {Set<number>} */
   const found = new Set();
-  const px = (/** @type {string} */ n, /** @type {string} */ unit) => Number(n) * (unit === "px" ? 1 : 16);
+  const probe = document.createElement("i");
+  document.documentElement.append(probe);
+  /** A length in pixels, a sum or in any unit. A rem in a media query is the browser's own 16px, whatever the page's is. */
+  const px = (/** @type {string} */ v) => {
+    probe.style.cssText = `position:absolute;font-size:16px;width:${v.replace(/rem\b/g, "em")}`;
+    return parseFloat(getComputedStyle(probe).width);
+  };
+  const LENGTH = "((?:[^()<>=]|\\((?:[^()]|\\([^()]*\\))*\\))+)";
   const read = (/** @type {string} */ media) => {
     // From a width on, or above it: "min-width: 48em", "width >= 768px", "768px <= width".
-    for (const [, n, unit] of media.matchAll(/min-width:\s*([\d.]+)(px|r?em)/g)) found.add(Math.ceil(px(n, unit)));
-    for (const [, n, unit] of media.matchAll(/max-width:\s*([\d.]+)(px|r?em)/g)) found.add(Math.floor(px(n, unit)) + 1);
-    const sides = [...media.matchAll(/width\s*([<>]=?)\s*([\d.]+)(px|r?em)/g)].map(([, is, n, unit]) => ({ is, at: px(n, unit) }));
-    for (const [, n, unit, is] of media.matchAll(/([\d.]+)(px|r?em)\s*([<>]=?)\s*width/g)) sides.push({ is: is.replace(/[<>]/, (c) => (c === "<" ? ">" : "<")), at: px(n, unit) });
+    for (const [, v] of media.matchAll(new RegExp(`min-width:${LENGTH}`, "g"))) found.add(Math.ceil(px(v)));
+    for (const [, v] of media.matchAll(new RegExp(`max-width:${LENGTH}`, "g"))) found.add(Math.floor(px(v)) + 1);
+    const sides = [...media.matchAll(new RegExp(`width\\s*([<>]=?)${LENGTH}`, "g"))].map(([, is, v]) => ({ is, at: px(v) }));
+    for (const [, v, is] of media.matchAll(new RegExp(`${LENGTH}([<>]=?)\\s*width`, "g"))) sides.push({ is: is.replace(/[<>]/, (c) => (c === "<" ? ">" : "<")), at: px(v) });
     for (const { is, at } of sides) found.add(is === ">=" || is === "<" ? Math.ceil(at) : Math.floor(at) + 1);
   };
   const walk = (/** @type {CSSRuleList} */ rules) => {
@@ -54,12 +63,15 @@ function edges() {
   };
   const open = (/** @type {CSSStyleSheet | null} */ sheet) => {
     try {
-      if (sheet) walk(sheet.cssRules);
+      if (!sheet) return;
+      if (sheet.media.length && [...sheet.cssRules].some((r) => /--[\w-]+\s*:/.test(r.cssText))) read(sheet.media.mediaText);
+      walk(sheet.cssRules);
     } catch {
       // A stylesheet from another address keeps its rules to itself.
     }
   };
   for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets]) open(sheet);
+  probe.remove();
   return [...found].filter((n) => n > 0).sort((a, b) => a - b);
 }
 
@@ -150,6 +162,7 @@ async function readNow(page) {
     if (number !== undefined) return [name, { ...base, value: number }];
     try {
       const value = translate(text);
+      if (webs(value)) return [name, { ...base, reason: `${text} is a length in quotes, for a script to read.` }];
       return [name, Array.isArray(value) ? { ...base, reason: `${text} is several numbers, and a variable holds one.` } : { ...base, value }];
     } catch (e) {
       return [name, { ...base, reason: /** @type {Error} */ (e).message }];
@@ -240,7 +253,7 @@ function asVariables(all, widths) {
       const side = (theme) => {
         const read = readAt(name, theme, width);
         const other = readAt(name, theme === "Light" ? "Dark" : "Light", width);
-        if (!read?.text && other?.text) return { reason: theme === "Light" ? "It is set only in the dark theme, so the light one would have nothing." : "It isn't set in the dark theme." };
+        if (!read?.text && other?.text) return { reason: theme === "Light" ? `${ONLY_DARK}, so the light one would have nothing.` : "It isn't set in the dark theme." };
         if (!read) return { reason: `It isn't set on a screen ${width || widths[1] - 1}px wide.` };
         const to = linkOf(read.code);
         // A link only when the page says so too: both come to the same.
@@ -328,14 +341,19 @@ function namer(all) {
 /**
  * What is wrong when the dark theme changes no colour: its switch in the settings doesn't work here, and a kit made all
  * the same would call the light colours dark.
- * @param {readonly Variable[]} variables @param {import("./browser.mjs").Dark} dark @returns {string | undefined}
+ * @param {readonly Variable[]} variables @param {import("./browser.mjs").Dark} dark @param {readonly Skipped[]} [skipped] @returns {string | undefined}
  */
-export function sameInBoth(variables, dark) {
+export function sameInBoth(variables, dark, skipped = []) {
   const byKey = new Map(variables.map((v) => [v.key, v.value]));
   /** @param {Variable["value"] | undefined} v @returns {unknown} */
   const real = (v) => (typeof v === "object" && "link" in v ? real(byKey.get(v.link)) : v);
   const light = new Map(variables.filter((v) => v.collection === "Colour light").map((v) => [v.name, JSON.stringify(real(v.value))]));
   if (variables.some((v) => v.collection === "Colour dark" && light.get(v.name) !== JSON.stringify(real(v.value)))) return;
+  const half = skipped.filter((s) => s.reason.startsWith(ONLY_DARK)).map((s) => s.css);
+  if (half.length && dark !== "computer" && !("off" in dark)) {
+    const [attribute, on] = "class" in dark ? ["class", dark.class] : [dark.attribute, dark.on];
+    return `${half.slice(0, 3).join(", ")}${half.length > 3 ? ` and ${half.length - 3} more are` : half.length > 1 ? " are" : " is"} set only in the dark theme. If the light one has a value of its own on the page's root, add it to "dark" in the settings: { attribute: "${attribute}", on: "${on}", off: "light" }.`;
+  }
   const how = dark === "computer" ? "when the computer is set to dark" : `when the dark theme is turned on with ${"class" in dark ? `class="${dark.class}"` : `${dark.attribute}="${dark.on}"`} on the page's root`;
   return `No colour changes ${how}. Check "dark" in the settings: an attribute or a class on the page's root, or "computer" when only the computer's own setting turns it on. A design system with no dark theme can't be drawn yet.`;
 }

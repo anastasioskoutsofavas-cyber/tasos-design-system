@@ -75,3 +75,10 @@ test.describe("a list that starts with a font that comes with a computer", () =>
     expect(await otherFont(page, ".window", "Moss Mono")).toBeUndefined();
   });
 });
+
+test("a font is tied to its token though another in the list is written in another script", async () => {
+  const url = address(`${face('"Fern Sans"')}:root{--font-ui:"Fern Sans","ヒラギノ角ゴ ProN W3",sans-serif} .it{font-family:var(--font-ui)}`, '<p class="it">Words</p>').replace("text/html", "text/html;charset=utf-8");
+  const { variables } = await readTokens(browser, [{ url, root: ".it" }], dark);
+  const page = await browser.show(url, { root: ".it", dark });
+  expect((await tiesOf(page, ".it", "text", variables, "Light")).fields.fontFamily).toEqual({ value: "Fern Sans", tie: "Size and type/font-ui" });
+});

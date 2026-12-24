@@ -75,4 +75,18 @@ test("fonts chosen in the settings are named by kind, one for each", () => {
   expect(wrongFonts({ serif: "Lora, serif" })).toEqual([expect.stringMatching(/"Lora, serif".*one font, such as "Noto Serif"/)]);
   expect(wrongFonts({ serif: 400 })).toHaveLength(1);
   expect(wrongFonts("Inter")).toEqual([expect.stringContaining('{ "sans-serif": "Inter" }')]);
+  // Or by the name a package made up for one.
+  expect(wrongFonts({ "Open Sans Variable": "Open Sans", __Inter_d65c78: "Inter" })).toEqual([]);
+  expect(wrongFonts({ "Open Sans Variable": "Open Sans, sans-serif" })).toEqual([expect.stringMatching(/for "Open Sans Variable".*one font, such as "Open Sans"/)]);
+});
+
+test("a list of fonts is read whatever script its names are in, and whatever signs those in quotes hold", () => {
+  expect(translate('"Nunito Sans", "ヒラギノ角ゴ ProN W3", "メイリオ", sans-serif')).toBe("Nunito Sans");
+  expect(translate('Söhne, -apple-system, ".SFNSText-Regular", sans-serif')).toBe("Söhne");
+  const list = 'system-ui, "ヒラギノ角ゴ ProN W3", sans-serif';
+  expect(translate(fontFirst(list, { chosen: { "sans-serif": "Inter" } })!)).toBe("Inter");
+});
+
+test.each(["640px, 768px, 1024px", "100ms, 200ms", "13, 110, 253", "opacity 200ms, transform 200ms", "8px 16px"])("a list that isn't of fonts is refused whole, not cut to its first: %s", (css) => {
+  expect(() => translate(css)).toThrow(css);
 });

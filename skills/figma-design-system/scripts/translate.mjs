@@ -14,7 +14,9 @@ export const ROUND = 9999;
 /** Fonts that come with a computer or name a kind of font: a file for everyone can't use them. The first few are always there. */
 const ALWAYS = /^(system-ui|-apple-system|blinkmacsystemfont|monospace|sans-serif|serif|cursive|fantasy)$/i;
 const SYSTEM = /^(ui-[\w-]+|system-ui|-apple-system|blinkmacsystemfont|sf ?(mono|pro|compact).*|new york.*|menlo|monaco|consolas|courier( new)?|segoe ui.*|helvetica.*|arial.*|georgia|times.*|verdana|tahoma|trebuchet.*|lucida.*|calibri|cambria|palatino.*|liberation.*|dejavu.*|monospace|sans-serif|serif|cursive|fantasy)$/i;
-const FONTS = /^[\w\s,"'-]+$/;
+/** A list of fonts: each a name in quotes, whatever is in it, or words of any script, none of which starts with a digit. */
+const FONT = String.raw`(?:"[^"]*"|'[^']*'|-?[\p{L}_][\p{L}\p{N}\p{M}_-]*(?:\s+-?[\p{L}_][\p{L}\p{N}\p{M}_-]*)*)`;
+const FONTS = new RegExp(String.raw`^${FONT}(?:\s*,\s*${FONT})*$`, "u");
 /** The kinds of font there are, by CSS's words for them, each with one that Figma has. */
 const KINDS = { "sans-serif": "Inter", serif: "Noto Serif", monospace: "Roboto Mono" };
 /** The font a person chose for each kind, for lists that start with one that comes with a computer. */
@@ -106,12 +108,24 @@ export function asWritten(text) {
   return { written: text.replace(put, ""), chosen: why === CHOSEN ? first : undefined };
 }
 
+/** A name a package makes up for a font it loads, which Figma doesn't know it by: "Inter Variable", "__Inter_d65c78". */
+const MADE_UP = /^(?:__(\w+)_[\da-f]{6}|(.+) Variable)$/;
+/** What such a font was most likely called by its maker; nothing for any other. @param {string} font @returns {string | undefined} */
+const makers = (font) => {
+  const [, hashed, plain] = MADE_UP.exec(font) ?? [];
+  return (hashed ?? plain)?.replace(/_/g, " ");
+};
+/** What to add to the settings for a font by such a name; nothing for any other, or once it is there. @param {string} font @param {Record<string, string>} [chosen] @returns {string | undefined} */
+export const askName = (font, chosen = {}) =>
+  chosen[font] || !makers(font) ? undefined : `${font} is what the project's package calls a font, and Figma may not know it by that. Say which it is, in the settings: fonts: { "${font}": "${makers(font)}" }.`;
+
 /** What is wrong with the fonts chosen in the settings. @param {unknown} fonts @returns {string[]} */
 export function wrongFonts(fonts) {
   if (typeof fonts === "string") return [`"fonts" in the settings is "${fonts}". Say which kind of font it is for, such as { "sans-serif": "${fonts}" }.`];
   return Object.entries(fonts ?? {}).flatMap(([kind, name]) => {
-    if (!(kind in KINDS)) return [`"fonts" in the settings has "${kind}". Its kinds are ${Object.keys(KINDS).map((k) => `"${k}"`).join(", ")}.`];
-    return typeof name === "string" && /^[^,"']+$/.test(name) ? [] : [`"fonts" in the settings has ${JSON.stringify(name)} for "${kind}". Give it the name of one font, such as "${KINDS[/** @type {keyof typeof KINDS} */ (kind)]}".`];
+    const such = /** @type {Record<string, string>} */ (KINDS)[kind] ?? makers(kind);
+    if (!such) return [`"fonts" in the settings has "${kind}". Its kinds are ${Object.keys(KINDS).map((k) => `"${k}"`).join(", ")}.`];
+    return typeof name === "string" && /^[^,"']+$/.test(name) ? [] : [`"fonts" in the settings has ${JSON.stringify(name)} for "${kind}". Give it the name of one font, such as "${such}".`];
   });
 }
 

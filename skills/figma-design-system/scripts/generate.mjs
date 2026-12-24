@@ -11,7 +11,7 @@ import { FORMAT, checkKit, lookName } from "./kit-format.mjs";
 import { readTokens, sameInBoth } from "./read-tokens.mjs";
 import { asPartHas, boxOf, checkMaps, forLook, inWords, layersOf, looksOf, lostIn, setWords } from "./parts.mjs";
 import { inHundredths } from "./ties.mjs";
-import { wrongFonts } from "./translate.mjs";
+import { askName, wrongFonts } from "./translate.mjs";
 
 /** @typedef {import("./kit-format.mjs").Kit} Kit */
 /** @typedef {import("./kit-format.mjs").Layer} Layer */
@@ -72,6 +72,14 @@ function wrongSettings(settings) {
   ];
 }
 
+/** Whether a part takes another colour token in the dark than in the light. @param {Kit["components"][number]} c */
+function differs(c) {
+  /** @param {Layer} l @returns {(string | undefined)[]} */
+  const ties = (l) => [...[...(l.fills ?? []), ...(l.strokes ?? [])].map((v) => v.tie?.replace(/^Colour \w+\//, "")), ...(l.layers ?? []).flatMap(ties)];
+  const [light, dark] = ["Light", "Dark"].map((theme) => c.variants.filter((v) => v.look.Theme === theme).flatMap((v) => ties(v.tree)));
+  return dark.some((tie, i) => tie && light[i] && tie !== light[i]);
+}
+
 /** Problems with the parts, said together. One that stops several is said of the first, with the others' names. @param {{ part: string, says: string, why: string }[]} found */
 function together(found) {
   /** @type {Map<string, { says: string, others: string[] }>} */
@@ -128,8 +136,6 @@ export async function generate(settings, { check = false } = {}) {
     /** The fonts a person chose that this computer doesn't have. @type {Set<string>} */
     const lacking = new Set();
     const lacks = (/** @type {string} */ font) => Object.values(settings.fonts ?? {}).includes(font) && Boolean(lacking.add(font));
-    const same = variables.length || !lost.length ? sameInBoth(variables, settings.dark) : undefined;
-    if (same) found.push({ part: "", says: same, why: same });
     for (const map of settings.parts) {
       /** @type {import("./kit-format.mjs").Variant[]} */
       const variants = [];
@@ -163,6 +169,12 @@ export async function generate(settings, { check = false } = {}) {
         }
       }
     }
+    // The tokens may be the same in both and the parts still differ, each taking another in the dark, as with Tailwind's "dark:".
+    const same = variables.length || !lost.length ? sameInBoth(variables, settings.dark, tokens.skipped) : undefined;
+    if (same && !components.some(differs)) found.unshift({ part: "", says: same, why: same });
+    // Figma knows a font by its maker's name, not by one a package made up for it.
+    const asked = new Set([...styles.values()].map((s) => askName(String(s.fields.fontFamily.value), settings.fonts)));
+    for (const says of asked) if (says) found.push({ part: "", says, why: says });
     const install = [...lacking].map((font) => `${font}, the font chosen for Figma, isn't on this computer. Install it and run this again, or choose another in "fonts": without it, every size would be another font's.`);
     if (check) waits.push(...install);
     else found.push(...install.map((why) => ({ part: "", says: why, why })));
@@ -173,6 +185,9 @@ export async function generate(settings, { check = false } = {}) {
     site.close();
   }
 
+  const called = (/** @type {unknown} */ name) => /** @type {Record<string, string>} */ (settings.fonts ?? {})[String(name)] ?? name;
+  for (const s of styles.values()) s.fields.fontFamily.value = /** @type {string} */ (called(s.fields.fontFamily.value));
+  for (const v of tokens.variables) if (v.type === "STRING" && typeof v.value === "string") v.value = /** @type {string} */ (called(v.value));
   const used = new Set([...styles.values()].map((s) => s.fields.fontFamily.value).concat(tokens.variables.map((v) => (v.type === "STRING" ? String(v.value) : ""))));
   /** @type {Kit} */
   const kit = {

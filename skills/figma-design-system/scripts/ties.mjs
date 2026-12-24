@@ -34,7 +34,7 @@ function probe(el, { kind, names }, read) {
                 ? "9 9"
                 : /^("[^"]*"|'[^']*')$/.test(v)
                   ? '"?"'
-                  : /^[\w\s,"'-]+$/.test(v)
+                  : /^[\w\s,"'-]+$/.test(v) || CSS.supports("font-family", v)
                     ? "fantasy"
                     : CSS.supports("text-indent", v)
                       ? `calc(${v} + 3px)`

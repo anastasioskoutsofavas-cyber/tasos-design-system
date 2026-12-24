@@ -87,7 +87,7 @@ const alone = (/** @type {string[]} */ scopes) =>
   : scopes.find((s, i) => scopes.indexOf(s) < i);
 
 /** Whether a value is still the web's: a number with a unit, or a sum or a reference Figma can't work out. */
-const webs = (/** @type {unknown} */ v) =>
+export const webs = (/** @type {unknown} */ v) =>
   typeof v === "string" && (/^-?(\d+\.?\d*|\.\d+)(px|r?em|%|ch|lh|v[wh]|vmin|vmax|m?s)$/.test(v.trim()) || /\b(calc|var)\(/.test(v));
 
 /** A look in words: "Theme=Light, Fill=Step", as Figma names a variant. */

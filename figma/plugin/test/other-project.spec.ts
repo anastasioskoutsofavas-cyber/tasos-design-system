@@ -223,6 +223,42 @@ test("a dark theme that changes nothing stops the kit: its dark half would be th
   }
 });
 
+test("a dark theme whose parts take other tokens is one too, though every token stays as it is", async () => {
+  const site = await serve({ tokens: (css) => `${css.split('[data-mode="night"]')[0]} [data-mode="night"] .fern-button { background: var(--teal-300) !important }` });
+  try {
+    const { kit: other } = await generate({ ...settings, folder, storybook: site.address });
+    const fill = (theme: string) => other.components[0].variants.find((v) => lookName(v.look) === `Theme=${theme}, Size=Small`)!.tree.fills![0].tie;
+    expect([fill("Light"), fill("Dark")]).toEqual(["Colour light/brand", "Colour dark/teal-300"]);
+  } finally {
+    site.close();
+  }
+});
+
+test("a light theme with a value of its own that the settings don't give is asked for, by the setting's name", async () => {
+  const site = await serve({ tokens: (css) => css.replace("  --brand: var(--teal-600);", '}\n[data-mode="day"] {\n  --brand: var(--teal-600);').replace("  --space-2: 0.5rem;", "}\n:root {\n  --space-2: 0.5rem;") });
+  try {
+    expect((await stops(site.address, {})).join("\n")).toMatch(/set only in the dark theme.*"dark".*off: "/s);
+    expect((await generate({ ...settings, dark: { attribute: "data-mode", on: "night", off: "day" }, folder, storybook: site.address })).kit).toEqual(kit);
+  } finally {
+    site.close();
+  }
+});
+
+test("a font called by a name its package made up is asked for before anything is drawn, and drawn in the one a person says it is", async () => {
+  const faces = ["regular", "bold"].map((name, n) => `@font-face{font-family:"Nunito Sans Variable";font-weight:${n ? 700 : 400};src:url("/nunito-sans-${name}.woff2")}`).join("");
+  const site = await serve({ tokens: (css) => faces + css.replace('"Nunito Sans", system-ui', '"Nunito Sans Variable", system-ui') });
+  try {
+    expect((await stops(site.address, {})).join("\n")).toMatch(/Nunito Sans Variable.*fonts: \{ "Nunito Sans Variable": "Nunito Sans" \}/);
+    const { kit: named } = await generate({ ...settings, fonts: { "Nunito Sans Variable": "Nunito Sans" }, folder, storybook: site.address } as Parameters<typeof generate>[0]);
+    Object.assign(globalThis, { figma: standIn({ fonts: ["Nunito Sans Regular", "Nunito Sans Bold"] }).figma });
+    await draw(named);
+    expect(await plan(named)).toEqual([]);
+    expect(named.components).toEqual(kit.components);
+  } finally {
+    site.close();
+  }
+});
+
 test("a token that names another is a link, in each theme to its own", () => {
   const value = (key: string) => kit.variables.find((v) => v.key === key)?.value;
   expect(value("Colour light/brand")).toEqual({ link: "Colour light/teal-600" });

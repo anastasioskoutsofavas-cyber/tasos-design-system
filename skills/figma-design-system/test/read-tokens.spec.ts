@@ -167,3 +167,17 @@ test("a page with no tokens stops the kit, and so does a dark theme that changes
   // One text in both themes, and another colour in each.
   expect(await said(`:root{color-scheme:light;--page:light-dark(#ffffff,#000000)} [data-mode="night"]{color-scheme:dark}`)).toBeUndefined();
 });
+
+test("a length in quotes, kept for a script to read, is listed with its reason and doesn't stop the kit", async () => {
+  const { why, of } = await read(`:root{${PAGE}--bp:"768px";--breakpoints:640px, 768px;--sign:"~ %"} ${DARK}`);
+  expect([why("--bp"), why("--breakpoints")]).toEqual([expect.stringContaining("768px"), expect.stringContaining("640px, 768px")]);
+  expect(of("Size and type/sign")?.value).toBe("~ %");
+});
+
+test("the width a rule starts at may be a sum, or in any unit, or stand on the stylesheet's own tag", async () => {
+  const gaps = async (css: string) => (await read(`:root{${PAGE}--gap:8px} ${DARK}${css}`)).variables.filter((v) => v.css === "--gap").map((v) => [v.name, v.value]);
+  const both = [["gap/0", 8], ["gap/900", 12]];
+  expect(await gaps("@media (min-width:calc(500px + 25rem)){:root{--gap:12px}}")).toEqual(both);
+  expect(await gaps("@media (min-width:675pt){:root{--gap:12px}}")).toEqual(both);
+  expect(await gaps('</style><style media="(min-width:900px)">:root{--gap:12px}')).toEqual(both);
+});
