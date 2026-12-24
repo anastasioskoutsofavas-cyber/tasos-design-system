@@ -1,0 +1,244 @@
+// What a person does to the drawing between two Draws: theirs stays and is named, ours is found again wherever it is,
+// and nothing is drawn twice. Each second Draw is the plugin started anew, as it is in Figma.
+import { readFileSync } from "node:fs";
+import { beforeEach, expect, test, vi } from "vitest";
+import { lookName, type Kit, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
+import { check } from "../src/check.ts";
+import { compareSizes } from "../src/compare.ts";
+import { draw, plan } from "../src/draw.ts";
+import { keyOf } from "../src/keys.ts";
+import { standIn } from "./figma.ts";
+
+vi.setConfig({ testTimeout: 30_000 });
+
+type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+const kit: Kit = JSON.parse(readFileSync(new URL("../../kit/kit.json", import.meta.url), "utf8"));
+const FONTS = ["Inter Regular", "Inter Bold", "JetBrains Mono Regular", "JetBrains Mono Bold"];
+let file: ReturnType<typeof standIn>;
+const page = () => figma.root.children[0] as Any;
+const drawn = (key: string): Any => page().findOne((n: Any) => keyOf(n) === key);
+const every = (key: string): Any[] => figma.root.children.flatMap((p) => (p as Any).findAll((n: Any) => keyOf(n) === key));
+const variable = async (key: string) => (await figma.variables.getLocalVariablesAsync()).find((v) => keyOf(v) === key) as Any;
+const later = (change: (k: Kit) => void) => {
+  const next = structuredClone(kit);
+  change(next);
+  return next;
+};
+const treeOf = (k: Kit, part: string, look = 0): Layer => k.components.find((c) => c.key === part)!.variants[look].tree;
+const again = async (k = kit) => {
+  file.again();
+  const said = (await plan(k)).map((c) => c.says);
+  file.again();
+  await draw(k);
+  return said;
+};
+/** What the Foundations showed of a token stays, as everything the code no longer has does. */
+const left = (said: string[]) => said.filter((s) => !/^Foundations: .* is no longer in the code/.test(s));
+const named = async () => (await check(kit)).unexplained.map((f) => `${f.layer}: ${f.reason}`);
+const CHIP = `chip/${lookName(kit.components.find((c) => c.key === "chip")!.variants[0].look)}`;
+const slotOf = (nav: Any) => nav.findAll((n: Any) => n.type === "SLOT" && n.children.length > 1)[0];
+
+beforeEach(async () => {
+  file = standIn({ fonts: [...FONTS, "Comic Neue Regular"] });
+  (globalThis as Any).figma = file.figma;
+  await draw(kit);
+});
+
+test("a part moved to another page is found there, and drawn on from there", async () => {
+  const other = figma.createPage() as Any;
+  await other.loadAsync();
+  const chip = drawn("chip");
+  other.appendChild(chip);
+  expect(await again()).toEqual([]);
+  expect(every("chip")).toEqual([chip]);
+  expect((await compareSizes(kit)).every((c) => c.ok)).toBe(true);
+  // Whichever page is open, new things go where the sections are.
+  await figma.setCurrentPageAsync(other);
+  drawn("lights").remove();
+  await again();
+  expect([every("lights").length, page().findAll().includes(drawn("lights")), other.children]).toEqual([1, true, [chip]]);
+});
+
+test("a part put in a frame, and a copy of it taken apart beside it, are told from one another", async () => {
+  const chip = drawn("chip");
+  const apart = figma.createFrame() as Any;
+  apart.setSharedPluginData("tasos_ds", "key", "chip");
+  page().insertChild(0, apart);
+  const frame = figma.createFrame() as Any;
+  chip.parent.appendChild(frame);
+  frame.appendChild(chip);
+  expect(await again()).toEqual([]);
+  expect([chip.removed, every("chip").length, chip.parent]).toEqual([false, 2, frame]);
+});
+
+test("a layer put in a frame inside its part goes back to its place, and the frame stays", async () => {
+  const chip = drawn(CHIP);
+  const words = chip.children.find((n: Any) => n.type === "TEXT");
+  const frame = figma.createFrame() as Any;
+  chip.appendChild(frame);
+  frame.appendChild(words);
+  expect(await again()).toEqual([expect.stringMatching(/^Chip, .*words: its place was changed by hand$/)]);
+  expect([words.removed, words.parent, frame.parent]).toEqual([false, chip, chip]);
+  expect(chip.findAll((n: Any) => n.type === "TEXT")).toEqual([words]);
+  expect(await named()).toEqual([expect.stringMatching(/Frame: the code doesn't have it/)]);
+});
+
+test("what a person adds to a slot stays: a link made twice, a fresh copy, a plain layer. Check names each", async () => {
+  const slot = slotOf(drawn("nav").children[0]);
+  const count = slot.children.length;
+  slot.children[0].clone();
+  slot.appendChild((drawn("link").children[0] as Any).createInstance());
+  const plain = figma.createRectangle() as Any;
+  plain.name = "Mine";
+  slot.appendChild(plain);
+  expect(await again()).toEqual([]);
+  expect(slotOf(drawn("nav").children[0]).children).toHaveLength(count + 3);
+  const said = await named();
+  expect(said).toHaveLength(3);
+  expect(said.every((s) => /^Nav, .*the code doesn't have it$/.test(s))).toBe(true);
+});
+
+test("our own links put in another order go back to it, round what a person added", async () => {
+  const slot = () => slotOf(drawn("nav").children[0]);
+  const order = slot().children.map(keyOf);
+  const plain = figma.createRectangle() as Any;
+  slot().appendChild(plain);
+  slot().appendChild(slot().children[0]);
+  expect(await again()).toHaveLength(1);
+  expect(slot().children.filter((n: Any) => n !== plain).map(keyOf)).toEqual(order);
+  expect(slot().children).toContain(plain);
+  expect(await again()).toEqual([]);
+});
+
+test("a layer made twice in a part is one of ours and one of theirs", async () => {
+  const words = drawn(CHIP).children.find((n: Any) => n.type === "TEXT");
+  const twin = words.clone();
+  expect(await again()).toEqual([]);
+  expect([words.removed, twin.removed]).toEqual([false, false]);
+  expect(await named()).toEqual([expect.stringMatching(/^Chip, .*the code doesn't have it/)]);
+});
+
+test("a look made twice stops the plugin with what to do: Figma can't read such a part", async () => {
+  drawn(CHIP).clone();
+  file.again();
+  await expect(plan(kit)).rejects.toThrow(/Chip has two looks with the same name.*Take one out/);
+});
+
+test("a layer that becomes another kind is made again in its place", async () => {
+  const text = treeOf(kit, "chip").layers!.find((l) => l.kind === "text")!;
+  const next = later((k) => {
+    const layers = treeOf(k, "lights").layers!;
+    layers[0] = { ...structuredClone(text), prop: undefined, name: layers[0].name, words: "x" };
+    delete layers[0].prop;
+  });
+  const key = `lights/${lookName(kit.components.find((c) => c.key === "lights")!.variants[0].look)}`;
+  const old = drawn(key).children[0];
+  expect(await again(next)).toEqual([expect.stringMatching(/^Lights, .* is now text/)]);
+  expect([old.removed, drawn(key).children[0].type, drawn(key).children[0].characters]).toEqual([true, "TEXT", "x"]);
+  expect(await again(next)).toEqual([]);
+  // And back, words and all.
+  await again();
+  expect(drawn(key).children[0].type).toBe(old.type);
+  expect(await again()).toEqual([]);
+});
+
+test("a layer that becomes another kind stays when it holds something of a person's", async () => {
+  const badge = (layer: (k: Kit) => Layer) => later((k) => void treeOf(k, "chip").layers!.push(layer(k)));
+  const words = (k: Kit): Layer => ({ name: "badge", kind: "text", fields: {}, words: "x", style: k.textStyles[0].key, fills: [] });
+  await draw(badge((k) => ({ name: "badge", kind: "frame", fields: {}, fills: [], strokes: [], layers: [{ ...words(k), name: "inside" }] })));
+  const next = badge(words);
+  const look = drawn(CHIP);
+  const old = look.children[1];
+  const plain = figma.createRectangle() as Any;
+  old.appendChild(plain);
+  expect((await again(next)).join()).toMatch(/is now text.*holds something of yours, so it stays/);
+  expect([old.removed, plain.removed, look.children[1].type]).toEqual([false, false, "TEXT"]);
+  expect(await again(next)).toEqual([]);
+});
+
+test("words put in another font by hand are put right; in one this computer lacks, nothing is touched", async () => {
+  const words = drawn(CHIP).children.find((n: Any) => n.type === "TEXT");
+  await figma.loadFontAsync({ family: "Comic Neue", style: "Regular" });
+  words.fontName = { family: "Comic Neue", style: "Regular" };
+  words.textAlignHorizontal = "RIGHT";
+  expect((await again()).length).toBeGreaterThan(0);
+  expect([words.fontName.family, await again()]).toEqual(["JetBrains Mono", []]);
+
+  words._raw.fontName = { family: "Lost Sans", style: "Regular" };
+  const space = later((k) => void Object.assign(k.variables.find((v) => v.key === "Size and type/space/3")!, { value: 14 }));
+  file.again();
+  await expect(draw(space)).rejects.toThrow(/Lost Sans.*Nothing was drawn/);
+  expect(Object.values((await variable("Size and type/space/3")).valuesByMode)).toEqual([12]);
+});
+
+test("a token that becomes another kind is a new variable, and the old one stays under a name that says so", async () => {
+  const key = "Size and type/space/3";
+  const next = later((k) => {
+    Object.assign(k.variables.find((v) => v.key === key)!, { type: "STRING", value: "small", code: "small", scopes: [] });
+    const plainly = (l: Any) => {
+      for (const [f, v] of Object.entries(l.fields) as Any) if (v.tie === key) l.fields[f] = { value: v.value, plain: "padding" };
+      [...(l.layers ?? []), ...Object.values(l.slots ?? {}).flat()].forEach(plainly);
+    };
+    for (const c of k.components) for (const v of c.variants) plainly(v.tree);
+  });
+  const old = await variable(key);
+  expect((await again(next))[0]).toMatch(/^space\/3 in Size and type is now words/);
+  expect([old.name, keyOf(old), (await variable(key)).resolvedType]).toEqual(["space/3 (was a number)", "", "STRING"]);
+  expect(left(await again(next))).toEqual([]);
+});
+
+test("two tokens whose names change places, and one whose name a person's variable has, are all renamed", async () => {
+  const [a, b, c] = ["space/3", "space/4", "space/6"].map((n) => `Size and type/${n}`);
+  const [first, second, third] = [await variable(a), await variable(b), await variable(c)];
+  const collection = (await figma.variables.getLocalVariableCollectionsAsync()).find((x) => x.name === "Size and type")!;
+  const mine = figma.variables.createVariable("room/6", collection, "FLOAT");
+  const next = later((k) => {
+    const name = (key: string, to: string) => void (k.variables.find((v) => v.key === key)!.name = to);
+    name(a, "space/4");
+    name(b, "space/3");
+    name(c, "room/6");
+  });
+  await again(next);
+  expect([first.name, second.name, mine.name, third.name]).toEqual(["space/4", "space/3", "room/6", "room/6-"]);
+  expect(left(await again(next))).toEqual([]);
+});
+
+test("a layer hidden by hand is shown again in a part, and is no reason for a second", async () => {
+  const words = drawn(CHIP).children.find((n: Any) => n.type === "TEXT");
+  words.visible = false;
+  const slot = drawn("title-bar").children[0].children.find((n: Any) => n.type === "SLOT");
+  slot.visible = false;
+  // As the plugin's window starts it.
+  figma.skipInvisibleInstanceChildren = false;
+  const said = await again();
+  expect(said).toHaveLength(2);
+  expect(said[0]).toMatch(/hidden/);
+  expect([words.visible, slot.visible, await again()]).toEqual([true, true, []]);
+  // On the page itself, a person may hide what they like.
+  drawn("chip/heading").visible = false;
+  expect([await again(), drawn("chip/heading").visible]).toEqual([[], false]);
+});
+
+test("the plugin sees layers hidden inside copies", () => {
+  expect(readFileSync(new URL("../src/main.ts", import.meta.url), "utf8")).not.toMatch(/skipInvisibleInstanceChildren = true/);
+});
+
+test("a copied file's slots still offer the first file's parts: that isn't called a change by hand, and Draw points them at its own", async () => {
+  // Figma gives every part of an imported file a new key, and leaves the old ones in the slots.
+  const bar = drawn("title-bar");
+  const [id] = Object.entries(bar.componentPropertyDefinitions as Any).find(([k, d]: Any) => d.type === "SLOT" && k.startsWith("Title#"))! as [string, Any];
+  const offered = () => bar.componentPropertyDefinitions[id].preferredValues.map((v: Any) => v.key);
+  const own = offered();
+  bar.editComponentProperty(id, { preferredValues: own.map((_: string, i: number) => ({ type: "COMPONENT_SET", key: `key-of-another-file-${i}` })) });
+  expect(await again()).toEqual(["Title bar: Title: what Title offers points at parts that aren't in this file, as in a copied one"]);
+  expect(offered()).toEqual(own);
+  expect(await again()).toEqual([]);
+  // A person's own part offered in place of ours is theirs, wherever in the file it is, and said so.
+  const look = figma.createComponent();
+  const theirs = figma.combineAsVariants([look], page()) as Any;
+  bar.editComponentProperty(id, { preferredValues: [{ type: "COMPONENT_SET", key: theirs.key }] });
+  expect((await again())[0]).toMatch(/what Title offers was changed by hand/);
+  // One taken out by a person is still theirs, and said so.
+  bar.editComponentProperty(id, { preferredValues: [{ type: "COMPONENT_SET", key: own[0] }] });
+  expect((await again())[0]).toMatch(/what Title offers was changed by hand/);
+});

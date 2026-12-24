@@ -1,0 +1,8 @@
+body { margin: 2rem; background: var(--page); color: var(--copy); font: var(--weight-plain) var(--text-1) / var(--leading-1) var(--font-ui); }
+
+.fern-button { display: inline-flex; align-items: center; border: 0; border-radius: var(--radius-2); padding: var(--space-2) var(--space-4); background: var(--brand); color: var(--on-brand); font: var(--weight-strong) var(--text-1) / var(--leading-1) var(--font-ui); }
+.fern-button--large { padding: var(--space-3) var(--space-6); font-size: var(--text-2); line-height: var(--leading-2); }
+
+.fern-card { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-4); width: var(--card-width); padding: var(--space-6); border: 1px solid var(--edge); border-radius: var(--radius-4); background: var(--page); }
+.fern-card__title { margin: 0; font: var(--weight-strong) var(--text-2) / var(--leading-2) var(--font-ui); }
+.fern-card__body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }

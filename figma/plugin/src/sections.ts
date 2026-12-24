@@ -1,0 +1,384 @@
+// The page: five sections, each part on a light and a dark ground with its looks named, every variable shown, and the
+// parts in use. What is placed here is placed once: a person may move it, and drawing again leaves it where it is,
+// unless something new needs room.
+import { heldIn, insideOut, lookName, type Component, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
+import { keep, keyOf, mark, note } from "./keys.ts";
+import { drawLayer, mine, plainly, tiedTo } from "./layers.ts";
+import { settle, type Walk } from "./settle.ts";
+import { offers, propertyOf } from "./slots.ts";
+
+export const SECTIONS = ["Foundations", "Atoms", "Molecules", "Organisms", "Examples"] as const;
+const THEMES = ["Light", "Dark"] as const;
+const EDGE = 48;
+const ROOM = 32;
+const APART = 96;
+/** Kept free over a set, where Figma writes its name, as large at any zoom. */
+const LABEL = 56;
+
+const paperOf = (walk: Walk, theme: string) => tiedTo(`Colour ${theme.toLowerCase()}/${walk.kit.ground.paper}`);
+const inkOf = (walk: Walk, theme: string) => tiedTo(`Colour ${theme.toLowerCase()}/${walk.kit.ground.ink}`);
+
+/**
+ * Everything the plugin put in the file, by key, on whichever page a person has moved it to; its own page comes first. It
+ * looks inside sections and frames, not inside parts or copies.
+ */
+export async function readPage(walk: Walk) {
+  if (!walk.page) return;
+  const parts = new Map(walk.kit.components.map((c) => [c.key, c.name]));
+  // A copy starts with its original's key, and keeps it when it is taken apart, so the key alone doesn't say what is ours.
+  const isIt = (key: string, n: SceneNode) => {
+    const type = key.startsWith("section/") ? "SECTION" : key.startsWith("example/") ? "INSTANCE" : parts.has(key) ? "COMPONENT_SET" : walk.looks.has(key) ? "COMPONENT" : null;
+    return type ? n.type === type : n.type !== "INSTANCE";
+  };
+  const look = (nodes: readonly SceneNode[]) => {
+    for (const n of nodes) {
+      const key = keyOf(n);
+      if (key && isIt(key, n)) {
+        if (!walk.tops.has(key)) walk.tops.set(key, n);
+        else if (parts.has(key)) walk.unexplained.push({ layer: `A second ${parts.get(key)}`, field: "layer", value: "there", reason: "the code has one" });
+      }
+      if (n.type === "SECTION" || n.type === "FRAME" || n.type === "GROUP") look(n.children);
+    }
+  };
+  for (const p of [walk.page, ...figma.root.children.filter((p) => p !== walk.page && p.id !== walk.page!.id)]) {
+    await p.loadAsync();
+    look(p.children);
+  }
+}
+
+export async function drawSections(walk: Walk) {
+  for (const name of SECTIONS) {
+    const key = `section/${name}`;
+    let s = walk.tops.get(key) as SectionNode | undefined;
+    const fresh = !s;
+    if (!s) {
+      walk.changes.push({ key, what: "make", says: `The section ${name}` });
+      if (!walk.write || !walk.page) continue;
+      s = figma.createSection();
+      mark(s, key);
+      s.name = name;
+      s.x = walk.page.children.reduce((right, n) => (n === s ? right : Math.max(right, n.x + n.width + APART)), 0);
+      s.y = 0;
+      walk.tops.set(key, s);
+    }
+    const section = s;
+    const paper = paperOf(walk, "Light");
+    await settle(walk, section, `The section ${name}`, key, [
+      {
+        field: "fills",
+        want: [{ tie: paper.tie! }],
+        now: () => (section.fills as readonly Paint[]).map((p) => ({ tie: (p.type === "SOLID" && p.boundVariables?.color && walk.keys.get(p.boundVariables.color.id)) || "none of the kit's" })),
+        set: () => void (section.fills = [figma.variables.setBoundVariableForPaint({ type: "SOLID", color: { r: 1, g: 1, b: 1 } }, "color", walk.variables.get(paper.tie!)!)]),
+      },
+    ], fresh);
+  }
+}
+
+/**
+ * Whether what stands on this is still to be laid out: new, or left by a Draw that stopped before it came to that. What
+ * is laid out is marked so, and is then a person's to move.
+ */
+function toLay(walk: Walk, on: SectionNode | ComponentSetNode | undefined, key: string, label: string, made: boolean) {
+  const left = on !== undefined && !note(on, "laid");
+  if (left && !walk.changes.some((c) => c.key === key || c.key.startsWith(`${key}/`))) walk.changes.push({ key, what: "change", says: `${label}: put in its place` });
+  return walk.write && on !== undefined && (left || made);
+}
+
+/** One thing on the page that isn't a part: a heading, a ground, a name, an example. */
+async function top(walk: Walk, section: SectionNode | undefined, key: string, layer: Layer, label: string, quiet = false, behind = false) {
+  const there = walk.tops.get(key) ?? null;
+  const node = await drawLayer(walk, there, layer, { parent: section as SectionNode, index: behind ? 0 : Infinity, key, label, quiet, loose: true });
+  if (node && !there) walk.tops.set(key, node);
+  return { node, made: !there && node !== null };
+}
+
+/** The styles a page's own words are in: the kit's first, and its boldest for headings. */
+const words = (walk: Walk, name: string, said: string, theme = "Light"): Layer => ({ name, kind: "text", fields: {}, words: said, style: (walk.kit.textStyles.find((s) => !s.fields.textDecoration) ?? walk.kit.textStyles[0]).key, fills: [inkOf(walk, theme)] });
+const heading = (walk: Walk, name: string, said: string, size = 28): Layer => {
+  const bold = walk.kit.textStyles.reduce((a, b) => (Number(b.fields.fontWeight.value) > Number(a.fields.fontWeight.value) ? b : a)).fields;
+  return { name, kind: "text", words: said, fills: [inkOf(walk, "Light")], fields: { fontFamily: plainly(bold.fontFamily.value), fontWeight: plainly(bold.fontWeight.value), fontSize: plainly(size) } };
+};
+const bottom = (section: SectionNode, but: readonly SceneNode[] = []) => section.children.reduce((y, n) => (but.includes(n) ? y : Math.max(y, n.y + n.height)), 0);
+
+/** The parts, those others are made of first. */
+export async function drawParts(walk: Walk) {
+  for (const c of insideOut(walk.kit.components).order) {
+    walk.tell(`Drawing ${c.name}`);
+    await drawPart(walk, c);
+  }
+  for (const c of walk.kit.components) await offers(walk, c);
+}
+
+async function drawPart(walk: Walk, c: Component) {
+  const section = walk.tops.get(`section/${c.level}`) as SectionNode | undefined;
+  let set = walk.tops.get(c.key) as ComponentSetNode | undefined;
+  const fresh = !set;
+  let moved = fresh;
+  if (fresh) walk.changes.push({ key: c.key, what: "make", says: `${c.name}, in ${c.variants.length} looks` });
+  if (fresh && !walk.write) return;
+
+  for (const v of c.variants) {
+    const name = lookName(v.look);
+    const key = `${c.key}/${name}`;
+    let node = set?.children.find((n) => keyOf(n) === key) as ComponentNode | undefined;
+    const made = !node;
+    if (!node) {
+      if (!fresh) walk.changes.push({ key, what: "make", says: `${c.name}, ${name}` });
+      if (!walk.write) continue;
+      // One that is outside its set, after a stop or by hand, goes back in.
+      node = (walk.tops.get(key) as ComponentNode | undefined) ?? figma.createComponent();
+      mark(node, key);
+      node.name = name;
+      node.layoutMode = "HORIZONTAL";
+      // Straight into its set, and the set straight into its section: a stop leaves no part outside one.
+      if (set) set.appendChild(node);
+      else {
+        // The section may be on another page than the one that is open.
+        section!.appendChild(node);
+        set = figma.combineAsVariants([node], section!);
+        mark(set, c.key);
+        set.name = c.name;
+        walk.tops.set(c.key, set);
+      }
+      moved = true;
+    }
+    await drawLayer(walk, node, { ...v.tree, fields: v.tree.fields }, { parent: set!, index: 0, key, label: `${c.name}, ${name}`, quiet: made });
+  }
+  if (!set) return;
+  await properties(walk, c, set);
+  await describe(walk, c, set, fresh);
+  if (await surroundings(walk, c, set, section, fresh)) moved = true;
+  if (toLay(walk, set, c.key, c.name, moved)) {
+    arrange(walk, c, set, !note(set, "laid"));
+    keep(set, "laid", "yes");
+  }
+}
+
+/** The part's properties, and which layer each reaches in every look. */
+async function properties(walk: Walk, c: Component, set: ComponentSetNode) {
+  for (const p of c.props) {
+    if (p.kind !== "TEXT") continue;
+    const first = p.default ?? "";
+    let id = propertyOf(set, p.name);
+    const fresh = !id;
+    if (!id) {
+      if (!note(set, `property/${p.name}`)) keep(set, `property/${p.name}`, "");
+      if (!walk.write) continue;
+      id = set.addComponentProperty(p.name, "TEXT", first);
+      keep(set, `property/${p.name}`, id.split("#")[1]);
+    }
+    const property = id;
+    const reach = c.variants.flatMap((v) => {
+      const key = `${c.key}/${lookName(v.look)}`;
+      const variant = set.children.find((n) => keyOf(n) === key) as ComponentNode | undefined;
+      return variant ? reached(v.tree, variant, p.name) : [];
+    });
+    for (const t of reach) {
+      if (t.componentPropertyReferences?.characters === property) continue;
+      if (walk.write) t.componentPropertyReferences = { ...t.componentPropertyReferences, characters: property };
+      else walk.changes.push({ key: c.key, what: "change", says: `${c.name}: its ${p.name} reach ${t.name} again` });
+    }
+    // New first words take away an underline someone put on, in every look at once: each then has its style's.
+    if (reach.some((t) => walk.underlined.has(t.id))) for (const words of [`${first} `, first]) set.editComponentProperty(property, { defaultValue: words });
+    await settle(walk, set, `${c.name}: ${p.name}`, c.key, [
+      { field: `first ${p.name}`, want: first, now: () => String(set.componentPropertyDefinitions[property].defaultValue), set: () => void set.editComponentProperty(property, { defaultValue: first }) },
+    ], fresh);
+  }
+}
+
+/** The text layers of a look that a property reaches. */
+function reached(layer: Layer, node: SceneNode, prop: string): TextNode[] {
+  if (layer.kind === "text") return layer.prop === prop ? [node as TextNode] : [];
+  if (!layer.layers || !("children" in node)) return [];
+  return layer.layers.flatMap((l) => {
+    const child = mine(node, `${keyOf(node)}/${l.name}`, l);
+    return child ? reached(l, child, prop) : [];
+  });
+}
+
+async function describe(walk: Walk, c: Component, set: ComponentSetNode, fresh: boolean) {
+  const notes = new Set<string>();
+  const read = (l: Layer) => {
+    if (l.note) notes.add(l.note);
+    heldIn(l).forEach(read);
+  };
+  c.variants.forEach((v) => read(v.tree));
+  const about = [c.about, ...notes].join("\n");
+  const link = /^https?:/.test(c.story) ? c.story : "";
+  await settle(walk, set, c.name, c.key, [
+    { field: "name", want: c.name, theirs: true, now: () => set.name, set: () => void (set.name = c.name) },
+    { field: "description", want: about, now: () => set.description, set: () => void (set.description = about), says: "is new" },
+    { field: "link", want: link, now: () => set.documentationLinks[0]?.uri ?? "", set: () => void (set.documentationLinks = link ? [{ uri: link }] : []) },
+    { field: "fills", want: [], now: () => (set.fills as readonly Paint[]).map((p) => p.type), set: () => void (set.fills = []) },
+  ], fresh);
+}
+
+/** What stands round a part: its heading, its description, its two grounds, and its looks' names. Says whether any is new. */
+async function surroundings(walk: Walk, c: Component, set: ComponentSetNode, section: SectionNode | undefined, quiet: boolean) {
+  const home = (set.parent?.type === "SECTION" ? set.parent : section) as SectionNode;
+  let made = false;
+  const put = async (key: string, layer: Layer, label: string, behind = false) => {
+    const t = await top(walk, home, `${c.key}/${key}`, layer, `${c.name}: ${label}`, quiet, behind);
+    made ||= t.made;
+    return t;
+  };
+  for (const theme of THEMES) await put(`ground/${theme}`, { name: `${c.name}, ${theme.toLowerCase()} ground`, kind: "frame", fields: {}, fills: [paperOf(walk, theme)] }, `its ${theme.toLowerCase()} ground`, true);
+  await put("heading", heading(walk, `${c.name}, heading`, c.name), "its heading");
+  await put("about", { ...words(walk, `${c.name}, description`, c.about), fields: { width: plainly(640) } }, "its description");
+  if (/^https?:/.test(c.story)) {
+    const link = await put("link", { ...words(walk, `${c.name}, link`, "Open in Storybook"), fields: { textDecoration: plainly("UNDERLINE") } }, "its link");
+    if (link.made) (link.node as TextNode).hyperlink = { type: "URL", value: c.story };
+  }
+  for (const v of c.variants) {
+    const { Theme, ...rest } = v.look;
+    await put(`name/${lookName(v.look)}`, words(walk, `${c.name}, name of ${lookName(v.look)}`, Object.values(rest).join(", ") || Theme, Theme), `the name of ${lookName(v.look)}`);
+  }
+  return made;
+}
+
+/** Lays a part's looks out, a row for each theme, on their grounds. */
+function arrange(walk: Walk, c: Component, set: ComponentSetNode, fresh: boolean) {
+  const at = (key: string) => walk.tops.get(`${c.key}/${key}`) as (SceneNode & LayoutMixin) | undefined;
+  const rows = THEMES.map((theme) => c.variants.filter((v) => v.look.Theme === theme).map((v) => ({
+    node: set.children.find((n) => keyOf(n) === `${c.key}/${lookName(v.look)}`) as ComponentNode,
+    name: at(`name/${lookName(v.look)}`),
+  })));
+  const wide: number[] = [];
+  for (const row of rows) row.forEach(({ node, name }, i) => void (wide[i] = Math.max(wide[i] ?? 0, node.width, name?.width ?? 0)));
+  const width = wide.reduce((x, w) => x + w + ROOM * 1.5, ROOM * 0.5);
+  const above = ROOM + 22 + 16;
+  const tall = rows.map((row) => above + Math.max(0, ...row.map(({ node }) => node.height)) + ROOM * 1.5);
+  const headings = ["heading", "about", "link"].map(at).filter((n) => n !== undefined);
+  if (fresh) {
+    const under = bottom(set.parent as SectionNode, [set, ...headings, ...THEMES.map((t) => at(`ground/${t}`)!), ...rows.flat().map((r) => r.name!)]);
+    set.x = EDGE;
+    set.y = (under ? under + APART : EDGE) + headings.reduce((h, n) => h + n.height + 12, LABEL - 12);
+  }
+  let y = set.y - LABEL + 12;
+  for (const n of [...headings].reverse()) {
+    y -= n.height + 12;
+    n.x = set.x;
+    n.y = y;
+  }
+  let down = 0;
+  rows.forEach((row, r) => {
+    let across = ROOM;
+    row.forEach(({ node, name }, i) => {
+      node.x = across;
+      node.y = down + above;
+      if (name) {
+        name.x = set.x + across;
+        name.y = set.y + down + ROOM;
+      }
+      across += wide[i] + ROOM * 1.5;
+    });
+    const ground = at(`ground/${THEMES[r]}`);
+    if (ground) {
+      ground.resize(width, tall[r]);
+      ground.x = set.x;
+      ground.y = set.y + down;
+    }
+    down += tall[r];
+  });
+  set.resizeWithoutConstraints(width, down);
+}
+
+/** Every variable shown once: a colour in both themes, a size as long as it is, a corner as round, the rest in words. */
+export async function drawFoundations(walk: Walk, today: string) {
+  const section = walk.tops.get("section/Foundations") as SectionNode | undefined;
+  const { kit } = walk;
+  const stamp = `${kit.project} ${kit.version}, commit ${kit.commit}`;
+  const said = walk.tops.get("stamp") as TextNode | undefined;
+  // The day is no change by itself: it is written when something else was drawn.
+  const kept = said && said.characters.startsWith(`${stamp},`) ? said.characters : `${stamp}, drawn ${today}`;
+  const placed = [await top(walk, section, "stamp", words(walk, "stamp", kept), "The stamp: version, commit and date")];
+
+  const groups = new Map<string, Layer[]>();
+  const add = (group: string, row: Layer) => void groups.set(group, [...(groups.get(group) ?? []), row]);
+  const title = (name: string) => (name.includes("/") ? `${name[0].toUpperCase()}${name.slice(1, name.indexOf("/"))}` : "Others").replace(/-/g, " ");
+  for (const v of kit.variables) {
+    if (v.collection === "Colour dark") continue;
+    const colour = v.collection === "Colour light";
+    const cell: Layer = { name: "sample", kind: "frame", fields: { layoutMode: plainly("HORIZONTAL"), counterAxisAlignItems: plainly("CENTER"), width: plainly(colour ? 104 : 128), height: plainly(32) }, layers: colour ? THEMES.map((t) => swatch(walk, inTheme(v.key, t), t)) : sample(walk, v) };
+    const value = colour ? THEMES.map((t) => String(kit.variables.find((o) => o.key === inTheme(v.key, t))?.code)).join(" and ") : String(v.code);
+    add(colour ? `${title(v.name)}, colours` : title(v.name), row(v.name, [cell, words(walk, "name", v.name), words(walk, "value", value)]));
+  }
+  for (const s of kit.textStyles) add("Text styles", row(s.name, [{ ...words(walk, "sample", s.name), style: s.key }, words(walk, "size", `${s.fields.fontSize.value} on ${String(s.fields.lineHeight.value).toLowerCase()}`)]));
+  for (const [name, rows] of groups) {
+    const column: Layer = { name, kind: "frame", fields: { layoutMode: plainly("VERTICAL"), itemSpacing: plainly(8) }, layers: [heading(walk, "heading", name, 20), ...rows] };
+    placed.push(await top(walk, section, `foundations/${name}`, column, `Foundations: ${name}`));
+  }
+  if (!toLay(walk, section, "foundations", "The Foundations", placed.some((p) => p.made))) return;
+  keep(section!, "laid", "yes");
+  let [x, y, right] = [EDGE, EDGE, 0];
+  placed.forEach(({ node }, i) => {
+    const n = node as FrameNode;
+    if (i && y > EDGE * 2.5 && y + n.height > 1600) [x, y] = [x + right + APART, EDGE * 2.5];
+    if (y === EDGE * 2.5) right = 0;
+    n.x = x;
+    n.y = y;
+    if (i) right = Math.max(right, n.width);
+    y = i ? y + n.height + 48 : EDGE * 2.5;
+  });
+}
+
+const row = (name: string, layers: Layer[]): Layer => ({ name, kind: "frame", fields: { layoutMode: plainly("HORIZONTAL"), counterAxisAlignItems: plainly("CENTER"), itemSpacing: plainly(16) }, layers });
+/** The same colour's key in either theme. */
+const inTheme = (light: string, theme: (typeof THEMES)[number]) => light.replace("Colour light/", `Colour ${theme.toLowerCase()}/`);
+const swatch = (walk: Walk, key: string, theme: (typeof THEMES)[number]): Layer => ({
+  name: theme.toLowerCase(),
+  kind: "frame",
+  fields: { width: plainly(52), height: plainly(32), strokeWeight: plainly(1) },
+  fills: [paperOf(walk, theme), tiedTo(key)],
+  strokes: [inkOf(walk, "Light")],
+});
+function sample(walk: Walk, v: Walk["kit"]["variables"][number]): Layer[] {
+  const tie = { value: Number(v.value), tie: v.key };
+  const ink = inkOf(walk, "Light");
+  if (v.scopes.includes("CORNER_RADIUS")) return [{ name: "corner", kind: "frame", fields: { width: plainly(48), height: plainly(32), cornerRadius: tie, strokeWeight: plainly(1) }, fills: [], strokes: [ink] }];
+  const long = ["GAP", "WIDTH_HEIGHT", "STROKE_FLOAT"].some((s) => v.scopes.includes(s));
+  return long && typeof v.value === "number" && v.value >= 0.01 && v.value <= 128 ? [{ name: "length", kind: "frame", fields: { width: tie, height: plainly(8) }, fills: [ink] }] : [];
+}
+
+/** The parts in use, light on the left and dark on the right. */
+export async function drawExamples(walk: Walk) {
+  const section = walk.tops.get("section/Examples") as SectionNode | undefined;
+  const { examples } = walk.kit;
+  if (!examples.length) return;
+  let made = false;
+  for (const theme of THEMES) made = (await top(walk, section, `examples/ground/${theme}`, { name: `${theme.toLowerCase()} ground`, kind: "frame", fields: {}, fills: [paperOf(walk, theme)] }, `Examples: the ${theme.toLowerCase()} ground`, false, true)).made || made;
+  for (const e of examples) made = (await top(walk, section, e.key, { ...e.tree, name: e.name }, `The example ${e.name}, ${e.theme.toLowerCase()}`)).made || made;
+  if (!toLay(walk, section, "examples", "The Examples", made)) return;
+  keep(section!, "laid", "yes");
+  const at = (theme: string) => examples.filter((e) => e.theme === theme).map((e) => walk.tops.get(e.key) as InstanceNode);
+  let x = EDGE;
+  for (const theme of THEMES) {
+    let y = EDGE + ROOM;
+    const nodes = at(theme);
+    for (const n of nodes) {
+      n.x = x + ROOM;
+      n.y = y;
+      y += n.height + ROOM;
+    }
+    const ground = walk.tops.get(`examples/ground/${theme}`) as RectangleNode;
+    const width = Math.max(200, ...nodes.map((n) => n.width)) + 2 * ROOM;
+    ground.resize(width, Math.max(y - EDGE, 2 * ROOM));
+    ground.x = x;
+    ground.y = EDGE;
+    x += width;
+  }
+}
+
+/** Grows each section round what it holds, and moves the ones after it out of the way. */
+export function fitSections(walk: Walk) {
+  let after = 0;
+  for (const name of SECTIONS) {
+    const s = walk.tops.get(`section/${name}`) as SectionNode | undefined;
+    if (!s) continue;
+    const right = s.children.reduce((x, n) => Math.max(x, n.x + n.width), 320);
+    s.resizeWithoutConstraints(Math.max(right + EDGE, note(s, "fitted") ? s.width : 0), Math.max(bottom(s) + EDGE, note(s, "fitted") ? s.height : 0));
+    keep(s, "fitted", "yes");
+    if (s.x < after) s.x = after;
+    after = s.x + s.width + APART;
+  }
+}

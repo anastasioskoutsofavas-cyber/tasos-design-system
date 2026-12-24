@@ -1,0 +1,222 @@
+// The kit: one file that holds everything Figma needs to draw a design system, and nothing else. The skill writes it
+// from the code; the plugin draws it. Both check it here first, so a kit that would draw something wrong draws nothing.
+
+/** The kit's format. A change that an older plugin can't read raises it. */
+export const FORMAT = 1;
+
+/**
+ * A colour, each part from 0 to 1.
+ * @typedef {{ r: number, g: number, b: number, a: number }} Rgba
+ */
+/**
+ * A value on a layer: tied to a variable (its key), or plain, with the reason or the place in the code it comes from.
+ * @template T
+ * @typedef {{ value: T, tie: string, plain?: undefined } | { value: T, plain: string, tie?: undefined }} Value
+ */
+/** @typedef {"Colour light" | "Colour dark" | "Size and type"} Collection */
+/**
+ * A token as a Figma variable. `value` is what Figma takes, or a link to another variable; `code` is the value as the
+ * code writes it; `css` its CSS name, if it has one; `from` its entry in the project's tokens.
+ * @typedef {{
+ *   key: string, collection: Collection, name: string, type: "COLOR" | "FLOAT" | "STRING" | "BOOLEAN",
+ *   value: Rgba | number | string | boolean | { link: string }, css: string | null, code: string | number,
+ *   from: string, about: string, scopes: string[],
+ * }} Variable
+ */
+/**
+ * A token that isn't a variable, and why.
+ * @typedef {{ from: string, css: string | null, reason: string }} Skipped
+ */
+/** @typedef {"fontFamily" | "fontSize" | "fontWeight" | "lineHeight"} TextField */
+/**
+ * A text style. An underline belongs here and not to a layer: Figma keeps a layer's own underline with its words, so
+ * words that come from a property would have one underline in every look.
+ * @typedef {{ key: string, name: string, fields: Record<TextField, Value<string | number>> & { letterSpacing?: Value<string | number>, textCase?: Value<string | number>, textDecoration?: Value<string | number>, textDecorationOffset?: Value<string | number> } }} TextStyle
+ */
+/** @typedef {Record<string, string>} Look */
+/**
+ * A layer. A `copy` is a copy `of` another part, in one of its looks, with its words `set`; a `slot` takes anything,
+ * and `layers` is what it holds at first. `slots` is what a copy holds in its part's slots, by their property. `place` is where it sits: in its parent's row, centred over it, or outside its box.
+ * `prop` names the part's property that reaches it, `style` its text style, `path` its drawing. A shape with neither fills
+ * nor strokes has its colours in its `path`.
+ * @typedef {{
+ *   name: string, kind: "frame" | "text" | "shape" | "copy" | "slot", place?: "row" | "centred" | "outside",
+ *   fields: Record<string, Value<number | string>>, fills?: Value<Rgba>[], strokes?: Value<Rgba>[],
+ *   words?: string, prop?: string, style?: string, path?: string, of?: string, look?: Look,
+ *   set?: Record<string, string>, slots?: Record<string, Layer[]>, note?: string, layers?: Layer[],
+ * }} Layer
+ */
+/** @typedef {{ name: string, kind: "TEXT" | "SLOT", default?: string, offers?: string[] }} Prop */
+/**
+ * One look of a part: its size in the browser, how many pieces of text it holds, its picture and its layers.
+ * @typedef {{ look: Look, size: { width: number, height: number }, texts: number, picture: string, tree: Layer }} Variant
+ */
+/**
+ * @typedef {{
+ *   key: string, name: string, level: "Atoms" | "Molecules" | "Organisms", about: string, story: string,
+ *   props: Prop[], variants: Variant[],
+ * }} Component
+ */
+/** @typedef {{ key: string, name: string, theme: "Light" | "Dark", tree: Layer }} Example */
+/**
+ * @typedef {{
+ *   format: 1, project: string, version: string, commit: string, ground: { paper: string, ink: string }, variables: Variable[], skipped: Skipped[],
+ *   textStyles: TextStyle[], components: Component[], examples: Example[],
+ * }} Kit `ground`: the colours, by their key without its collection, that the parts are shown on and labelled in
+ */
+
+const LISTS = /** @type {const} */ (["variables", "skipped", "textStyles", "components", "examples"]);
+const KIND = { COLOR: "object", FLOAT: "number", STRING: "string", BOOLEAN: "boolean" };
+
+/** Whether a value is still the web's: a number with a unit, or a sum or a reference Figma can't work out. */
+const webs = (/** @type {unknown} */ v) =>
+  typeof v === "string" && (/^-?(\d+\.?\d*|\.\d+)(px|r?em|%|ch|lh|v[wh]|vmin|vmax|m?s)$/.test(v.trim()) || /\b(calc|var)\(/.test(v));
+
+/** A look in words: "Theme=Light, Fill=Step", as Figma names a variant. */
+export const lookName = (/** @type {Look} */ look) =>
+  Object.entries(look)
+    .map(([k, v]) => `${k}=${v}`)
+    .join(", ");
+
+/**
+ * What is wrong with a kit, each in a sentence that names it: none when it can be drawn.
+ * @param {unknown} given
+ * @param {string} [project] the project the file belongs to, when it already has one
+ * @returns {string[]}
+ */
+export function checkKit(given, project) {
+  if (typeof given !== "object" || given === null || !("format" in given)) return ["This file isn't a kit: it has no format."];
+  if (given.format !== FORMAT) return [`This kit is format ${given.format}; this plugin reads format ${FORMAT}. Get the newer of the two.`];
+  const missing = LISTS.filter((l) => !Array.isArray(/** @type {Record<string, unknown>} */ (given)[l]));
+  if (missing.length) return [`This kit has no ${missing.join(", no ")}.`];
+  const kit = /** @type {Kit} */ (given);
+  if (project !== undefined && kit.project !== project) {
+    return [`This kit is ${kit.project}'s, and this file is ${project}'s. Open the kit in a file of its own.`];
+  }
+
+  /** @type {string[]} */
+  const problems = [];
+  const variables = byKey(kit.variables, problems);
+  const styles = byKey(kit.textStyles, problems);
+  const parts = byKey(kit.components, problems);
+  byKey(kit.examples, problems);
+
+  for (const name of [kit.ground?.paper, kit.ground?.ink]) {
+    if (!variables.has(`Colour light/${name}`)) problems.push(`The parts are shown on a paper and in an ink (ground), and ${name} isn't a colour in the kit.`);
+  }
+  if (!kit.textStyles.length) problems.push("The kit has no text style, and the names on the page are written in one. Add a part with words in it.");
+  for (const v of kit.variables) {
+    if (typeof v.value === "object" && "link" in v.value) {
+      if (!variables.has(v.value.link)) problems.push(`${v.key} is linked to ${v.value.link}, which isn't in the kit.`);
+    } else if (webs(v.value)) problems.push(`${v.key} is ${v.value}: Figma needs it as a plain number.`);
+    else if (typeof v.value !== KIND[v.type] || Number.isNaN(v.value)) problems.push(`${v.key} is ${v.value}, which isn't a ${v.type}.`);
+  }
+  for (const [here, there] of [["Colour light", "Colour dark"], ["Colour dark", "Colour light"]]) {
+    const names = new Set(kit.variables.filter((v) => v.collection === there).map((v) => v.name));
+    for (const v of kit.variables) {
+      if (v.collection === here && !names.has(v.name)) problems.push(`${v.name} is in ${here} and not in ${there}.`);
+    }
+  }
+
+  /** @param {string} where @param {string} field @param {Value<unknown>} v */
+  const value = (where, field, v) => {
+    if (webs(v.value)) problems.push(`${where}: ${field} is ${v.value}. Figma needs it as a plain number.`);
+    if (v.tie === undefined && !v.plain) problems.push(`${where}: ${field} is neither tied to a variable nor explained.`);
+    if (v.tie !== undefined && !variables.has(v.tie)) problems.push(`${where}: ${field} is tied to ${v.tie}, which isn't in the kit.`);
+  };
+  for (const s of kit.textStyles) for (const [f, v] of Object.entries(s.fields)) value(`The text style ${s.name}`, f, v);
+
+  /** @param {string} where @param {Layer} layer @param {Prop[]} props */
+  const walk = (where, layer, props) => {
+    for (const [f, v] of Object.entries(layer.fields)) value(where, `${layer.name}'s ${f}`, v);
+    for (const v of layer.fills ?? []) value(where, `${layer.name}'s fill`, v);
+    for (const v of layer.strokes ?? []) value(where, `${layer.name}'s line`, v);
+    if (layer.style !== undefined && !styles.has(layer.style)) problems.push(`${where}: ${layer.name} has the text style ${layer.style}, which isn't in the kit.`);
+    if (layer.prop !== undefined && !props.some((p) => p.name === layer.prop)) problems.push(`${where}: ${layer.name} is reached by ${layer.prop}, which isn't one of its properties.`);
+    if (layer.prop !== undefined && layer.fields.textDecoration) problems.push(`${where}: ${layer.name} is underlined and reached by ${layer.prop}. Figma would underline every look: put the underline in a text style.`);
+    if (layer.kind === "copy") {
+      const of = parts.get(layer.of ?? "");
+      const look = lookName(layer.look ?? {});
+      if (!of) problems.push(`${where}: ${layer.name} is a copy of ${layer.of}, which isn't in the kit.`);
+      else if (!of.variants.some((v) => lookName(v.look) === look)) problems.push(`${where}: ${layer.name} is a copy of ${of.name} in a look it doesn't have (${look}).`);
+      for (const [kind, names] of /** @type {const} */ ([["TEXT", Object.keys(layer.set ?? {})], ["SLOT", Object.keys(layer.slots ?? {})]])) {
+        for (const n of names) if (of && !of.props.some((p) => p.kind === kind && p.name === n)) problems.push(`${where}: ${layer.name} sets ${n}, which isn't ${kind === "TEXT" ? "words" : "a slot"} of ${of.name}.`);
+      }
+    }
+    for (const list of [layer.layers ?? [], ...Object.values(layer.slots ?? {})]) {
+      const names = new Set();
+      for (const l of list) {
+        if (names.has(l.name)) problems.push(`${where}: ${layer.name} holds ${l.name} twice. Each layer needs a name of its own.`);
+        names.add(l.name);
+        walk(where, l, props);
+      }
+    }
+  };
+  for (const c of kit.components) {
+    const looks = new Set();
+    for (const p of c.props) for (const o of p.offers ?? []) if (!parts.has(o)) problems.push(`${c.name}'s ${p.name} offers ${o}, which isn't in the kit.`);
+    for (const v of c.variants) {
+      const look = lookName(v.look);
+      if (looks.has(look)) problems.push(`${c.name} has the look ${look} twice.`);
+      else walk(`${c.name}, ${look}`, v.tree, c.props);
+      looks.add(look);
+    }
+  }
+  for (const e of kit.examples) walk(`The example ${e.name}`, e.tree, []);
+  if (!problems.length) problems.push(...circles(kit.components));
+  return problems;
+}
+
+/**
+ * Things by their key; a key used twice is a problem.
+ * @template {{ key: string }} T
+ * @param {T[]} things
+ * @param {string[]} problems
+ */
+function byKey(things, problems) {
+  /** @type {Map<string, T>} */
+  const map = new Map();
+  for (const t of things) {
+    if (map.has(t.key)) problems.push(`${t.key} is in the kit twice.`);
+    map.set(t.key, t);
+  }
+  return map;
+}
+
+/** What a layer holds: its own layers, and what a copy has in its slots. @param {Layer} l @returns {Layer[]} */
+export const heldIn = (l) => [...(l.layers ?? []), ...Object.values(l.slots ?? {}).flat()];
+
+/** The parts a part is made of, whatever its look. @param {Component} c */
+export function madeOf(c) {
+  /** @type {Set<string>} */
+  const of = new Set();
+  const walk = (/** @type {Layer} */ l) => {
+    if (l.kind === "copy" && l.of) of.add(l.of);
+    heldIn(l).forEach(walk);
+  };
+  for (const v of c.variants) walk(v.tree);
+  return of;
+}
+
+/**
+ * The parts, each after those it is made of: the order to draw them in. A part made of itself has no such order.
+ * @param {Component[]} components
+ */
+export function insideOut(components) {
+  /** @type {Component[]} */
+  const done = [];
+  let left = [...components];
+  while (left.length) {
+    const ready = left.filter((c) => [...madeOf(c)].every((k) => !left.some((l) => l.key === k)));
+    if (!ready.length) return { order: done, stuck: left };
+    done.push(...ready);
+    left = left.filter((c) => !ready.includes(c));
+  }
+  return { order: done, stuck: left };
+}
+
+/** @param {Component[]} components */
+function circles(components) {
+  const { stuck } = insideOut(components);
+  return stuck.length ? [`${stuck.map((c) => c.name).join(" and ")} can't be drawn: each is made of the other.`] : [];
+}

@@ -28,11 +28,14 @@
     "lint": "eslint .",
     "typecheck": "tsc -p . && npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present && vitest run",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present",
+    "figma:build": "tsc -p figma/plugin && vite build --config figma/plugin/vite.config.ts",
+    "kit": "node skills/figma-design-system/scripts/generate.mjs figma/settings.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@figma/plugin-typings": "^1.143.0",
     "@playwright/test": "^1.66.0",
     "@sveltejs/vite-plugin-svelte": "^7.0.0",
     "@types/node": "^24.19.5",

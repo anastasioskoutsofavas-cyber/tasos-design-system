@@ -1,0 +1,6877 @@
+{
+ "format": 1,
+ "project": "tasos-design-system",
+ "version": "1.1.1",
+ "commit": "edcb85dcca",
+ "ground": {
+  "paper": "color/paper",
+  "ink": "color/ink"
+ },
+ "variables": [
+  {
+   "key": "Colour light/color/blue",
+   "collection": "Colour light",
+   "name": "color/blue",
+   "type": "COLOR",
+   "value": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 1
+   },
+   "css": "--color-blue",
+   "code": "#000000",
+   "from": "color.blue",
+   "about": "Black in the light theme, for all its name: the old brand blue, gone from every page.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/blue",
+   "collection": "Colour dark",
+   "name": "color/blue",
+   "type": "COLOR",
+   "value": {
+    "r": 0.8941176470588236,
+    "g": 0.8941176470588236,
+    "b": 0.8941176470588236,
+    "a": 1
+   },
+   "css": "--color-blue",
+   "code": "#e4e4e4",
+   "from": "dark.blue",
+   "about": "Black in the light theme, for all its name: the old brand blue, gone from every page.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/color/ink",
+   "collection": "Colour light",
+   "name": "color/ink",
+   "type": "COLOR",
+   "value": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 1
+   },
+   "css": "--color-ink",
+   "code": "#000000",
+   "from": "color.ink",
+   "about": "Every word and most lines.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/ink",
+   "collection": "Colour dark",
+   "name": "color/ink",
+   "type": "COLOR",
+   "value": {
+    "r": 0.8941176470588236,
+    "g": 0.8941176470588236,
+    "b": 0.8941176470588236,
+    "a": 1
+   },
+   "css": "--color-ink",
+   "code": "#e4e4e4",
+   "from": "dark.ink",
+   "about": "Every word and most lines.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/color/paper",
+   "collection": "Colour light",
+   "name": "color/paper",
+   "type": "COLOR",
+   "value": {
+    "r": 1,
+    "g": 1,
+    "b": 1,
+    "a": 1
+   },
+   "css": "--color-paper",
+   "code": "#ffffff",
+   "from": "color.paper",
+   "about": "The page, and what sits on it.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/paper",
+   "collection": "Colour dark",
+   "name": "color/paper",
+   "type": "COLOR",
+   "value": {
+    "r": 0.09411764705882353,
+    "g": 0.09411764705882353,
+    "b": 0.09411764705882353,
+    "a": 1
+   },
+   "css": "--color-paper",
+   "code": "#181818",
+   "from": "dark.paper",
+   "about": "The page, and what sits on it.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/color/white",
+   "collection": "Colour light",
+   "name": "color/white",
+   "type": "COLOR",
+   "value": {
+    "r": 1,
+    "g": 1,
+    "b": 1,
+    "a": 1
+   },
+   "css": "--color-white",
+   "code": "#ffffff",
+   "from": "color.white",
+   "about": "White in the light theme; in the dark one it is #181818, the same as paper.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/white",
+   "collection": "Colour dark",
+   "name": "color/white",
+   "type": "COLOR",
+   "value": {
+    "r": 0.09411764705882353,
+    "g": 0.09411764705882353,
+    "b": 0.09411764705882353,
+    "a": 1
+   },
+   "css": "--color-white",
+   "code": "#181818",
+   "from": "dark.white",
+   "about": "White in the light theme; in the dark one it is #181818, the same as paper.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/color/action",
+   "collection": "Colour light",
+   "name": "color/action",
+   "type": "COLOR",
+   "value": {
+    "r": 0.11372549019607843,
+    "g": 0.45098039215686275,
+    "b": 0.4549019607843137,
+    "a": 1
+   },
+   "css": "--color-action",
+   "code": "#1d7374",
+   "from": "color.action",
+   "about": "The one action colour: hovered and focused links, and the main action. The colour of letters, never a block.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/action",
+   "collection": "Colour dark",
+   "name": "color/action",
+   "type": "COLOR",
+   "value": {
+    "r": 0.3803921568627451,
+    "g": 0.8313725490196079,
+    "b": 0.8352941176470589,
+    "a": 1
+   },
+   "css": "--color-action",
+   "code": "#61d4d5",
+   "from": "dark.action",
+   "about": "The one action colour: hovered and focused links, and the main action. The colour of letters, never a block.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/color/rule",
+   "collection": "Colour light",
+   "name": "color/rule",
+   "type": "COLOR",
+   "value": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 1
+   },
+   "css": "--color-rule",
+   "code": "#000000",
+   "from": "color.rule",
+   "about": "A window's outline.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/rule",
+   "collection": "Colour dark",
+   "name": "color/rule",
+   "type": "COLOR",
+   "value": {
+    "r": 0.8941176470588236,
+    "g": 0.8941176470588236,
+    "b": 0.8941176470588236,
+    "a": 0.25
+   },
+   "css": "--color-rule",
+   "code": "rgb(228 228 228 / 0.25)",
+   "from": "dark.rule",
+   "about": "A window's outline.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/color/lime",
+   "collection": "Colour light",
+   "name": "color/lime",
+   "type": "COLOR",
+   "value": {
+    "r": 0.5411764705882353,
+    "g": 0.5411764705882353,
+    "b": 0.5411764705882353,
+    "a": 1
+   },
+   "css": "--color-lime",
+   "code": "#8a8a8a",
+   "from": "color.lime",
+   "about": "A mid grey, for all its name.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/lime",
+   "collection": "Colour dark",
+   "name": "color/lime",
+   "type": "COLOR",
+   "value": {
+    "r": 0.5411764705882353,
+    "g": 0.5411764705882353,
+    "b": 0.5411764705882353,
+    "a": 1
+   },
+   "css": "--color-lime",
+   "code": "#8a8a8a",
+   "from": "color.lime",
+   "about": "A mid grey, for all its name.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/color/desk",
+   "collection": "Colour light",
+   "name": "color/desk",
+   "type": "COLOR",
+   "value": {
+    "r": 0.9254901960784314,
+    "g": 0.9254901960784314,
+    "b": 0.9254901960784314,
+    "a": 1
+   },
+   "css": "--color-desk",
+   "code": "#ececec",
+   "from": "color.desk",
+   "about": "The desktop around the terminal window.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/desk",
+   "collection": "Colour dark",
+   "name": "color/desk",
+   "type": "COLOR",
+   "value": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 1
+   },
+   "css": "--color-desk",
+   "code": "#000000",
+   "from": "dark.desk",
+   "about": "The desktop around the terminal window.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/color/editor",
+   "collection": "Colour light",
+   "name": "color/editor",
+   "type": "COLOR",
+   "value": {
+    "r": 0.09411764705882353,
+    "g": 0.09411764705882353,
+    "b": 0.09411764705882353,
+    "a": 1
+   },
+   "css": "--color-editor",
+   "code": "#181818",
+   "from": "color.editor",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/editor",
+   "collection": "Colour dark",
+   "name": "color/editor",
+   "type": "COLOR",
+   "value": {
+    "r": 0.0784313725490196,
+    "g": 0.0784313725490196,
+    "b": 0.0784313725490196,
+    "a": 1
+   },
+   "css": "--color-editor",
+   "code": "#141414",
+   "from": "dark.editor",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/color/editor-bar",
+   "collection": "Colour light",
+   "name": "color/editor-bar",
+   "type": "COLOR",
+   "value": {
+    "r": 0.0784313725490196,
+    "g": 0.0784313725490196,
+    "b": 0.0784313725490196,
+    "a": 1
+   },
+   "css": "--color-editor-bar",
+   "code": "#141414",
+   "from": "color.editor-bar",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/editor-bar",
+   "collection": "Colour dark",
+   "name": "color/editor-bar",
+   "type": "COLOR",
+   "value": {
+    "r": 0.058823529411764705,
+    "g": 0.058823529411764705,
+    "b": 0.058823529411764705,
+    "a": 1
+   },
+   "css": "--color-editor-bar",
+   "code": "#0f0f0f",
+   "from": "dark.editor-bar",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/color/editor-text",
+   "collection": "Colour light",
+   "name": "color/editor-text",
+   "type": "COLOR",
+   "value": {
+    "r": 0.8392156862745098,
+    "g": 0.8392156862745098,
+    "b": 0.8666666666666667,
+    "a": 1
+   },
+   "css": "--color-editor-text",
+   "code": "#d6d6dd",
+   "from": "color.editor-text",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/editor-text",
+   "collection": "Colour dark",
+   "name": "color/editor-text",
+   "type": "COLOR",
+   "value": {
+    "r": 0.8392156862745098,
+    "g": 0.8392156862745098,
+    "b": 0.8666666666666667,
+    "a": 1
+   },
+   "css": "--color-editor-text",
+   "code": "#d6d6dd",
+   "from": "color.editor-text",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/color/editor-gutter",
+   "collection": "Colour light",
+   "name": "color/editor-gutter",
+   "type": "COLOR",
+   "value": {
+    "r": 0.5372549019607843,
+    "g": 0.5372549019607843,
+    "b": 0.5372549019607843,
+    "a": 1
+   },
+   "css": "--color-editor-gutter",
+   "code": "#898989",
+   "from": "color.editor-gutter",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/editor-gutter",
+   "collection": "Colour dark",
+   "name": "color/editor-gutter",
+   "type": "COLOR",
+   "value": {
+    "r": 0.5372549019607843,
+    "g": 0.5372549019607843,
+    "b": 0.5372549019607843,
+    "a": 1
+   },
+   "css": "--color-editor-gutter",
+   "code": "#898989",
+   "from": "color.editor-gutter",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/color/muted",
+   "collection": "Colour light",
+   "name": "color/muted",
+   "type": "COLOR",
+   "value": {
+    "r": 0.4,
+    "g": 0.4,
+    "b": 0.4,
+    "a": 1
+   },
+   "css": "--color-muted",
+   "code": "#666666",
+   "from": "color.muted",
+   "about": "Second lines, lights and lane names.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/muted",
+   "collection": "Colour dark",
+   "name": "color/muted",
+   "type": "COLOR",
+   "value": {
+    "r": 0.6588235294117647,
+    "g": 0.6588235294117647,
+    "b": 0.6588235294117647,
+    "a": 1
+   },
+   "css": "--color-muted",
+   "code": "#a8a8a8",
+   "from": "dark.muted",
+   "about": "Second lines, lights and lane names.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/color/white-80",
+   "collection": "Colour light",
+   "name": "color/white-80",
+   "type": "COLOR",
+   "value": {
+    "r": 1,
+    "g": 1,
+    "b": 1,
+    "a": 0.8
+   },
+   "css": "--color-white-80",
+   "code": "rgb(255 255 255 / 0.8)",
+   "from": "color.white-80",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/white-80",
+   "collection": "Colour dark",
+   "name": "color/white-80",
+   "type": "COLOR",
+   "value": {
+    "r": 1,
+    "g": 1,
+    "b": 1,
+    "a": 0.8
+   },
+   "css": "--color-white-80",
+   "code": "rgb(255 255 255 / 0.8)",
+   "from": "color.white-80",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/color/ink-25",
+   "collection": "Colour light",
+   "name": "color/ink-25",
+   "type": "COLOR",
+   "value": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 0.25
+   },
+   "css": "--color-ink-25",
+   "code": "rgb(0 0 0 / 0.25)",
+   "from": "color.ink-25",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/ink-25",
+   "collection": "Colour dark",
+   "name": "color/ink-25",
+   "type": "COLOR",
+   "value": {
+    "r": 0.8941176470588236,
+    "g": 0.8941176470588236,
+    "b": 0.8941176470588236,
+    "a": 0.25
+   },
+   "css": "--color-ink-25",
+   "code": "rgb(228 228 228 / 0.25)",
+   "from": "dark.ink-25",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/color/ink-60",
+   "collection": "Colour light",
+   "name": "color/ink-60",
+   "type": "COLOR",
+   "value": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 0.6
+   },
+   "css": "--color-ink-60",
+   "code": "rgb(0 0 0 / 0.6)",
+   "from": "color.ink-60",
+   "about": "A person's outline in a diagram.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/ink-60",
+   "collection": "Colour dark",
+   "name": "color/ink-60",
+   "type": "COLOR",
+   "value": {
+    "r": 0.8941176470588236,
+    "g": 0.8941176470588236,
+    "b": 0.8941176470588236,
+    "a": 0.6
+   },
+   "css": "--color-ink-60",
+   "code": "rgb(228 228 228 / 0.6)",
+   "from": "dark.ink-60",
+   "about": "A person's outline in a diagram.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/color/ink-5",
+   "collection": "Colour light",
+   "name": "color/ink-5",
+   "type": "COLOR",
+   "value": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 0.05
+   },
+   "css": "--color-ink-5",
+   "code": "rgb(0 0 0 / 0.05)",
+   "from": "color.ink-5",
+   "about": "A tint over paper: a person's box in a diagram.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/ink-5",
+   "collection": "Colour dark",
+   "name": "color/ink-5",
+   "type": "COLOR",
+   "value": {
+    "r": 0.8941176470588236,
+    "g": 0.8941176470588236,
+    "b": 0.8941176470588236,
+    "a": 0.06
+   },
+   "css": "--color-ink-5",
+   "code": "rgb(228 228 228 / 0.06)",
+   "from": "dark.ink-5",
+   "about": "A tint over paper: a person's box in a diagram.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/color/blue-5",
+   "collection": "Colour light",
+   "name": "color/blue-5",
+   "type": "COLOR",
+   "value": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 0.04
+   },
+   "css": "--color-blue-5",
+   "code": "rgb(0 0 0 / 0.04)",
+   "from": "color.blue-5",
+   "about": "A tint over paper: the focus's box in a diagram.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/color/blue-5",
+   "collection": "Colour dark",
+   "name": "color/blue-5",
+   "type": "COLOR",
+   "value": {
+    "r": 0.8941176470588236,
+    "g": 0.8941176470588236,
+    "b": 0.8941176470588236,
+    "a": 0.04
+   },
+   "css": "--color-blue-5",
+   "code": "rgb(228 228 228 / 0.04)",
+   "from": "dark.blue-5",
+   "about": "A tint over paper: the focus's box in a diagram.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/focus/color",
+   "collection": "Colour light",
+   "name": "focus/color",
+   "type": "COLOR",
+   "value": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 1
+   },
+   "css": "--focus-color",
+   "code": "#000000",
+   "from": "focus.color",
+   "about": "The ring the keyboard shows.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/focus/color",
+   "collection": "Colour dark",
+   "name": "focus/color",
+   "type": "COLOR",
+   "value": {
+    "link": "Colour dark/color/ink"
+   },
+   "css": "--focus-color",
+   "code": "#e4e4e4",
+   "from": "dark.ink",
+   "about": "The ring the keyboard shows.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/ansi/purple",
+   "collection": "Colour light",
+   "name": "ansi/purple",
+   "type": "COLOR",
+   "value": {
+    "r": 0.5294117647058824,
+    "g": 0,
+    "b": 1,
+    "a": 1
+   },
+   "css": "--ansi-purple",
+   "code": "#8700ff",
+   "from": "ansi.purple.light",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/ansi/purple",
+   "collection": "Colour dark",
+   "name": "ansi/purple",
+   "type": "COLOR",
+   "value": {
+    "r": 0.6862745098039216,
+    "g": 0.5294117647058824,
+    "b": 1,
+    "a": 1
+   },
+   "css": "--ansi-purple",
+   "code": "#af87ff",
+   "from": "ansi.purple.dark",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/ansi/green",
+   "collection": "Colour light",
+   "name": "ansi/green",
+   "type": "COLOR",
+   "value": {
+    "r": 0.23921568627450981,
+    "g": 0.5137254901960784,
+    "b": 0.19215686274509805,
+    "a": 1
+   },
+   "css": "--ansi-green",
+   "code": "#3d8331",
+   "from": "ansi.green.light",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/ansi/green",
+   "collection": "Colour dark",
+   "name": "ansi/green",
+   "type": "COLOR",
+   "value": {
+    "r": 0.6,
+    "g": 0.8352941176470589,
+    "b": 0.5607843137254902,
+    "a": 1
+   },
+   "css": "--ansi-green",
+   "code": "#99d58f",
+   "from": "ansi.green.dark",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/ansi/yellow",
+   "collection": "Colour light",
+   "name": "ansi/yellow",
+   "type": "COLOR",
+   "value": {
+    "r": 0.5450980392156862,
+    "g": 0.4470588235294118,
+    "b": 0.0196078431372549,
+    "a": 1
+   },
+   "css": "--ansi-yellow",
+   "code": "#8b7205",
+   "from": "ansi.yellow.light",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/ansi/yellow",
+   "collection": "Colour dark",
+   "name": "ansi/yellow",
+   "type": "COLOR",
+   "value": {
+    "r": 0.9764705882352941,
+    "g": 0.8509803921568627,
+    "b": 0.28627450980392155,
+    "a": 1
+   },
+   "css": "--ansi-yellow",
+   "code": "#f9d949",
+   "from": "ansi.yellow.dark",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/ansi/cyan",
+   "collection": "Colour light",
+   "name": "ansi/cyan",
+   "type": "COLOR",
+   "value": {
+    "r": 0.13725490196078433,
+    "g": 0.5058823529411764,
+    "b": 0.5098039215686274,
+    "a": 1
+   },
+   "css": "--ansi-cyan",
+   "code": "#238182",
+   "from": "ansi.cyan.light",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/ansi/cyan",
+   "collection": "Colour dark",
+   "name": "ansi/cyan",
+   "type": "COLOR",
+   "value": {
+    "r": 0.3803921568627451,
+    "g": 0.8313725490196079,
+    "b": 0.8352941176470589,
+    "a": 1
+   },
+   "css": "--ansi-cyan",
+   "code": "#61d4d5",
+   "from": "ansi.cyan.dark",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/ansi/pink",
+   "collection": "Colour light",
+   "name": "ansi/pink",
+   "type": "COLOR",
+   "value": {
+    "r": 0.8862745098039215,
+    "g": 0.011764705882352941,
+    "b": 0.47058823529411764,
+    "a": 1
+   },
+   "css": "--ansi-pink",
+   "code": "#e20378",
+   "from": "ansi.pink.light",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/ansi/pink",
+   "collection": "Colour dark",
+   "name": "ansi/pink",
+   "type": "COLOR",
+   "value": {
+    "r": 0.9921568627450981,
+    "g": 0.36470588235294116,
+    "b": 0.6941176470588235,
+    "a": 1
+   },
+   "css": "--ansi-pink",
+   "code": "#fd5db1",
+   "from": "ansi.pink.dark",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/ansi/red",
+   "collection": "Colour light",
+   "name": "ansi/red",
+   "type": "COLOR",
+   "value": {
+    "r": 0.9176470588235294,
+    "g": 0,
+    "b": 0.12941176470588237,
+    "a": 1
+   },
+   "css": "--ansi-red",
+   "code": "#ea0021",
+   "from": "ansi.red.light",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/ansi/red",
+   "collection": "Colour dark",
+   "name": "ansi/red",
+   "type": "COLOR",
+   "value": {
+    "r": 1,
+    "g": 0.4196078431372549,
+    "b": 0.5019607843137255,
+    "a": 1
+   },
+   "css": "--ansi-red",
+   "code": "#ff6b80",
+   "from": "ansi.red.dark",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/ansi/blue",
+   "collection": "Colour light",
+   "name": "ansi/blue",
+   "type": "COLOR",
+   "value": {
+    "r": 0.1450980392156863,
+    "g": 0.1607843137254902,
+    "b": 0.8470588235294118,
+    "a": 1
+   },
+   "css": "--ansi-blue",
+   "code": "#2529d8",
+   "from": "ansi.blue.light",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/ansi/blue",
+   "collection": "Colour dark",
+   "name": "ansi/blue",
+   "type": "COLOR",
+   "value": {
+    "r": 0.5568627450980392,
+    "g": 0.5647058823529412,
+    "b": 1,
+    "a": 1
+   },
+   "css": "--ansi-blue",
+   "code": "#8e90ff",
+   "from": "ansi.blue.dark",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/kind/ai-pipeline",
+   "collection": "Colour light",
+   "name": "kind/ai-pipeline",
+   "type": "COLOR",
+   "value": {
+    "link": "Colour light/ansi/purple"
+   },
+   "css": "--kind-ai-pipeline",
+   "code": "purple",
+   "from": "kind.ai-pipeline",
+   "about": "A kind of project, in the colour of its name.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/kind/ai-pipeline",
+   "collection": "Colour dark",
+   "name": "kind/ai-pipeline",
+   "type": "COLOR",
+   "value": {
+    "link": "Colour dark/ansi/purple"
+   },
+   "css": "--kind-ai-pipeline",
+   "code": "purple",
+   "from": "kind.ai-pipeline",
+   "about": "A kind of project, in the colour of its name.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/kind/product",
+   "collection": "Colour light",
+   "name": "kind/product",
+   "type": "COLOR",
+   "value": {
+    "link": "Colour light/ansi/green"
+   },
+   "css": "--kind-product",
+   "code": "green",
+   "from": "kind.product",
+   "about": "A kind of project, in the colour of its name.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/kind/product",
+   "collection": "Colour dark",
+   "name": "kind/product",
+   "type": "COLOR",
+   "value": {
+    "link": "Colour dark/ansi/green"
+   },
+   "css": "--kind-product",
+   "code": "green",
+   "from": "kind.product",
+   "about": "A kind of project, in the colour of its name.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/kind/design-system",
+   "collection": "Colour light",
+   "name": "kind/design-system",
+   "type": "COLOR",
+   "value": {
+    "link": "Colour light/ansi/yellow"
+   },
+   "css": "--kind-design-system",
+   "code": "yellow",
+   "from": "kind.design-system",
+   "about": "A kind of project, in the colour of its name.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/kind/design-system",
+   "collection": "Colour dark",
+   "name": "kind/design-system",
+   "type": "COLOR",
+   "value": {
+    "link": "Colour dark/ansi/yellow"
+   },
+   "css": "--kind-design-system",
+   "code": "yellow",
+   "from": "kind.design-system",
+   "about": "A kind of project, in the colour of its name.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/kind/website",
+   "collection": "Colour light",
+   "name": "kind/website",
+   "type": "COLOR",
+   "value": {
+    "link": "Colour light/ansi/blue"
+   },
+   "css": "--kind-website",
+   "code": "blue",
+   "from": "kind.website",
+   "about": "A kind of project, in the colour of its name.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/kind/website",
+   "collection": "Colour dark",
+   "name": "kind/website",
+   "type": "COLOR",
+   "value": {
+    "link": "Colour dark/ansi/blue"
+   },
+   "css": "--kind-website",
+   "code": "blue",
+   "from": "kind.website",
+   "about": "A kind of project, in the colour of its name.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/kind/branding",
+   "collection": "Colour light",
+   "name": "kind/branding",
+   "type": "COLOR",
+   "value": {
+    "link": "Colour light/ansi/pink"
+   },
+   "css": "--kind-branding",
+   "code": "pink",
+   "from": "kind.branding",
+   "about": "A kind of project, in the colour of its name.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/kind/branding",
+   "collection": "Colour dark",
+   "name": "kind/branding",
+   "type": "COLOR",
+   "value": {
+    "link": "Colour dark/ansi/pink"
+   },
+   "css": "--kind-branding",
+   "code": "pink",
+   "from": "kind.branding",
+   "about": "A kind of project, in the colour of its name.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/terminal/window/bg",
+   "collection": "Colour light",
+   "name": "terminal/window/bg",
+   "type": "COLOR",
+   "value": {
+    "r": 0.11764705882352941,
+    "g": 0.11764705882352941,
+    "b": 0.11764705882352941,
+    "a": 1
+   },
+   "css": null,
+   "code": "#1e1e1e",
+   "from": "terminal.window.dark.bg",
+   "about": "The Terminal window is the page's opposite: dark on the light page.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/terminal/window/bg",
+   "collection": "Colour dark",
+   "name": "terminal/window/bg",
+   "type": "COLOR",
+   "value": {
+    "r": 1,
+    "g": 1,
+    "b": 1,
+    "a": 1
+   },
+   "css": null,
+   "code": "#ffffff",
+   "from": "terminal.window.light.bg",
+   "about": "The Terminal window is the page's opposite: light on the dark page.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/terminal/window/rule",
+   "collection": "Colour light",
+   "name": "terminal/window/rule",
+   "type": "COLOR",
+   "value": {
+    "r": 1,
+    "g": 1,
+    "b": 1,
+    "a": 0.14
+   },
+   "css": null,
+   "code": "rgb(255 255 255 / 0.14)",
+   "from": "terminal.window.dark.rule",
+   "about": "The Terminal window is the page's opposite: dark on the light page.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/terminal/window/rule",
+   "collection": "Colour dark",
+   "name": "terminal/window/rule",
+   "type": "COLOR",
+   "value": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 0.1
+   },
+   "css": null,
+   "code": "rgb(0 0 0 / 0.1)",
+   "from": "terminal.window.light.rule",
+   "about": "The Terminal window is the page's opposite: light on the dark page.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/terminal/window/title",
+   "collection": "Colour light",
+   "name": "terminal/window/title",
+   "type": "COLOR",
+   "value": {
+    "r": 1,
+    "g": 1,
+    "b": 1,
+    "a": 0.85
+   },
+   "css": null,
+   "code": "rgb(255 255 255 / 0.85)",
+   "from": "terminal.window.dark.title",
+   "about": "The Terminal window is the page's opposite: dark on the light page.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/terminal/window/title",
+   "collection": "Colour dark",
+   "name": "terminal/window/title",
+   "type": "COLOR",
+   "value": {
+    "r": 0,
+    "g": 0,
+    "b": 0,
+    "a": 0.85
+   },
+   "css": null,
+   "code": "rgb(0 0 0 / 0.85)",
+   "from": "terminal.window.light.title",
+   "about": "The Terminal window is the page's opposite: light on the dark page.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/focus/color-on-blue",
+   "collection": "Colour light",
+   "name": "focus/color-on-blue",
+   "type": "COLOR",
+   "value": {
+    "r": 1,
+    "g": 1,
+    "b": 1,
+    "a": 1
+   },
+   "css": "--focus-color-on-blue",
+   "code": "#ffffff",
+   "from": "focus.colorOnBlue",
+   "about": "The same in both themes.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/window/close",
+   "collection": "Colour light",
+   "name": "window/close",
+   "type": "COLOR",
+   "value": {
+    "r": 1,
+    "g": 0.37254901960784315,
+    "b": 0.3411764705882353,
+    "a": 1
+   },
+   "css": "--window-close",
+   "code": "#ff5f57",
+   "from": "window.close",
+   "about": "The same in both themes. A drawn app's lights, never the site's own.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/window/minimise",
+   "collection": "Colour light",
+   "name": "window/minimise",
+   "type": "COLOR",
+   "value": {
+    "r": 0.996078431372549,
+    "g": 0.7372549019607844,
+    "b": 0.1803921568627451,
+    "a": 1
+   },
+   "css": "--window-minimise",
+   "code": "#febc2e",
+   "from": "window.minimise",
+   "about": "The same in both themes. A drawn app's lights, never the site's own.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/window/zoom",
+   "collection": "Colour light",
+   "name": "window/zoom",
+   "type": "COLOR",
+   "value": {
+    "r": 0.1568627450980392,
+    "g": 0.7843137254901961,
+    "b": 0.25098039215686274,
+    "a": 1
+   },
+   "css": "--window-zoom",
+   "code": "#28c840",
+   "from": "window.zoom",
+   "about": "The same in both themes. A drawn app's lights, never the site's own.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/focus/color-on-blue",
+   "collection": "Colour dark",
+   "name": "focus/color-on-blue",
+   "type": "COLOR",
+   "value": {
+    "r": 1,
+    "g": 1,
+    "b": 1,
+    "a": 1
+   },
+   "css": "--focus-color-on-blue",
+   "code": "#ffffff",
+   "from": "focus.colorOnBlue",
+   "about": "The same in both themes.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/window/close",
+   "collection": "Colour dark",
+   "name": "window/close",
+   "type": "COLOR",
+   "value": {
+    "r": 1,
+    "g": 0.37254901960784315,
+    "b": 0.3411764705882353,
+    "a": 1
+   },
+   "css": "--window-close",
+   "code": "#ff5f57",
+   "from": "window.close",
+   "about": "The same in both themes. A drawn app's lights, never the site's own.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/window/minimise",
+   "collection": "Colour dark",
+   "name": "window/minimise",
+   "type": "COLOR",
+   "value": {
+    "r": 0.996078431372549,
+    "g": 0.7372549019607844,
+    "b": 0.1803921568627451,
+    "a": 1
+   },
+   "css": "--window-minimise",
+   "code": "#febc2e",
+   "from": "window.minimise",
+   "about": "The same in both themes. A drawn app's lights, never the site's own.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/window/zoom",
+   "collection": "Colour dark",
+   "name": "window/zoom",
+   "type": "COLOR",
+   "value": {
+    "r": 0.1568627450980392,
+    "g": 0.7843137254901961,
+    "b": 0.25098039215686274,
+    "a": 1
+   },
+   "css": "--window-zoom",
+   "code": "#28c840",
+   "from": "window.zoom",
+   "about": "The same in both themes. A drawn app's lights, never the site's own.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Size and type/weight/light",
+   "collection": "Size and type",
+   "name": "weight/light",
+   "type": "FLOAT",
+   "value": 300,
+   "css": "--weight-light",
+   "code": 300,
+   "from": "weight.light",
+   "about": "",
+   "scopes": [
+    "FONT_WEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/weight/regular",
+   "collection": "Size and type",
+   "name": "weight/regular",
+   "type": "FLOAT",
+   "value": 400,
+   "css": "--weight-regular",
+   "code": 400,
+   "from": "weight.regular",
+   "about": "",
+   "scopes": [
+    "FONT_WEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/weight/bold",
+   "collection": "Size and type",
+   "name": "weight/bold",
+   "type": "FLOAT",
+   "value": 700,
+   "css": "--weight-bold",
+   "code": 700,
+   "from": "weight.bold",
+   "about": "",
+   "scopes": [
+    "FONT_WEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/space/1",
+   "collection": "Size and type",
+   "name": "space/1",
+   "type": "FLOAT",
+   "value": 4,
+   "css": "--space-1",
+   "code": "0.25rem",
+   "from": "space.1",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/space/2",
+   "collection": "Size and type",
+   "name": "space/2",
+   "type": "FLOAT",
+   "value": 8,
+   "css": "--space-2",
+   "code": "0.5rem",
+   "from": "space.2",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/space/3",
+   "collection": "Size and type",
+   "name": "space/3",
+   "type": "FLOAT",
+   "value": 12,
+   "css": "--space-3",
+   "code": "0.75rem",
+   "from": "space.3",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/space/4",
+   "collection": "Size and type",
+   "name": "space/4",
+   "type": "FLOAT",
+   "value": 16,
+   "css": "--space-4",
+   "code": "1rem",
+   "from": "space.4",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/space/6",
+   "collection": "Size and type",
+   "name": "space/6",
+   "type": "FLOAT",
+   "value": 24,
+   "css": "--space-6",
+   "code": "1.5rem",
+   "from": "space.6",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/space/8",
+   "collection": "Size and type",
+   "name": "space/8",
+   "type": "FLOAT",
+   "value": 32,
+   "css": "--space-8",
+   "code": "2rem",
+   "from": "space.8",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/space/16",
+   "collection": "Size and type",
+   "name": "space/16",
+   "type": "FLOAT",
+   "value": 64,
+   "css": "--space-16",
+   "code": "4rem",
+   "from": "space.16",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/space/32",
+   "collection": "Size and type",
+   "name": "space/32",
+   "type": "FLOAT",
+   "value": 128,
+   "css": "--space-32",
+   "code": "8rem",
+   "from": "space.32",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/radius/chip",
+   "collection": "Size and type",
+   "name": "radius/chip",
+   "type": "FLOAT",
+   "value": 4,
+   "css": "--radius-chip",
+   "code": "0.25rem",
+   "from": "radius.chip",
+   "about": "",
+   "scopes": [
+    "CORNER_RADIUS"
+   ]
+  },
+  {
+   "key": "Size and type/radius/card",
+   "collection": "Size and type",
+   "name": "radius/card",
+   "type": "FLOAT",
+   "value": 16,
+   "css": "--radius-card",
+   "code": "1rem",
+   "from": "radius.card",
+   "about": "",
+   "scopes": [
+    "CORNER_RADIUS"
+   ]
+  },
+  {
+   "key": "Size and type/radius/pill",
+   "collection": "Size and type",
+   "name": "radius/pill",
+   "type": "FLOAT",
+   "value": 24,
+   "css": "--radius-pill",
+   "code": "24px",
+   "from": "radius.pill",
+   "about": "",
+   "scopes": [
+    "CORNER_RADIUS"
+   ]
+  },
+  {
+   "key": "Size and type/radius/round",
+   "collection": "Size and type",
+   "name": "radius/round",
+   "type": "FLOAT",
+   "value": 9999,
+   "css": "--radius-round",
+   "code": "50%",
+   "from": "radius.round",
+   "about": "",
+   "scopes": [
+    "CORNER_RADIUS"
+   ]
+  },
+  {
+   "key": "Size and type/type/body/size",
+   "collection": "Size and type",
+   "name": "type/body/size",
+   "type": "FLOAT",
+   "value": 14,
+   "css": "--type-body-size",
+   "code": 14,
+   "from": "type.body.size",
+   "about": "",
+   "scopes": [
+    "FONT_SIZE"
+   ]
+  },
+  {
+   "key": "Size and type/type/body/line",
+   "collection": "Size and type",
+   "name": "type/body/line",
+   "type": "FLOAT",
+   "value": 22,
+   "css": "--type-body-line",
+   "code": 22,
+   "from": "type.body.line",
+   "about": "",
+   "scopes": [
+    "LINE_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/font/mono",
+   "collection": "Size and type",
+   "name": "font/mono",
+   "type": "STRING",
+   "value": "JetBrains Mono",
+   "css": "--font-mono",
+   "code": "\"JetBrains Mono\", ui-monospace, \"SF Mono\", Menlo, Consolas, monospace",
+   "from": "font.mono",
+   "about": "",
+   "scopes": [
+    "FONT_FAMILY"
+   ]
+  },
+  {
+   "key": "Size and type/type/display/size",
+   "collection": "Size and type",
+   "name": "type/display/size",
+   "type": "FLOAT",
+   "value": 28,
+   "css": "--type-display-size",
+   "code": 28,
+   "from": "type.display.0.size",
+   "about": "",
+   "scopes": [
+    "FONT_SIZE"
+   ]
+  },
+  {
+   "key": "Size and type/type/display/line",
+   "collection": "Size and type",
+   "name": "type/display/line",
+   "type": "FLOAT",
+   "value": 44,
+   "css": "--type-display-line",
+   "code": 44,
+   "from": "type.display.0.line",
+   "about": "",
+   "scopes": [
+    "LINE_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/gutter/start/0",
+   "collection": "Size and type",
+   "name": "gutter/start/0",
+   "type": "FLOAT",
+   "value": 24,
+   "css": "--gutter-start",
+   "code": 24,
+   "from": "gutter.0.start",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/gutter/end/0",
+   "collection": "Size and type",
+   "name": "gutter/end/0",
+   "type": "FLOAT",
+   "value": 24,
+   "css": "--gutter-end",
+   "code": 24,
+   "from": "gutter.0.end",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/gutter/start/768",
+   "collection": "Size and type",
+   "name": "gutter/start/768",
+   "type": "FLOAT",
+   "value": 16,
+   "css": "--gutter-start",
+   "code": 16,
+   "from": "gutter.1.start",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/gutter/end/768",
+   "collection": "Size and type",
+   "name": "gutter/end/768",
+   "type": "FLOAT",
+   "value": 16,
+   "css": "--gutter-end",
+   "code": 16,
+   "from": "gutter.1.end",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/gutter/start/1280",
+   "collection": "Size and type",
+   "name": "gutter/start/1280",
+   "type": "FLOAT",
+   "value": 48,
+   "css": "--gutter-start",
+   "code": 48,
+   "from": "gutter.2.start",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/gutter/end/1280",
+   "collection": "Size and type",
+   "name": "gutter/end/1280",
+   "type": "FLOAT",
+   "value": 48,
+   "css": "--gutter-end",
+   "code": 48,
+   "from": "gutter.2.end",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/gutter/start/1440",
+   "collection": "Size and type",
+   "name": "gutter/start/1440",
+   "type": "FLOAT",
+   "value": 84,
+   "css": "--gutter-start",
+   "code": 84,
+   "from": "gutter.3.start",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/gutter/end/1440",
+   "collection": "Size and type",
+   "name": "gutter/end/1440",
+   "type": "FLOAT",
+   "value": 84,
+   "css": "--gutter-end",
+   "code": 84,
+   "from": "gutter.3.end",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/cards/columns/0",
+   "collection": "Size and type",
+   "name": "cards/columns/0",
+   "type": "FLOAT",
+   "value": 2,
+   "css": "--cards-columns",
+   "code": 2,
+   "from": "cards.0.columns",
+   "about": "",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/cards/columns/768",
+   "collection": "Size and type",
+   "name": "cards/columns/768",
+   "type": "FLOAT",
+   "value": 4,
+   "css": "--cards-columns",
+   "code": 4,
+   "from": "cards.1.columns",
+   "about": "",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/cards/columns/1280",
+   "collection": "Size and type",
+   "name": "cards/columns/1280",
+   "type": "FLOAT",
+   "value": 6,
+   "css": "--cards-columns",
+   "code": 6,
+   "from": "cards.2.columns",
+   "about": "",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/cards/columns/1440",
+   "collection": "Size and type",
+   "name": "cards/columns/1440",
+   "type": "FLOAT",
+   "value": 7,
+   "css": "--cards-columns",
+   "code": 7,
+   "from": "cards.3.columns",
+   "about": "",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/cards/columns/1920",
+   "collection": "Size and type",
+   "name": "cards/columns/1920",
+   "type": "FLOAT",
+   "value": 8,
+   "css": "--cards-columns",
+   "code": 8,
+   "from": "cards.4.columns",
+   "about": "",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/breakpoint/sm",
+   "collection": "Size and type",
+   "name": "breakpoint/sm",
+   "type": "FLOAT",
+   "value": 479,
+   "css": null,
+   "code": 479,
+   "from": "breakpoint.sm",
+   "about": "",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/breakpoint/md",
+   "collection": "Size and type",
+   "name": "breakpoint/md",
+   "type": "FLOAT",
+   "value": 767,
+   "css": null,
+   "code": 767,
+   "from": "breakpoint.md",
+   "about": "",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/breakpoint/lg",
+   "collection": "Size and type",
+   "name": "breakpoint/lg",
+   "type": "FLOAT",
+   "value": 991,
+   "css": null,
+   "code": 991,
+   "from": "breakpoint.lg",
+   "about": "",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/breakpoint/xl",
+   "collection": "Size and type",
+   "name": "breakpoint/xl",
+   "type": "FLOAT",
+   "value": 1280,
+   "css": null,
+   "code": 1280,
+   "from": "breakpoint.xl",
+   "about": "",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/breakpoint/xxl",
+   "collection": "Size and type",
+   "name": "breakpoint/xxl",
+   "type": "FLOAT",
+   "value": 1440,
+   "css": null,
+   "code": 1440,
+   "from": "breakpoint.xxl",
+   "about": "",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/breakpoint/xxxl",
+   "collection": "Size and type",
+   "name": "breakpoint/xxxl",
+   "type": "FLOAT",
+   "value": 1920,
+   "css": null,
+   "code": 1920,
+   "from": "breakpoint.xxxl",
+   "about": "",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/focus/width",
+   "collection": "Size and type",
+   "name": "focus/width",
+   "type": "FLOAT",
+   "value": 2,
+   "css": "--focus-width",
+   "code": "2px",
+   "from": "focus.width",
+   "about": "",
+   "scopes": [
+    "STROKE_FLOAT"
+   ]
+  },
+  {
+   "key": "Size and type/focus/offset",
+   "collection": "Size and type",
+   "name": "focus/offset",
+   "type": "FLOAT",
+   "value": 2,
+   "css": "--focus-offset",
+   "code": "2px",
+   "from": "focus.offset",
+   "about": "How far the ring sits from what it's round. Figma can't tie a layer's place.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/diagram/width",
+   "collection": "Size and type",
+   "name": "diagram/width",
+   "type": "FLOAT",
+   "value": 960,
+   "css": "--diagram-width",
+   "code": 960,
+   "from": "diagram.width",
+   "about": "",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/diagram/lane",
+   "collection": "Size and type",
+   "name": "diagram/lane",
+   "type": "FLOAT",
+   "value": 96,
+   "css": "--diagram-lane",
+   "code": 96,
+   "from": "diagram.lane",
+   "about": "",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/diagram/pad",
+   "collection": "Size and type",
+   "name": "diagram/pad",
+   "type": "FLOAT",
+   "value": 24,
+   "css": "--diagram-pad",
+   "code": 24,
+   "from": "diagram.pad",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/diagram/box",
+   "collection": "Size and type",
+   "name": "diagram/box",
+   "type": "FLOAT",
+   "value": 60,
+   "css": "--diagram-box",
+   "code": 60,
+   "from": "diagram.box",
+   "about": "",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/diagram/tags",
+   "collection": "Size and type",
+   "name": "diagram/tags",
+   "type": "FLOAT",
+   "value": 20,
+   "css": "--diagram-tags",
+   "code": 20,
+   "from": "diagram.tags",
+   "about": "",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/diagram/line",
+   "collection": "Size and type",
+   "name": "diagram/line",
+   "type": "FLOAT",
+   "value": 1.5,
+   "css": "--diagram-line",
+   "code": 1.5,
+   "from": "diagram.line",
+   "about": "",
+   "scopes": [
+    "STROKE_FLOAT"
+   ]
+  },
+  {
+   "key": "Size and type/diagram/hairline",
+   "collection": "Size and type",
+   "name": "diagram/hairline",
+   "type": "FLOAT",
+   "value": 1,
+   "css": "--diagram-hairline",
+   "code": 1,
+   "from": "diagram.hairline",
+   "about": "",
+   "scopes": [
+    "STROKE_FLOAT"
+   ]
+  },
+  {
+   "key": "Size and type/diagram/radius",
+   "collection": "Size and type",
+   "name": "diagram/radius",
+   "type": "FLOAT",
+   "value": 6,
+   "css": "--diagram-radius",
+   "code": 6,
+   "from": "diagram.radius",
+   "about": "",
+   "scopes": [
+    "CORNER_RADIUS"
+   ]
+  },
+  {
+   "key": "Size and type/diagram/arrow",
+   "collection": "Size and type",
+   "name": "diagram/arrow",
+   "type": "FLOAT",
+   "value": 8,
+   "css": "--diagram-arrow",
+   "code": 8,
+   "from": "diagram.arrow",
+   "about": "",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/diagram/label-size",
+   "collection": "Size and type",
+   "name": "diagram/label-size",
+   "type": "FLOAT",
+   "value": 11,
+   "css": "--diagram-label-size",
+   "code": 11,
+   "from": "diagram.labelSize",
+   "about": "",
+   "scopes": [
+    "FONT_SIZE"
+   ]
+  },
+  {
+   "key": "Size and type/diagram/label-line",
+   "collection": "Size and type",
+   "name": "diagram/label-line",
+   "type": "FLOAT",
+   "value": 16,
+   "css": "--diagram-label-line",
+   "code": 16,
+   "from": "diagram.labelLine",
+   "about": "",
+   "scopes": [
+    "LINE_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/diagram/chip-line",
+   "collection": "Size and type",
+   "name": "diagram/chip-line",
+   "type": "FLOAT",
+   "value": 20,
+   "css": "--diagram-chip-line",
+   "code": 20,
+   "from": "diagram.chipLine",
+   "about": "",
+   "scopes": [
+    "LINE_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/diagram/dash/on",
+   "collection": "Size and type",
+   "name": "diagram/dash/on",
+   "type": "FLOAT",
+   "value": 5,
+   "css": "--diagram-dash",
+   "code": "5 4",
+   "from": "diagram.dash",
+   "about": "Figma can't tie a line's dashes.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/diagram/dash/off",
+   "collection": "Size and type",
+   "name": "diagram/dash/off",
+   "type": "FLOAT",
+   "value": 4,
+   "css": "--diagram-dash",
+   "code": "5 4",
+   "from": "diagram.dash",
+   "about": "Figma can't tie a line's dashes.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/terminal/wide-from",
+   "collection": "Size and type",
+   "name": "terminal/wide-from",
+   "type": "FLOAT",
+   "value": 768,
+   "css": null,
+   "code": 768,
+   "from": "terminal.wideFrom",
+   "about": "",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/inset/0",
+   "collection": "Size and type",
+   "name": "terminal/inset/0",
+   "type": "FLOAT",
+   "value": 0,
+   "css": "--term-inset",
+   "code": 0,
+   "from": "terminal.phone.inset",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/inset/768",
+   "collection": "Size and type",
+   "name": "terminal/inset/768",
+   "type": "FLOAT",
+   "value": 16,
+   "css": "--term-inset",
+   "code": 16,
+   "from": "terminal.wide.inset",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/radius/0",
+   "collection": "Size and type",
+   "name": "terminal/radius/0",
+   "type": "FLOAT",
+   "value": 0,
+   "css": "--term-radius",
+   "code": 0,
+   "from": "terminal.phone.radius",
+   "about": "",
+   "scopes": [
+    "CORNER_RADIUS"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/radius/768",
+   "collection": "Size and type",
+   "name": "terminal/radius/768",
+   "type": "FLOAT",
+   "value": 10,
+   "css": "--term-radius",
+   "code": 10,
+   "from": "terminal.wide.radius",
+   "about": "",
+   "scopes": [
+    "CORNER_RADIUS"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/border/0",
+   "collection": "Size and type",
+   "name": "terminal/border/0",
+   "type": "FLOAT",
+   "value": 0,
+   "css": "--term-border",
+   "code": 0,
+   "from": "terminal.phone.border",
+   "about": "",
+   "scopes": [
+    "STROKE_FLOAT"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/border/768",
+   "collection": "Size and type",
+   "name": "terminal/border/768",
+   "type": "FLOAT",
+   "value": 1,
+   "css": "--term-border",
+   "code": 1,
+   "from": "terminal.wide.border",
+   "about": "",
+   "scopes": [
+    "STROKE_FLOAT"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/bar",
+   "collection": "Size and type",
+   "name": "terminal/bar",
+   "type": "FLOAT",
+   "value": 44,
+   "css": "--term-bar",
+   "code": 44,
+   "from": "terminal.bar",
+   "about": "",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/light",
+   "collection": "Size and type",
+   "name": "terminal/light",
+   "type": "FLOAT",
+   "value": 12,
+   "css": "--term-light",
+   "code": 12,
+   "from": "terminal.light",
+   "about": "",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/light-gap",
+   "collection": "Size and type",
+   "name": "terminal/light-gap",
+   "type": "FLOAT",
+   "value": 8,
+   "css": "--term-light-gap",
+   "code": 8,
+   "from": "terminal.lightGap",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/title/size",
+   "collection": "Size and type",
+   "name": "terminal/title/size",
+   "type": "FLOAT",
+   "value": 13,
+   "css": "--term-title-size",
+   "code": 13,
+   "from": "terminal.title.size",
+   "about": "",
+   "scopes": [
+    "FONT_SIZE"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/title/line",
+   "collection": "Size and type",
+   "name": "terminal/title/line",
+   "type": "FLOAT",
+   "value": 16,
+   "css": "--term-title-line",
+   "code": 16,
+   "from": "terminal.title.line",
+   "about": "",
+   "scopes": [
+    "LINE_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/cursor/width/14",
+   "collection": "Size and type",
+   "name": "terminal/cursor/width/14",
+   "type": "FLOAT",
+   "value": 8.4,
+   "css": "--term-cursor-width",
+   "code": "1ch",
+   "from": "terminal.cursor.width",
+   "about": "At 14px text.",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/cursor/height/14",
+   "collection": "Size and type",
+   "name": "terminal/cursor/height/14",
+   "type": "FLOAT",
+   "value": 22,
+   "css": "--term-cursor-height",
+   "code": "1lh",
+   "from": "terminal.cursor.height",
+   "about": "At 14px text.",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/claude/indent/14",
+   "collection": "Size and type",
+   "name": "claude/indent/14",
+   "type": "FLOAT",
+   "value": 16.8,
+   "css": "--claude-indent",
+   "code": "2ch",
+   "from": "claude.indent",
+   "about": "At 14px text.",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/cursor/width/12",
+   "collection": "Size and type",
+   "name": "terminal/cursor/width/12",
+   "type": "FLOAT",
+   "value": 7.199999999999999,
+   "css": "--term-cursor-width",
+   "code": "1ch",
+   "from": "terminal.cursor.width",
+   "about": "At 12px text.",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/cursor/height/12",
+   "collection": "Size and type",
+   "name": "terminal/cursor/height/12",
+   "type": "FLOAT",
+   "value": 18,
+   "css": "--term-cursor-height",
+   "code": "1lh",
+   "from": "terminal.cursor.height",
+   "about": "At 12px text.",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/claude/indent/12",
+   "collection": "Size and type",
+   "name": "claude/indent/12",
+   "type": "FLOAT",
+   "value": 14.399999999999999,
+   "css": "--claude-indent",
+   "code": "2ch",
+   "from": "claude.indent",
+   "about": "At 12px text.",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/cursor/blink",
+   "collection": "Size and type",
+   "name": "terminal/cursor/blink",
+   "type": "FLOAT",
+   "value": 1060,
+   "css": "--term-blink",
+   "code": "1.06s",
+   "from": "terminal.cursor.blink",
+   "about": "Milliseconds.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/terminal/typing/type",
+   "collection": "Size and type",
+   "name": "terminal/typing/type",
+   "type": "FLOAT",
+   "value": 70,
+   "css": null,
+   "code": 70,
+   "from": "terminal.typing.type",
+   "about": "Milliseconds.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/terminal/typing/hold",
+   "collection": "Size and type",
+   "name": "terminal/typing/hold",
+   "type": "FLOAT",
+   "value": 1600,
+   "css": null,
+   "code": 1600,
+   "from": "terminal.typing.hold",
+   "about": "Milliseconds.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/terminal/prompt",
+   "collection": "Size and type",
+   "name": "terminal/prompt",
+   "type": "STRING",
+   "value": "~ %",
+   "css": "--term-prompt",
+   "code": "~ %",
+   "from": "terminal.prompt",
+   "about": "",
+   "scopes": [
+    "TEXT_CONTENT"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/window/columns",
+   "collection": "Size and type",
+   "name": "terminal/window/columns",
+   "type": "FLOAT",
+   "value": 64,
+   "css": null,
+   "code": 64,
+   "from": "terminal.window.cols",
+   "about": "Letters across.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/terminal/window/rows",
+   "collection": "Size and type",
+   "name": "terminal/window/rows",
+   "type": "FLOAT",
+   "value": 13,
+   "css": null,
+   "code": 13,
+   "from": "terminal.window.rows",
+   "about": "Lines down.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/terminal/window/min-columns",
+   "collection": "Size and type",
+   "name": "terminal/window/min-columns",
+   "type": "FLOAT",
+   "value": 30,
+   "css": null,
+   "code": 30,
+   "from": "terminal.window.min.cols",
+   "about": "The fewest it can be made.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/terminal/window/min-rows",
+   "collection": "Size and type",
+   "name": "terminal/window/min-rows",
+   "type": "FLOAT",
+   "value": 8,
+   "css": null,
+   "code": 8,
+   "from": "terminal.window.min.rows",
+   "about": "The fewest it can be made.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/terminal/window/size",
+   "collection": "Size and type",
+   "name": "terminal/window/size",
+   "type": "FLOAT",
+   "value": 12,
+   "css": "--win-size",
+   "code": 12,
+   "from": "terminal.window.size",
+   "about": "",
+   "scopes": [
+    "FONT_SIZE"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/window/line",
+   "collection": "Size and type",
+   "name": "terminal/window/line",
+   "type": "FLOAT",
+   "value": 18,
+   "css": "--win-line",
+   "code": 18,
+   "from": "terminal.window.line",
+   "about": "",
+   "scopes": [
+    "LINE_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/window/pad-x",
+   "collection": "Size and type",
+   "name": "terminal/window/pad-x",
+   "type": "FLOAT",
+   "value": 14,
+   "css": "--win-pad-x",
+   "code": 14,
+   "from": "terminal.window.padX",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/window/pad-y",
+   "collection": "Size and type",
+   "name": "terminal/window/pad-y",
+   "type": "FLOAT",
+   "value": 10,
+   "css": "--win-pad-y",
+   "code": 10,
+   "from": "terminal.window.padY",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/window/bar",
+   "collection": "Size and type",
+   "name": "terminal/window/bar",
+   "type": "FLOAT",
+   "value": 32,
+   "css": "--win-bar",
+   "code": 32,
+   "from": "terminal.window.bar",
+   "about": "",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/window/radius",
+   "collection": "Size and type",
+   "name": "terminal/window/radius",
+   "type": "FLOAT",
+   "value": 16,
+   "css": "--win-radius",
+   "code": 16,
+   "from": "terminal.window.radius",
+   "about": "",
+   "scopes": [
+    "CORNER_RADIUS"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/window/inset",
+   "collection": "Size and type",
+   "name": "terminal/window/inset",
+   "type": "FLOAT",
+   "value": 48,
+   "css": "--win-inset",
+   "code": 48,
+   "from": "terminal.window.inset",
+   "about": "",
+   "scopes": [
+    "GAP"
+   ]
+  },
+  {
+   "key": "Size and type/terminal/window/fold",
+   "collection": "Size and type",
+   "name": "terminal/window/fold",
+   "type": "FLOAT",
+   "value": 180,
+   "css": "--win-fold",
+   "code": 180,
+   "from": "terminal.window.fold",
+   "about": "",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/terminal/window/font",
+   "collection": "Size and type",
+   "name": "terminal/window/font",
+   "type": "STRING",
+   "value": "JetBrains Mono",
+   "css": "--win-font",
+   "code": "ui-monospace, \"SF Mono\", \"JetBrains Mono\", monospace",
+   "from": "terminal.window.font",
+   "about": "JetBrains Mono here; a Mac's own Terminal font comes first in Safari.",
+   "scopes": [
+    "FONT_FAMILY"
+   ]
+  },
+  {
+   "key": "Size and type/claude/glyph/message",
+   "collection": "Size and type",
+   "name": "claude/glyph/message",
+   "type": "STRING",
+   "value": "●",
+   "css": "--glyph-message",
+   "code": "●",
+   "from": "claude.glyph.message",
+   "about": "",
+   "scopes": [
+    "TEXT_CONTENT"
+   ]
+  },
+  {
+   "key": "Size and type/claude/glyph/status",
+   "collection": "Size and type",
+   "name": "claude/glyph/status",
+   "type": "STRING",
+   "value": "✶",
+   "css": "--glyph-status",
+   "code": "✶",
+   "from": "claude.glyph.status",
+   "about": "",
+   "scopes": [
+    "TEXT_CONTENT"
+   ]
+  },
+  {
+   "key": "Size and type/claude/glyph/prompt",
+   "collection": "Size and type",
+   "name": "claude/glyph/prompt",
+   "type": "STRING",
+   "value": "❯",
+   "css": "--glyph-prompt",
+   "code": "❯",
+   "from": "claude.glyph.prompt",
+   "about": "",
+   "scopes": [
+    "TEXT_CONTENT"
+   ]
+  },
+  {
+   "key": "Size and type/claude/glyph/result",
+   "collection": "Size and type",
+   "name": "claude/glyph/result",
+   "type": "STRING",
+   "value": "└",
+   "css": "--glyph-result",
+   "code": "└",
+   "from": "claude.glyph.result",
+   "about": "",
+   "scopes": [
+    "TEXT_CONTENT"
+   ]
+  },
+  {
+   "key": "Size and type/claude/glyph/done",
+   "collection": "Size and type",
+   "name": "claude/glyph/done",
+   "type": "STRING",
+   "value": "✓",
+   "css": "--glyph-done",
+   "code": "✓",
+   "from": "claude.glyph.done",
+   "about": "",
+   "scopes": [
+    "TEXT_CONTENT"
+   ]
+  },
+  {
+   "key": "Size and type/claude/glyph/fail",
+   "collection": "Size and type",
+   "name": "claude/glyph/fail",
+   "type": "STRING",
+   "value": "✗",
+   "css": "--glyph-fail",
+   "code": "✗",
+   "from": "claude.glyph.fail",
+   "about": "",
+   "scopes": [
+    "TEXT_CONTENT"
+   ]
+  },
+  {
+   "key": "Size and type/claude/spinner/interval",
+   "collection": "Size and type",
+   "name": "claude/spinner/interval",
+   "type": "FLOAT",
+   "value": 120,
+   "css": null,
+   "code": 120,
+   "from": "claude.spinner.interval",
+   "about": "Milliseconds.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/claude/think/min",
+   "collection": "Size and type",
+   "name": "claude/think/min",
+   "type": "FLOAT",
+   "value": 2000,
+   "css": null,
+   "code": 2000,
+   "from": "claude.think.min",
+   "about": "Milliseconds.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/claude/think/max",
+   "collection": "Size and type",
+   "name": "claude/think/max",
+   "type": "FLOAT",
+   "value": 2600,
+   "css": null,
+   "code": 2600,
+   "from": "claude.think.max",
+   "about": "Milliseconds.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/hero/max",
+   "collection": "Size and type",
+   "name": "hero/max",
+   "type": "FLOAT",
+   "value": 840,
+   "css": "--hero-max",
+   "code": 840,
+   "from": "hero.max",
+   "about": "",
+   "scopes": [
+    "WIDTH_HEIGHT"
+   ]
+  },
+  {
+   "key": "Size and type/motion/page",
+   "collection": "Size and type",
+   "name": "motion/page",
+   "type": "FLOAT",
+   "value": 240,
+   "css": "--motion-page",
+   "code": 240,
+   "from": "motion.page",
+   "about": "Milliseconds.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/motion/ease/x1",
+   "collection": "Size and type",
+   "name": "motion/ease/x1",
+   "type": "FLOAT",
+   "value": 0.2,
+   "css": "--motion-ease",
+   "code": "cubic-bezier(0.2, 0, 0, 1)",
+   "from": "motion.ease",
+   "about": "The curve's four numbers, in order.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/motion/ease/y1",
+   "collection": "Size and type",
+   "name": "motion/ease/y1",
+   "type": "FLOAT",
+   "value": 0,
+   "css": "--motion-ease",
+   "code": "cubic-bezier(0.2, 0, 0, 1)",
+   "from": "motion.ease",
+   "about": "The curve's four numbers, in order.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/motion/ease/x2",
+   "collection": "Size and type",
+   "name": "motion/ease/x2",
+   "type": "FLOAT",
+   "value": 0,
+   "css": "--motion-ease",
+   "code": "cubic-bezier(0.2, 0, 0, 1)",
+   "from": "motion.ease",
+   "about": "The curve's four numbers, in order.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/motion/ease/y2",
+   "collection": "Size and type",
+   "name": "motion/ease/y2",
+   "type": "FLOAT",
+   "value": 1,
+   "css": "--motion-ease",
+   "code": "cubic-bezier(0.2, 0, 0, 1)",
+   "from": "motion.ease",
+   "about": "The curve's four numbers, in order.",
+   "scopes": []
+  }
+ ],
+ "skipped": [
+  {
+   "from": "dark.action",
+   "css": "--action-on-dark",
+   "reason": "The same value as color/action in Colour dark."
+  },
+  {
+   "from": "ansi.purple.dark",
+   "css": "--ansi-purple-on-dark",
+   "reason": "The same value as ansi/purple in Colour dark."
+  },
+  {
+   "from": "ansi.green.dark",
+   "css": "--ansi-green-on-dark",
+   "reason": "The same value as ansi/green in Colour dark."
+  },
+  {
+   "from": "ansi.yellow.dark",
+   "css": "--ansi-yellow-on-dark",
+   "reason": "The same value as ansi/yellow in Colour dark."
+  },
+  {
+   "from": "ansi.cyan.dark",
+   "css": "--ansi-cyan-on-dark",
+   "reason": "The same value as ansi/cyan in Colour dark."
+  },
+  {
+   "from": "ansi.pink.dark",
+   "css": "--ansi-pink-on-dark",
+   "reason": "The same value as ansi/pink in Colour dark."
+  },
+  {
+   "from": "ansi.red.dark",
+   "css": "--ansi-red-on-dark",
+   "reason": "The same value as ansi/red in Colour dark."
+  },
+  {
+   "from": "ansi.blue.dark",
+   "css": "--ansi-blue-on-dark",
+   "reason": "The same value as ansi/blue in Colour dark."
+  },
+  {
+   "from": "kind.ai-pipeline",
+   "css": "--kind-ai-pipeline-on-dark",
+   "reason": "The same value as kind/ai-pipeline in Colour dark."
+  },
+  {
+   "from": "kind.product",
+   "css": "--kind-product-on-dark",
+   "reason": "The same value as kind/product in Colour dark."
+  },
+  {
+   "from": "kind.design-system",
+   "css": "--kind-design-system-on-dark",
+   "reason": "The same value as kind/design-system in Colour dark."
+  },
+  {
+   "from": "kind.website",
+   "css": "--kind-website-on-dark",
+   "reason": "The same value as kind/website in Colour dark."
+  },
+  {
+   "from": "kind.branding",
+   "css": "--kind-branding-on-dark",
+   "reason": "The same value as kind/branding in Colour dark."
+  },
+  {
+   "from": "type.body.size",
+   "css": "--field-scale",
+   "reason": "Worked out from the body's size, for a phone's text fields only."
+  },
+  {
+   "from": "type.display.0.minWidth",
+   "css": null,
+   "reason": "One value for every width, so the width has no variable."
+  },
+  {
+   "from": "gutter.0.minWidth",
+   "css": null,
+   "reason": "The width itself is in the names: gutter/…/0."
+  },
+  {
+   "from": "gutter.1.minWidth",
+   "css": null,
+   "reason": "The width itself is in the names: gutter/…/768."
+  },
+  {
+   "from": "gutter.2.minWidth",
+   "css": null,
+   "reason": "The width itself is in the names: gutter/…/1280."
+  },
+  {
+   "from": "gutter.3.minWidth",
+   "css": null,
+   "reason": "The width itself is in the names: gutter/…/1440."
+  },
+  {
+   "from": "cards.0.minWidth",
+   "css": null,
+   "reason": "The width itself is in the names: cards/…/0."
+  },
+  {
+   "from": "cards.1.minWidth",
+   "css": null,
+   "reason": "The width itself is in the names: cards/…/768."
+  },
+  {
+   "from": "cards.2.minWidth",
+   "css": null,
+   "reason": "The width itself is in the names: cards/…/1280."
+  },
+  {
+   "from": "cards.3.minWidth",
+   "css": null,
+   "reason": "The width itself is in the names: cards/…/1440."
+  },
+  {
+   "from": "cards.4.minWidth",
+   "css": null,
+   "reason": "The width itself is in the names: cards/…/1920."
+  },
+  {
+   "from": "terminal.window.size",
+   "css": "--win-field-scale",
+   "reason": "Worked out from the window's text size, for a phone's text field only."
+  },
+  {
+   "from": "terminal.window.titleFont",
+   "css": "--win-title-font",
+   "reason": "It names the Mac's own font, which a file for everyone can't use."
+  },
+  {
+   "from": "claude.spinner.frames.0",
+   "css": null,
+   "reason": "A frame of a moving star: Figma has no variable for a list."
+  },
+  {
+   "from": "claude.spinner.frames.1",
+   "css": null,
+   "reason": "A frame of a moving star: Figma has no variable for a list."
+  },
+  {
+   "from": "claude.spinner.frames.2",
+   "css": null,
+   "reason": "A frame of a moving star: Figma has no variable for a list."
+  },
+  {
+   "from": "claude.spinner.frames.3",
+   "css": null,
+   "reason": "A frame of a moving star: Figma has no variable for a list."
+  },
+  {
+   "from": "claude.spinner.frames.4",
+   "css": null,
+   "reason": "A frame of a moving star: Figma has no variable for a list."
+  },
+  {
+   "from": "claude.spinner.frames.5",
+   "css": null,
+   "reason": "A frame of a moving star: Figma has no variable for a list."
+  }
+ ],
+ "textStyles": [
+  {
+   "key": "style/Bar title",
+   "name": "Bar title",
+   "fields": {
+    "fontFamily": {
+     "value": "JetBrains Mono",
+     "tie": "Size and type/font/mono"
+    },
+    "fontSize": {
+     "value": 13,
+     "tie": "Size and type/terminal/title/size"
+    },
+    "fontWeight": {
+     "value": 400,
+     "tie": "Size and type/weight/regular"
+    },
+    "lineHeight": {
+     "value": 16,
+     "tie": "Size and type/terminal/title/line"
+    }
+   }
+  },
+  {
+   "key": "style/Body",
+   "name": "Body",
+   "fields": {
+    "fontFamily": {
+     "value": "JetBrains Mono",
+     "tie": "Size and type/font/mono"
+    },
+    "fontSize": {
+     "value": 14,
+     "tie": "Size and type/type/body/size"
+    },
+    "fontWeight": {
+     "value": 400,
+     "tie": "Size and type/weight/regular"
+    },
+    "lineHeight": {
+     "value": 22,
+     "tie": "Size and type/type/body/line"
+    }
+   }
+  },
+  {
+   "key": "style/Body, underlined",
+   "name": "Body, underlined",
+   "fields": {
+    "fontFamily": {
+     "value": "JetBrains Mono",
+     "tie": "Size and type/font/mono"
+    },
+    "fontSize": {
+     "value": 14,
+     "tie": "Size and type/type/body/size"
+    },
+    "fontWeight": {
+     "value": 400,
+     "tie": "Size and type/weight/regular"
+    },
+    "lineHeight": {
+     "value": 22,
+     "tie": "Size and type/type/body/line"
+    },
+    "textDecoration": {
+     "value": "UNDERLINE",
+     "plain": "the browser's own"
+    }
+   }
+  },
+  {
+   "key": "style/Chip",
+   "name": "Chip",
+   "fields": {
+    "fontFamily": {
+     "value": "JetBrains Mono",
+     "tie": "Size and type/font/mono"
+    },
+    "fontSize": {
+     "value": 14,
+     "tie": "Size and type/type/body/size"
+    },
+    "fontWeight": {
+     "value": 700,
+     "tie": "Size and type/weight/bold"
+    },
+    "lineHeight": {
+     "value": 20,
+     "tie": "Size and type/diagram/chip-line"
+    }
+   }
+  },
+  {
+   "key": "style/Nav link",
+   "name": "Nav link",
+   "fields": {
+    "fontFamily": {
+     "value": "JetBrains Mono",
+     "tie": "Size and type/font/mono"
+    },
+    "fontSize": {
+     "value": 13,
+     "tie": "Size and type/terminal/title/size"
+    },
+    "fontWeight": {
+     "value": 400,
+     "tie": "Size and type/weight/regular"
+    },
+    "lineHeight": {
+     "value": 22,
+     "tie": "Size and type/type/body/line"
+    }
+   }
+  },
+  {
+   "key": "style/Nav link, underlined 4px below",
+   "name": "Nav link, underlined 4px below",
+   "fields": {
+    "fontFamily": {
+     "value": "JetBrains Mono",
+     "tie": "Size and type/font/mono"
+    },
+    "fontSize": {
+     "value": 13,
+     "tie": "Size and type/terminal/title/size"
+    },
+    "fontWeight": {
+     "value": 400,
+     "tie": "Size and type/weight/regular"
+    },
+    "lineHeight": {
+     "value": 22,
+     "tie": "Size and type/type/body/line"
+    },
+    "textDecoration": {
+     "value": "UNDERLINE",
+     "plain": "text-decoration-line: underline"
+    },
+    "textDecorationOffset": {
+     "value": 4,
+     "plain": "text-underline-offset: 4px"
+    }
+   }
+  }
+ ],
+ "components": [
+  {
+   "key": "link",
+   "name": "Link",
+   "level": "Atoms",
+   "about": "A link in the colour of the text around it. Under the pointer or from the keyboard it takes the action colour and drops its underline; from the keyboard it also shows the ring.",
+   "story": "https://tasos.outboxed.net/system/storybook/react/?path=/story/atoms-link--plain",
+   "props": [
+    {
+     "name": "Words",
+     "kind": "TEXT",
+     "default": "Read the notes"
+    }
+   ],
+   "variants": [
+    {
+     "look": {
+      "Theme": "Light",
+      "State": "Rest"
+     },
+     "size": {
+      "width": 117.6015625,
+      "height": 22
+     },
+     "texts": 1,
+     "picture": "pictures/link-light-rest.png",
+     "tree": {
+      "name": "link",
+      "kind": "frame",
+      "fields": {},
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0,
+           "g": 0,
+           "b": 0,
+           "a": 1
+          },
+          "tie": "Colour light/color/ink"
+         }
+        ],
+        "words": "Read the notes",
+        "style": "style/Body, underlined"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Light",
+      "State": "Hover"
+     },
+     "size": {
+      "width": 117.6015625,
+      "height": 22
+     },
+     "texts": 1,
+     "picture": "pictures/link-light-hover.png",
+     "tree": {
+      "name": "link",
+      "kind": "frame",
+      "fields": {},
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.11372549019607843,
+           "g": 0.45098039215686275,
+           "b": 0.4549019607843137,
+           "a": 1
+          },
+          "tie": "Colour light/color/action"
+         }
+        ],
+        "words": "Read the notes",
+        "style": "style/Body"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Light",
+      "State": "Focus"
+     },
+     "size": {
+      "width": 117.6015625,
+      "height": 22
+     },
+     "texts": 1,
+     "picture": "pictures/link-light-focus.png",
+     "tree": {
+      "name": "link",
+      "kind": "frame",
+      "fields": {},
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.11372549019607843,
+           "g": 0.45098039215686275,
+           "b": 0.4549019607843137,
+           "a": 1
+          },
+          "tie": "Colour light/color/action"
+         }
+        ],
+        "words": "Read the notes",
+        "style": "style/Body"
+       },
+       {
+        "name": "focus-ring",
+        "kind": "frame",
+        "place": "outside",
+        "fields": {
+         "strokeWeight": {
+          "value": 2,
+          "tie": "Size and type/focus/width"
+         },
+         "insetX": {
+          "value": 2,
+          "plain": "focus/offset is 2. Figma can't tie a layer's place"
+         },
+         "insetY": {
+          "value": 0.25,
+          "plain": "focus/offset is 2. Figma can't tie a layer's place; measured from the line the letters sit in"
+         }
+        },
+        "strokes": [
+         {
+          "value": {
+           "r": 0,
+           "g": 0,
+           "b": 0,
+           "a": 1
+          },
+          "tie": "Colour light/focus/color"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark",
+      "State": "Rest"
+     },
+     "size": {
+      "width": 117.6015625,
+      "height": 22
+     },
+     "texts": 1,
+     "picture": "pictures/link-dark-rest.png",
+     "tree": {
+      "name": "link",
+      "kind": "frame",
+      "fields": {},
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.8941176470588236,
+           "g": 0.8941176470588236,
+           "b": 0.8941176470588236,
+           "a": 1
+          },
+          "tie": "Colour dark/color/ink"
+         }
+        ],
+        "words": "Read the notes",
+        "style": "style/Body, underlined"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark",
+      "State": "Hover"
+     },
+     "size": {
+      "width": 117.6015625,
+      "height": 22
+     },
+     "texts": 1,
+     "picture": "pictures/link-dark-hover.png",
+     "tree": {
+      "name": "link",
+      "kind": "frame",
+      "fields": {},
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.3803921568627451,
+           "g": 0.8313725490196079,
+           "b": 0.8352941176470589,
+           "a": 1
+          },
+          "tie": "Colour dark/color/action"
+         }
+        ],
+        "words": "Read the notes",
+        "style": "style/Body"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark",
+      "State": "Focus"
+     },
+     "size": {
+      "width": 117.6015625,
+      "height": 22
+     },
+     "texts": 1,
+     "picture": "pictures/link-dark-focus.png",
+     "tree": {
+      "name": "link",
+      "kind": "frame",
+      "fields": {},
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.3803921568627451,
+           "g": 0.8313725490196079,
+           "b": 0.8352941176470589,
+           "a": 1
+          },
+          "tie": "Colour dark/color/action"
+         }
+        ],
+        "words": "Read the notes",
+        "style": "style/Body"
+       },
+       {
+        "name": "focus-ring",
+        "kind": "frame",
+        "place": "outside",
+        "fields": {
+         "strokeWeight": {
+          "value": 2,
+          "tie": "Size and type/focus/width"
+         },
+         "insetX": {
+          "value": 2,
+          "plain": "focus/offset is 2. Figma can't tie a layer's place"
+         },
+         "insetY": {
+          "value": 0.25,
+          "plain": "focus/offset is 2. Figma can't tie a layer's place; measured from the line the letters sit in"
+         }
+        },
+        "strokes": [
+         {
+          "value": {
+           "r": 0.8941176470588236,
+           "g": 0.8941176470588236,
+           "b": 0.8941176470588236,
+           "a": 1
+          },
+          "tie": "Colour dark/focus/color"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "lights",
+   "name": "Lights",
+   "level": "Atoms",
+   "about": "A window's three lights, outlined in the muted grey: they close nothing.",
+   "story": "https://tasos.outboxed.net/system/storybook/react/?path=/story/atoms-lights--light",
+   "props": [],
+   "variants": [
+    {
+     "look": {
+      "Theme": "Light"
+     },
+     "size": {
+      "width": 52,
+      "height": 12
+     },
+     "texts": 0,
+     "picture": "pictures/lights-light.png",
+     "tree": {
+      "name": "lights",
+      "kind": "frame",
+      "fields": {
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       },
+       "itemSpacing": {
+        "value": 8,
+        "tie": "Size and type/terminal/light-gap"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "close",
+        "kind": "frame",
+        "fields": {
+         "width": {
+          "value": 12,
+          "tie": "Size and type/terminal/light"
+         },
+         "height": {
+          "value": 12,
+          "tie": "Size and type/terminal/light"
+         },
+         "cornerRadius": {
+          "value": 9999,
+          "tie": "Size and type/radius/round"
+         },
+         "strokeWeight": {
+          "value": 1,
+          "plain": "border-width: 1px"
+         }
+        },
+        "fills": [],
+        "strokes": [
+         {
+          "value": {
+           "r": 0.4,
+           "g": 0.4,
+           "b": 0.4,
+           "a": 1
+          },
+          "tie": "Colour light/color/muted"
+         }
+        ]
+       },
+       {
+        "name": "minimise",
+        "kind": "frame",
+        "fields": {
+         "width": {
+          "value": 12,
+          "tie": "Size and type/terminal/light"
+         },
+         "height": {
+          "value": 12,
+          "tie": "Size and type/terminal/light"
+         },
+         "cornerRadius": {
+          "value": 9999,
+          "tie": "Size and type/radius/round"
+         },
+         "strokeWeight": {
+          "value": 1,
+          "plain": "border-width: 1px"
+         }
+        },
+        "fills": [],
+        "strokes": [
+         {
+          "value": {
+           "r": 0.4,
+           "g": 0.4,
+           "b": 0.4,
+           "a": 1
+          },
+          "tie": "Colour light/color/muted"
+         }
+        ]
+       },
+       {
+        "name": "zoom",
+        "kind": "frame",
+        "fields": {
+         "width": {
+          "value": 12,
+          "tie": "Size and type/terminal/light"
+         },
+         "height": {
+          "value": 12,
+          "tie": "Size and type/terminal/light"
+         },
+         "cornerRadius": {
+          "value": 9999,
+          "tie": "Size and type/radius/round"
+         },
+         "strokeWeight": {
+          "value": 1,
+          "plain": "border-width: 1px"
+         }
+        },
+        "fills": [],
+        "strokes": [
+         {
+          "value": {
+           "r": 0.4,
+           "g": 0.4,
+           "b": 0.4,
+           "a": 1
+          },
+          "tie": "Colour light/color/muted"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark"
+     },
+     "size": {
+      "width": 52,
+      "height": 12
+     },
+     "texts": 0,
+     "picture": "pictures/lights-dark.png",
+     "tree": {
+      "name": "lights",
+      "kind": "frame",
+      "fields": {
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       },
+       "itemSpacing": {
+        "value": 8,
+        "tie": "Size and type/terminal/light-gap"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "close",
+        "kind": "frame",
+        "fields": {
+         "width": {
+          "value": 12,
+          "tie": "Size and type/terminal/light"
+         },
+         "height": {
+          "value": 12,
+          "tie": "Size and type/terminal/light"
+         },
+         "cornerRadius": {
+          "value": 9999,
+          "tie": "Size and type/radius/round"
+         },
+         "strokeWeight": {
+          "value": 1,
+          "plain": "border-width: 1px"
+         }
+        },
+        "fills": [],
+        "strokes": [
+         {
+          "value": {
+           "r": 0.6588235294117647,
+           "g": 0.6588235294117647,
+           "b": 0.6588235294117647,
+           "a": 1
+          },
+          "tie": "Colour dark/color/muted"
+         }
+        ]
+       },
+       {
+        "name": "minimise",
+        "kind": "frame",
+        "fields": {
+         "width": {
+          "value": 12,
+          "tie": "Size and type/terminal/light"
+         },
+         "height": {
+          "value": 12,
+          "tie": "Size and type/terminal/light"
+         },
+         "cornerRadius": {
+          "value": 9999,
+          "tie": "Size and type/radius/round"
+         },
+         "strokeWeight": {
+          "value": 1,
+          "plain": "border-width: 1px"
+         }
+        },
+        "fills": [],
+        "strokes": [
+         {
+          "value": {
+           "r": 0.6588235294117647,
+           "g": 0.6588235294117647,
+           "b": 0.6588235294117647,
+           "a": 1
+          },
+          "tie": "Colour dark/color/muted"
+         }
+        ]
+       },
+       {
+        "name": "zoom",
+        "kind": "frame",
+        "fields": {
+         "width": {
+          "value": 12,
+          "tie": "Size and type/terminal/light"
+         },
+         "height": {
+          "value": 12,
+          "tie": "Size and type/terminal/light"
+         },
+         "cornerRadius": {
+          "value": 9999,
+          "tie": "Size and type/radius/round"
+         },
+         "strokeWeight": {
+          "value": 1,
+          "plain": "border-width: 1px"
+         }
+        },
+        "fills": [],
+        "strokes": [
+         {
+          "value": {
+           "r": 0.6588235294117647,
+           "g": 0.6588235294117647,
+           "b": 0.6588235294117647,
+           "a": 1
+          },
+          "tie": "Colour dark/color/muted"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "theme-switch",
+   "name": "Theme switch",
+   "level": "Atoms",
+   "about": "Dark mode's switch: a moon, outlined while the page is light and filled while it is dark. In the dark it looks the same under the pointer as at rest.",
+   "story": "https://tasos.outboxed.net/system/storybook/react/?path=/story/atoms-theme-switch--light",
+   "props": [],
+   "variants": [
+    {
+     "look": {
+      "Theme": "Light",
+      "State": "Rest"
+     },
+     "size": {
+      "width": 24,
+      "height": 24
+     },
+     "texts": 0,
+     "picture": "pictures/theme-switch-light-rest.png",
+     "tree": {
+      "name": "theme-switch",
+      "kind": "frame",
+      "fields": {
+       "minWidth": {
+        "value": 24,
+        "plain": "min-width: 24px"
+       },
+       "minHeight": {
+        "value": 24,
+        "plain": "min-height: 24px"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: justify-content: center"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "moon",
+        "kind": "shape",
+        "fields": {
+         "width": {
+          "value": 15,
+          "plain": "width: 15px"
+         },
+         "height": {
+          "value": 15,
+          "plain": "height: 15px"
+         },
+         "strokeWeight": {
+          "value": 1.25,
+          "plain": "in a drawing 24 wide, shown at 15: stroke-width: 2px"
+         }
+        },
+        "fills": [],
+        "strokes": [
+         {
+          "value": {
+           "r": 0.4,
+           "g": 0.4,
+           "b": 0.4,
+           "a": 1
+          },
+          "tie": "Colour light/color/muted"
+         }
+        ],
+        "path": "<svg viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\" width=\"15\" height=\"15\" stroke-linejoin=\"round\"><path d=\"M20.5 14.1A8.5 8.5 0 1 1 9.9 3.5a6.6 6.6 0 0 0 10.6 10.6Z\"></path></svg>"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Light",
+      "State": "Hover"
+     },
+     "size": {
+      "width": 24,
+      "height": 24
+     },
+     "texts": 0,
+     "picture": "pictures/theme-switch-light-hover.png",
+     "tree": {
+      "name": "theme-switch",
+      "kind": "frame",
+      "fields": {
+       "minWidth": {
+        "value": 24,
+        "plain": "min-width: 24px"
+       },
+       "minHeight": {
+        "value": 24,
+        "plain": "min-height: 24px"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: justify-content: center"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "moon",
+        "kind": "shape",
+        "fields": {
+         "width": {
+          "value": 15,
+          "plain": "width: 15px"
+         },
+         "height": {
+          "value": 15,
+          "plain": "height: 15px"
+         },
+         "strokeWeight": {
+          "value": 1.25,
+          "plain": "in a drawing 24 wide, shown at 15: stroke-width: 2px"
+         }
+        },
+        "fills": [],
+        "strokes": [
+         {
+          "value": {
+           "r": 0,
+           "g": 0,
+           "b": 0,
+           "a": 1
+          },
+          "tie": "Colour light/color/ink"
+         }
+        ],
+        "path": "<svg viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\" width=\"15\" height=\"15\" stroke-linejoin=\"round\"><path d=\"M20.5 14.1A8.5 8.5 0 1 1 9.9 3.5a6.6 6.6 0 0 0 10.6 10.6Z\"></path></svg>"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Light",
+      "State": "Focus"
+     },
+     "size": {
+      "width": 24,
+      "height": 24
+     },
+     "texts": 0,
+     "picture": "pictures/theme-switch-light-focus.png",
+     "tree": {
+      "name": "theme-switch",
+      "kind": "frame",
+      "fields": {
+       "minWidth": {
+        "value": 24,
+        "plain": "min-width: 24px"
+       },
+       "minHeight": {
+        "value": 24,
+        "plain": "min-height: 24px"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: justify-content: center"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "moon",
+        "kind": "shape",
+        "fields": {
+         "width": {
+          "value": 15,
+          "plain": "width: 15px"
+         },
+         "height": {
+          "value": 15,
+          "plain": "height: 15px"
+         },
+         "strokeWeight": {
+          "value": 1.25,
+          "plain": "in a drawing 24 wide, shown at 15: stroke-width: 2px"
+         }
+        },
+        "fills": [],
+        "strokes": [
+         {
+          "value": {
+           "r": 0.4,
+           "g": 0.4,
+           "b": 0.4,
+           "a": 1
+          },
+          "tie": "Colour light/color/muted"
+         }
+        ],
+        "path": "<svg viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\" width=\"15\" height=\"15\" stroke-linejoin=\"round\"><path d=\"M20.5 14.1A8.5 8.5 0 1 1 9.9 3.5a6.6 6.6 0 0 0 10.6 10.6Z\"></path></svg>"
+       },
+       {
+        "name": "focus-ring",
+        "kind": "frame",
+        "place": "outside",
+        "fields": {
+         "strokeWeight": {
+          "value": 2,
+          "tie": "Size and type/focus/width"
+         },
+         "insetX": {
+          "value": 2,
+          "plain": "focus/offset is 2. Figma can't tie a layer's place"
+         },
+         "insetY": {
+          "value": 2,
+          "plain": "focus/offset is 2. Figma can't tie a layer's place"
+         }
+        },
+        "strokes": [
+         {
+          "value": {
+           "r": 0,
+           "g": 0,
+           "b": 0,
+           "a": 1
+          },
+          "tie": "Colour light/focus/color"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark",
+      "State": "Rest"
+     },
+     "size": {
+      "width": 24,
+      "height": 24
+     },
+     "texts": 0,
+     "picture": "pictures/theme-switch-dark-rest.png",
+     "tree": {
+      "name": "theme-switch",
+      "kind": "frame",
+      "fields": {
+       "minWidth": {
+        "value": 24,
+        "plain": "min-width: 24px"
+       },
+       "minHeight": {
+        "value": 24,
+        "plain": "min-height: 24px"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: justify-content: center"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "moon",
+        "kind": "shape",
+        "fields": {
+         "width": {
+          "value": 15,
+          "plain": "width: 15px"
+         },
+         "height": {
+          "value": 15,
+          "plain": "height: 15px"
+         },
+         "strokeWeight": {
+          "value": 1.25,
+          "plain": "in a drawing 24 wide, shown at 15: stroke-width: 2px"
+         }
+        },
+        "fills": [
+         {
+          "value": {
+           "r": 0.8941176470588236,
+           "g": 0.8941176470588236,
+           "b": 0.8941176470588236,
+           "a": 1
+          },
+          "tie": "Colour dark/color/ink"
+         }
+        ],
+        "strokes": [
+         {
+          "value": {
+           "r": 0.8941176470588236,
+           "g": 0.8941176470588236,
+           "b": 0.8941176470588236,
+           "a": 1
+          },
+          "tie": "Colour dark/color/ink"
+         }
+        ],
+        "path": "<svg viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\" width=\"15\" height=\"15\" stroke-linejoin=\"round\"><path d=\"M20.5 14.1A8.5 8.5 0 1 1 9.9 3.5a6.6 6.6 0 0 0 10.6 10.6Z\"></path></svg>"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark",
+      "State": "Hover"
+     },
+     "size": {
+      "width": 24,
+      "height": 24
+     },
+     "texts": 0,
+     "picture": "pictures/theme-switch-dark-hover.png",
+     "tree": {
+      "name": "theme-switch",
+      "kind": "frame",
+      "fields": {
+       "minWidth": {
+        "value": 24,
+        "plain": "min-width: 24px"
+       },
+       "minHeight": {
+        "value": 24,
+        "plain": "min-height: 24px"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: justify-content: center"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "moon",
+        "kind": "shape",
+        "fields": {
+         "width": {
+          "value": 15,
+          "plain": "width: 15px"
+         },
+         "height": {
+          "value": 15,
+          "plain": "height: 15px"
+         },
+         "strokeWeight": {
+          "value": 1.25,
+          "plain": "in a drawing 24 wide, shown at 15: stroke-width: 2px"
+         }
+        },
+        "fills": [
+         {
+          "value": {
+           "r": 0.8941176470588236,
+           "g": 0.8941176470588236,
+           "b": 0.8941176470588236,
+           "a": 1
+          },
+          "tie": "Colour dark/color/ink"
+         }
+        ],
+        "strokes": [
+         {
+          "value": {
+           "r": 0.8941176470588236,
+           "g": 0.8941176470588236,
+           "b": 0.8941176470588236,
+           "a": 1
+          },
+          "tie": "Colour dark/color/ink"
+         }
+        ],
+        "path": "<svg viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\" width=\"15\" height=\"15\" stroke-linejoin=\"round\"><path d=\"M20.5 14.1A8.5 8.5 0 1 1 9.9 3.5a6.6 6.6 0 0 0 10.6 10.6Z\"></path></svg>"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark",
+      "State": "Focus"
+     },
+     "size": {
+      "width": 24,
+      "height": 24
+     },
+     "texts": 0,
+     "picture": "pictures/theme-switch-dark-focus.png",
+     "tree": {
+      "name": "theme-switch",
+      "kind": "frame",
+      "fields": {
+       "minWidth": {
+        "value": 24,
+        "plain": "min-width: 24px"
+       },
+       "minHeight": {
+        "value": 24,
+        "plain": "min-height: 24px"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: justify-content: center"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "moon",
+        "kind": "shape",
+        "fields": {
+         "width": {
+          "value": 15,
+          "plain": "width: 15px"
+         },
+         "height": {
+          "value": 15,
+          "plain": "height: 15px"
+         },
+         "strokeWeight": {
+          "value": 1.25,
+          "plain": "in a drawing 24 wide, shown at 15: stroke-width: 2px"
+         }
+        },
+        "fills": [
+         {
+          "value": {
+           "r": 0.8941176470588236,
+           "g": 0.8941176470588236,
+           "b": 0.8941176470588236,
+           "a": 1
+          },
+          "tie": "Colour dark/color/ink"
+         }
+        ],
+        "strokes": [
+         {
+          "value": {
+           "r": 0.8941176470588236,
+           "g": 0.8941176470588236,
+           "b": 0.8941176470588236,
+           "a": 1
+          },
+          "tie": "Colour dark/color/ink"
+         }
+        ],
+        "path": "<svg viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\" width=\"15\" height=\"15\" stroke-linejoin=\"round\"><path d=\"M20.5 14.1A8.5 8.5 0 1 1 9.9 3.5a6.6 6.6 0 0 0 10.6 10.6Z\"></path></svg>"
+       },
+       {
+        "name": "focus-ring",
+        "kind": "frame",
+        "place": "outside",
+        "fields": {
+         "strokeWeight": {
+          "value": 2,
+          "tie": "Size and type/focus/width"
+         },
+         "insetX": {
+          "value": 2,
+          "plain": "focus/offset is 2. Figma can't tie a layer's place"
+         },
+         "insetY": {
+          "value": 2,
+          "plain": "focus/offset is 2. Figma can't tie a layer's place"
+         }
+        },
+        "strokes": [
+         {
+          "value": {
+           "r": 0.8941176470588236,
+           "g": 0.8941176470588236,
+           "b": 0.8941176470588236,
+           "a": 1
+          },
+          "tie": "Colour dark/focus/color"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "chip",
+   "name": "Chip",
+   "level": "Molecules",
+   "about": "A small box in a diagram with a name only. Its fill says who acts: a step in white, a person in grey, the focus in the blue's line, the outcome in the action colour. Focus is a role here, not the keyboard's. Its kind (Agent, Person, Check) is read by a screen reader and not drawn.",
+   "story": "https://tasos.outboxed.net/system/storybook/react/?path=/story/molecules-chip--step",
+   "props": [
+    {
+     "name": "Words",
+     "kind": "TEXT",
+     "default": "Drafts the reply"
+    }
+   ],
+   "variants": [
+    {
+     "look": {
+      "Theme": "Light",
+      "Fill": "Step"
+     },
+     "size": {
+      "width": 160.40625,
+      "height": 28
+     },
+     "texts": 1,
+     "picture": "pictures/chip-light-step.png",
+     "tree": {
+      "name": "chip",
+      "kind": "frame",
+      "fields": {
+       "paddingLeft": {
+        "value": 12,
+        "tie": "Size and type/space/3"
+       },
+       "paddingRight": {
+        "value": 12,
+        "tie": "Size and type/space/3"
+       },
+       "paddingTop": {
+        "value": 3,
+        "plain": "padding: 3px var(--space-3)"
+       },
+       "paddingBottom": {
+        "value": 3,
+        "plain": "padding: 3px var(--space-3)"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       },
+       "cornerRadius": {
+        "value": 6,
+        "tie": "Size and type/diagram/radius"
+       },
+       "strokeWeight": {
+        "value": 1,
+        "tie": "Size and type/diagram/hairline"
+       }
+      },
+      "fills": [
+       {
+        "value": {
+         "r": 1,
+         "g": 1,
+         "b": 1,
+         "a": 1
+        },
+        "tie": "Colour light/color/white"
+       }
+      ],
+      "strokes": [
+       {
+        "value": {
+         "r": 0,
+         "g": 0,
+         "b": 0,
+         "a": 1
+        },
+        "tie": "Colour light/color/ink"
+       }
+      ],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0,
+           "g": 0,
+           "b": 0,
+           "a": 1
+          },
+          "tie": "Colour light/color/ink"
+         }
+        ],
+        "words": "Drafts the reply",
+        "style": "style/Chip"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Light",
+      "Fill": "Person"
+     },
+     "size": {
+      "width": 160.40625,
+      "height": 28
+     },
+     "texts": 1,
+     "picture": "pictures/chip-light-person.png",
+     "tree": {
+      "name": "chip",
+      "kind": "frame",
+      "fields": {
+       "paddingLeft": {
+        "value": 12,
+        "tie": "Size and type/space/3"
+       },
+       "paddingRight": {
+        "value": 12,
+        "tie": "Size and type/space/3"
+       },
+       "paddingTop": {
+        "value": 3,
+        "plain": "padding: 3px var(--space-3)"
+       },
+       "paddingBottom": {
+        "value": 3,
+        "plain": "padding: 3px var(--space-3)"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       },
+       "cornerRadius": {
+        "value": 6,
+        "tie": "Size and type/diagram/radius"
+       },
+       "strokeWeight": {
+        "value": 1,
+        "tie": "Size and type/diagram/hairline"
+       }
+      },
+      "fills": [
+       {
+        "value": {
+         "r": 1,
+         "g": 1,
+         "b": 1,
+         "a": 1
+        },
+        "tie": "Colour light/color/paper"
+       },
+       {
+        "value": {
+         "r": 0,
+         "g": 0,
+         "b": 0,
+         "a": 0.05
+        },
+        "tie": "Colour light/color/ink-5"
+       }
+      ],
+      "strokes": [
+       {
+        "value": {
+         "r": 0,
+         "g": 0,
+         "b": 0,
+         "a": 0.6
+        },
+        "tie": "Colour light/color/ink-60"
+       }
+      ],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0,
+           "g": 0,
+           "b": 0,
+           "a": 1
+          },
+          "tie": "Colour light/color/ink"
+         }
+        ],
+        "words": "Drafts the reply",
+        "style": "style/Chip"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Light",
+      "Fill": "Focus"
+     },
+     "size": {
+      "width": 161.40625,
+      "height": 29
+     },
+     "texts": 1,
+     "picture": "pictures/chip-light-focus.png",
+     "tree": {
+      "name": "chip",
+      "kind": "frame",
+      "fields": {
+       "paddingLeft": {
+        "value": 12,
+        "tie": "Size and type/space/3"
+       },
+       "paddingRight": {
+        "value": 12,
+        "tie": "Size and type/space/3"
+       },
+       "paddingTop": {
+        "value": 3,
+        "plain": "padding: 3px var(--space-3)"
+       },
+       "paddingBottom": {
+        "value": 3,
+        "plain": "padding: 3px var(--space-3)"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       },
+       "cornerRadius": {
+        "value": 6,
+        "tie": "Size and type/diagram/radius"
+       },
+       "strokeWeight": {
+        "value": 1.5,
+        "plain": "border-width: 1.5px"
+       }
+      },
+      "fills": [
+       {
+        "value": {
+         "r": 1,
+         "g": 1,
+         "b": 1,
+         "a": 1
+        },
+        "tie": "Colour light/color/paper"
+       },
+       {
+        "value": {
+         "r": 0,
+         "g": 0,
+         "b": 0,
+         "a": 0.04
+        },
+        "tie": "Colour light/color/blue-5"
+       }
+      ],
+      "strokes": [
+       {
+        "value": {
+         "r": 0,
+         "g": 0,
+         "b": 0,
+         "a": 1
+        },
+        "tie": "Colour light/color/blue"
+       }
+      ],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0,
+           "g": 0,
+           "b": 0,
+           "a": 1
+          },
+          "tie": "Colour light/color/ink"
+         }
+        ],
+        "words": "Drafts the reply",
+        "style": "style/Chip"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Light",
+      "Fill": "Outcome"
+     },
+     "size": {
+      "width": 161.40625,
+      "height": 29
+     },
+     "texts": 1,
+     "picture": "pictures/chip-light-outcome.png",
+     "tree": {
+      "name": "chip",
+      "kind": "frame",
+      "fields": {
+       "paddingLeft": {
+        "value": 12,
+        "tie": "Size and type/space/3"
+       },
+       "paddingRight": {
+        "value": 12,
+        "tie": "Size and type/space/3"
+       },
+       "paddingTop": {
+        "value": 3,
+        "plain": "padding: 3px var(--space-3)"
+       },
+       "paddingBottom": {
+        "value": 3,
+        "plain": "padding: 3px var(--space-3)"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       },
+       "cornerRadius": {
+        "value": 6,
+        "tie": "Size and type/diagram/radius"
+       },
+       "strokeWeight": {
+        "value": 1.5,
+        "plain": "border-width: 1.5px"
+       }
+      },
+      "fills": [
+       {
+        "value": {
+         "r": 1,
+         "g": 1,
+         "b": 1,
+         "a": 1
+        },
+        "tie": "Colour light/color/white"
+       }
+      ],
+      "strokes": [
+       {
+        "value": {
+         "r": 0.11372549019607843,
+         "g": 0.45098039215686275,
+         "b": 0.4549019607843137,
+         "a": 1
+        },
+        "tie": "Colour light/color/action"
+       }
+      ],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.11372549019607843,
+           "g": 0.45098039215686275,
+           "b": 0.4549019607843137,
+           "a": 1
+          },
+          "tie": "Colour light/color/action"
+         }
+        ],
+        "words": "Drafts the reply",
+        "style": "style/Chip"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark",
+      "Fill": "Step"
+     },
+     "size": {
+      "width": 160.40625,
+      "height": 28
+     },
+     "texts": 1,
+     "picture": "pictures/chip-dark-step.png",
+     "tree": {
+      "name": "chip",
+      "kind": "frame",
+      "fields": {
+       "paddingLeft": {
+        "value": 12,
+        "tie": "Size and type/space/3"
+       },
+       "paddingRight": {
+        "value": 12,
+        "tie": "Size and type/space/3"
+       },
+       "paddingTop": {
+        "value": 3,
+        "plain": "padding: 3px var(--space-3)"
+       },
+       "paddingBottom": {
+        "value": 3,
+        "plain": "padding: 3px var(--space-3)"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       },
+       "cornerRadius": {
+        "value": 6,
+        "tie": "Size and type/diagram/radius"
+       },
+       "strokeWeight": {
+        "value": 1,
+        "tie": "Size and type/diagram/hairline"
+       }
+      },
+      "fills": [
+       {
+        "value": {
+         "r": 0.09411764705882353,
+         "g": 0.09411764705882353,
+         "b": 0.09411764705882353,
+         "a": 1
+        },
+        "tie": "Colour dark/color/white"
+       }
+      ],
+      "strokes": [
+       {
+        "value": {
+         "r": 0.8941176470588236,
+         "g": 0.8941176470588236,
+         "b": 0.8941176470588236,
+         "a": 1
+        },
+        "tie": "Colour dark/color/ink"
+       }
+      ],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.8941176470588236,
+           "g": 0.8941176470588236,
+           "b": 0.8941176470588236,
+           "a": 1
+          },
+          "tie": "Colour dark/color/ink"
+         }
+        ],
+        "words": "Drafts the reply",
+        "style": "style/Chip"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark",
+      "Fill": "Person"
+     },
+     "size": {
+      "width": 160.40625,
+      "height": 28
+     },
+     "texts": 1,
+     "picture": "pictures/chip-dark-person.png",
+     "tree": {
+      "name": "chip",
+      "kind": "frame",
+      "fields": {
+       "paddingLeft": {
+        "value": 12,
+        "tie": "Size and type/space/3"
+       },
+       "paddingRight": {
+        "value": 12,
+        "tie": "Size and type/space/3"
+       },
+       "paddingTop": {
+        "value": 3,
+        "plain": "padding: 3px var(--space-3)"
+       },
+       "paddingBottom": {
+        "value": 3,
+        "plain": "padding: 3px var(--space-3)"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       },
+       "cornerRadius": {
+        "value": 6,
+        "tie": "Size and type/diagram/radius"
+       },
+       "strokeWeight": {
+        "value": 1,
+        "tie": "Size and type/diagram/hairline"
+       }
+      },
+      "fills": [
+       {
+        "value": {
+         "r": 0.09411764705882353,
+         "g": 0.09411764705882353,
+         "b": 0.09411764705882353,
+         "a": 1
+        },
+        "tie": "Colour dark/color/paper"
+       },
+       {
+        "value": {
+         "r": 0.8941176470588236,
+         "g": 0.8941176470588236,
+         "b": 0.8941176470588236,
+         "a": 0.06
+        },
+        "tie": "Colour dark/color/ink-5"
+       }
+      ],
+      "strokes": [
+       {
+        "value": {
+         "r": 0.8941176470588236,
+         "g": 0.8941176470588236,
+         "b": 0.8941176470588236,
+         "a": 0.6
+        },
+        "tie": "Colour dark/color/ink-60"
+       }
+      ],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.8941176470588236,
+           "g": 0.8941176470588236,
+           "b": 0.8941176470588236,
+           "a": 1
+          },
+          "tie": "Colour dark/color/ink"
+         }
+        ],
+        "words": "Drafts the reply",
+        "style": "style/Chip"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark",
+      "Fill": "Focus"
+     },
+     "size": {
+      "width": 161.40625,
+      "height": 29
+     },
+     "texts": 1,
+     "picture": "pictures/chip-dark-focus.png",
+     "tree": {
+      "name": "chip",
+      "kind": "frame",
+      "fields": {
+       "paddingLeft": {
+        "value": 12,
+        "tie": "Size and type/space/3"
+       },
+       "paddingRight": {
+        "value": 12,
+        "tie": "Size and type/space/3"
+       },
+       "paddingTop": {
+        "value": 3,
+        "plain": "padding: 3px var(--space-3)"
+       },
+       "paddingBottom": {
+        "value": 3,
+        "plain": "padding: 3px var(--space-3)"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       },
+       "cornerRadius": {
+        "value": 6,
+        "tie": "Size and type/diagram/radius"
+       },
+       "strokeWeight": {
+        "value": 1.5,
+        "plain": "border-width: 1.5px"
+       }
+      },
+      "fills": [
+       {
+        "value": {
+         "r": 0.09411764705882353,
+         "g": 0.09411764705882353,
+         "b": 0.09411764705882353,
+         "a": 1
+        },
+        "tie": "Colour dark/color/paper"
+       },
+       {
+        "value": {
+         "r": 0.8941176470588236,
+         "g": 0.8941176470588236,
+         "b": 0.8941176470588236,
+         "a": 0.04
+        },
+        "tie": "Colour dark/color/blue-5"
+       }
+      ],
+      "strokes": [
+       {
+        "value": {
+         "r": 0.8941176470588236,
+         "g": 0.8941176470588236,
+         "b": 0.8941176470588236,
+         "a": 1
+        },
+        "tie": "Colour dark/color/blue"
+       }
+      ],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.8941176470588236,
+           "g": 0.8941176470588236,
+           "b": 0.8941176470588236,
+           "a": 1
+          },
+          "tie": "Colour dark/color/ink"
+         }
+        ],
+        "words": "Drafts the reply",
+        "style": "style/Chip"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark",
+      "Fill": "Outcome"
+     },
+     "size": {
+      "width": 161.40625,
+      "height": 29
+     },
+     "texts": 1,
+     "picture": "pictures/chip-dark-outcome.png",
+     "tree": {
+      "name": "chip",
+      "kind": "frame",
+      "fields": {
+       "paddingLeft": {
+        "value": 12,
+        "tie": "Size and type/space/3"
+       },
+       "paddingRight": {
+        "value": 12,
+        "tie": "Size and type/space/3"
+       },
+       "paddingTop": {
+        "value": 3,
+        "plain": "padding: 3px var(--space-3)"
+       },
+       "paddingBottom": {
+        "value": 3,
+        "plain": "padding: 3px var(--space-3)"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       },
+       "cornerRadius": {
+        "value": 6,
+        "tie": "Size and type/diagram/radius"
+       },
+       "strokeWeight": {
+        "value": 1.5,
+        "plain": "border-width: 1.5px"
+       }
+      },
+      "fills": [
+       {
+        "value": {
+         "r": 0.09411764705882353,
+         "g": 0.09411764705882353,
+         "b": 0.09411764705882353,
+         "a": 1
+        },
+        "tie": "Colour dark/color/white"
+       }
+      ],
+      "strokes": [
+       {
+        "value": {
+         "r": 0.3803921568627451,
+         "g": 0.8313725490196079,
+         "b": 0.8352941176470589,
+         "a": 1
+        },
+        "tie": "Colour dark/color/action"
+       }
+      ],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.3803921568627451,
+           "g": 0.8313725490196079,
+           "b": 0.8352941176470589,
+           "a": 1
+          },
+          "tie": "Colour dark/color/action"
+         }
+        ],
+        "words": "Drafts the reply",
+        "style": "style/Chip"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "path-title",
+   "name": "Path title",
+   "level": "Molecules",
+   "about": "A window's title as a terminal gives it: the path, then what runs there. It takes the colour and size of its place; here it looks as it does in a title bar. On a narrow bar the path gives way, cut short; what runs after it shows whole.",
+   "story": "https://tasos.outboxed.net/system/storybook/react/?path=/story/organisms-nav--inside",
+   "props": [
+    {
+     "name": "Path",
+     "kind": "TEXT",
+     "default": "~/notes"
+    },
+    {
+     "name": "Status",
+     "kind": "TEXT",
+     "default": " — zsh"
+    }
+   ],
+   "variants": [
+    {
+     "look": {
+      "Theme": "Light"
+     },
+     "size": {
+      "width": 101.40625,
+      "height": 16
+     },
+     "texts": 2,
+     "picture": "pictures/path-title-light.png",
+     "tree": {
+      "name": "path-title",
+      "kind": "frame",
+      "fields": {
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "path",
+        "kind": "text",
+        "fields": {
+         "textTruncation": {
+          "value": "ENDING",
+          "plain": "text-overflow: ellipsis"
+         }
+        },
+        "prop": "Path",
+        "fills": [
+         {
+          "value": {
+           "r": 0.4,
+           "g": 0.4,
+           "b": 0.4,
+           "a": 1
+          },
+          "tie": "Colour light/color/muted"
+         }
+        ],
+        "words": "~/notes",
+        "style": "style/Bar title"
+       },
+       {
+        "name": "status",
+        "kind": "text",
+        "fields": {},
+        "prop": "Status",
+        "fills": [
+         {
+          "value": {
+           "r": 0.4,
+           "g": 0.4,
+           "b": 0.4,
+           "a": 1
+          },
+          "tie": "Colour light/color/muted"
+         }
+        ],
+        "words": " — zsh",
+        "style": "style/Bar title"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark"
+     },
+     "size": {
+      "width": 101.40625,
+      "height": 16
+     },
+     "texts": 2,
+     "picture": "pictures/path-title-dark.png",
+     "tree": {
+      "name": "path-title",
+      "kind": "frame",
+      "fields": {
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "path",
+        "kind": "text",
+        "fields": {
+         "textTruncation": {
+          "value": "ENDING",
+          "plain": "text-overflow: ellipsis"
+         }
+        },
+        "prop": "Path",
+        "fills": [
+         {
+          "value": {
+           "r": 0.6588235294117647,
+           "g": 0.6588235294117647,
+           "b": 0.6588235294117647,
+           "a": 1
+          },
+          "tie": "Colour dark/color/muted"
+         }
+        ],
+        "words": "~/notes",
+        "style": "style/Bar title"
+       },
+       {
+        "name": "status",
+        "kind": "text",
+        "fields": {},
+        "prop": "Status",
+        "fills": [
+         {
+          "value": {
+           "r": 0.6588235294117647,
+           "g": 0.6588235294117647,
+           "b": 0.6588235294117647,
+           "a": 1
+          },
+          "tie": "Colour dark/color/muted"
+         }
+        ],
+        "words": " — zsh",
+        "style": "style/Bar title"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "title-text",
+   "name": "Title text",
+   "level": "Molecules",
+   "about": "Plain words for the middle of a Title bar, which takes anything. Part of Title bar: in the code they are the title's own words.",
+   "story": "https://tasos.outboxed.net/system/storybook/react/?path=/story/molecules-titlebar--plain",
+   "props": [
+    {
+     "name": "Words",
+     "kind": "TEXT",
+     "default": "~/notes — zsh"
+    }
+   ],
+   "variants": [
+    {
+     "look": {
+      "Theme": "Light"
+     },
+     "size": {
+      "width": 101.40625,
+      "height": 16
+     },
+     "texts": 1,
+     "picture": "pictures/title-text-light.png",
+     "tree": {
+      "name": "title-text",
+      "kind": "frame",
+      "fields": {},
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {
+         "textTruncation": {
+          "value": "ENDING",
+          "plain": "text-overflow: ellipsis"
+         }
+        },
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.4,
+           "g": 0.4,
+           "b": 0.4,
+           "a": 1
+          },
+          "tie": "Colour light/color/muted"
+         }
+        ],
+        "words": "~/notes — zsh",
+        "style": "style/Bar title"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark"
+     },
+     "size": {
+      "width": 101.40625,
+      "height": 16
+     },
+     "texts": 1,
+     "picture": "pictures/title-text-dark.png",
+     "tree": {
+      "name": "title-text",
+      "kind": "frame",
+      "fields": {},
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {
+         "textTruncation": {
+          "value": "ENDING",
+          "plain": "text-overflow: ellipsis"
+         }
+        },
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.6588235294117647,
+           "g": 0.6588235294117647,
+           "b": 0.6588235294117647,
+           "a": 1
+          },
+          "tie": "Colour dark/color/muted"
+         }
+        ],
+        "words": "~/notes — zsh",
+        "style": "style/Bar title"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "title-bar",
+   "name": "Title bar",
+   "level": "Molecules",
+   "about": "A window's title bar: the three lights, then the title in the middle of the bar, in the grey. The title keeps clear of the bar's ends. What follows it sits in the bar's row after the lights.",
+   "story": "https://tasos.outboxed.net/system/storybook/react/?path=/story/molecules-titlebar--plain",
+   "props": [
+    {
+     "name": "Title",
+     "kind": "SLOT",
+     "offers": [
+      "title-text",
+      "path-title"
+     ]
+    },
+    {
+     "name": "End",
+     "kind": "SLOT",
+     "offers": [
+      "nav-links",
+      "theme-switch"
+     ]
+    }
+   ],
+   "variants": [
+    {
+     "look": {
+      "Theme": "Light"
+     },
+     "size": {
+      "width": 992,
+      "height": 44
+     },
+     "texts": 1,
+     "picture": "pictures/title-bar-light.png",
+     "tree": {
+      "name": "title-bar",
+      "kind": "frame",
+      "fields": {
+       "height": {
+        "value": 44,
+        "tie": "Size and type/terminal/bar"
+       },
+       "paddingLeft": {
+        "value": 16,
+        "tie": "Size and type/space/4"
+       },
+       "paddingRight": {
+        "value": 16,
+        "tie": "Size and type/space/4"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       },
+       "itemSpacing": {
+        "value": 16,
+        "tie": "Size and type/space/4"
+       },
+       "strokeBottomWeight": {
+        "value": 1,
+        "plain": "border-bottom-width: 1px"
+       },
+       "width": {
+        "value": 992,
+        "plain": "it fills its place; this is the width it is drawn at"
+       }
+      },
+      "fills": [],
+      "strokes": [
+       {
+        "value": {
+         "r": 0,
+         "g": 0,
+         "b": 0,
+         "a": 1
+        },
+        "tie": "Colour light/color/ink"
+       }
+      ],
+      "layers": [
+       {
+        "name": "lights",
+        "kind": "copy",
+        "fields": {},
+        "of": "lights",
+        "look": {
+         "Theme": "Light"
+        }
+       },
+       {
+        "name": "title",
+        "kind": "slot",
+        "place": "centred",
+        "fields": {
+         "maxWidth": {
+          "value": 832,
+          "plain": "worked out where it is drawn: max-width: calc(100% - 2 * var(--title-room,5rem))"
+         },
+         "overflow": {
+          "value": "HIDDEN",
+          "plain": "overflow: hidden"
+         }
+        },
+        "prop": "Title",
+        "fills": [],
+        "strokes": [],
+        "layers": [
+         {
+          "name": "title-text",
+          "kind": "copy",
+          "fields": {},
+          "of": "title-text",
+          "look": {
+           "Theme": "Light"
+          }
+         }
+        ]
+       },
+       {
+        "name": "end",
+        "kind": "slot",
+        "fields": {
+         "layoutSizingHorizontal": {
+          "value": "FILL",
+          "plain": "layout"
+         },
+         "layoutMode": {
+          "value": "HORIZONTAL",
+          "plain": "layout: display: flex"
+         },
+         "counterAxisAlignItems": {
+          "value": "CENTER",
+          "plain": "layout: align-items: center"
+         },
+         "itemSpacing": {
+          "value": 16,
+          "tie": "Size and type/space/4"
+         },
+         "layoutSizingVertical": {
+          "value": "FILL",
+          "plain": "layout"
+         }
+        },
+        "prop": "End"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark"
+     },
+     "size": {
+      "width": 992,
+      "height": 44
+     },
+     "texts": 1,
+     "picture": "pictures/title-bar-dark.png",
+     "tree": {
+      "name": "title-bar",
+      "kind": "frame",
+      "fields": {
+       "height": {
+        "value": 44,
+        "tie": "Size and type/terminal/bar"
+       },
+       "paddingLeft": {
+        "value": 16,
+        "tie": "Size and type/space/4"
+       },
+       "paddingRight": {
+        "value": 16,
+        "tie": "Size and type/space/4"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       },
+       "itemSpacing": {
+        "value": 16,
+        "tie": "Size and type/space/4"
+       },
+       "strokeBottomWeight": {
+        "value": 1,
+        "plain": "border-bottom-width: 1px"
+       },
+       "width": {
+        "value": 992,
+        "plain": "it fills its place; this is the width it is drawn at"
+       }
+      },
+      "fills": [],
+      "strokes": [
+       {
+        "value": {
+         "r": 0.8941176470588236,
+         "g": 0.8941176470588236,
+         "b": 0.8941176470588236,
+         "a": 1
+        },
+        "tie": "Colour dark/color/ink"
+       }
+      ],
+      "layers": [
+       {
+        "name": "lights",
+        "kind": "copy",
+        "fields": {},
+        "of": "lights",
+        "look": {
+         "Theme": "Dark"
+        }
+       },
+       {
+        "name": "title",
+        "kind": "slot",
+        "place": "centred",
+        "fields": {
+         "maxWidth": {
+          "value": 832,
+          "plain": "worked out where it is drawn: max-width: calc(100% - 2 * var(--title-room,5rem))"
+         },
+         "overflow": {
+          "value": "HIDDEN",
+          "plain": "overflow: hidden"
+         }
+        },
+        "prop": "Title",
+        "fills": [],
+        "strokes": [],
+        "layers": [
+         {
+          "name": "title-text",
+          "kind": "copy",
+          "fields": {},
+          "of": "title-text",
+          "look": {
+           "Theme": "Dark"
+          }
+         }
+        ]
+       },
+       {
+        "name": "end",
+        "kind": "slot",
+        "fields": {
+         "layoutSizingHorizontal": {
+          "value": "FILL",
+          "plain": "layout"
+         },
+         "layoutMode": {
+          "value": "HORIZONTAL",
+          "plain": "layout: display: flex"
+         },
+         "counterAxisAlignItems": {
+          "value": "CENTER",
+          "plain": "layout: align-items: center"
+         },
+         "itemSpacing": {
+          "value": 16,
+          "tie": "Size and type/space/4"
+         },
+         "layoutSizingVertical": {
+          "value": "FILL",
+          "plain": "layout"
+         }
+        },
+        "prop": "End"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "nav-link",
+   "name": "Nav link",
+   "level": "Organisms",
+   "about": "One of a site's sections, in its Nav: in the grey, and where you are in the ink and underlined. It looks the same under the pointer as where you are. Part of Nav.",
+   "story": "https://tasos.outboxed.net/system/storybook/react/?path=/story/organisms-nav--home",
+   "props": [
+    {
+     "name": "Words",
+     "kind": "TEXT",
+     "default": "Work"
+    }
+   ],
+   "variants": [
+    {
+     "look": {
+      "Theme": "Light",
+      "State": "Rest"
+     },
+     "size": {
+      "width": 31.203125,
+      "height": 44
+     },
+     "texts": 1,
+     "picture": "pictures/nav-link-light-rest.png",
+     "tree": {
+      "name": "nav-link",
+      "kind": "frame",
+      "fields": {
+       "minHeight": {
+        "value": 44,
+        "tie": "Size and type/terminal/bar"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.4,
+           "g": 0.4,
+           "b": 0.4,
+           "a": 1
+          },
+          "tie": "Colour light/color/muted"
+         }
+        ],
+        "words": "Work",
+        "style": "style/Nav link"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Light",
+      "State": "Here"
+     },
+     "size": {
+      "width": 31.203125,
+      "height": 44
+     },
+     "texts": 1,
+     "picture": "pictures/nav-link-light-here.png",
+     "tree": {
+      "name": "nav-link",
+      "kind": "frame",
+      "fields": {
+       "minHeight": {
+        "value": 44,
+        "tie": "Size and type/terminal/bar"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0,
+           "g": 0,
+           "b": 0,
+           "a": 1
+          },
+          "tie": "Colour light/color/ink"
+         }
+        ],
+        "words": "Work",
+        "style": "style/Nav link, underlined 4px below"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark",
+      "State": "Rest"
+     },
+     "size": {
+      "width": 31.203125,
+      "height": 44
+     },
+     "texts": 1,
+     "picture": "pictures/nav-link-dark-rest.png",
+     "tree": {
+      "name": "nav-link",
+      "kind": "frame",
+      "fields": {
+       "minHeight": {
+        "value": 44,
+        "tie": "Size and type/terminal/bar"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.6588235294117647,
+           "g": 0.6588235294117647,
+           "b": 0.6588235294117647,
+           "a": 1
+          },
+          "tie": "Colour dark/color/muted"
+         }
+        ],
+        "words": "Work",
+        "style": "style/Nav link"
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark",
+      "State": "Here"
+     },
+     "size": {
+      "width": 31.203125,
+      "height": 44
+     },
+     "texts": 1,
+     "picture": "pictures/nav-link-dark-here.png",
+     "tree": {
+      "name": "nav-link",
+      "kind": "frame",
+      "fields": {
+       "minHeight": {
+        "value": 44,
+        "tie": "Size and type/terminal/bar"
+       },
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: inline-flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MIN",
+        "plain": "layout: the browser's own"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "words",
+        "kind": "text",
+        "fields": {},
+        "prop": "Words",
+        "fills": [
+         {
+          "value": {
+           "r": 0.8941176470588236,
+           "g": 0.8941176470588236,
+           "b": 0.8941176470588236,
+           "a": 1
+          },
+          "tie": "Colour dark/color/ink"
+         }
+        ],
+        "words": "Work",
+        "style": "style/Nav link, underlined 4px below"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "nav-links",
+   "name": "Nav links",
+   "level": "Organisms",
+   "about": "A site's sections in a row, as many as it has, at the end of its Nav. Part of Nav.",
+   "story": "https://tasos.outboxed.net/system/storybook/react/?path=/story/organisms-nav--nothing-current",
+   "props": [
+    {
+     "name": "Links",
+     "kind": "SLOT",
+     "offers": [
+      "nav-link"
+     ]
+    }
+   ],
+   "variants": [
+    {
+     "look": {
+      "Theme": "Light"
+     },
+     "size": {
+      "width": 204.0078125,
+      "height": 44
+     },
+     "texts": 4,
+     "picture": "pictures/nav-links-light.png",
+     "tree": {
+      "name": "nav-links",
+      "kind": "frame",
+      "fields": {
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MAX",
+        "plain": "layout: margin: 0"
+       },
+       "itemSpacing": {
+        "value": 16,
+        "tie": "Size and type/space/4"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "links",
+        "kind": "slot",
+        "fields": {
+         "layoutMode": {
+          "value": "HORIZONTAL",
+          "plain": "layout: display: flex"
+         },
+         "counterAxisAlignItems": {
+          "value": "CENTER",
+          "plain": "layout: align-items: center"
+         },
+         "itemSpacing": {
+          "value": 16,
+          "tie": "Size and type/space/4"
+         }
+        },
+        "prop": "Links",
+        "layers": [
+         {
+          "name": "notes link",
+          "kind": "copy",
+          "fields": {},
+          "of": "nav-link",
+          "look": {
+           "Theme": "Light",
+           "State": "Rest"
+          },
+          "set": {
+           "Words": "notes:"
+          }
+         },
+         {
+          "name": "work link",
+          "kind": "copy",
+          "fields": {},
+          "of": "nav-link",
+          "look": {
+           "Theme": "Light",
+           "State": "Rest"
+          },
+          "set": {
+           "Words": "Work"
+          }
+         },
+         {
+          "name": "about link",
+          "kind": "copy",
+          "fields": {},
+          "of": "nav-link",
+          "look": {
+           "Theme": "Light",
+           "State": "Rest"
+          },
+          "set": {
+           "Words": "About"
+          }
+         },
+         {
+          "name": "index link",
+          "kind": "copy",
+          "fields": {},
+          "of": "nav-link",
+          "look": {
+           "Theme": "Light",
+           "State": "Rest"
+          },
+          "set": {
+           "Words": "Index"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark"
+     },
+     "size": {
+      "width": 204.0078125,
+      "height": 44
+     },
+     "texts": 4,
+     "picture": "pictures/nav-links-dark.png",
+     "tree": {
+      "name": "nav-links",
+      "kind": "frame",
+      "fields": {
+       "layoutMode": {
+        "value": "HORIZONTAL",
+        "plain": "layout: display: flex"
+       },
+       "counterAxisAlignItems": {
+        "value": "CENTER",
+        "plain": "layout: align-items: center"
+       },
+       "primaryAxisAlignItems": {
+        "value": "MAX",
+        "plain": "layout: margin: 0"
+       },
+       "itemSpacing": {
+        "value": 16,
+        "tie": "Size and type/space/4"
+       }
+      },
+      "fills": [],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "links",
+        "kind": "slot",
+        "fields": {
+         "layoutMode": {
+          "value": "HORIZONTAL",
+          "plain": "layout: display: flex"
+         },
+         "counterAxisAlignItems": {
+          "value": "CENTER",
+          "plain": "layout: align-items: center"
+         },
+         "itemSpacing": {
+          "value": 16,
+          "tie": "Size and type/space/4"
+         }
+        },
+        "prop": "Links",
+        "layers": [
+         {
+          "name": "notes link",
+          "kind": "copy",
+          "fields": {},
+          "of": "nav-link",
+          "look": {
+           "Theme": "Dark",
+           "State": "Rest"
+          },
+          "set": {
+           "Words": "notes:"
+          }
+         },
+         {
+          "name": "work link",
+          "kind": "copy",
+          "fields": {},
+          "of": "nav-link",
+          "look": {
+           "Theme": "Dark",
+           "State": "Rest"
+          },
+          "set": {
+           "Words": "Work"
+          }
+         },
+         {
+          "name": "about link",
+          "kind": "copy",
+          "fields": {},
+          "of": "nav-link",
+          "look": {
+           "Theme": "Dark",
+           "State": "Rest"
+          },
+          "set": {
+           "Words": "About"
+          }
+         },
+         {
+          "name": "index link",
+          "kind": "copy",
+          "fields": {},
+          "of": "nav-link",
+          "look": {
+           "Theme": "Dark",
+           "State": "Rest"
+          },
+          "set": {
+           "Words": "Index"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "nav",
+   "name": "Nav",
+   "level": "Organisms",
+   "about": "A site's top bar, drawn as a Terminal window's: the title bar, its lights, where you are as the title, then the sections and the dark mode switch. The section you are in is set on its Nav link.",
+   "story": "https://tasos.outboxed.net/system/storybook/react/?path=/story/organisms-nav--inside",
+   "props": [],
+   "variants": [
+    {
+     "look": {
+      "Theme": "Light"
+     },
+     "size": {
+      "width": 992,
+      "height": 44
+     },
+     "texts": 6,
+     "picture": "pictures/nav-light.png",
+     "tree": {
+      "name": "nav",
+      "kind": "frame",
+      "fields": {
+       "width": {
+        "value": 992,
+        "plain": "it fills its place; this is the width it is drawn at"
+       }
+      },
+      "fills": [
+       {
+        "value": {
+         "r": 1,
+         "g": 1,
+         "b": 1,
+         "a": 1
+        },
+        "tie": "Colour light/color/paper"
+       }
+      ],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "title-bar",
+        "kind": "copy",
+        "fields": {
+         "layoutSizingHorizontal": {
+          "value": "FILL",
+          "plain": "layout"
+         }
+        },
+        "of": "title-bar",
+        "look": {
+         "Theme": "Light"
+        },
+        "slots": {
+         "Title": [
+          {
+           "name": "path-title",
+           "kind": "copy",
+           "fields": {},
+           "of": "path-title",
+           "look": {
+            "Theme": "Light"
+           },
+           "set": {
+            "Path": "~/work/garden"
+           }
+          }
+         ],
+         "End": [
+          {
+           "name": "nav-links",
+           "kind": "copy",
+           "fields": {
+            "layoutSizingHorizontal": {
+             "value": "FILL",
+             "plain": "layout"
+            }
+           },
+           "of": "nav-links",
+           "look": {
+            "Theme": "Light"
+           },
+           "slots": {
+            "Links": [
+             {
+              "name": "notes link",
+              "kind": "copy",
+              "fields": {},
+              "of": "nav-link",
+              "look": {
+               "Theme": "Light",
+               "State": "Rest"
+              },
+              "set": {
+               "Words": "notes:"
+              }
+             },
+             {
+              "name": "work link",
+              "kind": "copy",
+              "fields": {},
+              "of": "nav-link",
+              "look": {
+               "Theme": "Light",
+               "State": "Here"
+              },
+              "set": {
+               "Words": "Work"
+              }
+             },
+             {
+              "name": "about link",
+              "kind": "copy",
+              "fields": {},
+              "of": "nav-link",
+              "look": {
+               "Theme": "Light",
+               "State": "Rest"
+              },
+              "set": {
+               "Words": "About"
+              }
+             },
+             {
+              "name": "index link",
+              "kind": "copy",
+              "fields": {},
+              "of": "nav-link",
+              "look": {
+               "Theme": "Light",
+               "State": "Rest"
+              },
+              "set": {
+               "Words": "Index"
+              }
+             }
+            ]
+           }
+          },
+          {
+           "name": "theme-switch",
+           "kind": "copy",
+           "fields": {},
+           "of": "theme-switch",
+           "look": {
+            "Theme": "Light",
+            "State": "Rest"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "look": {
+      "Theme": "Dark"
+     },
+     "size": {
+      "width": 992,
+      "height": 44
+     },
+     "texts": 6,
+     "picture": "pictures/nav-dark.png",
+     "tree": {
+      "name": "nav",
+      "kind": "frame",
+      "fields": {
+       "width": {
+        "value": 992,
+        "plain": "it fills its place; this is the width it is drawn at"
+       }
+      },
+      "fills": [
+       {
+        "value": {
+         "r": 0.09411764705882353,
+         "g": 0.09411764705882353,
+         "b": 0.09411764705882353,
+         "a": 1
+        },
+        "tie": "Colour dark/color/paper"
+       }
+      ],
+      "strokes": [],
+      "layers": [
+       {
+        "name": "title-bar",
+        "kind": "copy",
+        "fields": {
+         "layoutSizingHorizontal": {
+          "value": "FILL",
+          "plain": "layout"
+         }
+        },
+        "of": "title-bar",
+        "look": {
+         "Theme": "Dark"
+        },
+        "slots": {
+         "Title": [
+          {
+           "name": "path-title",
+           "kind": "copy",
+           "fields": {},
+           "of": "path-title",
+           "look": {
+            "Theme": "Dark"
+           },
+           "set": {
+            "Path": "~/work/garden"
+           }
+          }
+         ],
+         "End": [
+          {
+           "name": "nav-links",
+           "kind": "copy",
+           "fields": {
+            "layoutSizingHorizontal": {
+             "value": "FILL",
+             "plain": "layout"
+            }
+           },
+           "of": "nav-links",
+           "look": {
+            "Theme": "Dark"
+           },
+           "slots": {
+            "Links": [
+             {
+              "name": "notes link",
+              "kind": "copy",
+              "fields": {},
+              "of": "nav-link",
+              "look": {
+               "Theme": "Dark",
+               "State": "Rest"
+              },
+              "set": {
+               "Words": "notes:"
+              }
+             },
+             {
+              "name": "work link",
+              "kind": "copy",
+              "fields": {},
+              "of": "nav-link",
+              "look": {
+               "Theme": "Dark",
+               "State": "Here"
+              },
+              "set": {
+               "Words": "Work"
+              }
+             },
+             {
+              "name": "about link",
+              "kind": "copy",
+              "fields": {},
+              "of": "nav-link",
+              "look": {
+               "Theme": "Dark",
+               "State": "Rest"
+              },
+              "set": {
+               "Words": "About"
+              }
+             },
+             {
+              "name": "index link",
+              "kind": "copy",
+              "fields": {},
+              "of": "nav-link",
+              "look": {
+               "Theme": "Dark",
+               "State": "Rest"
+              },
+              "set": {
+               "Words": "Index"
+              }
+             }
+            ]
+           }
+          },
+          {
+           "name": "theme-switch",
+           "kind": "copy",
+           "fields": {},
+           "of": "theme-switch",
+           "look": {
+            "Theme": "Dark",
+            "State": "Rest"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "key": "example/chip-step/light",
+   "name": "Chip: step",
+   "theme": "Light",
+   "tree": {
+    "name": "Chip: step",
+    "kind": "copy",
+    "fields": {},
+    "of": "chip",
+    "look": {
+     "Theme": "Light",
+     "Fill": "Step"
+    },
+    "set": {
+     "Words": "Drafts the reply"
+    }
+   }
+  },
+  {
+   "key": "example/chip-step/dark",
+   "name": "Chip: step",
+   "theme": "Dark",
+   "tree": {
+    "name": "Chip: step",
+    "kind": "copy",
+    "fields": {},
+    "of": "chip",
+    "look": {
+     "Theme": "Dark",
+     "Fill": "Step"
+    },
+    "set": {
+     "Words": "Drafts the reply"
+    }
+   }
+  },
+  {
+   "key": "example/chip-person/light",
+   "name": "Chip: person",
+   "theme": "Light",
+   "tree": {
+    "name": "Chip: person",
+    "kind": "copy",
+    "fields": {},
+    "of": "chip",
+    "look": {
+     "Theme": "Light",
+     "Fill": "Person"
+    },
+    "set": {
+     "Words": "Reads the draft"
+    }
+   }
+  },
+  {
+   "key": "example/chip-person/dark",
+   "name": "Chip: person",
+   "theme": "Dark",
+   "tree": {
+    "name": "Chip: person",
+    "kind": "copy",
+    "fields": {},
+    "of": "chip",
+    "look": {
+     "Theme": "Dark",
+     "Fill": "Person"
+    },
+    "set": {
+     "Words": "Reads the draft"
+    }
+   }
+  },
+  {
+   "key": "example/chip-focus/light",
+   "name": "Chip: focus",
+   "theme": "Light",
+   "tree": {
+    "name": "Chip: focus",
+    "kind": "copy",
+    "fields": {},
+    "of": "chip",
+    "look": {
+     "Theme": "Light",
+     "Fill": "Focus"
+    },
+    "set": {
+     "Words": "Checks the facts"
+    }
+   }
+  },
+  {
+   "key": "example/chip-focus/dark",
+   "name": "Chip: focus",
+   "theme": "Dark",
+   "tree": {
+    "name": "Chip: focus",
+    "kind": "copy",
+    "fields": {},
+    "of": "chip",
+    "look": {
+     "Theme": "Dark",
+     "Fill": "Focus"
+    },
+    "set": {
+     "Words": "Checks the facts"
+    }
+   }
+  },
+  {
+   "key": "example/chip-outcome/light",
+   "name": "Chip: outcome",
+   "theme": "Light",
+   "tree": {
+    "name": "Chip: outcome",
+    "kind": "copy",
+    "fields": {},
+    "of": "chip",
+    "look": {
+     "Theme": "Light",
+     "Fill": "Outcome"
+    },
+    "set": {
+     "Words": "The reply"
+    }
+   }
+  },
+  {
+   "key": "example/chip-outcome/dark",
+   "name": "Chip: outcome",
+   "theme": "Dark",
+   "tree": {
+    "name": "Chip: outcome",
+    "kind": "copy",
+    "fields": {},
+    "of": "chip",
+    "look": {
+     "Theme": "Dark",
+     "Fill": "Outcome"
+    },
+    "set": {
+     "Words": "The reply"
+    }
+   }
+  },
+  {
+   "key": "example/nav/light",
+   "name": "Nav: inside Work",
+   "theme": "Light",
+   "tree": {
+    "name": "Nav: inside Work",
+    "kind": "copy",
+    "fields": {},
+    "of": "nav",
+    "look": {
+     "Theme": "Light"
+    }
+   }
+  },
+  {
+   "key": "example/nav/dark",
+   "name": "Nav: inside Work",
+   "theme": "Dark",
+   "tree": {
+    "name": "Nav: inside Work",
+    "kind": "copy",
+    "fields": {},
+    "of": "nav",
+    "look": {
+     "Theme": "Dark"
+    }
+   }
+  }
+ ]
+}

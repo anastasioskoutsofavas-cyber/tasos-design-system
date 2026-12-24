@@ -1,0 +1,125 @@
+// A kit that would draw something wrong is refused, with a sentence that names what is wrong.
+import { describe, expect, test } from "vitest";
+import { checkKit, type Kit, type Layer } from "../scripts/kit-format.mjs";
+import { smallKit } from "./small-kit.js";
+
+/** The problems of the small kit after one change. */
+function spoiled(change: (kit: Kit) => void, project?: string) {
+  const kit = smallKit();
+  change(kit);
+  return checkKit(kit, project);
+}
+
+const frame = (kit: Kit, part = 0, variant = 0) => kit.components[part].variants[variant].tree;
+
+describe("a good kit", () => {
+  test("has no problems, and its prompt, ~ %, is words", () => {
+    expect(checkKit(smallKit())).toEqual([]);
+    expect(checkKit(smallKit(), "small")).toEqual([]);
+  });
+});
+
+describe("a kit is refused", () => {
+  test.each([
+    ["when it isn't one", null],
+    ["when it is a list", []],
+    ["when it is empty", {}],
+  ])("%s", (_, kit) => {
+    expect(checkKit(kit)).toHaveLength(1);
+  });
+
+  test("when it is a format this plugin doesn't know", () => {
+    expect(spoiled((k) => Object.assign(k, { format: 2 }))).toEqual([expect.stringContaining("format 2")]);
+  });
+
+  test("when the paper its parts are shown on isn't one of its colours", () => {
+    expect(spoiled((k) => void (k.ground.paper = "color/paper"))).toEqual([expect.stringMatching(/paper.*color\/paper/)]);
+  });
+
+  test("when it has no text style: the names on the page are written in one", () => {
+    const said = spoiled((k) => {
+      k.textStyles = [];
+      k.components = [];
+      k.examples = [];
+    });
+    expect(said).toEqual([expect.stringMatching(/no text style.*part with words/i)]);
+  });
+
+  test("when it is another project's", () => {
+    expect(spoiled(() => {}, "other")).toEqual([expect.stringMatching(/small.*other/)]);
+  });
+
+  test.each(["20px", "50%", "2ch", "1.5rem", "240ms", "calc(1px + 2px)", "var(--ink)"])("when a value is still the web's: %s", (value) => {
+    const said = spoiled((k) => Object.assign(k.variables[3], { value }));
+    expect(said).toEqual([expect.stringContaining(value)]);
+    expect(said[0]).toContain("prompt");
+  });
+
+  test("when a layer's value is still the web's", () => {
+    expect(spoiled((k) => void (frame(k).fields.itemSpacing = { value: "3px", plain: "x" }))).toEqual([expect.stringMatching(/Label.*3px/)]);
+  });
+
+  test("when a copy fills a slot, or sets words, that its part doesn't have, or holds something that isn't in the kit", () => {
+    const filled = (slots: Layer["slots"], more: Partial<Layer> = {}) => spoiled((k) => void (k.examples[0].tree = { name: "card", kind: "copy", fields: {}, of: "card", look: { Theme: "Light" }, slots, ...more }));
+    const label = (of = "label"): Layer => ({ name: "one", kind: "copy", fields: {}, of, look: { Theme: "Light" }, set: { Words: "One" } });
+    expect(filled({ Content: [label()] })).toEqual([]);
+    expect(filled({ Middle: [label()] })).toEqual([expect.stringMatching(/card.*Middle/)]);
+    expect(filled({ Content: [label("gone")] })).toEqual([expect.stringMatching(/one.*gone/)]);
+    expect(filled({ Content: [label(), label()] })).toEqual([expect.stringMatching(/one.*twice/)]);
+    expect(filled({}, { set: { Title: "One" } })).toEqual([expect.stringMatching(/card.*Title/)]);
+  });
+
+  test("when a part is made, through a slot of a copy, of itself", () => {
+    expect(spoiled((k) => void (k.components[0].variants[0].tree.layers = [{ name: "card", kind: "copy", fields: {}, of: "card", look: { Theme: "Light" }, slots: { Content: [{ name: "me", kind: "copy", fields: {}, of: "label", look: { Theme: "Light" } }] } }]))).not.toEqual([]);
+  });
+
+  test("when words that come from a property are underlined on their own: Figma would underline every look", () => {
+    const words = (l: Layer): Layer => (l.prop ? l : l.layers!.map(words)[0]);
+    expect(spoiled((k) => void (words(frame(k)).fields.textDecoration = { value: "UNDERLINE", plain: "x" }))).toEqual([expect.stringMatching(/Label.*text style/)]);
+  });
+
+  test("when a number isn't one", () => {
+    expect(spoiled((k) => void (k.variables[2].value = NaN))).toEqual([expect.stringContaining("space/2")]);
+    expect(spoiled((k) => void (k.variables[2].value = "8"))).toEqual([expect.stringContaining("space/2")]);
+  });
+
+  test.each<[string, (k: Kit) => void]>([
+    ["a tie", (k) => void (frame(k).fields.paddingLeft = { value: 8, tie: "gone" })],
+    ["a fill's tie", (k) => void (frame(k).fills = [{ value: { r: 0, g: 0, b: 0, a: 1 }, tie: "gone" }])],
+    ["a link", (k) => void (k.variables[0].value = { link: "gone" })],
+    ["a copy", (k) => void (frame(k, 1).layers![0].of = "gone")],
+    ["an offer", (k) => void (k.components[1].props[0].offers = ["gone"])],
+    ["a text style", (k) => void (frame(k).layers![0].style = "gone")],
+    ["a property", (k) => void (frame(k).layers![0].prop = "gone")],
+    ["an example's part", (k) => void (k.examples[0].tree.of = "gone")],
+  ])("when %s names something that isn't there", (_, change) => {
+    expect(spoiled(change)).toEqual([expect.stringContaining("gone")]);
+  });
+
+  test("when a copy asks for a look its part doesn't have", () => {
+    expect(spoiled((k) => void (frame(k, 1).layers![0].look = { Theme: "Dusk" }))).toEqual([expect.stringMatching(/Card.*Label.*Dusk/)]);
+  });
+
+  test("when a part is made of itself", () => {
+    const said = spoiled((k) => void frame(k).layers!.push({ name: "card", kind: "copy", fields: {}, of: "card", look: { Theme: "Light" } }));
+    expect(said).toEqual([expect.stringMatching(/Label.*Card|Card.*Label/)]);
+  });
+
+  test("when two things have one key", () => {
+    expect(spoiled((k) => void k.variables.push({ ...k.variables[2] }))).toEqual([expect.stringContaining("space/2")]);
+    expect(spoiled((k) => void k.components.push({ ...k.components[1] }))).toEqual([expect.stringContaining("card")]);
+  });
+
+  test("when a colour is in one theme only", () => {
+    const said = spoiled((k) => void k.variables.push({ ...k.variables[0], key: "Colour light/color/lost", name: "color/lost" }));
+    expect(said).toEqual([expect.stringMatching(/color\/lost.*Colour dark/)]);
+  });
+
+  test("when a look is given twice", () => {
+    expect(spoiled((k) => void k.components[0].variants.push({ ...k.components[0].variants[0] }))).toEqual([expect.stringMatching(/Label.*Light/)]);
+  });
+
+  test("when a value is neither tied nor explained", () => {
+    expect(spoiled((k) => void (frame(k).fields.itemSpacing = { value: 3 } as never))).toEqual([expect.stringMatching(/Label.*itemSpacing/)]);
+  });
+});
