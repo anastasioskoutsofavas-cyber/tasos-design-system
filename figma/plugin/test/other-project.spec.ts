@@ -189,6 +189,9 @@ test("a copy's look, and an example's, may be written in any order; one the part
   try {
     const { kit: other } = await generate({ ...settings, ...holds(({ Theme }) => ({ Size: "Small", Theme })), folder, storybook: site.address });
     expect(other).toEqual(kit);
+    const three = { ...button, looks: { ...button.looks, State: ["Rest", "Hover"] }, states: { Hover: ["hover"] } };
+    const { kit: shown } = await generate({ ...settings, parts: [three], examples: [{ key: "small", name: "Small", of: "button", look: { State: "Rest", Size: "Small" } }], folder, storybook: site.address });
+    expect(shown.examples.map((e) => lookName(e.tree.look!))).toEqual(["Theme=Light, Size=Small, State=Rest", "Theme=Dark, Size=Small, State=Rest"]);
     expect(await stops(site.address, holds(({ Theme }) => ({ Theme, Size: "Tiny" })))).toContainEqual(expect.stringMatching(/a look it doesn't have \(Theme=Light, Size=Tiny\).*Size=Small.*Size=Large/));
   } finally {
     site.close();
@@ -254,6 +257,15 @@ test("a font called by a name its package made up is asked for before anything i
     await draw(named);
     expect(await plan(named)).toEqual([]);
     expect(named.components).toEqual(kit.components);
+  } finally {
+    site.close();
+  }
+});
+
+test("a theme that stops at a box round the story is told: the part in it would be light in the dark too", async () => {
+  const site = await serve({ tokens: (css) => `${css} #storybook-root { --brand: var(--teal-600); --page: var(--stone-0); --copy: var(--stone-950); }` });
+  try {
+    expect((await stops(site.address, {})).join("\n")).toMatch(/dark theme.*<div id="storybook-root">.*--page/);
   } finally {
     site.close();
   }

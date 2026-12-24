@@ -116,7 +116,7 @@ test("a text style is called by the thickness and the distance the CSS gives its
   const font = `@font-face{font-family:"Fern Sans";src:url(data:font/woff2;base64,${readFileSync(new URL("../../../website/src/fonts/jetbrains-mono-latin-700.woff2", import.meta.url)).toString("base64")})}`;
   const named = async (css: string) => {
     const styles = new Map<string, TextStyle>();
-    await layersOf({ page: await show(font + css), root: ".it", map, look: { Theme: "Light" }, variables: [], styles, parts: [] });
+    await layersOf({ page: await show(font + css), map, look: { Theme: "Light" }, variables: [], styles, parts: [] });
     return [...styles.values()].map((s) => [s.name, s.fields.textDecorationThickness?.value]);
   };
   expect(await named(".it{text-decoration:underline}")).toEqual([["Note, underlined", 1]]);

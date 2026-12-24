@@ -105,7 +105,7 @@ Tokens that never become CSS variables, such as ones kept in JavaScript, need a 
 | `kind` | `frame` a box, `text` an element's own words, `shape` an svg, `copy` a copy of another part, `slot` a place that takes anything |
 | `at` | its element, from the part's root. Left out, it is the root itself; for a copy, the element its own part is found by |
 | `prop` | the part's property that reaches it |
-| `style` | its text style. Two that differ in size, line, weight or font need two names |
+| `style` | its text style. Two that differ in size, line, weight, font, capitals or the space between letters need two names |
 | `of`, `look`, `set` | for a copy: which part, in which look (one value for every look that part has), with which words |
 | `slots` | for a copy: what it holds in its part's slots, `{ Body: [layers] }` |
 | `layers` | what is inside, in order. For a slot, what it holds at first |
@@ -129,7 +129,7 @@ Tokens that never become CSS variables, such as ones kept in JavaScript, need a 
 | … holds other files | `out` names a folder that isn't the kit's. Give the kit a folder of its own |
 | …, the font chosen for Figma, isn't on this computer | Ask the person to install it, or to name one that is, and check again. Inter is free: <https://fonts.google.com/specimen/Inter> |
 | … comes with a computer, so Figma can't load it | Ask the person which font to draw it in, then name it in `fonts`, as the message shows |
-| … has the text style X, but not its size, line, weight or font | Give that layer a style name of its own |
+| … has the text style X, but not its size, line, weight, font, capitals or the space between letters | Give that layer a style name of its own |
 | … words aren't one piece of text of its own | `at` points at a box round the words. Point it at the element that holds them |
 | … isn't in its story: there is no … | `at` starts at the part's root. Open the story and look. If only some looks have that element, leave the layer out and say so under your table: every look of a part has the same layers |
 | …'s story isn't in the Storybook | Take the id from `index.json`, or build the Storybook again |

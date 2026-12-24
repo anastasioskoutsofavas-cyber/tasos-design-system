@@ -99,7 +99,7 @@ test("a border or a ring written as a shadow is a line, tied to its tokens; one 
 test("a layer whose words can't be drawn is named", async () => {
   const p = await show(".it{font-family:Georgia}");
   const map = { key: "note", name: "Note", level: "Atoms", about: "", looks: { Theme: ["Light", "Dark"] }, story: "", root: ".it", props: [], tree: { name: "note", kind: "frame", layers: [{ name: "words", kind: "text", style: "Note" }] } } as const;
-  const drawing = layersOf({ page: p, root: ".it", map: map as unknown as PartMap, look: { Theme: "Light" }, variables, styles: new Map(), parts: [] });
+  const drawing = layersOf({ page: p, map: map as unknown as PartMap, look: { Theme: "Light" }, variables, styles: new Map(), parts: [] });
   await expect(drawing).rejects.toThrow(/^words can't be drawn\. Georgia comes with a computer/);
 });
 
@@ -206,4 +206,19 @@ test("the page is left as it was", async () => {
   const before = await state();
   await tiesOf(p, ".it", "frame", variables, "Light");
   expect(await state()).toEqual(before);
+});
+
+test("the keyboard is on what can have it: a field's input has the ring, and what is round it knows", async () => {
+  const css = ".it:focus-within{color:var(--teal)} input:focus-visible{outline:2px solid var(--blue);outline-offset:3px}";
+  const p = await show(css, { force: [{ selector: ".it", states: ["focus-visible"] }] }, '<label class="it">Words<input value="More"></label>');
+  expect((await tiesOf(p, ".it", "frame", variables, "Light")).ring).toBeUndefined();
+  expect((await tiesOf(p, ".it input", "frame", variables, "Light")).ring).toMatchObject({ fields: { strokeWeight: { value: 2 }, offset: { value: 3 } }, strokes: [{ tie: "Colour light/blue" }] });
+  expect((await tiesOf(p, ".it", "text", variables, "Light")).fills[0].tie).toBe("Colour light/teal");
+});
+
+test("what has the keyboard has :focus too, as in a browser: a ring its reset takes off there isn't drawn", async () => {
+  const css = ".it:focus{outline:none} .it:focus-visible{box-shadow:0 0 0 3px var(--blue)}";
+  const p = await show(css, { force: [{ selector: ".it", states: ["focus-visible"] }] }, '<button class="it">Words</button>');
+  expect(await p.evaluate(() => getComputedStyle(document.querySelector(".it")!).outlineStyle)).toBe("none");
+  expect((await tiesOf(p, ".it", "frame", variables, "Light")).ring).toBeUndefined();
 });

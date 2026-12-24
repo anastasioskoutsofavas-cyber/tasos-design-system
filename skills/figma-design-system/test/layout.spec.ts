@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { openBrowser } from "../scripts/browser.mjs";
 import type { Layer, TextStyle, Variable } from "../scripts/kit-format.mjs";
 import { declarations } from "../scripts/measure.mjs";
-import { layersOf, type MapLayer, type PartMap } from "../scripts/parts.mjs";
+import { layersOf, lostIn, type MapLayer, type PartMap } from "../scripts/parts.mjs";
 import { placeOf } from "../scripts/places.mjs";
 import { readTokens } from "../scripts/read-tokens.mjs";
 import { tiesOf } from "../scripts/ties.mjs";
@@ -35,7 +35,7 @@ const font = () => `@font-face{font-family:"Fern Sans";src:url(data:font/woff2;b
 async function drawn(css: string, html: string, layers: MapLayer[], parts: PartMap[] = []) {
   const styles = new Map<string, TextStyle>();
   const tree = await layersOf({
-    page: await show(css, html), root: ".it", look: { Theme: "Light" }, variables, styles, parts,
+    page: await show(css, html), look: { Theme: "Light" }, variables, styles, parts,
     map: { key: "it", name: "It", level: "Atoms", about: "", looks: { Theme: ["Light", "Dark"] }, story: "", root: ".it", props: [], tree: { name: "it", kind: "frame", layers } },
   });
   return { tree, styles, layer: (name: string) => tree.layers?.find((l) => l.name === name) as Layer };
@@ -369,7 +369,7 @@ test("the page is as it was once a place is measured", async () => {
   const p = await show(css, '<div class="it" style="color: red;"><b></b></div>');
   const map = { key: "it", name: "It", level: "Atoms", about: "", looks: { Theme: ["Light", "Dark"] }, story: "", root: ".it", props: [], tree: { name: "it", kind: "frame", layers: [{ name: "mark", kind: "frame", at: "b" }] } } as PartMap;
   const before = await p.evaluate(() => document.body.innerHTML);
-  await layersOf({ page: p, root: ".it", map, look: { Theme: "Light" }, variables, styles: new Map(), parts: [] });
+  await layersOf({ page: p, map, look: { Theme: "Light" }, variables, styles: new Map(), parts: [] });
   expect(await p.evaluate(() => document.body.innerHTML)).toBe(before);
 });
 
@@ -386,6 +386,9 @@ test("a ring that Figma cuts off, or that a slot can't hold, is said", async () 
   const ring = "box-shadow:0 0 0 1px var(--red), 0 0 0 3px var(--ink)";
   const cut = await drawn(`.it{overflow:hidden;${ring}}`, '<div class="it"></div>', []);
   expect(cut.tree.note).toMatch(/^Its ring lies outside it, and Figma hides that/);
+  // What a browser cuts off in a field is only its own words: its ring is whole.
+  const { tree: field } = await drawn(`.it{border:0;${ring}}`, '<input class="it" value="Words">', []);
+  expect([field.fields.overflow, field.note]).toEqual([undefined, undefined]);
   // Its own line isn't cut, and neither is a ring inside it.
   expect((await drawn(".it{overflow:hidden;box-shadow:0 0 0 1px var(--red), inset 0 0 0 1px var(--ink)}", '<div class="it"></div>', [])).tree.note).toBeUndefined();
   const { layer } = await drawn(`b{display:block;${ring}}`, '<div class="it"><b></b></div>', [{ name: "body", kind: "slot", at: "b", prop: "Body" }]);
@@ -459,4 +462,17 @@ test("words on several lines end where the browser ends them, and italics are sa
   expect(lines.fields).toMatchObject({ width: { value: 60, plain: "where its lines end" }, textAlignHorizontal: { value: "CENTER" } });
   const one = await words("");
   expect([one.notes, one.fields.width]).toEqual([[], undefined]);
+});
+
+test("a part is one element: a layer only another like it holds isn't in its story", async () => {
+  const p = await show("b{width:8px;height:8px}", '<div class="it"></div><div class="it"><b></b></div>');
+  expect(await lostIn(p, ".it", { name: "it", kind: "frame", layers: [{ name: "mark", kind: "frame", at: "> b" }] })).toEqual(["mark isn't in its story: there is no .it > b."]);
+});
+
+test("a part found by either of two names has its layers looked for in the one element that is there", async () => {
+  const root = ".it, .that";
+  const page = await show(".it{display:inline-flex;padding:4px} b{width:8px;height:8px}", '<div class="it"><b></b></div>');
+  const map = { key: "it", name: "It", level: "Atoms", about: "", looks: { Theme: ["Light", "Dark"] }, story: "", root, props: [], tree: { name: "it", kind: "frame", layers: [{ name: "mark", kind: "frame", at: "> b" }] } } as PartMap;
+  const { layers } = await layersOf({ page, map, look: { Theme: "Light" }, variables, styles: new Map(), parts: [] });
+  expect(layers).toMatchObject([{ name: "mark", fields: { width: { value: 8 } } }]);
 });

@@ -111,6 +111,11 @@ async function settleFonts(page, chosen) {
   }
 }
 
+/** The element an example was shown for: the first its root finds. Every layer is looked for from this one, since a story may show more than one like it. */
+export const MARKED = "[kit-part]";
+/** What can have the keyboard. */
+const FOCUSABLE = 'a[href], button:enabled, input:enabled:not([type="hidden"]), select:enabled, textarea:enabled, summary, [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex^="-"])';
+
 /** Storybook puts this in a story's place when the story fails. */
 const FAILED = "body.sb-show-errordisplay";
 /** What it keeps in each page for itself, hidden. A part's root may be a plain "button" or "h1", and those are in there too. */
@@ -157,6 +162,7 @@ async function shower(context, fonts, lost) {
       const words = await page.locator(`${FAILED} #error-message`).textContent({ timeout: 1000 }).catch(() => "");
       throw miss(words ? `shows an error: ${words.trim()}` : `shows no ${root}. Check "root" in its map.`);
     }
+    await page.locator(root).first().evaluate((el) => el.setAttribute("kit-part", ""));
     await page.addStyleTag({ content: STILL });
     await turn(page, dark, theme === "Dark");
     await settleFonts(page, fonts);
@@ -165,7 +171,26 @@ async function shower(context, fonts, lost) {
     await session.send("CSS.enable");
     documents.set(page, (await session.send("DOM.getDocument", { depth: 0 })).root.nodeId);
     for (const { selector, states } of force) {
-      await session.send("CSS.forcePseudoState", { nodeId: await nodeOf(page, selector), forcedPseudoClasses: states });
+      const isKey = (/** @type {string} */ s) => s === "focus" || s === "focus-visible";
+      // In a browser what has :focus-visible has :focus too, and a reset may take the browser's own ring off there.
+      const keys = states.includes("focus-visible") ? ["focus", "focus-visible"] : states.filter(isKey);
+      const others = states.filter((s) => !isKey(s));
+      // The keyboard is on what can have it, which in a field is its input, and what is round that knows (:focus-within).
+      if (keys.length) await page.locator(selector).first().evaluate((el, can) => {
+        const on = el.matches(can) ? el : (el.querySelector(can) ?? el);
+        for (let e = /** @type {Element | null} */ (on); e; e = e === el ? null : e.parentElement) e.setAttribute("kit-focus", e === on ? "on" : "within");
+      }, FOCUSABLE);
+      const tell = async (/** @type {string} */ find, /** @type {string[]} */ forced) => {
+        const { nodeIds } = await session.send("DOM.querySelectorAll", { nodeId: documents.get(page) ?? 0, selector: find });
+        for (const nodeId of nodeIds) await session.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: forced });
+      };
+      if (keys.length) {
+        await tell('[kit-focus="within"]', ["focus-within"]);
+        await tell('[kit-focus="on"]', ["focus-within", ...keys]);
+      }
+      const at = await nodeOf(page, selector);
+      const itself = keys.length ? await page.locator(selector).first().getAttribute("kit-focus") : "";
+      if (others.length || !keys.length) await session.send("CSS.forcePseudoState", { nodeId: at, forcedPseudoClasses: [...others, ...(itself ? ["focus-within"] : []), ...(itself === "on" ? keys : [])] });
     }
     return page;
   };
@@ -200,6 +225,17 @@ export async function nodeOf(page, selector) {
   if (!nodeId) throw new Error(`There is no ${selector} on ${page.url().slice(0, 120)}.`);
   return nodeId;
 }
+
+/**
+ * The weights a page has a font in, when what the words ask for isn't one: the browser drew them in another.
+ * @param {Page} page @param {string} family @param {number} weight @returns {Promise<string[] | undefined>}
+ */
+export const otherWeights = (page, family, weight) =>
+  page.evaluate(({ name, weight }) => {
+    const words = /** @type {Record<string, number>} */ ({ normal: 400, bold: 700 });
+    const has = [...document.fonts].filter((f) => f.status !== "error" && f.family.replace(/^["']|["']$/g, "").toLowerCase() === name).map((f) => f.weight.split(" ").map((w) => words[w] ?? Number(w)));
+    return !has.length || has.some(([from, to = from]) => from <= weight && weight <= to) ? undefined : [...new Set(has.map((w) => w.join(" to ")))];
+  }, { name: family.toLowerCase(), weight });
 
 /**
  * The font an element's words were drawn in, when it isn't the one they name: a page can name a font it never loads,

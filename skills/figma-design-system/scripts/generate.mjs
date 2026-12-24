@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { openBrowser, sessionOf } from "./browser.mjs";
 import { FORMAT, checkKit, lookName } from "./kit-format.mjs";
 import { readTokens, sameInBoth } from "./read-tokens.mjs";
-import { asPartHas, boxOf, checkMaps, forLook, inWords, layersOf, looksOf, lostIn, setWords } from "./parts.mjs";
+import { asPartHas, boxOf, checkMaps, forLook, groundOf, inWords, layersOf, looksOf, lostIn, setWords } from "./parts.mjs";
 import { inHundredths } from "./ties.mjs";
 import { askName, wrongFonts } from "./translate.mjs";
 
@@ -131,14 +131,19 @@ export async function generate(settings, { check = false } = {}) {
     const lost = [];
     tokens = (await settings.tokens?.()) ?? (await readTokens(browser, first.map(({ map, look }) => ({ url: site.example(forLook(map.story, look)), root: forLook(map.root, look) })), settings.dark, lost));
     const { variables } = tokens;
+    const ground = [settings.ground.paper, settings.ground.ink].flatMap((name) => variables.find((v) => v.key === `Colour light/${name}`)?.css ?? []);
     /** @type {{ part: string, says: string, why: string }[]} */
     const found = [];
     /** The fonts a person chose that this computer doesn't have. @type {Set<string>} */
     const lacking = new Set();
     const lacks = (/** @type {string} */ font) => Object.values(settings.fonts ?? {}).includes(font) && Boolean(lacking.add(font));
+    /** The parts a theme on the page's root doesn't reach, and what stands between. @type {{ name: string, by: string }[]} */
+    const unreached = [];
     for (const map of settings.parts) {
       /** @type {import("./kit-format.mjs").Variant[]} */
       const variants = [];
+      /** @type {Record<string, Awaited<ReturnType<typeof groundOf>>>} */
+      const stands = {};
       const story = forLook(map.story, looksOf(map)[0]);
       components.push({ key: map.key, name: map.name, level: map.level, about: map.about, story: settings.link ? `${settings.link}?path=/story/${story}` : story, props: map.props, variants });
       for (const look of looksOf(map)) {
@@ -151,11 +156,12 @@ export async function generate(settings, { check = false } = {}) {
             theme: /** @type {"Light" | "Dark"} */ (look.Theme),
             force: states.length ? [{ selector: root, states }] : [],
           });
+          stands[look.Theme] ??= await groundOf(page, ground);
           const missing = await lostIn(page, root, map.tree);
           if (missing.length) throw new Error(`${missing.join(" ")} Check "at" in its map.`);
           await setWords(page, root, map);
           const box = await boxOf(page, root);
-          const tree = await layersOf({ page, root, map, look, variables, styles, parts: settings.parts, lacks });
+          const tree = await layersOf({ page, map, look, variables, styles, parts: settings.parts, lacks });
           const called = [map.key, ...Object.values(look)].join("-").toLowerCase().replace(/[^\w-]+/g, "-");
           // Two looks named in letters a file's name leaves out would share one.
           let picture = `pictures/${called}.png`;
@@ -168,6 +174,13 @@ export async function generate(settings, { check = false } = {}) {
           break;
         }
       }
+      const { Light: light, Dark: night } = stands;
+      if (light && night?.by && light.root !== night.root && light.here === night.here) unreached.push({ name: map.name, by: night.by });
+    }
+    // Some parts may stand on a box that is dark on purpose; when no part is reached, the theme is put in the wrong place.
+    if (unreached.length && unreached.length === settings.parts.length) {
+      const says = `The dark theme on the page's root reaches no part: ${unreached[0].by} for what is in it. Have your Storybook put the theme on the page's root.`;
+      found.unshift({ part: "", says, why: says });
     }
     // The tokens may be the same in both and the parts still differ, each taking another in the dark, as with Tailwind's "dark:".
     const same = variables.length || !lost.length ? sameInBoth(variables, settings.dark, tokens.skipped) : undefined;

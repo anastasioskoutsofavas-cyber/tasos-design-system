@@ -1,7 +1,7 @@
 // A part map says what a browser can't show: which looks a part has, which words and slots it takes, and which layers
 // are copies of which other part. The skill proposes it and a person confirms it. It never holds a size or a colour:
 // those are measured, so a part in Figma can't be a drawing by hand.
-import { otherFont } from "./browser.mjs";
+import { MARKED, otherFont, otherWeights } from "./browser.mjs";
 import { circles, heldIn, lookName, wrongKey } from "./kit-format.mjs";
 import { inOrder, placeOf } from "./places.mjs";
 import { tiesOf } from "./ties.mjs";
@@ -143,8 +143,8 @@ export const asPartHas = (look, of) => Object.fromEntries([...new Set([...Object
 /** @template T @param {T | ((look: Look) => T)} v @param {Look} look @returns {T} */
 export const forLook = (v, look) => (typeof v === "function" ? /** @type {(look: Look) => T} */ (v)(look) : v);
 
-/** @param {string} root @param {string | undefined} at */
-const within = (root, at) => (at ? `${root} ${at}` : root);
+/** A layer's element, from its part's. @param {string | undefined} at */
+const within = (at) => (at ? `${MARKED} ${at}` : MARKED);
 
 /** The keyboard's ring, as every part calls it. */
 const FOCUS = "focus-ring";
@@ -159,19 +159,35 @@ const flat = (l) => [l, ...(l.layers ?? []).flatMap(flat)];
 export function lostIn(page, root, tree) {
   /** @param {MapLayer} l @returns {MapLayer[]} */
   const every = (l) => [l, ...heldIn(l).flatMap(every)];
-  const named = every(tree).filter((l) => l.at).map((l) => ({ name: l.name, find: within(root, l.at) }));
+  const named = every(tree).filter((l) => l.at).map((l) => ({ name: l.name, find: within(l.at), says: `${root} ${l.at}` }));
   return page.evaluate(
     (named) =>
-      named.flatMap(({ name, find }) => {
+      named.flatMap(({ name, find, says }) => {
         try {
-          return document.querySelector(find) ? [] : [`${name} isn't in its story: there is no ${find}.`];
+          return document.querySelector(find) ? [] : [`${name} isn't in its story: there is no ${says}.`];
         } catch {
-          return [`${name} can't be looked for: ${find} isn't a selector.`];
+          return [`${name} can't be looked for: ${says} isn't a selector.`];
         }
       }),
     named,
   );
 }
+
+/**
+ * What the page is drawn on where the part stands, and at its root; and the element between that sets it anew, if one does.
+ * @param {Page} page @param {string[]} names the tokens of its paper and its ink
+ */
+export const groundOf = (page, names) =>
+  page.locator(MARKED).evaluate((el, names) => {
+    const at = (/** @type {Element} */ e) => names.map((n) => getComputedStyle(e).getPropertyValue(n).trim()).join();
+    const root = document.documentElement;
+    let by;
+    for (let e = el.parentElement; e && e !== root && !by; e = e.parentElement) {
+      const name = names.find((n) => getComputedStyle(e).getPropertyValue(n) !== getComputedStyle(/** @type {Element} */ (e.parentElement)).getPropertyValue(n));
+      if (name) by = `<${e.localName}${[...e.attributes].map((a) => ` ${a.name}="${a.value}"`).join("")}> sets ${name} again`;
+    }
+    return { root: at(root), here: at(el.parentElement ?? root), by };
+  }, names);
 
 /**
  * Puts a part's first words into its example, so that every look says the same: Figma has one default for a property in
@@ -182,7 +198,7 @@ export async function setWords(page, root, map) {
   for (const l of flat(map.tree)) {
     const words = l.kind === "text" && map.props.find((p) => p.name === l.prop)?.default;
     if (!words) continue;
-    const pieces = await page.locator(within(root, l.at)).first().evaluate((el, words) => {
+    const pieces = await page.locator(within(l.at)).first().evaluate((el, words) => {
       const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
       if (own.length === 1) own[0].textContent = words;
       return own.length;
@@ -210,12 +226,12 @@ export const boxOf = (page, root) =>
 /**
  * A part's layers in the look the page shows, measured and tied.
  * @param {{
- *   page: Page, root: string, map: PartMap, look: Look, variables: readonly Variable[], styles: Map<string, TextStyle>, parts: readonly PartMap[],
+ *   page: Page, map: PartMap, look: Look, variables: readonly Variable[], styles: Map<string, TextStyle>, parts: readonly PartMap[],
  *   lacks?: (font: string) => boolean,
  * }} at `parts`: all the kit's, of which some are copied here; `lacks`: told of a font the words weren't drawn in, it says whether to go on without
  * @returns {Promise<Layer>}
  */
-export async function layersOf({ page, root, map, look, variables, styles, parts, lacks }) {
+export async function layersOf({ page, map, look, variables, styles, parts, lacks }) {
   const theme = /** @type {"Light" | "Dark"} */ (look.Theme);
 
   /**
@@ -229,7 +245,7 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
     const place = own ? "own" : l.place;
     /** @type {Layer} */
     const made = { name: l.name, kind: l.kind, ...(place ? { place } : {}), fields: { ...own }, ...(l.prop ? { prop: l.prop } : {}) };
-    const selector = within(root, l.at);
+    const selector = within(l.at);
     // What is out of the row can't fill it.
     const fill = (l.fill || fills) && (!place || place === "row");
     if (fill) made.fields.layoutSizingHorizontal = { value: "FILL", plain: "layout" };
@@ -266,6 +282,9 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
           const why = `names ${family}, but the browser drew it in ${other}. Load the font in your examples, or install it on this computer, or its sizes would be another font's.`;
           throw new Error(`${l.name} ${why}`, { cause: new Error(why) });
         }
+        const weight = Number(made.fields.fontWeight?.value);
+        const has = await otherWeights(page, family, weight);
+        if (has) said(made, [`Its CSS asks for ${family} in ${weight}, and the page has it in ${has.join(" and ")} only: its size is another weight's.`]);
         // Which side its lines stand to shows only where they have room.
         const kept = own?.left && own.right;
         if (fill || kept) delete made.fields.width;
@@ -305,13 +324,13 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
       };
       const mine = of(l);
       const alike = held.filter((c) => mine && of(c) === mine);
-      return mine ? { of: mine, nth: alike.indexOf(l), many: alike.length, parts: parts.filter((p) => p !== map).map((p) => rootOf(p)), beside: held.flatMap((c) => (c.at === undefined ? [] : [within(root, c.at)])) } : undefined;
+      return mine ? { of: mine, nth: alike.indexOf(l), many: alike.length, parts: parts.filter((p) => p !== map).map((p) => rootOf(p)), beside: held.flatMap((c) => (c.at === undefined ? [] : [within(c.at)])) } : undefined;
     };
     /** @type {({ l: MapLayer } & Awaited<ReturnType<typeof placeOf>>)[]} */
     const found = [];
     for (const l of held) {
-      const find = l.at === undefined && l.kind !== "text" ? copied(l) : within(root, l.at);
-      found.push({ l, ...(find ? await placeOf(page, { find, box: box ?? null, root, words: l.kind === "text" }) : { paint: 0 }) });
+      const find = l.at === undefined && l.kind !== "text" ? copied(l) : within(l.at);
+      found.push({ l, ...(find ? await placeOf(page, { find, box: box ?? null, root: MARKED, words: l.kind === "text" }) : { paint: 0 }) });
     }
     const { width, left, right, height, top, bottom, layoutSizingHorizontal } = row?.fields ?? {};
     const sized = (width || (left && right)) && (height || (top && bottom));
@@ -322,7 +341,7 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
       const own = l.place || !(out || (sized && inRow.length === 1)) ? undefined : fields;
       // A box as wide as what it holds has no width to give.
       const fills = grows && l.kind !== "shape" && Boolean(width || (left && right) || layoutSizingHorizontal);
-      const made = await layer(l, row, { own, fills, beyond, same: box === within(root, l.at) });
+      const made = await layer(l, row, { own, fills, beyond, same: box === within(l.at) });
       if (faded !== undefined) said(made, [`What is round it is partly seen through (opacity: ${Math.round(faded * 100) / 100}), which isn't drawn. Give that element a layer.`]);
       if (!l.place && !own) said(made, out ? ["Its CSS gives it a place of its own; it is drawn in the row."] : moved ? [`Its CSS moves it (${moved}); it is drawn where it was before that.`] : []);
       inside.push({ layer: made, paint, own: Boolean(own) });

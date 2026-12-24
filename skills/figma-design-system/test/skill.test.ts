@@ -16,3 +16,8 @@ test("the settings in SKILL.md load and pass the skill's own check", async () =>
   expect(checkMaps(settings.parts)).toEqual([]);
   expect(Object.keys(settings).sort()).toEqual(["build", "dark", "folder", "ground", "out", "parts", "project", "source", "storybook", "version"]);
 });
+
+test("SKILL.md says that capitals, or the space between letters, make two text styles of one", () => {
+  const skill = readFileSync(new URL("../SKILL.md", import.meta.url), "utf8");
+  for (const row of [/^\| `style` \|.*$/m, /^\| … has the text style X.*$/m]) expect(row.exec(skill)![0]).toMatch(/capitals.*space between letters/);
+});

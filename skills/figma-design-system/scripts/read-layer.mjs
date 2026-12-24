@@ -112,7 +112,8 @@ export function readLayer(el, kind) {
       fields[field] = { n: given(el, { "max-width": "none", width: v }, () => parseFloat(s.width)) + round, css, says: "worked out where it is drawn" };
     }
   }
-  if (kind === "frame" && s.overflowX !== "visible") fields.overflow = { n: "HIDDEN", css: "overflow-x" };
+  // What a browser cuts off in a field is only its own words: nothing a layer holds, and not its ring.
+  if (kind === "frame" && s.overflowX !== "visible" && !el.matches("input, select, textarea")) fields.overflow = { n: "HIDDEN", css: "overflow-x" };
   const turned = /^matrix\(([^,]+), ([^,]+), ([^,]+), ([^,]+),/.exec(s.transform);
   if (s.transform.startsWith("matrix3d") || (turned && turned.slice(1).join() !== "1,0,0,1") || s.rotate !== "none" || s.scale !== "none") {
     raw.notes.push("It is turned or made larger or smaller (transform), which isn't drawn.");

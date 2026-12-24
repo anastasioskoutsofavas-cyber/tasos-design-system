@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { openBrowser, otherFont } from "../scripts/browser.mjs";
 import { measure } from "../scripts/measure.mjs";
+import { layersOf, type PartMap } from "../scripts/parts.mjs";
 import { readTokens } from "../scripts/read-tokens.mjs";
 import { tiesOf } from "../scripts/ties.mjs";
 
@@ -81,4 +82,16 @@ test("a font is tied to its token though another in the list is written in anoth
   const { variables } = await readTokens(browser, [{ url, root: ".it" }], dark);
   const page = await browser.show(url, { root: ".it", dark });
   expect((await tiesOf(page, ".it", "text", variables, "Light")).fields.fontFamily).toEqual({ value: "Fern Sans", tie: "Size and type/font-ui" });
+});
+
+test("a weight the page has no file for is said: the words are measured in another weight", async () => {
+  const weighted = [400, 700].map((w) => face('"Fern Sans"').replace("}", `;font-weight:${w}}`)).join("");
+  const map = { key: "it", name: "It", level: "Atoms", about: "", looks: { Theme: ["Light", "Dark"] }, story: "", root: ".it", props: [], tree: { name: "it", kind: "frame", layers: [{ name: "words", kind: "text", style: "It" }] } } as PartMap;
+  const note = async (faces: string, weight: number) => {
+    const page = await browser.show(address(`${faces} .it{font:${weight} 16px/20px "Fern Sans"}`, '<p class="it">Words</p>'), { root: ".it", dark });
+    return (await layersOf({ page, map, look: { Theme: "Light" }, variables: [], styles: new Map(), parts: [] })).layers![0].note;
+  };
+  expect(await note(weighted, 700)).toBeUndefined();
+  expect(await note(weighted, 600)).toMatch(/Fern Sans in 600.*400 and 700/);
+  expect(await note(face('"Fern Sans"').replace("}", ";font-weight:100 900}"), 600)).toBeUndefined();
 });
