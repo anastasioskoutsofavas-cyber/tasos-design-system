@@ -2,7 +2,7 @@
 // from the code; the plugin draws it. Both check it here first, so a kit that would draw something wrong draws nothing.
 
 /** The kit's format. A change that an older plugin can't read raises it. */
-export const FORMAT = 1;
+export const FORMAT = 2;
 
 /**
  * A colour, each part from 0 to 1.
@@ -60,12 +60,13 @@ export const FORMAT = 1;
 /** @typedef {{ key: string, name: string, theme: "Light" | "Dark", tree: Layer }} Example */
 /**
  * @typedef {{
- *   format: 1, project: string, version: string, commit: string, ground: { paper: string, ink: string }, variables: Variable[], skipped: Skipped[],
- *   textStyles: TextStyle[], components: Component[], examples: Example[],
- * }} Kit `ground`: the colours, by their key without its collection, that the parts are shown on and labelled in
+ *   format: 2, project: string, version: string, commit: string, ground: { paper: string, ink: string }, chosenFonts: string[],
+ *   variables: Variable[], skipped: Skipped[], textStyles: TextStyle[], components: Component[], examples: Example[],
+ * }} Kit `ground`: the colours, by their key without its collection, that the parts are shown on and labelled in;
+ *   `chosenFonts`: those a person chose, where the code's own come with a computer
  */
 
-const LISTS = /** @type {const} */ (["variables", "skipped", "textStyles", "components", "examples"]);
+const LISTS = /** @type {const} */ (["chosenFonts", "variables", "skipped", "textStyles", "components", "examples"]);
 const KIND = { COLOR: "object", FLOAT: "number", STRING: "string", BOOLEAN: "boolean" };
 
 /** Whether a value is still the web's: a number with a unit, or a sum or a reference Figma can't work out. */

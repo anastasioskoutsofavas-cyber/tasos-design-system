@@ -2,6 +2,7 @@
 // a browser draws a 1.5px line as 1px and says so when asked; at twice, it is 1.5.
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { fontFirst } from "./translate.mjs";
 
 /** @typedef {import("playwright").Page} Page */
 /** @typedef {import("playwright").CDPSession} CDPSession */
@@ -60,8 +61,57 @@ export async function turn(page, dark, night) {
   );
 }
 
-/** A page that shows one example after another. @param {import("playwright").BrowserContext} context */
-async function shower(context) {
+/**
+ * Runs in the page: every list of fonts in it, each that is in `to` changed for another, and the fonts the page loads
+ * itself. First the lists as the CSS writes them, so that a variable is still what gives the text its font; then as each
+ * element has it, for what no rule says: a button's font is the browser's own.
+ * @param {{ written: boolean, to: string[][] }} what
+ */
+function fontLists({ written, to }) {
+  /** @type {Set<string>} */
+  const found = new Set();
+  const next = new Map(/** @type {[string, string][]} */ (to));
+  /** @param {CSSStyleDeclaration} style @param {string} name @param {string} list @param {string} loud */
+  const read = (style, name, list, loud) => {
+    found.add(list);
+    const other = next.get(list);
+    if (other) style.setProperty(name, other, loud);
+  };
+  /** @param {CSSStyleSheet | null} sheet @returns {CSSRule[]} */
+  const rulesOf = (sheet) => {
+    try {
+      return [...(sheet?.cssRules ?? [])];
+    } catch {
+      return []; // A stylesheet from another address keeps its rules to itself.
+    }
+  };
+  /** @param {CSSRule[]} rules */
+  const walk = (rules) => {
+    for (const rule of rules) {
+      const { style, cssRules } = /** @type {{ style?: CSSStyleDeclaration, cssRules?: CSSRuleList }} */ (rule);
+      // The name a face is given is no list.
+      if (style && !(rule instanceof CSSFontFaceRule)) {
+        for (const name of [...style]) if (name === "font-family" || name.startsWith("--")) read(style, name, style.getPropertyValue(name).trim(), style.getPropertyPriority(name));
+      }
+      walk(rule instanceof CSSImportRule ? rulesOf(rule.styleSheet) : [...(cssRules ?? [])]);
+    }
+  };
+  if (written) for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets]) walk(rulesOf(sheet));
+  else for (const el of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("*"))) if (el.style) read(el.style, "font-family", getComputedStyle(el).fontFamily, "important");
+  return { lists: [...found], loaded: [...document.fonts].map((f) => f.family.replace(/^["']|["']$/g, "").toLowerCase()) };
+}
+
+/** Puts the font each list is to be drawn in first, where it starts with one that comes with a computer. @param {Page} page @param {import("./translate.mjs").Fonts} [chosen] */
+async function settleFonts(page, chosen) {
+  for (const written of [true, false]) {
+    const { lists, loaded } = await page.evaluate(fontLists, { written, to: [] });
+    const to = lists.map((list) => [list, fontFirst(list, { loaded, chosen }) ?? ""]).filter(([, other]) => other);
+    if (to.length) await page.evaluate(fontLists, { written, to });
+  }
+}
+
+/** A page that shows one example after another. @param {import("playwright").BrowserContext} context @param {import("./translate.mjs").Fonts} [fonts] */
+async function shower(context, fonts) {
   const page = await context.newPage();
   const session = await context.newCDPSession(page);
   sessions.set(page, session);
@@ -80,6 +130,7 @@ async function shower(context) {
     });
     await page.addStyleTag({ content: STILL });
     await turn(page, dark, theme === "Dark");
+    await settleFonts(page, fonts);
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await session.send("DOM.enable");
     await session.send("CSS.enable");
@@ -91,18 +142,21 @@ async function shower(context) {
   };
 }
 
-/** @param {{ from?: string, width?: number }} [options] `width`: the window's, which parts that fill their place take */
-export async function openBrowser({ from = process.cwd(), width = 1024 } = {}) {
+/**
+ * @param {{ from?: string, width?: number, fonts?: import("./translate.mjs").Fonts }} [options] `width`: the window's, which
+ *   parts that fill their place take; `fonts`: those a person chose
+ */
+export async function openBrowser({ from = process.cwd(), width = 1024, fonts } = {}) {
   // On Linux a browser with no window rounds each letter to whole pixels unless it is told not to, and Figma never does.
   const browser = await playwright(from).chromium.launch({ args: ["--force-device-scale-factor=2", `--window-size=${width},700`, "--hide-scrollbars", "--font-render-hinting=none"] });
-  const show = await shower(await browser.newContext({ viewport: null, reducedMotion: "reduce" }));
+  const show = await shower(await browser.newContext({ viewport: null, reducedMotion: "reduce" }), fonts);
   /** @type {typeof show | undefined} */
   let sized;
   return {
     show,
     /** Shows an example in a window whose width can be changed, for a person who hasn't asked for less motion. @param {string} url @param {How} how */
     async sized(url, how) {
-      sized ??= await shower(await browser.newContext({ viewport: { width: 1024, height: 700 }, reducedMotion: "no-preference" }));
+      sized ??= await shower(await browser.newContext({ viewport: { width: 1024, height: 700 }, reducedMotion: "no-preference" }), fonts);
       return sized(url, how);
     },
     close: () => browser.close(),
@@ -123,7 +177,20 @@ export async function nodeOf(page, selector) {
  * @param {Page} page @param {string} selector @param {string} family @returns {Promise<string | undefined>}
  */
 export async function otherFont(page, selector, family) {
-  const { fonts } = await sessionOf(page).send("CSS.getPlatformFontsForNode", { nodeId: await nodeOf(page, selector) });
+  const nodeId = await nodeOf(page, selector);
+  const drawn = async () => (await sessionOf(page).send("CSS.getPlatformFontsForNode", { nodeId })).fonts;
+  let fonts = await drawn();
+  if (!fonts.length) {
+    // An element with no box of its own (display: contents) says nothing of its words until it has one.
+    const el = page.locator(selector).first();
+    const style = await el.getAttribute("style");
+    await el.evaluate((e) => {
+      /** @type {HTMLElement} */ (e).style.setProperty("display", "inline", "important");
+      e.getBoundingClientRect(); // The browser lays it out now, and not when it next draws.
+    });
+    fonts = await drawn();
+    await el.evaluate((e, style) => (style === null ? e.removeAttribute("style") : e.setAttribute("style", style)), style);
+  }
   const named = family.toLowerCase();
   const loaded = await page.evaluate((name) => [...document.fonts].some((f) => f.status === "loaded" && f.family.replace(/^["']|["']$/g, "").toLowerCase() === name), named);
   // A computer's own may have its weight after its name: "Inter Medium", but not "Interstate".

@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { check } from "../src/check.ts";
 import { draw, plan } from "../src/draw.ts";
 import { standIn } from "./figma.ts";
-import { generate } from "../../../skills/figma-design-system/scripts/generate.mjs";
+import { generate, reportOf } from "../../../skills/figma-design-system/scripts/generate.mjs";
 import { checkKit, lookName, type Kit, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { serve } from "../../../skills/figma-design-system/test/other-project/serve.mjs";
 import settings from "../../../skills/figma-design-system/test/other-project/settings.mjs";
@@ -53,6 +53,28 @@ test("a font the examples name but don't load stops the kit: its sizes would be 
   const site = await serve({ fonts: false });
   try {
     await expect(generate({ ...settings, folder, storybook: site.address })).rejects.toThrow(/^Button, Theme=Light, Size=Small: label names Nunito Sans, but the browser drew it in .+\. Load the font in your examples/);
+  } finally {
+    site.close();
+  }
+});
+
+test("a font that comes with a computer is drawn in the one a person chose, and all else is as if the code named it", async () => {
+  const site = await serve({ tokens: (css) => css.replace('"Nunito Sans", system-ui', "system-ui") });
+  const make = (more = {}) => generate({ ...settings, ...more, folder, storybook: site.address });
+  try {
+    await expect(make()).rejects.toThrow(/^Button, Theme=Light, Size=Small: label can't be drawn\. system-ui comes with a computer.*fonts: \{ "sans-serif"/);
+    await expect(make({ fonts: { sans: "Nunito Sans" } })).rejects.toThrow(/^"fonts" in the settings has "sans"/);
+    const { kit: chosen } = await make({ fonts: { "sans-serif": "Nunito Sans", monospace: "Never Used" } });
+    expect(chosen.chosenFonts).toEqual(["Nunito Sans"]);
+    expect(reportOf(chosen)).toContain("Drawn in Nunito Sans, chosen in place of fonts that come with a computer.");
+    Object.assign(globalThis, { figma: standIn({ fonts: ["Nunito Sans Regular", "Nunito Sans Bold"] }).figma });
+    await draw(chosen);
+    expect(await plan(chosen)).toEqual([]);
+    expect((await check(chosen)).unexplained).toEqual([]);
+    const font = (k: Kit) => k.variables.find((v) => v.key === "Size and type/font-ui")!;
+    expect(font(chosen)).toMatchObject({ value: "Nunito Sans", code: "system-ui, sans-serif", about: expect.stringContaining("Nunito Sans, chosen") });
+    Object.assign(font(chosen), { code: font(kit).code, about: font(kit).about });
+    expect({ ...chosen, chosenFonts: [] }).toEqual(kit);
   } finally {
     site.close();
   }

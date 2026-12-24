@@ -149,7 +149,7 @@ export async function layersOf({ page, root, map, look, variables, styles, over 
         made.words = await wordsOf(page, selector);
         const family = String(made.fields.fontFamily?.value);
         const other = await otherFont(page, selector, family);
-        if (other) throw new Error(`${where}: ${l.name} names ${family}, but the browser drew it in ${other}. Load the font in your examples, or its sizes would be another font's.`);
+        if (other) throw new Error(`${where}: ${l.name} names ${family}, but the browser drew it in ${other}. Load the font in your examples, or install it on this computer, or its sizes would be another font's.`);
         // Which side its lines stand to shows only where they have room.
         if (l.fill) delete made.fields.width;
         if (!l.fill && !made.fields.width) delete made.fields.textAlignHorizontal;

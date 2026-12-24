@@ -11,8 +11,17 @@ const REM = 16;
 const LETTER = 0.6;
 /** A corner past any box: a circle or a pill, whatever its size. */
 export const ROUND = 9999;
-/** Fonts that come with a computer or name a kind of font: a file for everyone can't use them. */
-const SYSTEM = /^(ui-[\w-]+|system-ui|-apple-system|blinkmacsystemfont|sf (mono|pro.*)|menlo|monaco|consolas|courier( new)?|segoe ui.*|helvetica.*|arial|georgia|times.*|monospace|sans-serif|serif|cursive)$/i;
+/** Fonts that come with a computer or name a kind of font: a file for everyone can't use them. The first few are always there. */
+const ALWAYS = /^(system-ui|-apple-system|blinkmacsystemfont|monospace|sans-serif|serif|cursive|fantasy)$/i;
+const SYSTEM = /^(ui-[\w-]+|system-ui|-apple-system|blinkmacsystemfont|sf ?(mono|pro|compact).*|new york.*|menlo|monaco|consolas|courier( new)?|segoe ui.*|helvetica.*|arial.*|georgia|times.*|verdana|tahoma|trebuchet.*|lucida.*|calibri|cambria|palatino.*|liberation.*|dejavu.*|monospace|sans-serif|serif|cursive|fantasy)$/i;
+const FONTS = /^[\w\s,"'-]+$/;
+/** The kinds of font there are, by CSS's words for them, each with one that Figma has. */
+const KINDS = { "sans-serif": "Inter", serif: "Noto Serif", monospace: "Roboto Mono" };
+/** The font a person chose for each kind, for lists that start with one that comes with a computer. */
+/** @typedef {{ [kind in keyof typeof KINDS]?: string }} Fonts */
+/** What stands behind a font put first in a list, and says why it was. No font has these names. */
+const CHOSEN = "chosen for Figma";
+const LOADED = "loaded by the page";
 
 /**
  * @param {string} css
@@ -31,7 +40,7 @@ export function translate(css, at = {}) {
   if (/^-?[\d.]+( -?[\d.]+)+$/.test(v)) return v.split(" ").map(Number);
   const number = /^(-?(?:\d+\.?\d*|\.\d+))([a-z%]*)$/.exec(v);
   if (number) return toNumber(Number(number[1]), number[2], at, v);
-  if (/^[\w\s,"'-]+$/.test(v)) return toFont(v);
+  if (FONTS.test(v)) return toFont(v);
   throw new Error(`Figma can't work out ${v}.`);
 }
 
@@ -63,12 +72,47 @@ function toNumber(n, unit, at, v) {
   throw new Error(`${v} depends on where it is used, so it isn't one number.`);
 }
 
-/** The first font in a list that anyone can load. @param {string} v */
+/** The names in a list of fonts. @param {string} list */
+const namesIn = (list) => list.split(",").map((f) => f.trim().replace(/^["']|["']$/g, ""));
+/** @param {string} list @returns {keyof typeof KINDS} */
+const kindOf = (list) => (/mono|monaco|menlo|consolas|courier/i.test(list) ? "monospace" : /(?<!sans-)serif|times|georgia|palatino|cambria|new york/i.test(list) ? "serif" : "sans-serif");
+
+/** The font a list starts with: the others only stand in for it. @param {string} v */
 function toFont(v) {
-  const fonts = v.split(",").map((f) => f.trim().replace(/^["']|["']$/g, ""));
-  const own = fonts.find((f) => f && !SYSTEM.test(f));
-  if (!own) throw new Error(`${v} names only fonts that come with a computer, which a file for everyone can't use.`);
-  return own;
+  const [first, second] = namesIn(v);
+  if (second === CHOSEN || second === LOADED || !SYSTEM.test(first)) return first;
+  const kind = kindOf(v);
+  throw new Error(`${first} comes with a computer, so Figma can't load it for everyone. Ask which font to draw it in, and name it in the settings, such as fonts: { "${kind}": "${KINDS[kind]}" }.`);
+}
+
+/**
+ * A list that starts with a font that comes with a computer, with the font it is to be drawn in put first: one the page
+ * loads itself, which every computer without the others shows; or else the one a person chose for its kind.
+ * @param {string} list @param {{ loaded?: string[], chosen?: Fonts }} fonts `loaded`: the page's own, in small letters
+ * @returns {string | undefined}
+ */
+export function fontFirst(list, { loaded = [], chosen = {} }) {
+  const names = FONTS.test(list) ? namesIn(list) : [];
+  if (!SYSTEM.test(names[0]) || names[1] === CHOSEN || names[1] === LOADED) return;
+  const always = names.findIndex((n) => ALWAYS.test(n));
+  const own = names.slice(0, always < 0 ? undefined : always).find((n) => loaded.includes(n.toLowerCase()));
+  const first = own ?? chosen[kindOf(list)];
+  return first && `"${first}", "${own ? LOADED : CHOSEN}", ${list}`;
+}
+
+/** What the code writes, without the font put first, and that font if a person chose it. @param {string} text @returns {{ written: string, chosen?: string }} */
+export function asWritten(text) {
+  const [put, first, why] = new RegExp(`"([^"]+)", "(${CHOSEN}|${LOADED})", `).exec(text) ?? [""];
+  return { written: text.replace(put, ""), chosen: why === CHOSEN ? first : undefined };
+}
+
+/** What is wrong with the fonts chosen in the settings. @param {unknown} fonts @returns {string[]} */
+export function wrongFonts(fonts) {
+  if (typeof fonts === "string") return [`"fonts" in the settings is "${fonts}". Say which kind of font it is for, such as { "sans-serif": "${fonts}" }.`];
+  return Object.entries(fonts ?? {}).flatMap(([kind, name]) => {
+    if (!(kind in KINDS)) return [`"fonts" in the settings has "${kind}". Its kinds are ${Object.keys(KINDS).map((k) => `"${k}"`).join(", ")}.`];
+    return typeof name === "string" && /^[^,"']+$/.test(name) ? [] : [`"fonts" in the settings has ${JSON.stringify(name)} for "${kind}". Give it the name of one font, such as "${KINDS[/** @type {keyof typeof KINDS} */ (kind)]}".`];
+  });
 }
 
 /** @param {string} v @returns {Rgba | undefined} */

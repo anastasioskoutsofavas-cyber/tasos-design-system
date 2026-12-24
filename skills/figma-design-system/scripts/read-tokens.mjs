@@ -3,7 +3,7 @@
 // a Figma variable, a link to another where it names another, or a line in `skipped` with its reason.
 import { inPage } from "./measure.mjs";
 import { nodeOf, sessionOf, turn } from "./browser.mjs";
-import { ROUND, toColour, translate } from "./translate.mjs";
+import { ROUND, asWritten, toColour, translate } from "./translate.mjs";
 
 /** @typedef {import("playwright").Page} Page */
 /** @typedef {import("./kit-format.mjs").Variable} Variable */
@@ -276,6 +276,7 @@ function asVariables(all, widths) {
       const colour = typeof step.Light.value === "object";
       for (const [collection, { code, value, to }] of /** @type {[Variable["collection"], Side][]} */ (colour ? [["Colour light", step.Light], ["Colour dark", step.Dark]] : [["Size and type", step.Light]])) {
         const type = colour ? "COLOR" : typeof value === "number" ? "FLOAT" : "STRING";
+        const { written, chosen } = asWritten(code);
         variables.push({
           key: keyOf(collection, css, step.width),
           collection,
@@ -283,9 +284,9 @@ function asVariables(all, widths) {
           type,
           value: to ? { link: keyOf(collection, to, startOf(to, step.width)) } : value,
           css,
-          code,
+          code: written,
           from: css,
-          about: "",
+          about: chosen ? `Drawn in ${chosen}, chosen for this file: the code's own font comes with a computer.` : "",
           scopes: colour ? COLOUR : (PLACES.find(([says]) => says.test(css))?.[1] ?? []),
         });
       }

@@ -1,5 +1,5 @@
 {
- "format": 1,
+ "format": 2,
  "project": "tasos-design-system",
  "version": "1.1.1",
  "commit": "edcb85dcca",
@@ -7,6 +7,7 @@
   "paper": "color/paper",
   "ink": "color/ink"
  },
+ "chosenFonts": [],
  "variables": [
   {
    "key": "Colour light/color/blue",

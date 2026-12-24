@@ -21,8 +21,12 @@ const stories = {
 const FONTS = new URL("assets/browser/", import.meta.resolve("storybook/package.json"));
 const faces = Object.entries({ 400: "regular", 700: "bold" }).map(([weight, name]) => `@font-face{font-family:"Nunito Sans";font-weight:${weight};src:url("/nunito-sans-${name}.woff2")}`).join("");
 
-/** @param {{ port?: number, fonts?: boolean }} [how] `port`: any free one when it is left out; `fonts`: whether the page loads the font it names @returns {Promise<{ address: string, close: () => void }>} */
-export function serve({ port = 0, fonts = true } = {}) {
+/**
+ * @param {{ port?: number, fonts?: boolean, tokens?: (css: string) => string }} [how] `port`: any free one when it is left out;
+ *   `fonts`: whether the page loads the font it names; `tokens`: what to make of Fern's tokens
+ * @returns {Promise<{ address: string, close: () => void }>}
+ */
+export function serve({ port = 0, fonts = true, tokens = (css) => css } = {}) {
   const server = createServer((request, response) => {
     const { pathname, searchParams } = new URL(request.url ?? "/", "http://localhost");
     if (pathname === "/index.json") {
@@ -32,7 +36,7 @@ export function serve({ port = 0, fonts = true } = {}) {
     if (/^\/nunito-sans-(regular|bold)\.woff2$/.test(pathname)) return void response.writeHead(200, { "content-type": "font/woff2" }).end(readFileSync(new URL(`.${pathname}`, FONTS)));
     const story = pathname === "/iframe.html" && stories[searchParams.get("id") ?? ""];
     if (!story) return void response.writeHead(404).end();
-    response.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Fern</title><style>${fonts ? faces : ""}${css("tokens")}${css("parts")}</style><div id="storybook-root">${renderToStaticMarkup(story)}</div></html>`);
+    response.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Fern</title><style>${fonts ? faces : ""}${tokens(css("tokens"))}${css("parts")}</style><div id="storybook-root">${renderToStaticMarkup(story)}</div></html>`);
   });
   return new Promise((done) =>
     server.listen(port, "127.0.0.1", () => {

@@ -2,7 +2,7 @@
 // tokens behind them are ties.mjs's to find.
 import { nodeOf, sessionOf } from "./browser.mjs";
 import { readLayer } from "./read-layer.mjs";
-import { translate } from "./translate.mjs";
+import { asWritten, translate } from "./translate.mjs";
 
 /** @typedef {import("playwright").Page} Page */
 /** @typedef {import("./kit-format.mjs").Rgba} Rgba */
@@ -41,7 +41,11 @@ export function shape(raw, make) {
   /** @param {Record<string, import("./read-layer.mjs").RawValue>} fields @param {string} at */
   const values = (fields, at) =>
     Object.fromEntries(
-      Object.entries(fields).map(([f, { n, css, says }]) => [f, make(f === "fontFamily" ? /** @type {string} */ (translate(String(n))) : n, css, says, `${at}${f}`)]),
+      Object.entries(fields).map(([f, { n, css, says }]) => {
+        if (f !== "fontFamily") return [f, make(n, css, says, `${at}${f}`)];
+        const list = String(n);
+        return [f, make(/** @type {string} */ (translate(list)), css, asWritten(list).chosen ? "chosen for Figma, in place of" : says, `${at}${f}`)];
+      }),
     );
   /** @param {import("./read-layer.mjs").RawColour[]} colours @param {string} at */
   const paints = (colours, at) => colours.map(({ c, css, says }, i) => make(/** @type {Rgba} */ (translate(c)), css, says, `${at}${i}`));
@@ -88,8 +92,10 @@ export async function declarations(page, selector) {
       // The rules come weakest first.
       for (const { rule } of [...rules].reverse()) {
         const found = rule.origin === "regular" && [...rule.style.cssProperties].reverse().find((p) => names.includes(p.name) && p.text && !p.disabled);
-        if (found) return `${found.name}: ${found.value}`;
+        if (found) return `${found.name}: ${asWritten(found.value).written}`;
       }
+      // One of the browser's own keeps what the page round it says away: a button doesn't take the page's font.
+      if (rules.some(({ rule }) => rule.origin === "user-agent" && rule.style.cssProperties.some((p) => names.includes(p.name)))) break;
     }
     return "the browser's own";
   };

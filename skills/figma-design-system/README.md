@@ -9,7 +9,7 @@ Every size and colour is measured in a browser from your own examples, and tied 
 - React components with a Storybook, built or running (version 7 or later)
 - Tokens as CSS variables, set on `:root`. They are read from the browser, so any colour format CSS has will do
 - A dark theme turned on by a class or an attribute on the page's root, such as `class="dark"` or `data-theme="dark"`, or by the computer's own setting (`prefers-color-scheme`)
-- A font Figma can load, such as one from Google Fonts or one installed on your computer, named in your CSS. A list of system fonts alone (`system-ui, Arial`) can't be drawn
+- A font Figma can load, such as one from Google Fonts or one installed on your computer, named in your CSS. If your CSS names only the computer's own (`system-ui, Arial`), the agent asks which font to draw it in, such as Inter, and the drawing says which you chose
 - The project in git, because the kit names the commit it describes
 - Playwright in the project: `npm install --save-dev @playwright/test && npx playwright install chromium`
 - An agent that reads skills, such as Claude Code

@@ -9,6 +9,7 @@ import { openBrowser, sessionOf } from "./browser.mjs";
 import { FORMAT, checkKit, lookName } from "./kit-format.mjs";
 import { readTokens, sameInBoth } from "./read-tokens.mjs";
 import { boxOf, checkMaps, forLook, layersOf, looksOf, setWords } from "./parts.mjs";
+import { wrongFonts } from "./translate.mjs";
 
 /** @typedef {import("./kit-format.mjs").Kit} Kit */
 /** @typedef {import("./kit-format.mjs").Layer} Layer */
@@ -21,10 +22,11 @@ import { boxOf, checkMaps, forLook, layersOf, looksOf, setWords } from "./parts.
  * @typedef {{
  *   project: string, version: string, folder: string, source: string[],
  *   tokens?: () => { variables: import("./kit-format.mjs").Variable[], skipped: import("./kit-format.mjs").Skipped[] },
- *   storybook: string, build?: string, link?: string, dark: import("./browser.mjs").Dark,
+ *   storybook: string, build?: string, link?: string, dark: import("./browser.mjs").Dark, fonts?: import("./translate.mjs").Fonts,
  *   ground: Kit["ground"], parts: import("./parts.mjs").PartMap[], examples?: ExampleMap[], out: string,
  * }} Settings `tokens`: only for tokens that aren't CSS variables on the page's root, which are read from there; `folder`: the repository; `source`: the folders in it that the kit describes; `storybook`: a built one's
- *   folder, or its address; `build`: the command that builds it; `link`: its public address, for each part's link
+ *   folder, or its address; `build`: the command that builds it; `link`: its public address, for each part's link; `fonts`: the ones
+ *   a person chose, where the code's own come with a computer
  */
 
 /** Room round a part in its picture, so a ring drawn outside it shows. */
@@ -32,7 +34,7 @@ const ROOM = 8;
 
 /** @param {Settings} settings @returns {Promise<{ kit: Kit, pictures: Map<string, Buffer> }>} */
 export async function generate(settings) {
-  const wrong = checkMaps(settings.parts);
+  const wrong = [...checkMaps(settings.parts), ...wrongFonts(settings.fonts)];
   if (wrong.length) throw new Error(wrong.join("\n"));
   roomFor(settings.out);
   const commit = sourceCommit(settings);
@@ -43,7 +45,7 @@ export async function generate(settings) {
   const pictures = new Map();
   /** @type {Kit["components"]} */
   const components = [];
-  const browser = await openBrowser({ from: settings.folder }).catch((e) => {
+  const browser = await openBrowser({ from: settings.folder, fonts: settings.fonts }).catch((e) => {
     site.close();
     throw e;
   });
@@ -97,6 +99,7 @@ export async function generate(settings) {
   };
   for (const c of components) for (const v of c.variants) v.texts = texts(v.tree);
 
+  const used = new Set([...styles.values()].map((s) => s.fields.fontFamily.value).concat(tokens.variables.map((v) => (v.type === "STRING" ? String(v.value) : ""))));
   /** @type {Kit} */
   const kit = {
     format: FORMAT,
@@ -104,6 +107,7 @@ export async function generate(settings) {
     version: settings.version,
     commit,
     ground: settings.ground,
+    chosenFonts: [...new Set(Object.values(settings.fonts ?? {}))].filter((f) => used.has(f)),
     ...tokens,
     textStyles: [...styles.values()].sort((a, b) => (a.name < b.name ? -1 : 1)),
     components,
@@ -122,11 +126,11 @@ export async function generate(settings) {
 }
 
 /**
- * What there is to say about a kit: its size, each token that isn't a variable, and what couldn't be drawn in any of its
+ * What there is to say about a kit: its size, the fonts a person chose, each token that isn't a variable, and what couldn't be drawn in any of its
  * layers. What several looks share is said once.
  * @param {Kit} kit @returns {string[]}
  */
-export function reportOf({ variables, skipped, components, commit }) {
+export function reportOf({ variables, skipped, components, commit, chosenFonts }) {
   const count = (/** @type {number} */ n, /** @type {string} */ one) => `${n} ${one}${n === 1 ? "" : "s"}`;
   /** @type {Set<string>} */
   const notes = new Set();
@@ -139,6 +143,7 @@ export function reportOf({ variables, skipped, components, commit }) {
   }
   return [
     `${count(variables.length, "variable")}, ${count(components.length, "part")} in ${count(components.reduce((n, c) => n + c.variants.length, 0), "look")}, from ${commit}.`,
+    ...(chosenFonts.length ? [`Drawn in ${chosenFonts.join(" and ")}, chosen in place of fonts that come with a computer.`] : []),
     ...skipped.map((s) => `${s.css} isn't a variable: ${s.reason}`),
     ...notes,
   ];

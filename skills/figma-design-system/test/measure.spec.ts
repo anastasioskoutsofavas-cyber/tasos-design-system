@@ -76,7 +76,7 @@ test("a part whose words can't be drawn is named", async () => {
   const p = await show(".it{font-family:Georgia}");
   const map = { key: "note", name: "Note", level: "Atoms", about: "", looks: { Theme: ["Light", "Dark"] }, story: "", root: ".it", props: [], tree: { name: "note", kind: "frame", layers: [{ name: "words", kind: "text", style: "Note" }] } } as const;
   const drawing = layersOf({ page: p, root: ".it", map: map as unknown as PartMap, look: { Theme: "Light" }, variables, styles: new Map(), over: 0 });
-  await expect(drawing).rejects.toThrow(/^Note, Theme=Light: words can't be drawn\. Georgia names only fonts/);
+  await expect(drawing).rejects.toThrow(/^Note, Theme=Light: words can't be drawn\. Georgia comes with a computer/);
 });
 
 test("a dark theme turned on by a class", async () => {

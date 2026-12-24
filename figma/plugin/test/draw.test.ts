@@ -392,6 +392,15 @@ test("drawn again, nothing is left to do", async () => {
   expect(drawn("stamp").characters).toContain("23 December");
 });
 
+test("the stamp names the fonts a person chose, for as long as they are chosen", async () => {
+  const chosen = { ...kit, chosenFonts: ["Inter", "Roboto Mono"] };
+  await draw(chosen, { today: "23 December 2026" });
+  expect(drawn("stamp").characters).toBe(`${kit.project} ${kit.version}, commit ${kit.commit}, in Inter and Roboto Mono in place of the computer's own fonts, drawn 23 December 2026`);
+  expect(await plan(chosen)).toEqual([]);
+  await draw(kit, { today: "24 December 2026" });
+  expect(drawn("stamp").characters).toBe(`${kit.project} ${kit.version}, commit ${kit.commit}, drawn 24 December 2026`);
+});
+
 test("new first words in the code leave the underline where it was", async () => {
   await draw(kit);
   const next = structuredClone(kit);

@@ -29,7 +29,8 @@ describe("a kit is refused", () => {
   });
 
   test("when it is a format this plugin doesn't know", () => {
-    expect(spoiled((k) => Object.assign(k, { format: 2 }))).toEqual([expect.stringContaining("format 2")]);
+    expect(spoiled((k) => Object.assign(k, { format: 1 }))).toEqual([expect.stringContaining("format 1")]);
+    expect(spoiled((k) => Object.assign(k, { format: 3 }))).toEqual([expect.stringContaining("format 3")]);
   });
 
   test("when the paper its parts are shown on isn't one of its colours", () => {

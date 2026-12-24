@@ -3,7 +3,7 @@
 import { tokens, tokensToCss } from "@tasos/tokens";
 import { describe, expect, test } from "vitest";
 import type { Collection, Variable } from "../../skills/figma-design-system/scripts/kit-format.mjs";
-import { translate } from "../../skills/figma-design-system/scripts/translate.mjs";
+import { fontFirst, translate } from "../../skills/figma-design-system/scripts/translate.mjs";
 import { leavesOf, ownTokens } from "../tokens.mjs";
 
 const css = tokensToCss();
@@ -55,7 +55,8 @@ describe("each value is the stylesheet's", () => {
   test("Size and type, at the narrowest screen", () => {
     const named = of("Size and type").filter((v) => v.css && !/\/(\d{3,}|1[24]|on|off|[xy][12])$/.test(v.name));
     expect(named.length).toBeGreaterThan(50);
-    for (const v of named) expect(v.value, v.name).toEqual(translate(base[v.css!], { size: 14, line: 22, round: true }));
+    const loaded = ["jetbrains mono"];
+    for (const v of named) expect(v.value, v.name).toEqual(translate(fontFirst(base[v.css!], { loaded }) ?? base[v.css!], { size: 14, line: 22, round: true }));
   });
 });
 

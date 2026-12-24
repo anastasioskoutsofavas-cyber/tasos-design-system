@@ -6,9 +6,10 @@ import { reportOf, roomFor, write } from "../scripts/generate.mjs";
 import type { Kit, Layer } from "../scripts/kit-format.mjs";
 
 const layer = (name: string, more: Partial<Layer> = {}): Layer => ({ name, kind: "frame", fields: {}, ...more });
-const kit = (tree: Layer, skipped: Kit["skipped"] = []) =>
+const kit = (tree: Layer, skipped: Kit["skipped"] = [], chosenFonts: string[] = []) =>
   ({
     commit: "4de22d02d4",
+    chosenFonts,
     variables: [{}, {}],
     skipped,
     components: [{ name: "Card", variants: (["Light", "Dark"] as const).map((Theme) => ({ look: { Theme }, tree })) }],
@@ -32,6 +33,13 @@ test("a note in a copy's slot is said too, and each token that isn't a variable,
     "2 variables, 1 part in 2 looks, from 4de22d02d4.",
     "--fluid isn't a variable: Figma can't work out calc(100% - 2rem).",
     "Card, tag: Its line isn't solid; it is drawn solid.",
+  ]);
+});
+
+test("the fonts a person chose are said, since the code names others", () => {
+  expect(reportOf(kit(layer("card"), [], ["Inter", "Roboto Mono"]))).toEqual([
+    "2 variables, 1 part in 2 looks, from 4de22d02d4.",
+    "Drawn in Inter and Roboto Mono, chosen in place of fonts that come with a computer.",
   ]);
 });
 

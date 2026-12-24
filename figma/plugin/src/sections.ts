@@ -1,7 +1,7 @@
 // The page: five sections, each part on a light and a dark ground with its looks named, every variable shown, and the
 // parts in use. What is placed here is placed once: a person may move it, and drawing again leaves it where it is,
 // unless something new needs room.
-import { heldIn, insideOut, lookName, type Component, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
+import { heldIn, insideOut, lookName, type Component, type Kit, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { keep, keyOf, mark, note } from "./keys.ts";
 import { drawLayer, mine, plainly, shownOf, tiedTo } from "./layers.ts";
 import { settle, type Walk } from "./settle.ts";
@@ -291,14 +291,17 @@ function arrange(walk: Walk, c: Component, set: ComponentSetNode, fresh: boolean
   set.resizeWithoutConstraints(width, down);
 }
 
+/** What the stamp says: which code the file shows, in which fonts if a person chose them, and the day it was drawn. */
+export const stampOf = ({ project, version, commit, chosenFonts: fonts }: Kit, day: string) =>
+  `${project} ${version}, commit ${commit}${fonts.length ? `, in ${fonts.join(" and ")} in place of the computer's own fonts` : ""}, drawn ${day}`;
+
 /** Every variable shown once: a colour in both themes, a size as long as it is, a corner as round, the rest in words. */
 export async function drawFoundations(walk: Walk, today: string) {
   const section = walk.tops.get("section/Foundations") as SectionNode | undefined;
   const { kit } = walk;
-  const stamp = `${kit.project} ${kit.version}, commit ${kit.commit}`;
   const said = walk.tops.get("stamp") as TextNode | undefined;
   // The day is no change by itself: it is written when something else was drawn.
-  const kept = said && said.characters.startsWith(`${stamp},`) ? said.characters : `${stamp}, drawn ${today}`;
+  const kept = said?.characters.startsWith(stampOf(kit, "")) ? said.characters : stampOf(kit, today);
   const placed = [await top(walk, section, "stamp", words(walk, "stamp", kept), "The stamp: version, commit and date")];
 
   const groups = new Map<string, Layer[]>();

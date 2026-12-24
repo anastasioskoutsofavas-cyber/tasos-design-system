@@ -2,7 +2,7 @@
 // the walk without writing, so what a person says yes to is what is done.
 import { checkKit, lookName, type Kit } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { keep, keyOf, mark, note } from "./keys.ts";
-import { drawExamples, drawFoundations, drawParts, drawSections, fitSections, readPage } from "./sections.ts";
+import { drawExamples, drawFoundations, drawParts, drawSections, fitSections, readPage, stampOf } from "./sections.ts";
 import { gone, type Change, type Walk } from "./settle.ts";
 import { drawStyles, loadFonts, loadWritten, readStyles } from "./styles.ts";
 import { drawVariables, readVariables } from "./variables.ts";
@@ -55,7 +55,7 @@ export async function walkOver(kit: Kit, write: boolean, { today = "", tell = ()
   if (write && walk.changes.some((c) => c.what !== "gone")) {
     fitSections(walk);
     const stamp = walk.tops.get("stamp") as TextNode;
-    const words = `${kit.project} ${kit.version}, commit ${kit.commit}, drawn ${today}`;
+    const words = stampOf(kit, today);
     if (stamp.characters !== words) {
       stamp.characters = words;
       keep(stamp, "last", JSON.stringify({ ...JSON.parse(note(stamp, "last")), characters: words }));
