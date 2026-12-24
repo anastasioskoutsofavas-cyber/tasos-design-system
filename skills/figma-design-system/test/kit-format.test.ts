@@ -41,6 +41,15 @@ describe("a kit is refused", () => {
     expect(spoiled((k) => void (k.variables[3].scopes = ["STROKE_FLOAT"]))).toEqual([expect.stringMatching(/^Size and type\/prompt.*STROKE_FLOAT.*words.*TEXT_CONTENT/)]);
     expect(spoiled((k) => void (k.variables[2].scopes = ["GAP", "Everywhere"]))).toEqual([expect.stringMatching(/^Size and type\/space\/2.*Everywhere.*number/)]);
     expect(spoiled((k) => void (k.variables[2].scopes = ["ALL_SCOPES"]))).toEqual([]);
+    expect(spoiled((k) => void (k.variables[2].scopes = ["COLOR_OPACITY", "OPACITY"]))).toEqual([]);
+  });
+
+  test.each<[string, number, string[], RegExp]>([
+    ["everywhere, and in one place too", 2, ["ALL_SCOPES", "GAP"], /^Size and type\/space\/2 .*ALL_SCOPES and GAP.*ALL_SCOPES alone/],
+    ["in every fill, and in one of them too", 0, ["ALL_FILLS", "TEXT_FILL"], /^Colour light\/color\/brand .*ALL_FILLS and TEXT_FILL.*ALL_FILLS alone/],
+    ["in one place twice", 2, ["GAP", "GAP"], /^Size and type\/space\/2 .*GAP and GAP.*GAP alone/],
+  ])("when a token is offered %s: Figma refuses them together", (_, i, scopes, says) => {
+    expect(spoiled((k) => void (k.variables[i].scopes = scopes))).toEqual([expect.stringMatching(says)]);
   });
 
   test("when it has no text style: the names on the page are written in one", () => {

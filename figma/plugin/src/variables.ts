@@ -129,7 +129,7 @@ function settingsOf(walk: Walk, t: Token, v: Variable, name: string): Setting[] 
   ];
   // It says which group a token is in, so it can change with its neighbours. A person's own name for it stays.
   settings.push({ field: "name", want: name, theirs: true, now: () => v.name, set: () => void (v.name = name) });
-  // A true or false has no places it is offered in.
+  // Figma offers a true or false everywhere, and nothing else can be asked of it.
   if (t.type !== "BOOLEAN") {
     const places = [...t.scopes].sort().join(", ");
     settings.push({ field: "places", want: places, now: () => [...v.scopes].sort().join(", "), set: () => void (v.scopes = t.scopes as VariableScope[]), says: "is offered in other places" });

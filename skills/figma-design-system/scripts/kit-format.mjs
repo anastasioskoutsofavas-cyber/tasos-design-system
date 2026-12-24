@@ -75,10 +75,16 @@ const KIND = { COLOR: "object", FLOAT: "number", STRING: "string", BOOLEAN: "boo
 /** Where Figma can offer a variable of each kind to someone choosing one. It refuses any other, and there a drawing would stop. @type {Record<"COLOR" | "FLOAT" | "STRING", string[]>} */
 export const OFFERED = {
   COLOR: ["ALL_SCOPES", "ALL_FILLS", "FRAME_FILL", "SHAPE_FILL", "TEXT_FILL", "STROKE_COLOR", "EFFECT_COLOR"],
-  FLOAT: ["ALL_SCOPES", "TEXT_CONTENT", "WIDTH_HEIGHT", "GAP", "CORNER_RADIUS", "STROKE_FLOAT", "OPACITY", "EFFECT_FLOAT", "FONT_WEIGHT", "FONT_SIZE", "LINE_HEIGHT", "LETTER_SPACING", "PARAGRAPH_SPACING", "PARAGRAPH_INDENT"],
+  FLOAT: ["ALL_SCOPES", "TEXT_CONTENT", "WIDTH_HEIGHT", "GAP", "CORNER_RADIUS", "STROKE_FLOAT", "OPACITY", "COLOR_OPACITY", "EFFECT_FLOAT", "FONT_WEIGHT", "FONT_SIZE", "LINE_HEIGHT", "LETTER_SPACING", "PARAGRAPH_SPACING", "PARAGRAPH_INDENT"],
   STRING: ["ALL_SCOPES", "TEXT_CONTENT", "FONT_FAMILY", "FONT_STYLE"],
 };
 const CALLED = { COLOR: "a colour", FLOAT: "a number", STRING: "words" };
+/** The one of these places that stands for others of them, or is there twice: Figma refuses them together. */
+const alone = (/** @type {string[]} */ scopes) =>
+  scopes.length < 2 ? undefined
+  : scopes.includes("ALL_SCOPES") ? "ALL_SCOPES"
+  : scopes.includes("ALL_FILLS") && scopes.some((s) => /^(FRAME|SHAPE|TEXT)_FILL$/.test(s)) ? "ALL_FILLS"
+  : scopes.find((s, i) => scopes.indexOf(s) < i);
 
 /** Whether a value is still the web's: a number with a unit, or a sum or a reference Figma can't work out. */
 const webs = (/** @type {unknown} */ v) =>
@@ -131,9 +137,10 @@ export function checkKit(given, project) {
       if (!variables.has(v.value.link)) problems.push(`${v.key} is linked to ${v.value.link}, which isn't in the kit.`);
     } else if (webs(v.value)) problems.push(`${v.key} is ${v.value}: Figma needs it as a plain number.`);
     else if (typeof v.value !== KIND[v.type] || Number.isNaN(v.value)) problems.push(`${v.key} is ${v.value}, which isn't a ${v.type}.`);
-    // A true or false is offered nowhere, whatever its scopes say.
+    // Figma offers a true or false everywhere and takes nothing else, so its scopes aren't read.
     const odd = v.type === "BOOLEAN" ? [] : v.scopes.filter((s) => !OFFERED[/** @type {keyof typeof OFFERED} */ (v.type)].includes(s));
     if (odd.length && v.type !== "BOOLEAN") problems.push(`${v.key} has ${odd.join(" and ")} in its scopes, and Figma offers ${CALLED[v.type]} only in ${OFFERED[v.type].join(", ")}.`);
+    else if (v.type !== "BOOLEAN" && alone(v.scopes)) problems.push(`${v.key} has ${v.scopes.join(" and ")} in its scopes, and Figma doesn't take them together. Give it ${alone(v.scopes)} alone.`);
   }
   for (const [here, there] of [["Colour light", "Colour dark"], ["Colour dark", "Colour light"]]) {
     const names = new Set(kit.variables.filter((v) => v.collection === there).map((v) => v.name));

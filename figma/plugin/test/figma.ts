@@ -9,15 +9,18 @@ const f32 = Math.fround;
 const LETTER = 0.6;
 const NODE_FIELDS = ["height", "width", "itemSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius", "minWidth", "maxWidth", "minHeight", "maxHeight", "strokeWeight", "strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight", "opacity"];
 const TEXT_FIELDS = { fontFamily: "STRING", fontSize: "FLOAT", fontWeight: "FLOAT", lineHeight: "FLOAT", letterSpacing: "FLOAT" } as Record<string, string>;
+/** Where each kind of variable can be offered, in the order Figma says them back. */
 const SCOPES: Record<string, string[]> = {
   COLOR: ["ALL_SCOPES", "ALL_FILLS", "FRAME_FILL", "SHAPE_FILL", "TEXT_FILL", "STROKE_COLOR", "EFFECT_COLOR"],
-  FLOAT: ["ALL_SCOPES", "TEXT_CONTENT", "WIDTH_HEIGHT", "GAP", "CORNER_RADIUS", "STROKE_FLOAT", "OPACITY", "EFFECT_FLOAT", "FONT_WEIGHT", "FONT_SIZE", "LINE_HEIGHT", "LETTER_SPACING", "PARAGRAPH_SPACING", "PARAGRAPH_INDENT"],
-  STRING: ["ALL_SCOPES", "TEXT_CONTENT", "FONT_FAMILY", "FONT_STYLE"],
-  BOOLEAN: [],
+  FLOAT: ["ALL_SCOPES", "TEXT_CONTENT", "CORNER_RADIUS", "WIDTH_HEIGHT", "GAP", "STROKE_FLOAT", "EFFECT_FLOAT", "OPACITY", "COLOR_OPACITY", "FONT_WEIGHT", "FONT_SIZE", "LINE_HEIGHT", "LETTER_SPACING", "PARAGRAPH_SPACING", "PARAGRAPH_INDENT"],
+  STRING: ["ALL_SCOPES", "TEXT_CONTENT", "FONT_STYLE", "FONT_FAMILY"],
+  BOOLEAN: ["ALL_SCOPES"],
 };
+const FILLS = ["FRAME_FILL", "SHAPE_FILL", "TEXT_FILL"];
 const STYLES: Record<string, number> = { Light: 300, Regular: 400, Medium: 500, Bold: 700 };
 /** Numbers that may be none. */
 const NONE = ["maxLines", "minWidth", "maxWidth", "minHeight", "maxHeight"];
+const notUnderlined = (field: string) => `in set_${field}: Cannot set text decoration ${field.slice("textDecoration".length).toLowerCase()} on a non-underlined text range`;
 const deepFreeze = <T>(v: T): T => {
   if (v && typeof v === "object") for (const x of Object.values(Object.freeze(v))) deepFreeze(x);
   return v;
@@ -64,6 +67,9 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (typeof value !== "string") throw new Error("Expected a string");
       this._shared[`${space}/${key}`] = value;
     }
+    getSharedPluginDataKeys(space: string) {
+      return Object.keys(this._shared).filter((k) => k.startsWith(`${space}/`) && this._shared[k]).map((k) => k.slice(space.length + 1));
+    }
   }
 
   class Node extends Data {
@@ -80,23 +86,30 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     /** What a words property holds besides its words: their underline. */
     _over: Record<string, Any> = {};
     _drawn: Node[] | null = null;
-    /** In a copy: its slots, by the original's, each with what it holds once that is its own. */
-    _slots = new Map<Node, Node>();
+    /** In a copy: its slots, by the property each comes from, each with what it holds once that is its own. */
+    _slots = new Map<Any, Node>();
     _own = false;
+    /** In a slot: the property it had, if that was deleted. */
+    _lost = "";
+    /** In a copy: the fields it has of its own, whatever its original says. */
+    _mine = new Set<string>();
     removed = false;
     type: string;
 
     constructor(type: string) {
       super();
       this.type = type;
-      this._name = { FRAME: "Frame", RECTANGLE: "Rectangle", TEXT: "Text", VECTOR: "Vector", SECTION: "Section", COMPONENT: "Component" }[type] ?? type;
-      if (["FRAME", "COMPONENT", "COMPONENT_SET", "SECTION", "PAGE", "SLOT"].includes(type)) this._children = [];
+      this._name = { FRAME: "Frame", RECTANGLE: "Rectangle", TEXT: "Text", VECTOR: "Vector", GROUP: "Group", SECTION: "Section", COMPONENT: "Component" }[type] ?? type;
+      if (["FRAME", "COMPONENT", "COMPONENT_SET", "SECTION", "PAGE", "SLOT", "GROUP"].includes(type)) this._children = [];
       this._raw = { x: 0, y: 0, width: 100, height: 100, visible: true };
-      if (type !== "PAGE" && type !== "SECTION") {
+      if (type !== "PAGE" && type !== "SECTION") Object.assign(this._raw, { opacity: 1, isMask: false, effects: [], layoutPositioning: "AUTO", constraints: { horizontal: "MIN", vertical: "MIN" }, endX: 0, endY: 0 });
+      // A group is only what it holds: it has no colour, no line and no corners.
+      if (type !== "PAGE" && type !== "SECTION" && type !== "GROUP") {
         // A new part's white is there but hidden, where a frame's shows.
         const white = f32(type === "RECTANGLE" ? 217 / 255 : 1);
-        Object.assign(this._raw, { fills: ["RECTANGLE", "FRAME", "COMPONENT"].includes(type) ? [{ type: "SOLID", color: { r: white, g: white, b: white }, opacity: 1, visible: type !== "COMPONENT", boundVariables: {} }] : [], strokes: [], strokeWeight: 1, strokeAlign: "INSIDE", opacity: 1, layoutPositioning: "AUTO", constraints: { horizontal: "MIN", vertical: "MIN" }, endX: 0, endY: 0, minWidth: null, maxWidth: null, minHeight: null, maxHeight: null });
+        Object.assign(this._raw, { fills: ["RECTANGLE", "FRAME", "COMPONENT"].includes(type) ? [{ type: "SOLID", color: { r: white, g: white, b: white }, opacity: 1, visible: type !== "COMPONENT", boundVariables: {} }] : [], strokes: [], strokeWeight: 1, strokeAlign: "INSIDE", minWidth: null, maxWidth: null, minHeight: null, maxHeight: null });
         for (const c of ["topLeft", "topRight", "bottomLeft", "bottomRight"]) this._raw[`${c}Radius`] = type === "COMPONENT_SET" ? 5 : 0;
+        if (type !== "TEXT") this._raw.cornerSmoothing = 0;
         for (const s of ["Top", "Right", "Bottom", "Left"]) this._raw[`stroke${s}Weight`] = 1;
       }
       if (type === "SECTION") this._raw.fills = [];
@@ -130,7 +143,14 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       const own = this.absoluteBoundingBox;
       const out = { INSIDE: 0, CENTER: 0.5, OUTSIDE: 1 }[this._raw.strokeAlign as string] ?? 0;
       const [top, right, bottom, left] = ["Top", "Right", "Bottom", "Left"].map((side) => (this.lined() ? out * this.get(`stroke${side}Weight`) : 0));
-      Object.assign(own, { x: own.x - left, y: own.y - top, width: own.width + left + right, height: own.height + top + bottom });
+      const past = { top, right, bottom, left };
+      // A shadow is cast from the outer edge of the line, by what has a colour.
+      for (const e of this.lined() || (this._raw.fills ?? []).some((p: Paint) => p.visible !== false) ? (this as Any).effects : []) {
+        if (e.type !== "DROP_SHADOW" || !e.visible || this.type === "TEXT") continue;
+        const grown = e.radius + e.spread;
+        for (const [side, by, line] of [["top", -e.offset.y, top], ["right", e.offset.x, right], ["bottom", e.offset.y, bottom], ["left", -e.offset.x, left]] as const) past[side] = Math.max(past[side], line + grown + by);
+      }
+      Object.assign(own, { x: own.x - past.left, y: own.y - past.top, width: own.width + past.left + past.right, height: own.height + past.top + past.bottom });
       if (!this._children || this._raw.clipsContent) return own;
       const all = [own, ...this.children.map((n: Any) => n.absoluteRenderBounds)];
       const [x, y] = [Math.min(...all.map((b) => b.x)), Math.min(...all.map((b) => b.y))];
@@ -145,7 +165,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (this.type === "PAGE" && !open.has(this)) throw new Error("in get_children: Cannot access children on a page that has not been explicitly loaded. Call page.loadAsync() first.");
       const seen = (all: Node[]) => (skipHidden && this.copied() ? all.filter((n) => n._raw.visible) : all);
       if (this.type === "INSTANCE") return seen(this.drawn());
-      if (!this._children) throw new TypeError(`in get_children: no such property on ${this.type} node`);
+      if (!this._children) return undefined as Any;
       return Object.freeze([...seen(this._children)]);
     }
     /** Every write passes here: is it this node's, and does this kind of node have it. */
@@ -166,6 +186,13 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (typeof this._raw[field] === "number" && !(v === null && NONE.includes(field)) && (typeof v !== "number" || Number.isNaN(v))) throw new Error(`in set_${field}: Property "${field}" failed validation: Expected number, received ${typeof v}`);
       delete this._bound[field];
       this._raw[field] = typeof v === "number" ? f32(v) : v;
+      this.keep(field);
+    }
+    /** In a copy: what is set on it is its own from then on, unless it is what its original has. */
+    keep(...fields: string[]) {
+      if (this.type !== "INSTANCE") return;
+      const from = this.original._raw;
+      for (const f of fields) this._mine[JSON.stringify(from[f]) === JSON.stringify(this._raw[f]) ? "delete" : "add"](f);
     }
 
     // The tree.
@@ -227,7 +254,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     haunt(set: Node | null) {
       const ghost = new Node("COMPONENT");
       const values = this._name.split(", ").map((p) => p.split("=")[1] ?? p);
-      Object.assign(ghost, { _name: set?.type === "COMPONENT_SET" ? [set._name, ...values].join("/") : this._name, _bound: this._bound, _refs: this._refs, _shared: this._shared, _defs: copy((set?.type === "COMPONENT_SET" ? set : this)._defs), _children: this._children });
+      Object.assign(ghost, { id: this.id, _name: set?.type === "COMPONENT_SET" ? [set._name, ...values].join("/") : this._name, _bound: this._bound, _refs: this._refs, _shared: this._shared, _defs: copy((set?.type === "COMPONENT_SET" ? set : this)._defs), _children: this._children });
       Object.assign(ghost._raw, this._raw);
       for (const c of ghost._children!) c._parent = ghost;
       this._children = [];
@@ -251,40 +278,53 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       return this._bound.strokeWeight ? this.get("strokeWeight") : this.get(`stroke${side}Weight`);
     }
     axis(h: boolean): number {
-      const [field, size, min, max] = h ? ["width", "sizeH", "minWidth", "maxWidth"] : ["height", "sizeV", "minHeight", "maxHeight"];
+      const size = h ? "sizeH" : "sizeV";
       // A copy is as big as its original with its own words, whether or not anyone has looked inside.
       if (this.type === "INSTANCE") this.drawn();
-      const held = (n: number) => Math.max(this.get(min) ?? 0, Math.min(this.get(max) ?? Infinity, n));
-      if (this.pinned(h) === "STRETCH") return held(this._parent!.axis(h) - this._raw[h ? "x" : "y"] - this._raw[h ? "endX" : "endY"]);
-      if (this.type === "TEXT" && this._raw[size] !== "FILL" && !(h && this._raw.textAutoResize !== "WIDTH_AND_HEIGHT")) return held(this.words(h));
+      if (this.pinned(h) === "STRETCH") return this.held(h, this._parent!.axis(h) - this._raw[h ? "x" : "y"] - this._raw[h ? "endX" : "endY"]);
       const up = this._parent;
-      if (this._raw[size] === "FILL" && up?.laid()) {
-        const [a, b] = h ? ["Left", "Right"] : ["Top", "Bottom"];
-        // In a row as long as what it holds, there is no room left to fill.
-        if (up._raw[size] === "HUG" && (up._raw.layoutMode === "HORIZONTAL") === h) return held(this.natural(h));
-        let room = up.axis(h) - up.get(`padding${a}`) - up.get(`padding${b}`) - up.lines(a) - up.lines(b);
-        if ((up._raw.layoutMode === "HORIZONTAL") === h) {
-          const row = up.kids().filter((c) => c !== this);
-          room -= row.reduce((n, c) => n + (c._raw[size] === "FILL" ? 0 : c.axis(h)) + up.get("itemSpacing"), 0);
-          room /= 1 + row.filter((c) => c._raw[size] === "FILL").length;
-        }
-        return held(Math.max(0, room));
-      }
-      if (this._raw[size] !== "HUG" || !this.laid()) return held(this.get(field));
-      return held(this.around(h));
+      if (this._raw[size] === "FILL" && up?.laid()) return this.held(h, this.filled(h, up));
+      if (this.type === "TEXT") return this.held(h, this._raw.textAutoResize === "NONE" || (h && this._raw.textAutoResize === "HEIGHT") ? this.get(h ? "width" : "height") : this.words(h));
+      if (this._raw[size] !== "HUG" || !this.laid()) return this.held(h, this.get(h ? "width" : "height"));
+      return this.held(h, this.around(h));
     }
-    /** How big a layer that fills would be by itself: as its words need, or what it holds, or as it was. */
-    natural(h: boolean): number { return this.type === "TEXT" ? this.words(h) : this.laid() ? this.around(h) : this.get(h ? "width" : "height"); }
+    /** Not less than its least size, and not more than its most. */
+    held(h: boolean, n: number) {
+      const [min, max] = h ? ["minWidth", "maxWidth"] : ["minHeight", "maxHeight"];
+      return Math.max(this.get(min) ?? 0, Math.min(this.get(max) ?? Infinity, n));
+    }
+    /** How big it is where it fills its box: across, all the room; along, its share of what the others leave, on top of its own padding. */
+    filled(h: boolean, up: Node): number {
+      const [a, b] = h ? ["Left", "Right"] : ["Top", "Bottom"];
+      const room = up.axis(h) - up.edges(a) - up.edges(b);
+      if ((up._raw.layoutMode === "HORIZONTAL") !== h) return Math.max(0, room);
+      const row = up.kids();
+      const least = (n: Node) => (n.laid() ? n.edges(a) + n.edges(b) : 0);
+      const fill = row.filter((c) => c._raw[h ? "sizeH" : "sizeV"] === "FILL");
+      const taken = row.reduce((n, c) => n + (fill.includes(c) ? least(c) : c.axis(h)), (row.length - 1) * up.get("itemSpacing"));
+      return least(this) + Math.max(0, room - taken) / fill.length;
+    }
+    /** What a side of a box takes: its padding, and a line that counts. */
+    edges(side: string): number { return this.get(`padding${side}`) + this.lines(side); }
     /** As big as what it holds, one way. Empty, it keeps the size it had. */
     around(h: boolean): number {
       const size = h ? "sizeH" : "sizeV";
       const kids = this.kids();
       if (!kids.length) return this.get(h ? "width" : "height");
-      const sizes = kids.map((c) => (c._raw[size] === "FILL" ? c.natural(h) : c.axis(h)));
       const along = (this._raw.layoutMode === "HORIZONTAL") === h;
+      const every = kids.every((c) => c._raw[size] === "FILL");
+      const sizes = kids.map((c) => (c._raw[size] === "FILL" ? c.held(h, c.natural(h, along, every)) : c.axis(h)));
       const inner = along ? sizes.reduce((a, b) => a + b, 0) + Math.max(0, kids.length - 1) * this.get("itemSpacing") : Math.max(0, ...sizes);
-      const [a, b] = h ? ["Left", "Right"] : ["Top", "Bottom"];
-      return inner + this.get(`padding${a}`) + this.get(`padding${b}`) + this.lines(a) + this.lines(b);
+      return inner + this.edges(h ? "Left" : "Top") + this.edges(h ? "Right" : "Bottom");
+    }
+    /**
+     * What a layer that fills counts for in a box as big as what it holds. Along the row, the size it had. Across it, what
+     * it holds: a plain box for nothing, and words only where all beside them fill too.
+     */
+    natural(h: boolean, along: boolean, every: boolean): number {
+      if (this.type === "INSTANCE") this.drawn();
+      if (this.type === "TEXT") return along || every ? this.words(h, true) : 0;
+      return this.laid() ? this.around(h) : along ? this.get(h ? "width" : "height") : 0;
     }
     /** What a layer out of the row is pinned to, across or down. */
     pinned(h: boolean): string | null { return this._raw.layoutPositioning === "ABSOLUTE" ? this._raw.constraints[h ? "horizontal" : "vertical"] : null; }
@@ -296,11 +336,26 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (this.pinned(h) === "STRETCH") Object.assign(this._raw, { [end]: f32(of - at - size), [dim]: f32(size) });
     }
     kids() { return (this.type === "INSTANCE" ? this.drawn() : this._children!).filter((c) => c._raw.layoutPositioning !== "ABSOLUTE" && c._raw.visible); }
-    words(h: boolean): number {
+    /** How wide its words are, or how tall: in one piece if asked, else in as many lines as its width breaks them into. */
+    words(h: boolean, whole = this._raw.textAutoResize === "WIDTH_AND_HEIGHT"): number {
       const s = this._raw.textStyleId ? textStyles.get(this._raw.textStyleId) : this;
       const size = s.typeOf("fontSize");
       const line = s.typeOf("lineHeight");
-      return f32(h ? this._raw.characters.length * size * LETTER : typeof line === "number" ? line : line.unit === "PIXELS" ? line.value : size * 1.2);
+      const lines = (this._raw.characters as string).split("\n");
+      if (h) return f32(Math.max(...lines.map((l) => l.length)) * size * LETTER);
+      const room = whole ? Infinity : Math.max(1, Math.floor(this.axis(true) / size / LETTER + 0.001));
+      let count = 0;
+      for (const l of lines) {
+        let at = 0;
+        count++;
+        for (const word of l.split(" ")) {
+          if (at && at + 1 + word.length > room) [at, count] = [0, count + 1];
+          at += (at ? 1 : 0) + word.length;
+          for (; at > room; at -= room) count++;
+        }
+      }
+      if (this._raw.textTruncation === "ENDING" && this._raw.maxLines) count = Math.min(count, this._raw.maxLines);
+      return f32(count * (typeof line === "number" ? line : line.unit === "PIXELS" ? line.value : size * 1.2));
     }
     typeOf(field: string) { return this._bound[field] ? resolve(variables.get(this._bound[field].id)) : this._raw[field]; }
     get width() { return this.type === "SECTION" || this.type === "PAGE" ? this._raw.width : this.axis(true); }
@@ -317,6 +372,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       this.stand(true, x, w);
       this.stand(false, y, h);
       if (this.type === "TEXT") this._raw.textAutoResize = "NONE";
+      this.keep("width", "height", "sizeH", "sizeV");
     }
     resizeWithoutConstraints(w: number, h: number) {
       this.mine("resize");
@@ -329,14 +385,30 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (!this.laid() && !inside) throw new Error(`in set_${name}: node must be an auto-layout frame or a child of an auto-layout frame`);
       if (v === "FILL" && (!inside || this._raw.layoutPositioning === "ABSOLUTE")) throw new Error(`in set_${name}: FILL can only be set on children of auto-layout frames`);
       if (v === "HUG" && !this.laid() && this.type !== "TEXT") throw new Error(`in set_${name}: HUG can only be set on auto-layout frames and text children of auto-layout frames`);
-      if (v === "FIXED") this._raw[axis === "sizeH" ? "width" : "height"] = this.axis(axis === "sizeH");
+      const [h, field] = axis === "sizeH" ? [true, "width"] : [false, "height"];
+      if (v === "FIXED") this._raw[field] = this.axis(h);
+      if (this.type === "TEXT") {
+        // Words that fill their row, or are held to a width, break into lines; held to a height, they no longer grow.
+        const was = this._raw.textAutoResize;
+        if (v !== "HUG" && !h) Object.assign(this._raw, { width: this.axis(true), textAutoResize: "NONE", sizeH: this._raw.sizeH === "HUG" ? "FIXED" : this._raw.sizeH });
+        else if (v !== "HUG" && was === "WIDTH_AND_HEIGHT") this._raw.textAutoResize = "HEIGHT";
+        else if (v === "HUG" && !h && was === "NONE") this._raw.textAutoResize = "HEIGHT";
+        else if (v === "HUG" && h) Object.assign(this._raw, { textAutoResize: "WIDTH_AND_HEIGHT", sizeV: "HUG" });
+      }
       this._raw[axis] = v;
+      this.keep(axis, field);
     }
 
     // Variables.
     get boundVariables() {
+      this.follow();
       const b: Any = {};
       for (const [k, v] of Object.entries(this._bound)) b[k] = this.type === "TEXT" && k in TEXT_FIELDS ? [v] : v;
+      // One flat list for all colours, each stop of a gradient too, and one for all of the shadows' fields.
+      for (const f of ["fills", "strokes", "effects"]) {
+        const ties = (this._raw[f] ?? []).flatMap((p: Any) => p.gradientStops ?? [p]).flatMap((p: Any) => Object.values(p.boundVariables ?? {}));
+        if (ties.length) b[f] = ties;
+      }
       return deepFreeze(copy(b));
     }
     setBoundVariable(field: string, v: Any) {
@@ -380,8 +452,9 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     addComponentProperty(name: string, type: string, defaultValue: Any) {
       this.mine("componentPropertyDefinitions");
       if (!this._defs || (this.type === "COMPONENT" && this._parent?.type === "COMPONENT_SET")) throw new Error("in addComponentProperty: Can only add component property definitions to a component set or non-variant component");
+      if (defaultValue === undefined) throw new Error('in addComponentProperty: Property "node.addComponentProperty.defaultValue" failed validation: Expected one of the following, but none matched:\n  Required value missing');
       const key = `${name}#${ids++}:0`;
-      this._defs[key] = { type, defaultValue };
+      this._defs[key] = type === "SLOT" ? { type, description: null, preferredValues: [] } : { type, defaultValue };
       return key;
     }
     editComponentProperty(key: string, to: Any) {
@@ -449,6 +522,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     deleteComponentProperty(key: string) {
       if (!this._defs?.[key]) throw new Error(`in deleteComponentProperty: no property ${key}`);
       // Whatever it reached is on its own from then on, and the copies' own words go with it.
+      for (const n of this.findAll()) if (n._refs?.slotContentId === key) n._lost = key.split("#")[1];
       for (const n of this.findAll()) n._refs &&= Object.fromEntries(Object.entries(n._refs).filter(([, k]) => k !== key));
       delete this._defs[key];
     }
@@ -481,7 +555,6 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       i._main = this;
       i._name = this._parent?.type === "COMPONENT_SET" ? this._parent._name : this._name;
       i._shared = { ...this._shared };
-      for (const f of ["fills", "strokes"]) i._raw[f] = this._raw[f];
       page.appendChild(i);
       return i;
     }
@@ -495,7 +568,14 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     owner() { return this.original._parent?.type === "COMPONENT_SET" ? this.original._parent! : this.original; }
     get componentProperties() {
       const all: Any = {};
-      for (const [k, d] of Object.entries(this.owner().componentPropertyDefinitions) as Any) {
+      const known = () => {
+        try {
+          return this.owner().componentPropertyDefinitions;
+        } catch {
+          throw new Error("in get_componentProperties: Component set for node has existing errors");
+        }
+      };
+      for (const [k, d] of Object.entries(known()) as Any) {
         all[k] = { type: d.type, value: d.type === "VARIANT" ? Object.fromEntries(this.original._name.split(", ").map((p) => p.split("=")))[k] : (this._props[k.split("#")[1]] ?? d.defaultValue) };
       }
       return deepFreeze(all);
@@ -514,27 +594,36 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       const main = this.original;
       const same = (n: Node, up: Node): Node => {
         const c = new Node(n.type);
-        Object.assign(c, { _name: n._name, _parent: up, _bound: n._bound, _refs: n._refs, _main: n._main, _props: n._props, _shared: n._shared });
+        Object.assign(c, { _name: n._name, _parent: up, _bound: n._bound, _refs: n._refs, _main: n._main, _props: n._props, _shared: n._shared, _mine: n._mine });
         Object.assign(c._raw, n._raw);
         const words = n._refs?.characters && this._props[n._refs.characters.split("#")[1]];
         if (words !== undefined && words !== null) c._raw.characters = words;
         c._slots = n._slots;
         if (n._children) c._children = n._children.map((k) => same(k, c));
         if (n.type !== "SLOT" || !up.inCopy()) return c;
-        // A slot is the same one each time it is read, and what it holds stays its own once it is.
-        const slot = this._slots.get(n) ?? c;
-        this._slots.set(n, slot);
+        // A slot is the same one each time it is read, and what it holds stays its own once it is, in another look too.
+        const property = n._refs?.slotContentId?.split("#")[1];
+        const which = property ?? (n._lost || n);
+        const slot = this._slots.get(which) ?? c;
+        this._slots.set(which, slot);
+        // Without its property, what was its own is lost, and it is a plain box from then on.
+        if (!property && slot._own) Object.assign(slot, { _own: false, type: "FRAME" });
         if (slot !== c) {
           Object.assign(slot, { _bound: n._bound, _refs: n._refs, _name: n._name, _parent: up });
           Object.assign(slot._raw, n._raw);
           if (!slot._own) slot._children = n._children!.map((k) => same(k, slot));
-        } 
+        }
         return slot;
       };
-      const mine = this._raw.sizeH === "FILL";
-      for (const f of Object.keys(main._raw)) if (!(mine && f === "width") && !["x", "y", "endX", "endY", "visible", "layoutPositioning", "constraints", "description", "documentationLinks"].includes(f) && !(f === "sizeH" && this._raw.sizeH === "FILL")) this._raw[f] = main._raw[f];
-      this._bound = main._bound;
+      this.follow();
       return main._children!.map((k) => same(k, this));
+    }
+    /** A copy has all its original has but what it has of its own, and its place. */
+    follow() {
+      if (this.type !== "INSTANCE") return;
+      const main = this.original;
+      for (const f of Object.keys(main._raw)) if (!this._mine.has(f) && !["x", "y", "endX", "endY", "visible", "layoutPositioning", "constraints", "description", "documentationLinks"].includes(f)) this._raw[f] = main._raw[f];
+      this._bound = main._bound;
     }
     async setTextStyleIdAsync(to: string) {
       making();
@@ -549,36 +638,75 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     // What a page has.
     async loadAsync() { open.add(this); }
 
-    /** A second one beside it, with all that is written on it, as cmd+D makes. */
+    /** A second one on the page, with all that is written on it. A person's own, made with cmd+D, lies beside the first. */
     clone(): Node {
       const twin = (n: Node): Node => {
         const c = new Node(n.type);
-        Object.assign(c, { _name: n._name, _bound: { ...n._bound }, _refs: n._refs && { ...n._refs }, _main: n._main, _props: { ...n._props }, _shared: { ...n._shared }, _defs: n._defs && copy(n._defs) });
+        Object.assign(c, { _name: n._name, _bound: { ...n._bound }, _refs: n._refs && { ...n._refs }, _main: n._main, _props: { ...n._props }, _shared: { ...n._shared }, _mine: new Set(n._mine), _defs: n._defs && copy(n._defs) });
         Object.assign(c._raw, n._raw);
         if (n._children) c._children = n._children.map((k) => Object.assign(twin(k), { _parent: c }));
         return c;
       };
       const c = twin(this);
-      const up = this._parent!;
-      up.insertChild(up._children!.indexOf(this) + 1, c);
+      page.appendChild(c);
       return c;
     }
     getRangeAllFontNames() { return [copy(this._raw.fontName)]; }
     get hasMissingFont() { return this.type === "TEXT" && !fonts.includes(`${this._raw.fontName.family} ${this._raw.fontName.style}`); }
   }
 
+  /** Refuses a number from 0 to 1 that isn't, in Figma's words. */
+  const within = (name: string, v: number, at = "") => {
+    if (v > 1) throw new Error(`in set_${name}: Property "${name}" failed validation: Too big: expected number to be <=1${at}`);
+    if (v < 0) throw new Error(`in set_${name}: Property "${name}" failed validation: Too small: expected number to be >=0${at}`);
+  };
+  const rgba = (c: Any) => ({ r: f32(c.r), g: f32(c.g), b: f32(c.b), a: f32(c.a) });
   const paints = (v: Any): Paint[] => {
     if (!Array.isArray(v)) throw new Error("in set_fills: Expected array");
-    for (const p of v as Paint[]) {
+    return copy(v).map((p: Any, i: number) => {
+      const base = { visible: true, opacity: 1, blendMode: "NORMAL" };
+      if (p.type === "GRADIENT_LINEAR") {
+        if (p.gradientTransform?.length !== 2 || p.gradientTransform.some((r: Any) => r.length !== 3) || !p.gradientStops?.length) throw new Error(`in set_fills: Property "fills" failed validation: a gradient needs its transform and its stops at [${i}]`);
+        p.gradientStops.forEach((s: Any, j: number) => {
+          within("fills", s.position, ` at [${i}].gradientStops[${j}].position`);
+          for (const k of "rgba") if (!(s.color[k] >= 0 && s.color[k] <= 1)) throw new Error(`in set_fills: Property "fills" failed validation: Required at [${i}].gradientStops[${j}].color.${k}`);
+        });
+        return { ...base, ...p, gradientStops: p.gradientStops.map((s: Any) => ({ ...s, position: f32(s.position), color: rgba(s.color) })) };
+      }
       if (p.type !== "SOLID") throw new Error(`Unknown paint ${p.type}`);
       for (const k of Object.keys(p.color)) if (!"rgb".includes(k)) throw new Error(`in set_fills: Property "fills" failed validation: Unrecognized key(s) in object: '${k}' at [0].color`);
       for (const c of [p.color.r, p.color.g, p.color.b, p.opacity ?? 1]) if (!(c >= 0 && c <= 1)) throw new Error("in set_fills: Number must be less than or equal to 1");
-    }
-    return copy(v).map((p: Paint) => ({ visible: true, opacity: 1, blendMode: "NORMAL", boundVariables: {}, ...p, color: { r: f32(p.color.r), g: f32(p.color.g), b: f32(p.color.b) } }));
+      return { ...base, boundVariables: {}, ...p, color: { r: f32(p.color.r), g: f32(p.color.g), b: f32(p.color.b) } };
+    });
+  };
+  const SHADOWS = ["DROP_SHADOW", "INNER_SHADOW"];
+  /** A layer's shadows and blurs. A shadow shows behind what is seen through unless it is told not to, and one of words has no spread. */
+  const effects = (n: Node, v: Any): Any[] => {
+    if (!Array.isArray(v)) throw new Error("in set_effects: Expected array");
+    return copy(v).map((e: Any, i: number) => {
+      const shadow = SHADOWS.includes(e.type);
+      if (!shadow && !["LAYER_BLUR", "BACKGROUND_BLUR"].includes(e.type)) throw new Error(`Unknown effect ${e.type}`);
+      for (const f of ["visible", "radius", ...(shadow ? ["color", "offset", "blendMode"] : [])]) if (e[f] === undefined) throw new Error(`in set_effects: Property "effects" failed validation: Required at [${i}].${f}`);
+      if (!shadow) return { boundVariables: {}, blurType: "NORMAL", ...e, radius: f32(e.radius) };
+      return { boundVariables: {}, ...(e.type === "DROP_SHADOW" && { showShadowBehindNode: true }), ...e, radius: f32(e.radius), spread: n.type === "TEXT" ? 0 : f32(e.spread ?? 0), offset: { x: f32(e.offset.x), y: f32(e.offset.y) }, color: rgba(e.color) };
+    });
+  };
+  /** A stop or a shadow as its variables have it by now. */
+  const byNow = (it: Any): Any => {
+    const now = (f: string) => (it.boundVariables?.[f] && variables.has(it.boundVariables[f].id) ? resolve(variables.get(it.boundVariables[f].id)) : undefined);
+    const shadow = it.offset && { radius: now("radius") ?? it.radius, spread: now("spread") ?? it.spread, offset: { x: now("offsetX") ?? it.offset.x, y: now("offsetY") ?? it.offset.y } };
+    return { ...it, ...shadow, ...(it.color && { color: now("color") ?? it.color }) };
   };
   // Plain fields, each read through its variable and written with a check.
   const field = (name: string, set: (n: Node, v: Any) => void = (n, v) => n.put(name, v), get: (n: Node) => Any = (n) => n.get(name)) =>
-    Object.defineProperty(Node.prototype, name, { get() { return get(this); }, set(v) { set(this, v); }, configurable: true });
+    Object.defineProperty(Node.prototype, name, {
+      get() {
+        this.follow();
+        return get(this);
+      },
+      set(v) { set(this, v); },
+      configurable: true,
+    });
   // A layer out of the row is kept by its distance from what it is pinned to, so it stays there whatever either's size.
   for (const [f, h] of [["x", true], ["y", false]] as const) {
     field(f, (n, v) => {
@@ -591,15 +719,28 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     });
   }
   field("visible", (n, v) => (n._parent && n._parent.type !== "PAGE" ? n._parent.emptying(() => n.put("visible", v)) : n.put("visible", v)));
-  for (const f of ["opacity", "itemSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "primaryAxisAlignItems", "counterAxisAlignItems", "strokesIncludedInLayout", "clipsContent", "minWidth", "maxWidth", "minHeight", "maxHeight", "description", "documentationLinks", "strokeAlign", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius", "strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight"]) field(f);
+  for (const f of ["opacity", "itemSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "primaryAxisAlignItems", "isMask", "strokesIncludedInLayout", "clipsContent", "minWidth", "maxWidth", "minHeight", "maxHeight", "description", "documentationLinks", "strokeAlign", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius", "strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight"]) field(f);
   field("constraints", (n, v) => {
     const { x, y, width, height } = n as Any;
     n.put("constraints", copy(v));
     n.stand(true, x, width);
     n.stand(false, y, height);
   }, (n) => deepFreeze(copy(n._raw.constraints ?? null)));
-  for (const f of ["fills", "strokes"]) field(f, (n, v) => n.put(f, paints(v)), (n) => deepFreeze(copy(n._raw[f])));
+  for (const f of ["fills", "strokes"]) {
+    field(f, (n, v) => n.put(f, paints(v)), (n) => n._raw[f] && deepFreeze(copy(n._raw[f].map((p: Any) => (p.gradientStops ? { ...p, gradientStops: p.gradientStops.map(byNow) } : p)))));
+  }
+  field("effects", (n, v) => n.put("effects", effects(n, v)), (n) => n._raw.effects && deepFreeze(copy(n._raw.effects.map(byNow))));
+  field("cornerSmoothing", (n, v) => {
+    within("cornerSmoothing", v);
+    n.put("cornerSmoothing", v);
+  });
+  field("counterAxisAlignItems", (n, v) => {
+    if (v === "BASELINE" && n._raw.layoutMode !== "HORIZONTAL") throw new Error("in set_counterAxisAlignItems: counterAxisAlignItems = BASELINE can only be set when layoutMode === HORIZONTAL");
+    n.put("counterAxisAlignItems", v);
+  });
   field("layoutMode", (n, v) => {
+    // A slot counts the room its line takes from the moment it is a row or a column.
+    if (n.type === "SLOT" && !n.laid() && v !== "NONE") n._raw.strokesIncludedInLayout = true;
     n.put("layoutMode", v);
     if (v !== "NONE") Object.assign(n._raw, { sizeH: "HUG", sizeV: "HUG" });
   });
@@ -626,6 +767,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       n.put(f, v);
       // Words on one line are as wide as they are, so they can't fill a row.
       if (f === "textAutoResize") Object.assign(n._raw, v === "WIDTH_AND_HEIGHT" ? { sizeH: "HUG", sizeV: "HUG" } : v === "HEIGHT" ? { sizeV: "HUG" } : {});
+      if (f === "textTruncation" && v === "ENDING" && n._raw.textAutoResize !== "NONE") n._raw.maxLines ??= 1;
       if (["fontName", "fontSize", "lineHeight", "letterSpacing"].includes(f)) n._raw.textStyleId = "";
     }, (n) => {
       if (n.type !== "TEXT") return undefined;
@@ -638,7 +780,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (n.type !== "TEXT") throw new TypeError(`no such property ${f} on ${n.type} node`);
       n.mine(f);
       needFont(n._raw.fontName);
-      if (f !== "textDecoration" && n.underline.textDecoration !== "UNDERLINE") throw new Error(`in set_${f}: the text isn't underlined`);
+      if (f !== "textDecoration" && n.underline.textDecoration !== "UNDERLINE") throw new Error(notUnderlined(f));
       Object.assign(n.kept, n.underline, { [f]: v });
     }, (n) => (n.type === "TEXT" ? n.underline[f] : undefined));
   }
@@ -669,8 +811,10 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     get valuesByMode() { return deepFreeze(copy(this._values)); }
     get scopes() { return [...this._scopes]; }
     set scopes(v: string[]) {
-      for (const s of v) if (!SCOPES[this.resolvedType].includes(s)) throw new Error(`in set_scopes: Invalid scope ${s} for ${this.resolvedType} variable`);
-      this._scopes = [...v];
+      const known = SCOPES[this.resolvedType];
+      const apart = (v.includes("ALL_SCOPES") && v.length > 1) || (v.includes("ALL_FILLS") && v.some((s) => FILLS.includes(s)));
+      if (v.some((s) => !known.includes(s)) || apart || new Set(v).size < v.length || (this.resolvedType === "BOOLEAN" && !v.length)) throw new Error("in set_scopes: Invalid scope for this variable type");
+      this._scopes = known.filter((s) => v.includes(s));
     }
     get codeSyntax() { return { ...this._code }; }
     setVariableCodeSyntax(platform: string, v: string) { this._code[platform] = v; }
@@ -736,7 +880,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       get() { return f === "textDecoration" ? this._raw[f] : this._raw.textDecoration === "UNDERLINE" ? (this._raw[f] ?? { unit: "AUTO" }) : null; },
       set(v) {
         needFont(this._raw.fontName);
-        if (f !== "textDecoration" && this._raw.textDecoration !== "UNDERLINE") throw new Error(`in set_${f}: the style isn't underlined`);
+        if (f !== "textDecoration" && this._raw.textDecoration !== "UNDERLINE") throw new Error(notUnderlined(f));
         this._raw[f] = v;
       },
     });
@@ -787,15 +931,50 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       const [w, h] = [Number(at(top, "width")), Number(at(top, "height"))];
       n.resize(w, h);
       const scale = w / Number(at(top, "viewBox")?.split(" ")[2] ?? w);
-      for (const [tag] of svg.matchAll(/<(path|circle|rect|line|polyline|polygon|ellipse)\b[^>]*>/g)) {
-        const v = new Node("VECTOR");
-        const has = (a: string, none: string) => (at(tag, a) ?? at(top, a) ?? none) !== "none";
-        v._raw.strokeAlign = "CENTER";
-        v._raw.fills = has("fill", "#000") ? paints([{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }]) : [];
-        v._raw.strokes = has("stroke", "none") ? paints([{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }]) : [];
-        for (const s of ["strokeWeight", ...sides]) v._raw[s] = f32(Number(at(tag, "stroke-width") ?? at(top, "stroke-width") ?? 1) * scale);
-        n.appendChild(v);
+      interface Tag { name: string; tag: string; kids: Tag[] }
+      const tree: Tag = { name: "svg", tag: top, kids: [] };
+      const inside = [tree];
+      for (const [tag, end, name, alone] of svg.slice(svg.indexOf(top) + top.length).matchAll(/<(\/?)([a-zA-Z]+)\b[^>]*?(\/?)>/g)) {
+        if (end) {
+          if (inside.length > 1) inside.pop();
+          continue;
+        }
+        const t: Tag = { name, tag, kids: [] };
+        inside.at(-1)!.kids.push(t);
+        if (!alone) inside.push(t);
       }
+      const flat = (t: Tag): Tag[] => [t, ...t.kids.flatMap(flat)];
+      const group = (into: Node, tag = "", isMask = false) => {
+        const g = new Node("GROUP");
+        Object.assign(g._raw, { width: f32(w), height: f32(h), opacity: f32(Number(at(tag, "opacity") ?? 1)), isMask });
+        into.appendChild(g);
+        return g;
+      };
+      /** A shape or a group, in a group with its mask if it has one. What it doesn't say itself, it has from what it is in. */
+      const draw = (t: Tag, into: Node, given: (a: string) => string | undefined) => {
+        const says = (a: string) => at(t.tag, a) ?? given(a);
+        const by = /url\(#([^)]+)\)/.exec(at(t.tag, "mask") ?? at(t.tag, "clip-path") ?? "")?.[1];
+        const mask = by && flat(tree).find((m) => at(m.tag, "id") === by);
+        if (mask) {
+          into = group(into);
+          const over = group(into, "", true);
+          for (const k of mask.kids) draw(k, over, () => undefined);
+        }
+        if (t.name === "g") {
+          const g = group(into, t.tag);
+          for (const k of t.kids) draw(k, g, says);
+          if (!g._children!.length) g.remove();
+          return;
+        }
+        if (!["path", "circle", "rect", "line", "polyline", "polygon", "ellipse"].includes(t.name)) return;
+        const v = new Node("VECTOR");
+        v._raw.strokeAlign = "CENTER";
+        v._raw.fills = (says("fill") ?? "#000") !== "none" ? paints([{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }]) : [];
+        v._raw.strokes = (says("stroke") ?? "none") !== "none" ? paints([{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }]) : [];
+        for (const s of ["strokeWeight", ...sides]) v._raw[s] = f32(Number(says("stroke-width") ?? 1) * scale);
+        into.appendChild(v);
+      };
+      for (const t of tree.kids) draw(t, n, (a) => at(top, a));
       return n;
     },
     combineAsVariants(nodes: Node[], parent: Node, index?: number) {
@@ -835,7 +1014,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       async getVariableByIdAsync(i: string) { return variables.get(i) ?? null; },
       createVariableCollection(name: string) {
         making();
-        const c = Object.assign(new Data(), { name, modes: [{ modeId: id(), name: "Mode 1" }], variableIds: [] as string[], renameMode(m: string, to: string) { this.modes.find((x: Any) => x.modeId === m)!.name = to; }, addMode() { throw new Error("in addMode: Limited to 1 modes only"); } });
+        const c = Object.assign(new Data(), { name, modes: [{ modeId: id(), name: "Mode 1" }], variableIds: [] as string[], renameMode(m: string, to: string) { this.modes.find((x: Any) => x.modeId === m)!.name = to; }, addMode() { throw new Error("in addMode: Limited to 1 modes only"); }, remove() { for (const i of this.variableIds) variables.delete(i); collections.delete(this.id); } });
         collections.set(c.id, c);
         return c;
       },
@@ -854,6 +1033,11 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         if (f !== "color" || v?.resolvedType !== "COLOR") throw new Error("in setBoundVariableForPaint: needs a COLOR variable");
         const { r, g, b } = resolve(v);
         return { ...copy(p), color: { r, g, b }, boundVariables: { color: alias(v) } };
+      },
+      setBoundVariableForEffect(e: Any, f: string, v: Any) {
+        const type = f === "color" ? "COLOR" : ["radius", "spread", "offsetX", "offsetY"].includes(f) ? "FLOAT" : null;
+        if (!type || v?.resolvedType !== type) throw new Error(`in setBoundVariableForEffect: ${f} needs a ${type} variable`);
+        return { ...copy(e), boundVariables: { ...e.boundVariables, [f]: alias(v) } };
       },
     },
     viewport: { scrollAndZoomIntoView() {} },
