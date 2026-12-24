@@ -7,7 +7,8 @@ import { generate, write } from "../../skills/figma-design-system/scripts/genera
 import { checkKit, lookName, type Component, type Kit, type Layer } from "../../skills/figma-design-system/scripts/kit-format.mjs";
 import settings from "../settings.mjs";
 
-test.describe.configure({ mode: "serial" });
+// In order, in one worker, on one kit; a test that fails doesn't keep the rest from running.
+test.describe.configure({ mode: "default" });
 
 let made: Awaited<ReturnType<typeof generate>>;
 let kit: Kit;

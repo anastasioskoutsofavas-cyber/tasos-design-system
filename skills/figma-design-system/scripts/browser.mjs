@@ -85,7 +85,8 @@ async function shower(context) {
 
 /** @param {{ from?: string, width?: number }} [options] `width`: the window's, which parts that fill their place take */
 export async function openBrowser({ from = process.cwd(), width = 1024 } = {}) {
-  const browser = await playwright(from).chromium.launch({ args: ["--force-device-scale-factor=2", `--window-size=${width},700`, "--hide-scrollbars"] });
+  // On Linux a browser with no window rounds each letter to whole pixels unless it is told not to, and Figma never does.
+  const browser = await playwright(from).chromium.launch({ args: ["--force-device-scale-factor=2", `--window-size=${width},700`, "--hide-scrollbars", "--font-render-hinting=none"] });
   const show = await shower(await browser.newContext({ viewport: null, reducedMotion: "reduce" }));
   /** @type {typeof show | undefined} */
   let sized;
