@@ -40,14 +40,14 @@ test("text with no style is refused: Figma's text styles are where its type is k
   expect(checkMaps([map])).toEqual([expect.stringMatching(/Label.*words.*text style/)]);
 });
 
-test("a map says only that a layer is in its row or over its middle: a line outside its part is measured", () => {
+test("a map says only that a layer is in its row or over its middle: any other place is measured", () => {
   const placed = (place: string) => {
     const map = label();
     Object.assign(map.tree.layers![0], { place });
     return checkMaps([map]);
   };
   expect([placed("row"), placed("centred")]).toEqual([[], []]);
-  expect(placed("outside")).toEqual([expect.stringMatching(/Label.*words.*place.*centred/)]);
+  for (const place of ["outside", "own"]) expect(placed(place)).toEqual([expect.stringMatching(/Label.*words.*place.*"row" or "centred".*measured/)]);
 });
 
 test("a key the plugin keeps for itself is refused before anything is measured", () => {

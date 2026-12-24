@@ -1,8 +1,10 @@
 // What a part's layout and drawings come to in Figma, however the CSS makes them; and what can't be drawn is said.
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { openBrowser } from "../scripts/browser.mjs";
 import type { Layer, TextStyle, Variable } from "../scripts/kit-format.mjs";
-import { layersOf, type MapLayer } from "../scripts/parts.mjs";
+import { layersOf, type MapLayer, type PartMap } from "../scripts/parts.mjs";
+import { placeOf } from "../scripts/places.mjs";
 import { readTokens } from "../scripts/read-tokens.mjs";
 import { tiesOf } from "../scripts/ties.mjs";
 
@@ -26,10 +28,10 @@ const values = (fields: Record<string, { value: unknown }>, ...names: string[]) 
 const LAID = ["layoutMode", "primaryAxisAlignItems", "counterAxisAlignItems", "itemSpacing"];
 
 /** A part drawn from its map. Its font isn't loaded here, so its words are left out of what is measured. */
-async function drawn(css: string, html: string, layers: MapLayer[]) {
+async function drawn(css: string, html: string, layers: MapLayer[], parts: PartMap[] = []) {
   const styles = new Map<string, TextStyle>();
   const tree = await layersOf({
-    page: await show(css, html), root: ".it", look: { Theme: "Light" }, variables, styles,
+    page: await show(css, html), root: ".it", look: { Theme: "Light" }, variables, styles, parts,
     map: { key: "it", name: "It", level: "Atoms", about: "", looks: { Theme: ["Light", "Dark"] }, story: "", root: ".it", props: [], tree: { name: "it", kind: "frame", layers } },
   });
   return { tree, styles, layer: (name: string) => tree.layers?.find((l) => l.name === name) as Layer };
@@ -73,11 +75,129 @@ for (const [what, css, html, says] of [
   });
 }
 
-test("a layer taken out of the row is said, unless the map says where it stands", async () => {
-  const css = ".it{position:relative;display:flex} b,i{position:absolute;top:4px;right:4px;width:8px;height:8px;background:var(--red)}";
-  const { layer, tree } = await drawn(css, '<div class="it"><b></b><i></i></div>', [{ name: "badge", kind: "frame", at: "b" }, { name: "mark", kind: "frame", at: "i", place: "centred" }]);
-  expect(layer("badge").note).toMatch(/place of its own/);
-  expect([layer("mark").note, tree.note]).toEqual([undefined, undefined]);
+/** Where a layer stands: its place, and each distance it keeps. */
+const stands = (l: Layer) => ({ place: l.place, ...Object.fromEntries(["left", "right", "middleX", "top", "bottom", "middleY"].flatMap((f) => (l.fields[f] ? [[f, l.fields[f].value]] : []))) });
+
+for (const [what, css, where] of [
+  ["a corner", "top:4px;right:6px", { right: 7, top: 5 }],
+  ["the bottom, and past it", "bottom:-3px;left:10%", { left: 20.8, bottom: -2 }],
+  ["every side", "inset:2px 0;width:auto;height:auto", { left: 1, right: 1, top: 3, bottom: 3 }],
+  ["the middle, moved back by half of itself", "left:50%;top:50%;transform:translate(-50%,-50%)", { middleX: 0, middleY: 0 }],
+  ["the middle, by its margins", "inset:0;margin:auto", { middleX: 0, middleY: 0 }],
+  ["its full width", "left:0;width:100%;bottom:0", { left: 1, right: 1, bottom: 1 }],
+  ["both sides, by a share of it", "left:10%;right:10%;width:auto;top:0", { left: 20.8, right: 20.8, top: 1 }],
+  ["the end of it, outside", "left:100%;top:0", { right: -7, top: 1 }],
+  ["no side at all", "", { left: 11, top: 6 }],
+] as const) {
+  test(`a layer with a place of its own keeps its distance from ${what}`, async () => {
+    const { layer, tree } = await drawn(`.it{position:relative;display:flex;box-sizing:border-box;width:200px;height:60px;border:1px solid var(--ink);padding:5px 10px} b{position:absolute;width:8px;height:8px;background:var(--red);${css}}`, '<div class="it"><b></b></div>', [{ name: "mark", kind: "frame", at: "b", fill: true }]);
+    expect(stands(layer("mark"))).toEqual({ place: "own", ...where });
+    for (const f of Object.keys(where)) expect(layer("mark").fields[f].plain).toMatch(/Figma can't tie a layer's place$/);
+    expect([layer("mark").fields.layoutSizingHorizontal, layer("mark").note, tree.note]).toEqual([undefined, undefined, undefined]);
+  });
+}
+
+test("where its CSS says it stands is named, and a map can still put it in the middle or in the row", async () => {
+  const css = ".it{position:relative;display:flex;width:90px;height:40px} b,i,u{position:absolute;inset-block-start:var(--gap);right:4px;width:8px;height:8px}";
+  const { layer } = await drawn(css, '<div class="it"><b></b><i></i><u></u></div>', [{ name: "badge", kind: "frame", at: "b" }, { name: "mark", kind: "frame", at: "i", place: "centred" }, { name: "line", kind: "frame", at: "u", place: "row" }]);
+  expect([layer("badge").fields.right.plain, layer("badge").fields.top.plain]).toEqual(["right: 4px. Figma can't tie a layer's place", "inset-block-start: var(--gap). Figma can't tie a layer's place"]);
+  expect([stands(layer("mark")), layer("mark").note]).toEqual([{ place: "centred" }, undefined]);
+  expect([stands(layer("line")), layer("line").note]).toEqual([{ place: "row" }, undefined]);
+});
+
+test("a layer whose wrapper is out of the row stands where the wrapper puts it", async () => {
+  const css = ".it{position:relative;display:flex;width:90px;height:40px} .end{position:absolute;right:0;top:0;padding:3px} .over{position:absolute;inset:0;display:flex;align-items:center;justify-content:center} b{display:block;width:8px;height:8px}";
+  const at = async (wrapper: string) => stands((await drawn(css, `<div class="it"><p>One</p><span class="${wrapper}"><b></b></span></div>`, [{ name: "mark", kind: "frame", at: "b" }])).layer("mark"));
+  expect(await at("end")).toEqual({ place: "own", right: 3, top: 3 });
+  expect(await at("over")).toEqual({ place: "own", middleX: 0, middleY: 0 });
+  expect(await at("")).toEqual({ place: undefined });
+});
+
+test("a copy out of the row has its place too: where the map says it is, or found by its part's own element", async () => {
+  const css = ".it{position:relative;display:flex;width:90px;height:40px} .dot{display:block;width:8px;height:8px} .corner{position:absolute;right:-2px;top:-2px}";
+  const part = (key: string, root: string) => ({ key, name: key, level: "Atoms", about: "", looks: { Theme: ["Light", "Dark"] }, story: "", root, props: [], tree: { name: key, kind: "frame" } }) as PartMap;
+  const copy = (name: string, of = "dot", at?: string) => ({ name, kind: "copy", of, ...(at ? { at } : {}) }) as MapLayer;
+  // The first dot is the box's own, not one of what holds it.
+  const html = '<div class="it"><u class="box"><i class="dot"></i></u><i class="dot"></i><i class="dot corner"></i></div>';
+  const parts = [part("dot", ".dot"), part("box", ".box")];
+  const { layer } = await drawn(css, html, [copy("box", "box"), copy("first"), copy("second")], parts);
+  expect(["box", "first", "second"].map((n) => stands(layer(n)))).toEqual([{ place: undefined }, { place: undefined }, { place: "own", right: -2, top: -2 }]);
+  expect(stands((await drawn(css, html, [copy("only", "dot", ".corner")], parts)).layer("only"))).toEqual({ place: "own", right: -2, top: -2 });
+});
+
+test("words with a place of their own stand by their line, and end where their box does when they break or are cut short", async () => {
+  const at = async (css: string, words: string) => {
+    const { layer } = await drawn(`.it{position:relative;width:100px;height:90px} b{position:absolute;font:400 16px/30px sans-serif;${css}}`, `<div class="it"><b>${words}</b></div>`, [{ name: "words", kind: "frame", at: "b" }]);
+    return stands(layer("words"));
+  };
+  // The font of a layer of words has to be loaded, so their place is asked for without drawing them.
+  const words = async (css: string, text: string) => {
+    const p = await show(`.it{position:relative;width:100px;height:90px} b{position:absolute;font:400 16px/30px sans-serif;${css}}`, `<div class="it"><b>${text}</b></div>`);
+    const { fields = {} } = await placeOf(p, { find: ".it b", box: ".it", root: ".it", words: true });
+    return Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v.value]));
+  };
+  expect(await at("left:0;right:0;top:4px;padding:2px 6px", "One")).toEqual({ place: "own", left: 0, right: 0, top: 4 });
+  // Its padding isn't the words'.
+  expect(await words("left:0;top:4px;padding:2px 6px", "One")).toEqual({ left: 6, top: 6 });
+  expect(await words("left:0;right:0;top:4px;text-align:center", "One")).toEqual({ middleX: 0, top: 4 });
+  expect(await words("left:0;right:0;bottom:4px;padding:0 6px", "Words on more lines than one")).toMatchObject({ left: 6, right: 6, bottom: 4 });
+  expect(await words("left:0;right:0;top:0;padding:0 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis", "Words that are cut short")).toEqual({ left: 6, right: 6, top: 0 });
+});
+
+test("a layer in a box that stands in a line of text is measured from the line", async () => {
+  const [css, html] = [".it{position:relative;line-height:40px;padding:0 5px} b{position:absolute;right:2px;top:0;width:8px;height:8px}", '<p><a class="it">Words<b></b></a></p>'];
+  const { layer, tree } = await drawn(css, html, [{ name: "mark", kind: "frame", at: "b" }]);
+  // The line is all there is in its paragraph.
+  const p = await show(css, html);
+  const [line, mark] = await Promise.all(["p", "b"].map((s) => p.locator(s).boundingBox()));
+  expect([line!.height, mark!.y - line!.y > 5]).toEqual([40, true]);
+  expect(stands(layer("mark"))).toEqual({ place: "own", right: 2, top: mark!.y - line!.y });
+  expect(tree.note).toBeUndefined();
+});
+
+test("words kept to both sides stand in the room between them as the browser has them", async () => {
+  const file = readFileSync(new URL("../../../website/src/fonts/jetbrains-mono-latin-700.woff2", import.meta.url)).toString("base64");
+  const { layer } = await drawn(`@font-face{font-family:"Fern Sans";src:url(data:font/woff2;base64,${file})} .it{position:relative;width:100px;height:40px} b{position:absolute;left:4px;right:6px;top:0;font:700 10px/12px "Fern Sans";text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}`, '<div class="it"><b>One</b></div>', [{ name: "words", kind: "text", at: "b", style: "Small", fill: true }]);
+  expect(stands(layer("words"))).toEqual({ place: "own", left: 4, right: 6, top: 0 });
+  expect([layer("words").fields.textAlignHorizontal.value, layer("words").fields.layoutSizingHorizontal]).toEqual(["CENTER", undefined]);
+});
+
+test("a layer in a box that the browser doesn't draw has nothing to be measured from: it is drawn in the row, and says so", async () => {
+  const { tree } = await drawn(".it{position:relative;width:90px;height:40px} .none{display:contents} b{position:absolute;right:0;top:0;width:8px;height:8px}", '<div class="it"><div class="none"><b></b></div></div>', [{ name: "holds", kind: "frame", at: ".none", bare: true, layers: [{ name: "mark", kind: "frame", at: ".none b" }] }]);
+  const [mark] = tree.layers![0].layers!;
+  expect(stands(mark)).toEqual({ place: undefined });
+  expect(mark.note).toMatch(/place of its own.*drawn in the row/);
+});
+
+test("a place set on the element itself is named, and never one of the elements round it", async () => {
+  const css = ".it{position:relative;left:0;top:0;width:90px;height:40px} b{position:absolute;width:8px;height:8px}";
+  const { layer } = await drawn(css, '<div class="it"><b style="left: 12px; width: 9px"></b></div>', [{ name: "mark", kind: "frame", at: "b" }]);
+  expect([layer("mark").fields.left.plain, layer("mark").fields.top.plain]).toEqual(["left: 12px. Figma can't tie a layer's place", "measured where it is drawn. Figma can't tie a layer's place"]);
+  expect(layer("mark").fields.width).toEqual({ value: 9, plain: "width: 9px" });
+});
+
+test("a layer over the others comes after them, as the browser paints it, and one under them before", async () => {
+  const css = ".it{position:relative;display:flex;width:90px;height:40px} b,i,u,s{width:8px;height:8px} b,i,s{position:absolute} s{z-index:-1} u{display:block} .up{position:relative}";
+  const layers = ["b", "u", "i", "s"].map((at) => ({ name: at, kind: "frame", at }) as MapLayer);
+  const names = async (html: string) => (await drawn(css, `<div class="it">${html}</div>`, layers)).tree.layers!.map((l) => l.name);
+  expect(await names("<b></b><u></u><i></i><s></s>")).toEqual(["s", "u", "b", "i"]);
+  expect(await names('<b></b><u class="up"></u><i></i><s></s>')).toEqual(["s", "b", "u", "i"]);
+});
+
+test("a layer out of the row in a slot with no element of its own is drawn in the row, and that is said", async () => {
+  const css = ".it{position:relative;display:flex;width:90px;height:40px} b{position:absolute;right:0;width:8px;height:8px}";
+  const { layer } = await drawn(css, '<div class="it"><b></b></div>', [{ name: "body", kind: "slot", prop: "Body", layers: [{ name: "mark", kind: "frame", at: "b" }] }]);
+  const [mark] = layer("body").layers!;
+  expect([stands(mark), mark.note]).toEqual([{ place: undefined }, expect.stringMatching(/place of its own.*drawn in the row/)]);
+});
+
+test("the page is as it was once a place is measured", async () => {
+  const css = ".it{position:relative;display:flex;padding:8px} b{position:absolute;right:0;width:8px;height:8px}";
+  const p = await show(css, '<div class="it" style="color: red;"><b></b></div>');
+  const map = { key: "it", name: "It", level: "Atoms", about: "", looks: { Theme: ["Light", "Dark"] }, story: "", root: ".it", props: [], tree: { name: "it", kind: "frame", layers: [{ name: "mark", kind: "frame", at: "b" }] } } as PartMap;
+  const before = await p.evaluate(() => document.body.innerHTML);
+  await layersOf({ page: p, root: ".it", map, look: { Theme: "Light" }, variables, styles: new Map(), parts: [] });
+  expect(await p.evaluate(() => document.body.innerHTML)).toBe(before);
 });
 
 test("rings lie under what a part holds, and the keyboard's over it, each with a name of its own", async () => {

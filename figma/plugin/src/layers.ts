@@ -87,17 +87,17 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
     else old?.remove();
     quiet = true;
   }
-  await settle(walk, node, at.label, at.key, [...(at.loose ? [] : [shown(node)]), ...settingsOf(walk, layer, node)], quiet);
+  const inRow = !at.loose && (layer.place ?? "row") === "row" && inARow(node);
+  await settle(walk, node, at.label, at.key, [...(at.loose ? [] : [shown(node)]), ...(inRow ? [rowSetting(node as Frame, true)] : []), ...settingsOf(walk, layer, node)], quiet);
   if (layer.kind === "shape") {
-    const drawing = node as FrameNode;
-    for (const [i, v] of drawing.children.entries()) {
+    const drawing = (node as FrameNode).children;
+    for (const [i, v] of drawing.entries()) {
       if (walk.write && !keyOf(v)) {
         mark(v, `${at.key}/drawing/${i}`);
-        v.name = drawing.children.length > 1 ? `drawing ${i + 1}` : "drawing";
+        v.name = drawing.length > 1 ? `drawing ${i + 1}` : "drawing";
       }
       await settle(walk, v, at.label, at.key, lineSettings(walk, layer, v as VectorNode), quiet);
     }
-    return node;
   }
   const inside = { ...at, quiet };
   if (layer.kind !== "copy" && laid(layer)) await drawInside(walk, node as Parent, layer.layers ?? [], inside);
@@ -111,9 +111,16 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
     await settle(walk, node, at.label, at.key, [start(walk, slot, name, layer.of!, quiet)], quiet);
     await drawInside(walk, slot, held, { ...inside, key: `${at.key}/${name}` }, { copy: node as InstanceNode, of: layer.of!, name });
   }
-  // Its middle is known once it holds what it holds.
-  if (layer.place === "centred") await settle(walk, node, at.label, at.key, middleSettings(node as Frame), quiet);
+  // How far it is from a side is known once it holds what it holds.
+  if (layer.place === "centred" || layer.place === "own") await settle(walk, node, at.label, at.key, placeSettings(layer, node as Frame), quiet);
   return node;
+}
+
+const inARow = (n: SceneNode) => Boolean(n.parent && "layoutMode" in n.parent && n.parent.layoutMode !== "NONE");
+/** Whether a layer stands in the row of what holds it, or out of it. */
+function rowSetting(n: Frame, inside: boolean): Setting {
+  const say = (it: boolean) => (it ? "in its row" : "out of its row");
+  return { field: "place", want: say(inside), now: () => say(n.layoutPositioning !== "ABSOLUTE"), set: () => void (n.layoutPositioning = inside ? "AUTO" : "ABSOLUTE") };
 }
 
 /** On by default. The browser shows no part that is hidden, so none in the kit is. */
@@ -265,31 +272,35 @@ function layoutSettings(walk: Walk, fields: Fields, n: Frame): Setting[] {
   ];
 }
 
+// Resizing fixes both sizes. The one that isn't meant goes back to what it was. An empty row has no height yet, and Figma
+// refuses a size of nothing.
+const some = (size: number) => Math.max(size, 0.01);
+function wide(n: Shaped, v: number) {
+  const down = n.layoutSizingVertical;
+  n.resize(some(v), some(n.height));
+  if (down !== "FIXED") n.layoutSizingVertical = down;
+}
+function tall(n: Shaped, v: number) {
+  const across = n.layoutSizingHorizontal;
+  n.resize(some(n.width), some(v));
+  if (across !== "FIXED") n.layoutSizingHorizontal = across;
+}
+
+/** Whether a layer out of the row keeps its distance from both sides, across or down: they then make its size. */
+const spans = (fields: Fields, down = false) => Boolean(down ? fields.top && fields.bottom : fields.left && fields.right);
+
 function sizeSettings(walk: Walk, layer: Layer, n: Shaped): Setting[] {
   const { fields } = layer;
   const settings: Setting[] = [];
-  // Resizing fixes both sizes. The one that isn't meant goes back to what it was. An empty row has no height yet, and
-  // Figma refuses a size of nothing.
-  const some = (size: number) => Math.max(size, 0.01);
-  const wide = (v: number | null) => {
-    const down = n.layoutSizingVertical;
-    n.resize(some(v!), some(n.height));
-    if (down !== "FIXED") n.layoutSizingVertical = down;
-  };
-  const tall = (v: number | null) => {
-    const across = n.layoutSizingHorizontal;
-    n.resize(some(n.width), some(v!));
-    if (across !== "FIXED") n.layoutSizingHorizontal = across;
-  };
-  if (fields.width) settings.push(tieable(walk, n, "width", fields.width, null, wide));
-  if (fields.height) settings.push(tieable(walk, n, "height", fields.height, null, tall));
+  if (fields.width) settings.push(tieable(walk, n, "width", fields.width, null, (v) => wide(n, v!)));
+  if (fields.height) settings.push(tieable(walk, n, "height", fields.height, null, (v) => tall(n, v!)));
   for (const f of ["minWidth", "maxWidth", "minHeight", "maxHeight"] as const) {
     if (laid(layer) || fields[f]) settings.push(tieable(walk, n, f, fields[f], null, (v) => void (n[f] = v)));
   }
   const fill = fields.layoutSizingHorizontal?.value as "FILL" | undefined;
   if (laid(layer) || fill) {
-    const across = fill ?? (fields.width ? "FIXED" : "HUG");
-    const down = (fields.layoutSizingVertical?.value as "FILL" | undefined) ?? (fields.height ? "FIXED" : "HUG");
+    const across = fill ?? (fields.width || spans(fields) ? "FIXED" : "HUG");
+    const down = (fields.layoutSizingVertical?.value as "FILL" | undefined) ?? (fields.height || spans(fields, true) ? "FIXED" : "HUG");
     settings.push({ field: "layoutSizingHorizontal", want: across, now: () => n.layoutSizingHorizontal, set: () => void (n.layoutSizingHorizontal = across) });
     if (laid(layer)) settings.push({ field: "layoutSizingVertical", want: down, now: () => n.layoutSizingVertical, set: () => void (n.layoutSizingVertical = down) });
   }
@@ -341,27 +352,37 @@ function paintSettings(walk: Walk, layer: Layer, n: Frame | RectangleNode): Sett
 
 const lineWidth = (walk: Walk, layer: Layer, n: Shaped) => tieable(walk, n, "strokeWeight", layer.fields.strokeWeight, 1, (v) => void (n.strokeWeight = v ?? 1), n.type === "VECTOR" ? undefined : SIDES);
 
-/** Over the middle of what it is in, whatever the size of either, and out of the row. */
-function middleSettings(n: Frame): Setting[] {
-  const up = () => n.parent as Frame;
-  const off = (at: number, size: number, of: number) => at + size / 2 - of / 2;
-  return [
-    { field: "layoutPositioning", want: "ABSOLUTE", now: () => n.layoutPositioning, set: () => void (n.layoutPositioning = "ABSOLUTE") },
-    { field: "constraints", want: "CENTER CENTER", now: () => `${n.constraints.horizontal} ${n.constraints.vertical}`, set: () => void (n.constraints = { horizontal: "CENTER", vertical: "CENTER" }) },
-    {
-      field: "distance from the middle",
-      want: 0,
-      // Figma may put it on a whole pixel.
-      now: () => {
-        const far = Math.max(Math.abs(off(n.x, n.width, up().width)), Math.abs(off(n.y, n.height, up().height)));
-        return far <= 0.5 ? 0 : far;
-      },
-      set: () => {
-        n.x = (up().width - n.width) / 2;
-        n.y = (up().height - n.height) / 2;
-      },
-    },
-  ];
+/** What a layer out of the row keeps its distance from as what holds it grows, across and down. */
+const pinSetting = (n: Frame, horizontal: ConstraintType, vertical: ConstraintType): Setting => ({
+  field: "constraints",
+  want: `${horizontal} ${vertical}`,
+  now: () => `${n.constraints.horizontal} ${n.constraints.vertical}`,
+  set: () => void (n.constraints = { horizontal, vertical }),
+});
+
+const WAYS = [
+  { at: "x", size: "width", near: "left", far: "right", middle: "middleX", says: "middle, across", resize: wide },
+  { at: "y", size: "height", near: "top", far: "bottom", middle: "middleY", says: "middle, down", resize: tall },
+] as const;
+
+/** A layer out of the row: as far from the sides it keeps to, or from the middle, as the code has it, whatever the size of either. */
+function placeSettings(layer: Layer, n: Frame): Setting[] {
+  const fields: Fields = layer.place === "centred" ? { middleX: plainly(0), middleY: plainly(0) } : layer.fields;
+  const [across, down] = WAYS.map(({ near, far, middle }): ConstraintType => (fields[middle] ? "CENTER" : !fields[far] ? "MIN" : fields[near] ? "STRETCH" : "MAX"));
+  return [rowSetting(n, false), pinSetting(n, across, down), ...WAYS.flatMap(({ at, size, near, far, middle, says, resize }): Setting[] => {
+    const left = () => (n.parent as Frame)[size] - n[size];
+    const [a, b, c] = [near, far, middle].map((f) => fields[f] && Number(fields[f].value));
+    const set = () => {
+      if (a !== undefined && b !== undefined) {
+        resize(n, (n.parent as Frame)[size] - a - b);
+        if (n.type as string === "TEXT") (n as unknown as TextNode).textAutoResize = "HEIGHT";
+      }
+      n[at] = a ?? (b === undefined ? left() / 2 + c! : left() - b);
+    };
+    const from = (want: number | undefined, v: Value<unknown> | undefined, side: string, far: () => number): Setting[] =>
+      want === undefined ? [] : [{ field: `distance from the ${side}`, want, why: reason(v), now: () => (Math.abs(far() - want) <= 0.5 ? want : far()), set }]; // Figma may put it on a whole pixel.
+    return [...from(a, fields[near], near, () => n[at]), ...from(b, fields[far], far, () => left() - n[at]), ...from(c, fields[middle], says, () => n[at] - left() / 2)];
+  })];
 }
 
 /** The keyboard's ring: outside its part by its distance and its own line, and as wide as the part whatever its words. */
@@ -378,8 +399,8 @@ function ringSettings(layer: Layer, n: Frame | RectangleNode): Setting[] {
   };
   const both = (a: number, b: number): Held => (Math.abs(a - b) <= 0.02 ? a : [a, b]);
   return [
-    { field: "layoutPositioning", want: "ABSOLUTE", now: () => n.layoutPositioning, set: () => void (n.layoutPositioning = "ABSOLUTE") },
-    { field: "constraints", want: "STRETCH STRETCH", now: () => `${n.constraints.horizontal} ${n.constraints.vertical}`, set: () => void (n.constraints = { horizontal: "STRETCH", vertical: "STRETCH" }) },
+    rowSetting(n as Frame, false),
+    pinSetting(n as Frame, "STRETCH", "STRETCH"),
     { field: "insetX", want: x.value, why: x.plain, now: () => both(-n.x - line, n.width + n.x - up().width - line), set: place },
     { field: "insetY", want: y.value, why: y.plain, now: () => both(-n.y - line, n.height + n.y - up().height - line), set: place },
   ];
@@ -471,7 +492,7 @@ function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
 /** The room words have: as wide as they are, or a width, given or the row's, where they break into lines. */
 function roomSettings(walk: Walk, fields: Fields, n: TextNode): Setting[] {
   const fill = fields.layoutSizingHorizontal?.value === "FILL";
-  const breaks = fill || Boolean(fields.width);
+  const breaks = fill || Boolean(fields.width) || spans(fields);
   const how = breaks ? "HEIGHT" : "WIDTH_AND_HEIGHT";
   const side = String(fields.textAlignHorizontal?.value ?? "LEFT") as TextNode["textAlignHorizontal"];
   const settings: Setting[] = [

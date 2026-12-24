@@ -36,12 +36,14 @@ export const FORMAT = 2;
 /** @typedef {Record<string, string>} Look */
 /**
  * A layer. A `copy` is a copy `of` another part, in one of its looks, with its words `set`; a `slot` takes anything,
- * and `layers` is what it holds at first. `slots` is what a copy holds in its part's slots, by their property. `place` is where it sits: in its parent's row, centred over it, or outside its box.
+ * and `layers` is what it holds at first. `slots` is what a copy holds in its part's slots, by their property. `place` is where it sits: in its parent's row, centred over it, outside its box, or in a place of its `own`, which
+ * its `fields` say: how far it is from the sides it keeps to (`left`, `right`, `top`, `bottom`), or from the middle
+ * (`middleX`, `middleY`). Kept to both sides, it is as large as they leave it.
  * `prop` names the part's property that reaches it, `style` its text style, `path` its drawing. A shape with neither fills
  * nor strokes has its colours in its `path`. Its line lies inside its edge and takes room, unless `fields.strokeAlign`
  * says which side it is on: the code then draws it as a shadow, which takes none.
  * @typedef {{
- *   name: string, kind: "frame" | "text" | "shape" | "copy" | "slot", place?: "row" | "centred" | "outside",
+ *   name: string, kind: "frame" | "text" | "shape" | "copy" | "slot", place?: "row" | "centred" | "outside" | "own",
  *   fields: Record<string, Value<number | string>>, fills?: Value<Rgba>[], strokes?: Value<Rgba>[],
  *   words?: string, prop?: string, style?: string, path?: string, of?: string, look?: Look,
  *   set?: Record<string, string>, slots?: Record<string, Layer[]>, note?: string, layers?: Layer[],
@@ -146,6 +148,11 @@ export function checkKit(given, project) {
       const missing = ["strokeWeight", "insetX", "insetY"].filter((f) => !layer.fields[f]);
       if (missing.length) problems.push(`${where}: ${layer.name} is a line outside its part, and has no ${missing.join(" and ")}.`);
     }
+    if (layer.place === "own") {
+      const missing = [["left", "right", "middleX"], ["top", "bottom", "middleY"]].filter((sides) => !sides.some((f) => layer.fields[f]));
+      if (missing.length) problems.push(`${where}: ${layer.name} has a place of its own, and doesn't say how far it is from ${missing.map(([a, b]) => `the ${a} or the ${b}`).join(", or from ")}.`);
+    }
+    if (layer.place && layer.place !== "row" && Object.values(layer.fields).some((v) => v.value === "FILL")) problems.push(`${where}: ${layer.name} fills its row, and isn't in it.`);
     if (layer.style !== undefined && !styles.has(layer.style)) problems.push(`${where}: ${layer.name} has the text style ${layer.style}, which isn't in the kit.`);
     if (layer.prop !== undefined && !props.some((p) => p.name === layer.prop)) problems.push(`${where}: ${layer.name} is reached by ${layer.prop}, which isn't one of its properties.`);
     if (layer.prop !== undefined && layer.fields.textDecoration) problems.push(`${where}: ${layer.name} is underlined and reached by ${layer.prop}. Figma would underline every look: put the underline in a text style.`);

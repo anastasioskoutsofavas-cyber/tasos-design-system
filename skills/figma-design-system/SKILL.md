@@ -102,13 +102,13 @@ Tokens that never become CSS variables, such as ones kept in JavaScript, need a 
 | Field | What it says |
 | --- | --- |
 | `kind` | `frame` a box, `text` an element's own words, `shape` an svg, `copy` a copy of another part, `slot` a place that takes anything |
-| `at` | its element, from the part's root. Left out, it is the root itself |
+| `at` | its element, from the part's root. Left out, it is the root itself; for a copy, the element its own part is found by |
 | `prop` | the part's property that reaches it |
 | `style` | its text style. Two that differ in size, line, weight or font need two names |
 | `of`, `look`, `set` | for a copy: which part, in which look (one value for every look that part has), with which words |
 | `slots` | for a copy: what it holds in its part's slots, `{ Body: [layers] }` |
 | `layers` | what is inside, in order. For a slot, what it holds at first |
-| `place` | `"centred"` for one that sits over the middle of its row |
+| `place` | only to put right what was measured. A layer its CSS takes out of the row (`position: absolute`) keeps its distance from the sides, or from the middle, by itself. `"centred"` holds one over the middle, `"row"` keeps one in the row |
 | `wide`, `fill` | a part that fills its page; a layer that takes what is left of its row |
 | `bare` | a box that only holds: what is in it is measured, it isn't |
 

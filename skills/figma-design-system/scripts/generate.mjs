@@ -73,7 +73,7 @@ export async function generate(settings) {
           throw new Error(`${map.name}, ${lookName(look)}: its words couldn't be set. ${cause.message.split("\n")[0]}`, { cause });
         });
         const box = await boxOf(page, root);
-        const tree = await layersOf({ page, root, map, look, variables, styles });
+        const tree = await layersOf({ page, root, map, look, variables, styles, parts: settings.parts });
         const called = [map.key, ...Object.values(look)].join("-").toLowerCase().replace(/[^\w-]+/g, "-");
         // Two looks named in letters a file's name leaves out would share one.
         let picture = `pictures/${called}.png`;

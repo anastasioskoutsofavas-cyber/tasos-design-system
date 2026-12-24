@@ -127,6 +127,16 @@ describe("a kit is refused", () => {
     expect(ring({ strokeWeight: line })).toEqual([expect.stringMatching(/Label.*ring.*insetX and insetY/)]);
   });
 
+  test("when a layer with a place of its own doesn't say how far it is from a side or the middle, or fills the row it isn't in", () => {
+    const placed = (place: Layer["place"], ...names: string[]) => spoiled((k) => void frame(k).layers!.push({ name: "mark", kind: "frame", place, fields: Object.fromEntries(names.map((n) => [n, { value: n.startsWith("layout") ? "FILL" : 1, plain: "x" }])) }));
+    expect([placed("own", "right", "middleY"), placed("own", "left", "right", "top")]).toEqual([[], []]);
+    expect(placed("own", "right")).toEqual([expect.stringMatching(/Label.*mark.*from the top or the bottom/)]);
+    expect(placed("own", "middleY")).toEqual([expect.stringMatching(/Label.*mark.*from the left or the right/)]);
+    expect(placed("own", "right", "top", "layoutSizingHorizontal")).toEqual([expect.stringMatching(/Label.*mark fills its row/)]);
+    expect(placed("centred", "layoutSizingHorizontal")).toEqual([expect.stringMatching(/Label.*mark fills its row/)]);
+    expect(placed("row", "layoutSizingHorizontal")).toEqual([]);
+  });
+
   test("when a colour is in one theme only", () => {
     const said = spoiled((k) => void k.variables.push({ ...k.variables[0], key: "Colour light/color/lost", name: "color/lost" }));
     expect(said).toEqual([expect.stringMatching(/color\/lost.*Colour dark/)]);

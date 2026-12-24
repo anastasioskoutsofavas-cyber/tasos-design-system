@@ -5,10 +5,10 @@
  * @typedef {{ n: number | string, css: string, says?: string }} RawValue
  * @typedef {{ c: string, css: string, says?: string }} RawColour
  * @typedef {{
- *   fields: Record<string, RawValue>, fills: RawColour[], strokes: RawColour[], notes: string[], path?: string, painted?: boolean, apart?: boolean, over?: number,
+ *   fields: Record<string, RawValue>, fills: RawColour[], strokes: RawColour[], notes: string[], path?: string, painted?: boolean, over?: number,
  *   ring?: { fields: Record<string, RawValue>, strokes: RawColour[] },
  *   flats?: Record<string, { spread: RawValue, colour: RawColour, text: string, inset?: boolean, covers?: boolean }>,
- * }} Raw `apart`: its CSS takes it out of the row it is in; `over`: standing in a line of text, how much further it reaches in Figma, above and below, where a box is as tall as its line. A drawing in several colours has them in its `path`, and `painted`.
+ * }} Raw `over`: standing in a line of text, how much further it reaches in Figma, above and below, where a box is as tall as its line. A drawing in several colours has them in its `path`, and `painted`.
  *   `flats`: its shadows that are neither soft nor moved, each by its place in the list, which stays when another comes or goes
  */
 
@@ -23,7 +23,6 @@ export function readLayer(el, kind) {
   /** @type {Raw} */
   const raw = { fields: {}, fills: [], strokes: [], notes: [] };
   const { fields } = raw;
-  if (/absolute|fixed/.test(s.position)) raw.apart = true;
   const seen = (/** @type {string} */ c) => c !== "none" && c !== "transparent" && !/^rgba\(.*, 0\)$|\/ 0\)$/.test(c);
   /** A colour as red, green and blue, whatever space it is written in: what a token is read as, too. */
   const rgb = (/** @type {string} */ c) => {

@@ -3,6 +3,7 @@
 // those are measured, so a part in Figma can't be a drawing by hand.
 import { otherFont } from "./browser.mjs";
 import { lookName, wrongKey } from "./kit-format.mjs";
+import { inOrder, placeOf } from "./places.mjs";
 import { tiesOf } from "./ties.mjs";
 
 /** @typedef {import("playwright").Page} Page */
@@ -13,8 +14,8 @@ import { tiesOf } from "./ties.mjs";
 /** @typedef {import("./kit-format.mjs").TextStyle} TextStyle */
 /** @typedef {import("./kit-format.mjs").TextField} TextField */
 /**
- * A layer of a part. `at` finds its element inside the part's own ("" or nothing is the part itself); a text layer is
- * that element's own words. `style` names its text style, one
+ * A layer of a part. `at` finds its element inside the part's own ("" or nothing is the part itself, or for a copy the
+ * element its own part is found by); a text layer is that element's own words. `place` puts right what is measured. `style` names its text style, one
  * for each size when the part has sizes. `look` picks a copy's look from the part's. `wide` is a part
  * that fills its place, `fill` a layer that fills what is left of its row. `slots` is what a copy holds in its part's
  * slots. `bare` is a box that is another layer's: only what it holds is measured. A slot with no `at` has no element of
@@ -51,7 +52,7 @@ export function checkMaps(maps) {
           problems.push(`${m.name}: ${l.name} has ${k}. A map says what a part is made of; how it looks is measured.`);
         }
       }
-      if (l.place && !["row", "centred"].includes(l.place)) problems.push(`${m.name}: ${l.name} has the place "${l.place}". A map can only say "centred"; a line that lies outside its part is measured.`);
+      if (l.place && !["row", "centred"].includes(l.place)) problems.push(`${m.name}: ${l.name} has the place "${l.place}". A map can only say "row" or "centred"; any other place is measured.`);
       if (l.kind === "text" && !l.style) problems.push(`${m.name}: ${l.name} is text and names no text style. Give it one, such as "Body".`);
       [...(l.layers ?? []), ...Object.values(l.slots ?? {}).flat()].forEach(walk);
     };
@@ -111,32 +112,33 @@ export const boxOf = (page, root) =>
 
 /**
  * A part's layers in the look the page shows, measured and tied.
- * @param {{ page: Page, root: string, map: PartMap, look: Look, variables: readonly Variable[], styles: Map<string, TextStyle> }} at
+ * @param {{ page: Page, root: string, map: PartMap, look: Look, variables: readonly Variable[], styles: Map<string, TextStyle>, parts: readonly PartMap[] }} at `parts`: all the kit's, of which some are copied here
  * @returns {Promise<Layer>}
  */
-export async function layersOf({ page, root, map, look, variables, styles }) {
+export async function layersOf({ page, root, map, look, variables, styles, parts }) {
   const theme = /** @type {"Light" | "Dark"} */ (look.Theme);
   const where = `${map.name}, ${lookName(look)}`;
 
-  /** @param {MapLayer} l @param {Layer} [row] the layer it is in @param {string} [rowAt] that one's element @returns {Promise<Layer>} */
-  const layer = async (l, row, rowAt) => {
+  /** @param {MapLayer} l @param {Layer} [row] the layer it is in @param {Layer["fields"]} [own] how far it is from the sides of that one, when it is out of its row @returns {Promise<Layer>} */
+  const layer = async (l, row, own) => {
+    const place = own ? "own" : l.place;
     /** @type {Layer} */
-    const made = { name: l.name, kind: l.kind, ...(l.place ? { place: l.place } : {}), fields: {}, ...(l.prop ? { prop: l.prop } : {}) };
+    const made = { name: l.name, kind: l.kind, ...(place ? { place } : {}), fields: { ...own }, ...(l.prop ? { prop: l.prop } : {}) };
     const selector = within(root, l.at);
-    if (l.fill) made.fields.layoutSizingHorizontal = { value: "FILL", plain: "layout" };
+    // What is out of the row can't fill it.
+    const fill = l.fill && (!place || place === "row");
+    if (fill) made.fields.layoutSizingHorizontal = { value: "FILL", plain: "layout" };
     if (l.kind === "copy") {
       made.of = l.of;
       made.look = l.look ? l.look(look) : { Theme: theme };
       if (l.set) made.set = l.set;
-      for (const [name, held] of Object.entries(l.slots ?? {})) {
-        const list = ((made.slots ??= {})[name] = /** @type {Layer[]} */ ([]));
-        for (const h of held) list.push(await layer(h));
-      }
+      for (const [name, held] of Object.entries(l.slots ?? {})) (made.slots ??= {})[name] = await hold(held);
       return made;
     }
-    if (l.kind === "slot" && l.at === undefined && row) {
+    const placeless = l.kind === "slot" && l.at === undefined;
+    if (placeless && row) {
       for (const f of ["layoutMode", "counterAxisAlignItems", "itemSpacing"]) if (row.fields[f]) made.fields[f] = row.fields[f];
-      if (l.fill) made.fields.layoutSizingVertical = { value: "FILL", plain: "layout" };
+      if (fill) made.fields.layoutSizingVertical = { value: "FILL", plain: "layout" };
     } else if (!l.bare) {
       const m = await tiesOf(page, selector, l.kind === "slot" ? "frame" : l.kind, variables, theme).catch((cause) => {
         throw new Error(`${where}: ${l.name} can't be drawn. ${cause.message.split("\n")[0]}`, { cause });
@@ -145,7 +147,6 @@ export async function layersOf({ page, root, map, look, variables, styles }) {
       if (!m.painted && (l.kind !== "text" || m.fills.length)) made.fills = m.fills;
       if (!m.painted && l.kind !== "text") made.strokes = m.strokes;
       if (m.path) made.path = m.path;
-      if (m.apart && l !== map.tree && !l.place && (l.at ?? "") !== rowAt) m.notes.push("Its CSS gives it a place of its own; it is drawn in the row.");
       ringed(made, m, l);
       if (m.notes.length) made.note = m.notes.join(" ");
       if (l.wide) made.fields.width = { value: (await boxOf(page, selector)).width, plain: "it fills its place; this is the width it is drawn at" };
@@ -155,18 +156,48 @@ export async function layersOf({ page, root, map, look, variables, styles }) {
         const other = await otherFont(page, selector, family);
         if (other) throw new Error(`${where}: ${l.name} names ${family}, but the browser drew it in ${other}. Load the font in your examples, or install it on this computer, or its sizes would be another font's.`);
         // Which side its lines stand to shows only where they have room.
-        if (l.fill) delete made.fields.width;
-        if (!l.fill && !made.fields.width) delete made.fields.textAlignHorizontal;
+        const kept = own?.left && own.right;
+        if (fill || kept) delete made.fields.width;
+        if (!fill && !kept && !made.fields.width) delete made.fields.textAlignHorizontal;
         if (l.style) styled(made, forLook(l.style, look));
       }
     }
-    const inside = [];
-    for (const child of l.layers ?? []) inside.push(await layer(child, made, l.at ?? ""));
+    const inside = await hold(l.layers ?? [], made, placeless ? undefined : selector);
     // The keyboard's ring is drawn over what a box holds, a shadow under it.
     const rings = made.layers ?? [];
     const under = rings.filter((r) => r.name !== FOCUS);
     if (inside.length || rings.length) made.layers = [...under, ...inside, ...rings.filter((r) => r.name === FOCUS)];
     return made;
+  };
+
+  /** The element a part is found by, in a look as near this one as it has. @param {PartMap} part @param {Look} [of] */
+  const rootOf = (part, of) => forLook(part.root, of ?? { ...looksOf(part)[0], Theme: theme });
+
+  /**
+   * What a layer holds, each where the browser has it.
+   * @param {MapLayer[]} held @param {Layer} [row] @param {string} [box] the layer's element, if it has one of its own
+   */
+  const hold = async (held, row, box) => {
+    /** A copy's element, when the map doesn't say. @param {MapLayer} l @returns {import("./places.mjs").Copied | undefined} */
+    const copied = (l) => {
+      const of = (/** @type {MapLayer} */ c) => {
+        const part = c.kind === "copy" && c.at === undefined && parts.find((p) => p.key === c.of);
+        return part ? rootOf(part, c.look?.(look)) : undefined;
+      };
+      const mine = of(l);
+      const alike = held.filter((c) => mine && of(c) === mine);
+      return mine ? { of: mine, nth: alike.indexOf(l), many: alike.length, parts: parts.filter((p) => p !== map).map((p) => rootOf(p)), beside: held.flatMap((c) => (c.at === undefined ? [] : [within(root, c.at)])) } : undefined;
+    };
+    const inside = [];
+    for (const l of held) {
+      const find = l.at === undefined && l.kind !== "text" ? copied(l) : within(root, l.at);
+      const { paint, out, fields } = find ? await placeOf(page, { find, box: box ?? null, root, words: l.kind === "text" }) : { paint: 0, out: false, fields: undefined };
+      const own = l.place ? undefined : fields;
+      const made = await layer(l, row, own);
+      if (out && !own && !l.place) made.note = [made.note, "Its CSS gives it a place of its own; it is drawn in the row."].filter(Boolean).join(" ");
+      inside.push({ layer: made, paint, own: Boolean(own) });
+    }
+    return inOrder(inside);
   };
 
   /**

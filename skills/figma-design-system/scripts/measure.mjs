@@ -13,7 +13,7 @@ import { asWritten, translate } from "./translate.mjs";
 /**
  * @typedef {{
  *   fields: Record<string, Value<number | string>>, fills: Value<Rgba>[], strokes: Value<Rgba>[], notes: string[],
- *   path?: string, painted?: boolean, apart?: boolean, over?: number, ring?: import("./rings.mjs").Ring, rings?: import("./rings.mjs").Ring[],
+ *   path?: string, painted?: boolean, over?: number, ring?: import("./rings.mjs").Ring, rings?: import("./rings.mjs").Ring[],
  * }} Measured `ring`: its outline; `rings`: the lines round it or inside it that the code draws as shadows, the lowest first
  */
 
@@ -60,7 +60,6 @@ export function shape(raw, make) {
     strokes: paints(raw.strokes, "strokes."),
     ...(raw.painted ? { painted: true } : {}),
     notes: raw.notes,
-    ...(raw.apart ? { apart: true } : {}),
     ...(raw.over ? { over: raw.over } : {}),
     ...(raw.path ? { path: raw.path } : {}),
     ...(raw.ring ? { ring: { fields: values(raw.ring.fields, "ring.fields."), strokes: paints(raw.ring.strokes, "ring.strokes.") } } : {}),
@@ -80,6 +79,8 @@ const writers = (css) => {
   if (/^padding-(top|bottom)$/.test(css)) own.push("padding-block");
   if (css === "min-height") own.push("min-block-size");
   if (css === "width") own.push("inline-size");
+  const logical = { left: "inset-inline-start", right: "inset-inline-end", top: "inset-block-start", bottom: "inset-block-end" }[css];
+  if (logical) own.push(logical, logical.replace(/-\w+$/, ""), "inset");
   return own;
 };
 
@@ -90,18 +91,22 @@ const writers = (css) => {
  */
 export async function declarations(page, selector) {
   const nodeId = await nodeOf(page, selector);
-  const { matchedCSSRules = [], inherited = [] } = await sessionOf(page).send("CSS.getMatchedStylesForNode", { nodeId });
-  const from = [matchedCSSRules, ...inherited.map((i) => i.matchedCSSRules)];
+  const { inlineStyle, matchedCSSRules = [], inherited = [] } = await sessionOf(page).send("CSS.getMatchedStylesForNode", { nodeId });
+  /** The rules for one element, and last what is set on it. A font put there for the drawing is no one's writing. @param {typeof matchedCSSRules} rules @param {typeof inlineStyle} set */
+  const written = (rules, set) => [...rules.map(({ rule: { origin, style } }) => ({ origin, style })), ...(set ? [{ origin: "regular", style: { cssProperties: set.cssProperties.filter((p) => asWritten(p.value).written === p.value) } }] : [])];
+  const own = written(matchedCSSRules, inlineStyle);
+  const from = [own, ...inherited.map((i) => written(i.matchedCSSRules, i.inlineStyle))];
   return (css) => {
     const names = writers(css);
-    for (const rules of from) {
+    // Where an element stands is never taken from the one it is in.
+    for (const rules of names.includes("inset") ? [own] : from) {
       // The rules come weakest first.
-      for (const { rule } of [...rules].reverse()) {
-        const found = rule.origin === "regular" && [...rule.style.cssProperties].reverse().find((p) => names.includes(p.name) && p.text && !p.disabled);
+      for (const { origin, style } of [...rules].reverse()) {
+        const found = origin === "regular" && [...style.cssProperties].reverse().find((p) => names.includes(p.name) && p.text && !p.disabled);
         if (found) return `${found.name}: ${asWritten(found.value).written}`;
       }
       // One of the browser's own keeps what the page round it says away: a button doesn't take the page's font.
-      if (rules.some(({ rule }) => rule.origin === "user-agent" && rule.style.cssProperties.some((p) => names.includes(p.name)))) break;
+      if (rules.some(({ origin, style }) => origin === "user-agent" && style.cssProperties.some((p) => names.includes(p.name)))) break;
     }
     return "the browser's own";
   };
