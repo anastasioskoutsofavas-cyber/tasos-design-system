@@ -75,6 +75,9 @@ export function start(walk: Walk, slot: SlotNode, name: string, of: string, made
 /** Whether what a copy holds has something a person put there. */
 export const filledByHand = (walk: Walk, copy: InstanceNode) => slotsIn(copy).some((s) => s.children.some((n) => !keyOf(n) || walk.looks.has(keyOf(n))));
 
+/** The key of every part in the file, a person's too. The pages are loaded by now. */
+const partsHere = () => figma.root.children.flatMap((p) => p.findAllWithCriteria({ types: ["COMPONENT_SET", "COMPONENT"] }).map((n) => n.key));
+
 /** Which parts Figma offers first for each slot. All parts have to be there, so it comes after them. */
 export async function offers(walk: Walk, c: Component) {
   const set = walk.tops.get(c.key) as ComponentSetNode | undefined;
@@ -89,11 +92,12 @@ export async function offers(walk: Walk, c: Component) {
     }));
     const now = () => (set.componentPropertyDefinitions[id].preferredValues ?? []).map((v) => sets.get(v.key) ?? "another part");
     // In a copied or imported file every part has a new key, and the slots still hold the old ones.
-    const copied = now().length > 0 && now().every((o) => o === "another part");
+    const offered = (set.componentPropertyDefinitions[id].preferredValues ?? []).map((v) => v.key);
+    const copied = offered.length > 0 && !partsHere().some((k) => offered.includes(k));
     await settle(walk, set, `${c.name}: ${p.name}`, c.key, [
       {
         field: `what ${p.name} offers`,
-        ...(copied ? { figmas: true, says: "points at the parts of the file this one was copied from" } : {}),
+        ...(copied ? { figmas: true, says: "points at parts that aren't in this file, as in a copied one" } : {}),
         want: p.offers ?? [],
         now,
         set: () => void set.editComponentProperty(id, { preferredValues: [...sets.keys()].map((key) => ({ type: "COMPONENT_SET" as const, key })) }),

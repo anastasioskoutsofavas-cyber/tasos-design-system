@@ -230,9 +230,14 @@ test("a copied file's slots still offer the first file's parts: that isn't calle
   const offered = () => bar.componentPropertyDefinitions[id].preferredValues.map((v: Any) => v.key);
   const own = offered();
   bar.editComponentProperty(id, { preferredValues: own.map((_: string, i: number) => ({ type: "COMPONENT_SET", key: `key-of-another-file-${i}` })) });
-  expect(await again()).toEqual(["Title bar: Title: what Title offers points at the parts of the file this one was copied from"]);
+  expect(await again()).toEqual(["Title bar: Title: what Title offers points at parts that aren't in this file, as in a copied one"]);
   expect(offered()).toEqual(own);
   expect(await again()).toEqual([]);
+  // A person's own part offered in place of ours is theirs, wherever in the file it is, and said so.
+  const look = figma.createComponent();
+  const theirs = figma.combineAsVariants([look], page()) as Any;
+  bar.editComponentProperty(id, { preferredValues: [{ type: "COMPONENT_SET", key: theirs.key }] });
+  expect((await again())[0]).toMatch(/what Title offers was changed by hand/);
   // One taken out by a person is still theirs, and said so.
   bar.editComponentProperty(id, { preferredValues: [{ type: "COMPONENT_SET", key: own[0] }] });
   expect((await again())[0]).toMatch(/what Title offers was changed by hand/);
