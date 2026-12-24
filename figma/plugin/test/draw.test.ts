@@ -216,7 +216,8 @@ test("Title bar and Nav links have slots, each one property for both themes, off
     const [, title, end] = bar.children;
     expect([bar.width, bar.height, title.layoutPositioning, title.constraints]).toEqual([992, 44, "ABSOLUTE", { horizontal: "CENTER", vertical: "CENTER" }]);
     expect(title.x + title.width / 2).toBeCloseTo(496, 1);
-    expect(title.y + title.height / 2).toBeCloseTo(22, 1);
+    // The bar's own line takes a pixel at its foot, so its middle is half a pixel higher, in a browser too.
+    expect(title.y + title.height / 2).toBeCloseTo(21.5, 1);
     expect([title.maxWidth, title.clipsContent, title.fills, end.fills, end.children]).toEqual([832, true, [], [], []]);
     expect([end.layoutSizingHorizontal, end.width]).toEqual(["FILL", 992 - 32 - 52 - 16]);
   }

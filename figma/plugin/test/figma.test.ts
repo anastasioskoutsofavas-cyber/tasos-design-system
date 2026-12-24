@@ -606,11 +606,14 @@ test("a collection that is removed takes its variables with it", async () => {
   expect([await figma.variables.getLocalVariableCollectionsAsync(), await figma.variables.getVariableByIdAsync(v.id)]).toEqual([[], null]);
 });
 
-test("a slot counts the room its line takes from the moment it is a row", () => {
-  const slot = row(make("Component")).createSlot();
-  expect(slot.strokesIncludedInLayout).toBe(false);
-  slot.layoutMode = "HORIZONTAL";
-  expect(slot.strokesIncludedInLayout).toBe(true);
+test.each(["Frame", "Component", "slot"])("a %s counts the room its line takes from the moment it is a row, and still once it was none for a while", (kind) => {
+  const n = kind === "slot" ? make("Component").createSlot() : make(kind as "Frame");
+  const says = [n.strokesIncludedInLayout];
+  for (const mode of ["HORIZONTAL", "NONE", "VERTICAL"]) {
+    n.layoutMode = mode;
+    says.push(n.strokesIncludedInLayout);
+  }
+  expect(says).toEqual([false, true, true, true]);
 });
 
 test("a slot's property can be made by its name, but not without a value", async () => {
@@ -620,4 +623,266 @@ test("a slot's property can be made by its name, but not without a value", async
   const id = set.addComponentProperty("Slot", "SLOT", "");
   for (const c of looks) c.children[1].componentPropertyReferences = { slotContentId: id };
   expect(looks.map((c: Any) => [c.children[1].type, c.children[1].name])).toEqual([["SLOT", "Slot"], ["SLOT", "Slot"]]);
+});
+
+test.each([[1.4, 2, 3], [19.5, 20, 39], [22.4, 23, 45], [22.6, 23, 46]])("words in lines %s high: one takes %s and two take %s, rounded up to whole pixels", async (value, one, two) => {
+  await figma.loadFontAsync({ family: "Inter", style: "Regular" });
+  const heights = ["Words", "Words\nand more"].map((characters) => Object.assign(make("Text"), { characters, lineHeight: { unit: "PIXELS", value } }).height);
+  expect(heights).toEqual([one, two]);
+});
+
+test.each<[string, number, number, number[]]>([
+  ["MIN", 100, 8, [4, 52, 110]],
+  ["MIN", 220, 0, [4, 44, 94]],
+  ["CENTER", 100, 8, [-33, 15, 73]],
+  ["CENTER", 220, 8, [27, 75, 133]],
+  ["MAX", 100, 8, [-70, -22, 36]],
+  ["MAX", 220, 0, [66, 106, 156]],
+  ["SPACE_BETWEEN", 100, 8, [4, 44, 94]],
+  ["SPACE_BETWEEN", 220, 8, [4, 75, 156]],
+])("a row that puts what it holds %s, %s wide and with a gap of %s: where each stands, with room for all or not", (primaryAxisAlignItems, width, itemSpacing, at) => {
+  const f = row(make("Frame"), "HORIZONTAL", 4);
+  const held = [40, 50, 60].map((w) => block(f, w, 10));
+  Object.assign(f, { itemSpacing, primaryAxisAlignItems });
+  f.resize(width, 18);
+  expect(held.map((b) => [b.x, b.y])).toEqual(at.map((x) => [x, 4]));
+});
+
+test("a row as big as what it holds leaves its gap out when it spreads what is in it, until it has a least width", () => {
+  const f = row(make("Frame"), "HORIZONTAL", 4);
+  const held = [40, 50].map((w) => block(f, w, 10));
+  f.itemSpacing = 8;
+  expect(f.width).toBe(106);
+  f.primaryAxisAlignItems = "SPACE_BETWEEN";
+  expect([f.width, f.itemSpacing, ...held.map((b) => b.x)]).toEqual([98, 8, 4, 44]);
+  f.minWidth = 200;
+  expect([f.width, ...held.map((b) => b.x)]).toEqual([200, 4, 146]);
+});
+
+test("an empty box holds its row open by the size it has, but not where it fills", () => {
+  const f = row(make("Frame"), "HORIZONTAL", 2);
+  block(f, 20, 10);
+  const empty = row(make("Frame"), "HORIZONTAL", 3);
+  f.appendChild(empty);
+  expect([box(f), box(empty)]).toEqual([[0, 0, 124, 104], [22, 2, 100, 100]]);
+  empty.layoutSizingVertical = "FILL";
+  expect([box(f), box(empty)]).toEqual([[0, 0, 124, 14], [22, 2, 100, 10]]);
+});
+
+test("what fills along a row fills along the column it becomes, and keeps the width it had", async () => {
+  await figma.loadFontAsync({ family: "Inter", style: "Regular" });
+  const f = make("Frame");
+  f.layoutMode = "HORIZONTAL";
+  f.resize(200, 100);
+  const text = Object.assign(make("Text"), { characters: "Words", textAutoResize: "HEIGHT" });
+  const held = [block(f, 20, 20), text];
+  f.appendChild(text);
+  for (const n of held) n.layoutSizingHorizontal = "FILL";
+  f.layoutMode = "VERTICAL";
+  expect(held.map((n) => [n.layoutSizingHorizontal, n.layoutSizingVertical, n.width, n.height])).toEqual([["FIXED", "FILL", 100, 50], ["FIXED", "FILL", 100, 50]]);
+});
+
+test("a copy with a size of its own, given another look: it takes the new one's width, and keeps the height both have", async () => {
+  await figma.loadFontAsync({ family: "Inter", style: "Regular" });
+  const looks = ["Words", "Longer words"].map((characters, i) => {
+    const c = Object.assign(row(make("Component"), "HORIZONTAL", 4), { name: `Is=${i}` });
+    c.appendChild(Object.assign(make("Text"), { characters }));
+    return c;
+  });
+  figma.combineAsVariants(looks, figma.currentPage);
+  const copy = looks[0].createInstance();
+  copy.resize(240, 60);
+  copy.swapComponent(looks[1]);
+  expect([copy.width, copy.height, copy.layoutSizingHorizontal, copy.layoutSizingVertical]).toEqual([looks[1].width, 60, "FIXED", "FIXED"]);
+  copy.opacity = 0.5;
+  copy.layoutSizingHorizontal = "HUG";
+  copy.swapComponent(looks[0]);
+  expect([copy.width, copy.height, copy.opacity]).toEqual([looks[0].width, 60, 0.5]);
+});
+
+test("a copy that fills stays as wide as its box in another look, and one with a least width no narrower", async () => {
+  const looks = [30, 50].map((w, i) => {
+    const c = Object.assign(row(make("Component")), { name: `Is=${i}` });
+    block(c, w, 25);
+    return c;
+  });
+  figma.combineAsVariants(looks, figma.currentPage);
+  const f = make("Frame");
+  f.layoutMode = "VERTICAL";
+  f.resize(300, 200);
+  const copy = looks[0].createInstance();
+  f.appendChild(copy);
+  copy.layoutSizingHorizontal = "FILL";
+  copy.swapComponent(looks[1]);
+  expect([copy.width, copy.layoutSizingHorizontal, copy.layoutSizingVertical]).toEqual([300, "FILL", "HUG"]);
+  copy.layoutSizingHorizontal = "HUG";
+  copy.minWidth = 120;
+  copy.swapComponent(looks[0]);
+  expect([copy.width, copy.layoutSizingHorizontal, copy.minWidth]).toEqual([120, "HUG", 120]);
+});
+
+test.each(["MAX", "CENTER"])("words out of the row, held %s, stay where they start when they change", async (horizontal) => {
+  await figma.loadFontAsync({ family: "Inter", style: "Regular" });
+  const c = make("Component");
+  c.layoutMode = "HORIZONTAL";
+  c.resize(200, 40);
+  const text = Object.assign(make("Text"), { characters: "3" });
+  c.appendChild(text);
+  Object.assign(text, { layoutPositioning: "ABSOLUTE", constraints: { horizontal, vertical: "MIN" } });
+  text.x = 150;
+  text.characters = "99 and more";
+  expect(text.x).toBe(150);
+  c.resize(300, 40);
+  expect(text.x).toBe(horizontal === "MAX" ? 250 : 200);
+});
+
+test("a copy held to the right keeps its side when its part grows, and one held to both sides its width", () => {
+  const badge = make("Component");
+  badge.resize(30, 20);
+  const c = make("Component");
+  c.layoutMode = "VERTICAL";
+  c.resize(200, 100);
+  const [right, both] = ["MAX", "STRETCH"].map((horizontal) => {
+    const copy = badge.createInstance();
+    c.appendChild(copy);
+    return Object.assign(copy, { layoutPositioning: "ABSOLUTE", constraints: { horizontal, vertical: "MIN" } });
+  });
+  Object.assign(right, { x: 162, y: 4 });
+  both.resize(180, 20);
+  Object.assign(both, { x: 10, y: 40 });
+  c.resize(300, 100);
+  badge.resize(50, 20);
+  expect([box(right), box(both)]).toEqual([[242, 4, 50, 20], [10, 40, 280, 20]]);
+  c.appendChild(right);
+  expect([right.layoutPositioning, right.constraints.horizontal, box(right)]).toEqual(["ABSOLUTE", "MAX", [242, 4, 50, 20]]);
+});
+
+test("a colour from a variable reads as the variable is now, how see-through it is too, and stays once that is gone", () => {
+  const c = figma.variables.createVariableCollection("Colours");
+  const v = figma.variables.createVariable("it", c, "COLOR");
+  v.setValueForMode(c.modes[0].modeId, { r: 1, g: 0, b: 0, a: 0.25 });
+  const n = make("Rectangle");
+  n.fills = [figma.variables.setBoundVariableForPaint({ type: "SOLID", color: { r: 0, g: 0, b: 0 } }, "color", v)];
+  expect(n.fills).toMatchObject([{ color: { r: 1, g: 0, b: 0 }, opacity: 0.25 }]);
+  v.setValueForMode(c.modes[0].modeId, { r: 0, g: 1, b: 0, a: 1 });
+  expect(n.fills).toMatchObject([{ color: { r: 0, g: 1, b: 0 }, opacity: 1 }]);
+  c.remove();
+  expect(n.fills).toMatchObject([{ color: { r: 0, g: 1, b: 0 }, opacity: 1, boundVariables: { color: { id: v.id } } }]);
+});
+
+test("a copy may be made smaller with all its lines, and says by how much; made smaller only in size, its lines stay as wide", () => {
+  const icon = make("Component");
+  icon.resize(24, 24);
+  const drawing = figma.createNodeFromSvg('<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 12h16" stroke="#000" stroke-width="2"/></svg>');
+  icon.appendChild(drawing);
+  drawing.constraints = { horizontal: "SCALE", vertical: "SCALE" };
+  const line = (copy: Any) => copy.children[0].children[0].strokeWeight;
+  const [sized, scaled] = [icon.createInstance(), icon.createInstance()];
+  sized.resize(16, 16);
+  scaled.rescale(16 / 24);
+  expect([sized.width, sized.scaleFactor, line(sized)]).toEqual([16, 1, 2]);
+  expect([scaled.width, scaled.height]).toEqual([16, 16]);
+  expect(scaled.scaleFactor).toBeCloseTo(0.667, 3);
+  expect(line(scaled)).toBeCloseTo(1.333, 3);
+  const button = row(make("Component"), "HORIZONTAL", 6);
+  button.appendChild(scaled);
+  const inCopy = button.createInstance().children[0] as Any;
+  expect(box(inCopy)).toEqual([6, 6, 16, 16]);
+  expect(line(inCopy)).toBeCloseTo(1.333, 3);
+  scaled.rescale(1);
+  expect(scaled.width).toBe(16);
+});
+
+test("a drawing can be made a part as it is: it lays nothing out, and cuts off what lies outside it", () => {
+  const drawing = figma.createNodeFromSvg('<svg width="24" height="24" viewBox="0 0 24 24"><path d="M4 12h16"/><g><path d="M4 4h4v4H4z"/></g></svg>');
+  const part = (figma as Any).createComponentFromNode(drawing);
+  expect([part.type, part.name, box(part), part.layoutMode, part.clipsContent]).toEqual(["COMPONENT", "Frame", [0, 0, 24, 24], "NONE", true]);
+  expect(part.children.map((n: Any) => [n.type, n.constraints, n.fills?.length])).toEqual([["VECTOR", { horizontal: "SCALE", vertical: "SCALE" }, 1], ["GROUP", undefined, undefined]]);
+  expect((drawing as Any).removed).toBe(true);
+  expect(part.createInstance().children).toHaveLength(2);
+});
+
+test("a colour written as color() in a drawing comes out black", () => {
+  const drawing = figma.createNodeFromSvg('<svg width="24" height="24" viewBox="0 0 24 24"><path fill="color(srgb 1 0 0)"/><path fill="rgb(255, 0, 0)"/><path stroke="#0f0" fill="none"/></svg>') as Any;
+  const [black, red, green] = [[0, 0, 0], [1, 0, 0], [0, 1, 0]].map(([r, g, b]) => ({ r, g, b }));
+  expect(drawing.children.map((n: Any) => [...n.fills, ...n.strokes].map((p: Any) => p.color))).toEqual([[black], [red], [green]]);
+});
+
+test("no more than 100 kB can be kept in one place", () => {
+  const n = make("Rectangle");
+  n.setSharedPluginData("some_space", "all", "x".repeat(90_000));
+  expect(() => n.setSharedPluginData("some_space", "all", "x".repeat(110_000))).toThrow("in setSharedPluginData: This pluginData entry exceeds 100 kB per entry limit.");
+});
+
+test("a copy of a part whose words are in a font that isn't loaded can say something else, but nobody can write on them", async () => {
+  const { figma: file, again } = standIn({ fonts: ["Inter Regular", "Lora Italic"] });
+  Object.assign(globalThis, { figma: file });
+  await figma.loadFontAsync({ family: "Lora", style: "Italic" });
+  const c = row(make("Component"));
+  const text = Object.assign(make("Text"), { fontName: { family: "Lora", style: "Italic" }, characters: "Mine" });
+  c.appendChild(text);
+  const prop = c.addComponentProperty("Words", "TEXT", "Mine");
+  text.componentPropertyReferences = { characters: prop };
+  again();
+  await figma.currentPage.loadAsync();
+  const copy = c.createInstance();
+  copy.setProperties({ [prop]: "Yours" });
+  expect(copy.children[0].characters).toBe("Yours");
+  c.editComponentProperty(prop, { defaultValue: "Theirs" });
+  expect(text.characters).toBe("Theirs");
+  c.insertChild(0, text);
+  text.layoutSizingHorizontal = "FIXED";
+  for (const [field, to] of [["fontSize", 20], ["textAutoResize", "HEIGHT"], ["characters", "No"]]) expect(() => (text[field] = to)).toThrow('Cannot write to node with unloaded font "Lora Italic"');
+  await figma.loadFontAsync({ family: "Inter", style: "Regular" });
+  const style = figma.createTextStyle();
+  await text.setTextStyleIdAsync(style.id);
+  expect(text.fontName).toMatchObject({ family: "Inter", style: "Regular" });
+});
+
+/** A file with a font that can be varied, Inter, and one that can't, Poppins, all loaded, and a variable for a family and a weight. */
+const varied = async () => {
+  Object.assign(globalThis, { figma: standIn({ fonts: ["Inter Regular", "Inter/Semi Bold", "Inter Bold", "Poppins Regular"], axes: { Inter: ["slnt", "wght"] } }).figma });
+  await figma.loadFontAsync({ family: "Inter" });
+  await figma.loadFontAsync({ family: "Poppins" });
+  const c = figma.variables.createVariableCollection("Type");
+  const variable = (name: string, type: "STRING" | "FLOAT", value: string | number) => {
+    const v = figma.variables.createVariable(name, c, type);
+    const set = (to: string | number) => v.setValueForMode(c.modes[0].modeId, to);
+    set(value);
+    return { v, set };
+  };
+  return { family: variable("font", "STRING", "Inter"), weight: variable("weight", "FLOAT", 650), style: figma.createTextStyle() as Any };
+};
+
+test("a font says its styles, and which ways it can be varied: none for one that can't, an error for one that isn't there", async () => {
+  await varied();
+  expect((await figma.listAvailableFontsAsync()).map((f) => f.fontName)).toContainEqual({ family: "Inter", style: "Semi Bold" });
+  expect([figma.getFontFamilyVariationAxes("Inter"), figma.getFontFamilyVariationAxes("Poppins")]).toEqual([["slnt", "wght"], null]);
+  expect(() => figma.getFontFamilyVariationAxes("Lost Sans")).toThrow('in getFontFamilyVariationAxes: Font family "Lost Sans" is not available. Check that you are using the correct family name.');
+  await expect(figma.loadFontAsync({ family: "Lost Sans" })).rejects.toThrow('Cannot load font family "Lost Sans": family is not available.');
+  await expect(figma.loadFontAsync({ family: "Lost Sans", style: "Regular" })).rejects.toThrow('The font "Lost Sans Regular" could not be loaded');
+});
+
+test("a weight between two styles is taken by a font that can be varied, and refused by one that can't", async () => {
+  const { style } = await varied();
+  style.fontName = { family: "Inter", style: "Regular", variationSettings: { wght: 650 } };
+  expect(style.fontName).toEqual({ family: "Inter", style: "Regular", variationSettings: { slnt: 0, wght: 650 } });
+  expect(() => (style.fontName = { family: "Poppins", style: "Regular", variationSettings: { wght: 650 } })).toThrow('in set_fontName: "wght" is not a valid variation setting. Font "Poppins" has no variation axes.');
+});
+
+test("a style whose family is tied has its style's own weight again; a weight tied stays, in the family tied before or after", async () => {
+  const { family, weight, style } = await varied();
+  style.fontName = { family: "Inter", style: "Regular", variationSettings: { wght: 650 } };
+  style.setBoundVariable("fontFamily", family.v);
+  expect(style.fontName.variationSettings.wght).toBe(400);
+  style.setBoundVariable("fontWeight", weight.v);
+  expect(style.fontName).toMatchObject({ style: "Regular", variationSettings: { wght: 650 } });
+  style.setBoundVariable("fontFamily", family.v);
+  expect(style.fontName.variationSettings.wght).toBe(650);
+  weight.set(600);
+  expect(style.fontName).toMatchObject({ style: "Semi Bold", variationSettings: { wght: 600 } });
+  weight.set(550);
+  expect(style.fontName).toMatchObject({ style: "Semi Bold", variationSettings: { wght: 550 } });
+  style.fontName = { family: "Inter", style: "Bold" };
+  expect([style.fontName.variationSettings.wght, style.boundVariables]).toEqual([700, {}]);
 });

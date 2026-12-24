@@ -17,9 +17,12 @@ const SCOPES: Record<string, string[]> = {
   BOOLEAN: ["ALL_SCOPES"],
 };
 const FILLS = ["FRAME_FILL", "SHAPE_FILL", "TEXT_FILL"];
-const STYLES: Record<string, number> = { Light: 300, Regular: 400, Medium: 500, Bold: 700 };
+/** The weight each style's name stands for, as fonts write it. */
+const STYLES: Record<string, number> = { Thin: 100, Light: 300, Regular: 400, Book: 400, Medium: 500, SemiBold: 600, "Semi Bold": 600, Semibold: 600, Demi: 600, Bold: 700, "Extra Bold": 800, Black: 900 };
 /** Numbers that may be none. */
 const NONE = ["maxLines", "minWidth", "maxWidth", "minHeight", "maxHeight"];
+/** What a copy made smaller has less of. */
+const SCALED = ["width", "height", "x", "y", "endX", "endY", "itemSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "strokeWeight", "strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius", "fontSize", "minWidth", "maxWidth", "minHeight", "maxHeight"];
 const notUnderlined = (field: string) => `in set_${field}: Cannot set text decoration ${field.slice("textDecoration".length).toLowerCase()} on a non-underlined text range`;
 const deepFreeze = <T>(v: T): T => {
   if (v && typeof v === "object") for (const x of Object.values(Object.freeze(v))) deepFreeze(x);
@@ -27,10 +30,19 @@ const deepFreeze = <T>(v: T): T => {
 };
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
-export interface Options { fonts?: string[] }
+/** `fonts`: each family with one of its styles, which stands behind a slash where it has a space. `axes`: the ways a family can be varied. */
+export interface Options { fonts?: string[]; axes?: Record<string, string[]> }
 
 /** A new, empty file open in Figma. `again()` is the plugin started anew on it. `stopAfter(n)` makes the n-th thing made or waited for from then on fail, as a plugin closed halfway. */
-export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mono Regular", "JetBrains Mono Bold"] }: Options = {}) {
+export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mono Regular", "JetBrains Mono Bold"], axes = {} }: Options = {}) {
+  const known = fonts.map((f) => (f.includes("/") ? f.split("/") : [f.slice(0, f.lastIndexOf(" ")), f.slice(f.lastIndexOf(" ") + 1)])).map(([family, style]) => ({ family, style }));
+  const stylesOf = (family: string) => known.filter((f) => f.family === family).map((f) => f.style);
+  /** A font as Figma says it back: one that can be varied says by how much, in each way it can be. */
+  const fontName = (f: Any, weight = STYLES[f.style]) => {
+    const ways = axes[f.family];
+    for (const way of Object.keys(f.variationSettings ?? {})) if (!ways?.includes(way)) throw new Error(`in set_fontName: "${way}" is not a valid variation setting. Font "${f.family}" ${ways ? `has ${ways.join(", ")}` : "has no variation axes"}.`);
+    return { family: f.family, style: f.style, ...(ways && { variationSettings: { ...Object.fromEntries(ways.map((way) => [way, way === "wght" ? weight : 0])), ...f.variationSettings } }) };
+  };
   let ids = 1;
   let left = Infinity;
   let skipHidden = false;
@@ -53,7 +65,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
   };
   const alias = (v: Any) => ({ type: "VARIABLE_ALIAS", id: v.id });
   const needFont = (f: Any) => {
-    if (!loaded.has(`${f.family} ${f.style}`)) throw new Error(`Cannot write to node with unloaded font "${f.family} ${f.style}". Please call figma.loadFontAsync(...) and await the returned promise first.`);
+    if (!loaded.has(`${f.family} ${f.style}`)) throw new Error(`Cannot write to node with unloaded font "${f.family} ${f.style}". Please call figma.loadFontAsync({ family: "${f.family}", style: "${f.style}" }) and await the returned promise first.`);
   };
 
   class Data {
@@ -65,6 +77,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     setSharedPluginData(space: string, key: string, value: string) {
       if (!/^\w{3,}$/.test(space)) throw new Error("The namespace must be at least 3 letters, numbers or underscores");
       if (typeof value !== "string") throw new Error("Expected a string");
+      if (value.length > 100_000) throw new Error("in setSharedPluginData: This pluginData entry exceeds 100 kB per entry limit.");
       this._shared[`${space}/${key}`] = value;
     }
     getSharedPluginDataKeys(space: string) {
@@ -93,6 +106,10 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     _lost = "";
     /** In a copy: the fields it has of its own, whatever its original says. */
     _mine = new Set<string>();
+    /** In a copy: the layer it shows. */
+    _from: Node | null = null;
+    /** A copy made smaller or larger with all in it: by how much. */
+    _scale = 1;
     removed = false;
     type: string;
     /** Only what can hold layers has them: asked whether it has any, words say no. */
@@ -120,7 +137,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       } else Object.assign(this._raw, { sizeH: "FIXED", sizeV: "FIXED" });
       if (["COMPONENT", "COMPONENT_SET"].includes(type)) Object.assign(this._raw, { description: "", documentationLinks: [] });
       if (type === "TEXT") {
-        Object.assign(this._raw, { characters: "", fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textDecoration: null, textDecorationOffset: null, textDecorationThickness: null, textAutoResize: "WIDTH_AND_HEIGHT", textAlignHorizontal: "LEFT", textTruncation: "DISABLED", maxLines: null, textStyleId: "", hyperlink: null, fills: [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }], strokeAlign: "OUTSIDE", sizeH: "HUG", sizeV: "HUG" });
+        Object.assign(this._raw, { characters: "", fontName: fontName({ family: "Inter", style: "Regular" }), fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textDecoration: null, textDecorationOffset: null, textDecorationThickness: null, textAutoResize: "WIDTH_AND_HEIGHT", textAlignHorizontal: "LEFT", textTruncation: "DISABLED", maxLines: null, textStyleId: "", hyperlink: null, fills: [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }], strokeAlign: "OUTSIDE", sizeH: "HUG", sizeV: "HUG" });
       }
       if (this._children || type === "INSTANCE") Object.defineProperty(this, "children", { get: this.holds });
       Object.seal(this);
@@ -148,7 +165,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       const [top, right, bottom, left] = ["Top", "Right", "Bottom", "Left"].map((side) => (this.lined() ? out * this.get(`stroke${side}Weight`) : 0));
       const past = { top, right, bottom, left };
       // A shadow is cast from the outer edge of the line, by what has a colour.
-      for (const e of this.lined() || (this._raw.fills ?? []).some((p: Paint) => p.visible !== false) ? (this as Any).effects : []) {
+      for (const e of this.lined() || ((this as Any).fills ?? []).some((p: Paint) => p.visible !== false && p.opacity !== 0) ? (this as Any).effects : []) {
         if (e.type !== "DROP_SHADOW" || !e.visible || this.type === "TEXT") continue;
         const grown = e.radius + e.spread;
         for (const [side, by, line] of [["top", -e.offset.y, top], ["right", e.offset.x, right], ["bottom", e.offset.y, bottom], ["left", -e.offset.x, left]] as const) past[side] = Math.max(past[side], line + grown + by);
@@ -306,6 +323,22 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       const taken = row.reduce((n, c) => n + (fill.includes(c) ? least(c) : c.axis(h)), (row.length - 1) * up.get("itemSpacing"));
       return least(this) + Math.max(0, room - taken) / fill.length;
     }
+    /** Where it stands in its row, one way: after the side's padding and all before it, with the room that is left before, between or after them. */
+    placed(h: boolean): number {
+      const up = this._parent!;
+      const [a, b] = h ? ["Left", "Right"] : ["Top", "Bottom"];
+      const start = up.edges(a);
+      const room = up.axis(h) - start - up.edges(b);
+      const SHARE = { CENTER: 0.5, MAX: 1 } as Record<string, number>;
+      if ((up._raw.layoutMode === "HORIZONTAL") !== h) return start + (SHARE[up._raw.counterAxisAlignItems] ?? 0) * (room - this.axis(h));
+      const row = up.kids();
+      const sizes = row.map((c) => c.axis(h));
+      const spread = up._raw.primaryAxisAlignItems === "SPACE_BETWEEN";
+      const left = room - sizes.reduce((x, y) => x + y, 0);
+      const gap = spread ? Math.max(0, left / Math.max(1, row.length - 1)) : up.get("itemSpacing");
+      const at = row.findIndex((c) => c === this || (c._from !== null && c._from === this._from));
+      return start + (SHARE[up._raw.primaryAxisAlignItems] ?? 0) * (left - gap * (row.length - 1)) + sizes.slice(0, at).reduce((x, y) => x + y + gap, 0);
+    }
     /** What a side of a box takes: its padding, and a line that counts. */
     edges(side: string): number { return this.get(`padding${side}`) + this.lines(side); }
     /** As big as what it holds, one way. Empty, it keeps the size it had. */
@@ -316,7 +349,9 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       const along = (this._raw.layoutMode === "HORIZONTAL") === h;
       const every = kids.every((c) => c._raw[size] === "FILL");
       const sizes = kids.map((c) => (c._raw[size] === "FILL" ? c.held(h, c.natural(h, along, every)) : c.axis(h)));
-      const inner = along ? sizes.reduce((a, b) => a + b, 0) + Math.max(0, kids.length - 1) * this.get("itemSpacing") : Math.max(0, ...sizes);
+      // One that spreads what it holds leaves its gap out.
+      const gap = this._raw.primaryAxisAlignItems === "SPACE_BETWEEN" ? 0 : this.get("itemSpacing");
+      const inner = along ? sizes.reduce((a, b) => a + b, 0) + Math.max(0, kids.length - 1) * gap : Math.max(0, ...sizes);
       return inner + this.edges(h ? "Left" : "Top") + this.edges(h ? "Right" : "Bottom");
     }
     /**
@@ -326,7 +361,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     natural(h: boolean, along: boolean, every: boolean): number {
       if (this.type === "INSTANCE") this.drawn();
       if (this.type === "TEXT") return along || every ? this.words(h, true) : 0;
-      return this.laid() ? this.around(h) : along ? this.get(h ? "width" : "height") : 0;
+      return this.laid() && (along || this.kids().length) ? this.around(h) : along ? this.get(h ? "width" : "height") : 0;
     }
     /** What a layer out of the row is pinned to, across or down. */
     pinned(h: boolean): string | null { return this._raw.layoutPositioning === "ABSOLUTE" ? this._raw.constraints[h ? "horizontal" : "vertical"] : null; }
@@ -357,7 +392,13 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         }
       }
       if (this._raw.textTruncation === "ENDING" && this._raw.maxLines) count = Math.min(count, this._raw.maxLines);
-      return f32(count * (typeof line === "number" ? line : line.unit === "PIXELS" ? line.value : size * 1.2));
+      return Math.ceil(f32(count * (typeof line === "number" ? line : line.unit === "PIXELS" ? line.value : size * 1.2)));
+    }
+    /** Does something that changes its words. Out of the row they stay where they start, whatever they are held to. */
+    rewording(change: () => void) {
+      const at = this.type === "TEXT" && this.pinned(true) ? (this as Any).x : null;
+      change();
+      if (at !== null) this.stand(true, at, this.axis(true));
     }
     typeOf(field: string) { return this._bound[field] ? resolve(variables.get(this._bound[field].id)) : this._raw[field]; }
     get width() { return this.type === "SECTION" || this.type === "PAGE" ? this._raw.width : this.axis(true); }
@@ -376,6 +417,13 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (this.type === "TEXT") this._raw.textAutoResize = "NONE";
       this.keep("width", "height", "sizeH", "sizeV");
     }
+    /** Makes a copy smaller or larger with all in it, its lines too. */
+    rescale(by: number) {
+      this.mine("rescale");
+      if (this.type !== "INSTANCE") throw new Error("the stand-in rescales copies only");
+      this._scale = f32(this._scale * by);
+    }
+    get scaleFactor() { return this.type === "INSTANCE" ? this._scale : undefined; }
     resizeWithoutConstraints(w: number, h: number) {
       this.mine("resize");
       Object.assign(this._raw, { width: f32(w), height: f32(h) });
@@ -474,10 +522,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         for (const [k, v] of Object.entries(n._refs ?? {})) {
           if (v === key) n._refs[k] = next;
           if (v === key && k === "slotContentId" && to.name !== undefined) n._name = to.name;
-          if (v === key && k === "characters") {
-            needFont(n._raw.fontName);
-            n.reword(def.defaultValue);
-          }
+          if (v === key && k === "characters") n.rewording(() => n.reword(def.defaultValue));
         }
       }
       return next;
@@ -543,7 +588,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         if (k !== "characters" && k !== "visible" && k !== "mainComponent" && !(k === "slotContentId" && this.type === "SLOT")) throw new Error(`in set_componentPropertyReferences: no field ${k}`);
         const def = set._defs![key as string];
         if (!def) throw new Error(`in set_componentPropertyReferences: Component property ${key} doesn't exist`);
-        if (k === "characters") this.reword(def.defaultValue);
+        if (k === "characters") this.rewording(() => this.reword(def.defaultValue));
         if (k === "slotContentId") this._name = (key as string).split("#")[0];
       }
       this._refs = { ...v };
@@ -562,8 +607,11 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     }
     get mainComponent() { return sync("getMainComponent")(); }
     async getMainComponentAsync() { making(); return this.original; }
+    /** Another look. A size of its own stays only where both looks are as wide, or as tall. */
     swapComponent(c: Node) {
       if (c.type !== "COMPONENT") throw new Error("in swapComponent: expected a component");
+      const was = this.original;
+      for (const [h, size] of [[true, "width"], [false, "height"]] as const) if (this._mine.has(size) && was.axis(h) !== c.axis(h)) this._raw[size] = f32(c.axis(h));
       this._main = c;
       this._drawn = null;
     }
@@ -587,7 +635,6 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       const known = this.owner().componentPropertyDefinitions as Any;
       for (const [k, v] of Object.entries(p)) {
         if (!known[k]) throw new Error(`in setProperties: Could not find a component property with name: '${k}'`);
-        for (const t of this.original.findAll((n) => n._refs?.characters === k)) needFont(t._raw.fontName);
         this._props[k.split("#")[1]] = v;
       }
     }
@@ -596,8 +643,9 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       const main = this.original;
       const same = (n: Node, up: Node): Node => {
         const c = new Node(n.type);
-        Object.assign(c, { _name: n._name, _parent: up, _bound: n._bound, _refs: n._refs, _main: n._main, _props: n._props, _shared: n._shared, _mine: n._mine });
+        Object.assign(c, { _name: n._name, _parent: up, _bound: n._bound, _refs: n._refs, _main: n._main, _props: n._props, _shared: n._shared, _mine: n._mine, _from: n, _scale: n._scale });
         Object.assign(c._raw, n._raw);
+        for (const f of SCALED) if (typeof c._raw[f] === "number") c._raw[f] = f32(c._raw[f] * this._scale);
         const words = n._refs?.characters && this._props[n._refs.characters.split("#")[1]];
         if (words !== undefined && words !== null) c._raw.characters = words;
         c._slots = n._slots;
@@ -624,7 +672,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     follow() {
       if (this.type !== "INSTANCE") return;
       const main = this.original;
-      for (const f of Object.keys(main._raw)) if (!this._mine.has(f) && !["x", "y", "endX", "endY", "visible", "layoutPositioning", "constraints", "description", "documentationLinks"].includes(f)) this._raw[f] = main._raw[f];
+      for (const f of Object.keys(main._raw)) if (!this._mine.has(f) && !["x", "y", "endX", "endY", "visible", "layoutPositioning", "constraints", "description", "documentationLinks"].includes(f)) this._raw[f] = SCALED.includes(f) && main._raw[f] !== null ? f32(main._raw[f] * this._scale) : main._raw[f];
       this._bound = main._bound;
     }
     async setTextStyleIdAsync(to: string) {
@@ -632,10 +680,9 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       this.mine("textStyleId");
       const s = textStyles.get(to);
       if (!s) throw new Error("in setTextStyleIdAsync: no such style");
-      needFont(this._raw.fontName);
-      needFont(s._raw.fontName);
+      needFont(s.font);
       this._raw.textStyleId = to;
-      Object.assign(this._raw, { fontName: s._raw.fontName, textDecoration: null, textDecorationOffset: null, textDecorationThickness: null });
+      Object.assign(this._raw, { fontName: s.font, textDecoration: null, textDecorationOffset: null, textDecorationThickness: null });
     }
     // What a page has.
     async loadAsync() { open.add(this); }
@@ -644,7 +691,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     clone(): Node {
       const twin = (n: Node): Node => {
         const c = new Node(n.type);
-        Object.assign(c, { _name: n._name, _bound: { ...n._bound }, _refs: n._refs && { ...n._refs }, _main: n._main, _props: { ...n._props }, _shared: { ...n._shared }, _mine: new Set(n._mine), _defs: n._defs && copy(n._defs) });
+        Object.assign(c, { _name: n._name, _bound: { ...n._bound }, _refs: n._refs && { ...n._refs }, _main: n._main, _props: { ...n._props }, _shared: { ...n._shared }, _mine: new Set(n._mine), _scale: n._scale, _defs: n._defs && copy(n._defs) });
         Object.assign(c._raw, n._raw);
         if (n._children) c._children = n._children.map((k) => Object.assign(twin(k), { _parent: c }));
         return c;
@@ -654,7 +701,8 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       return c;
     }
     getRangeAllFontNames() { return [copy(this._raw.fontName)]; }
-    get hasMissingFont() { return this.type === "TEXT" && !fonts.includes(`${this._raw.fontName.family} ${this._raw.fontName.style}`); }
+    get hasMissingFont() { return this.type === "TEXT" && !stylesOf(this._raw.fontName.family).includes(this._raw.fontName.style); }
+    get fontWeight() { return this.type === "TEXT" ? (this._raw.fontName.variationSettings?.wght ?? STYLES[this._raw.fontName.style]) : undefined; }
   }
 
   /** Refuses a number from 0 to 1 that isn't, in Figma's words. */
@@ -699,6 +747,13 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     const shadow = it.offset && { radius: now("radius") ?? it.radius, spread: now("spread") ?? it.spread, offset: { x: now("offsetX") ?? it.offset.x, y: now("offsetY") ?? it.offset.y } };
     return { ...it, ...shadow, ...(it.color && { color: now("color") ?? it.color }) };
   };
+  /** A colour as its variable has it by now: how see-through that is, is the paint's own. One whose variable is gone keeps the last. */
+  const solid = (p: Any): Any => {
+    const v = p.boundVariables?.color && variables.get(p.boundVariables.color.id);
+    if (!v) return p;
+    const { a, ...color } = resolve(v);
+    return Object.assign(p, { color, opacity: a });
+  };
   // Plain fields, each read through its variable and written with a check.
   const field = (name: string, set: (n: Node, v: Any) => void = (n, v) => n.put(name, v), get: (n: Node) => Any = (n) => n.get(name)) =>
     Object.defineProperty(Node.prototype, name, {
@@ -717,6 +772,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (size !== null) n.stand(h, v, size);
     }, (n) => {
       const to = n.pinned(h);
+      if (!to && n._raw.visible && n._raw.layoutPositioning === "AUTO" && n._parent?.laid()) return f32(n.placed(h));
       return f32(n._raw[f] + (to === "CENTER" ? (n._parent!.axis(h) - n.axis(h)) / 2 : to === "MAX" ? n._parent!.axis(h) - n.axis(h) : 0));
     });
   }
@@ -727,9 +783,9 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     n.put("constraints", copy(v));
     n.stand(true, x, width);
     n.stand(false, y, height);
-  }, (n) => deepFreeze(copy(n._raw.constraints ?? null)));
+  }, (n) => (n.type === "GROUP" ? undefined : deepFreeze(copy(n._raw.constraints ?? null))));
   for (const f of ["fills", "strokes"]) {
-    field(f, (n, v) => n.put(f, paints(v)), (n) => n._raw[f] && deepFreeze(copy(n._raw[f].map((p: Any) => (p.gradientStops ? { ...p, gradientStops: p.gradientStops.map(byNow) } : p)))));
+    field(f, (n, v) => n.put(f, paints(v)), (n) => n._raw[f] && deepFreeze(copy(n._raw[f].map((p: Any) => (p.gradientStops ? { ...p, gradientStops: p.gradientStops.map(byNow) } : solid(p))))));
   }
   field("effects", (n, v) => n.put("effects", effects(n, v)), (n) => n._raw.effects && deepFreeze(copy(n._raw.effects.map(byNow))));
   field("cornerSmoothing", (n, v) => {
@@ -741,10 +797,19 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     n.put("counterAxisAlignItems", v);
   });
   field("layoutMode", (n, v) => {
-    // A slot counts the room its line takes from the moment it is a row or a column.
-    if (n.type === "SLOT" && !n.laid() && v !== "NONE") n._raw.strokesIncludedInLayout = true;
+    const was = n._raw.layoutMode;
+    // What fills along a row fills along the column it becomes, at the size it had the other way; and so across.
+    if (was !== v && was !== "NONE" && v !== "NONE") for (const c of [...n._children!, n]) {
+      const { sizeH, sizeV } = c._raw;
+      if (c !== n && sizeH !== "FILL" && sizeV !== "FILL") continue;
+      const [width, height] = [c.axis(true), c.axis(false)];
+      const turned = (to: string, own: string) => (c === n || to === "FILL" ? to : own === "FILL" ? "FIXED" : own);
+      Object.assign(c._raw, { width, height, sizeH: turned(sizeV, sizeH), sizeV: turned(sizeH, sizeV) });
+      if (c.type === "TEXT" && c._raw.sizeV === "FILL") c._raw.textAutoResize = "NONE";
+    }
+    // It counts the room its line takes from the moment it is a row or a column.
+    if (was === "NONE" && v !== "NONE") Object.assign(n._raw, { sizeH: "HUG", sizeV: "HUG", strokesIncludedInLayout: true });
     n.put("layoutMode", v);
-    if (v !== "NONE") Object.assign(n._raw, { sizeH: "HUG", sizeV: "HUG" });
   });
   field("layoutPositioning", (n, v) => {
     if (v === "ABSOLUTE" && !n._parent?.laid()) throw new Error("in set_layoutPositioning: Can only set layoutPositioning = ABSOLUTE if the parent node has layoutMode !== NONE");
@@ -766,7 +831,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (n.type !== "TEXT") throw new TypeError(`no such property ${f} on ${n.type} node`);
       needFont(f === "fontName" ? v : n._raw.fontName);
       if (f === "textAutoResize" && v !== "WIDTH_AND_HEIGHT") n._raw.width = n.width;
-      n.put(f, v);
+      n.rewording(() => n.put(f, f === "fontName" ? fontName(v) : v));
       // Words on one line are as wide as they are, so they can't fill a row.
       if (f === "textAutoResize") Object.assign(n._raw, v === "WIDTH_AND_HEIGHT" ? { sizeH: "HUG", sizeV: "HUG" } : v === "HEIGHT" ? { sizeV: "HUG" } : {});
       if (f === "textTruncation" && v === "ENDING" && n._raw.textAutoResize !== "NONE") n._raw.maxLines ??= 1;
@@ -844,7 +909,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     _name = "Text style";
     description = "";
     _bound: Record<string, Any> = {};
-    _raw: Record<string, Any> = { fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textCase: "ORIGINAL", textDecoration: "NONE", textDecorationOffset: null, textDecorationThickness: null };
+    _raw: Record<string, Any> = { fontName: fontName({ family: "Inter", style: "Regular" }), fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textCase: "ORIGINAL", textDecoration: "NONE", textDecorationOffset: null, textDecorationThickness: null };
     constructor() {
       super();
       Object.seal(this);
@@ -858,20 +923,35 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (v === null) return void delete this._bound[f];
       if (v.resolvedType !== TEXT_FIELDS[f]) throw new Error(`in setBoundVariable: ${f} needs a ${TEXT_FIELDS[f]} variable`);
       needFont(this._raw.fontName);
-      const { family, style } = this._raw.fontName;
-      const next = f === "fontFamily" ? { family: resolve(v), style } : f === "fontWeight" ? { family, style: Object.keys(STYLES).find((s) => STYLES[s] === resolve(v)) } : this._raw.fontName;
-      needFont(next);
-      this._raw.fontName = next;
-      this._bound[f] = alias(v);
+      const was = this._bound;
+      this._bound = { ...was, [f]: alias(v) };
+      // A family from a variable puts the weight back to its style's, where that isn't from one too.
+      if (f === "fontFamily") this._raw.fontName = { family: resolve(v), style: this._raw.fontName.style };
+      try {
+        needFont(this.font);
+      } catch (e) {
+        this._bound = was;
+        throw e;
+      }
+    }
+    /** Its font as its variables have it by now. A weight no style of the font stands for keeps the last one's name. */
+    get font(): Any {
+      const family = this._bound.fontFamily ? resolve(variables.get(this._bound.fontFamily.id)) : this._raw.fontName.family;
+      const weight = this._bound.fontWeight && resolve(variables.get(this._bound.fontWeight.id));
+      const named = weight && stylesOf(family).find((s) => STYLES[s] === weight);
+      if (weight && !named && !axes[family]?.includes("wght")) throw new Error(`in setBoundVariable: the stand-in has no ${family} at ${weight}`);
+      if (named) this._raw.fontName = { ...this._raw.fontName, style: named };
+      const { style, variationSettings } = this._raw.fontName;
+      return fontName({ family, style, ...(!weight && family === this._raw.fontName.family && variationSettings && { variationSettings }) }, weight || undefined);
     }
     remove() { textStyles.delete(this.id); }
   }
   for (const f of ["fontName", "fontSize", "lineHeight", "letterSpacing", "textCase"]) {
     Object.defineProperty(TextStyle.prototype, f, {
-      get() { return f === "fontName" ? this._raw.fontName : (f === "lineHeight" || f === "letterSpacing") && this._bound[f] ? { unit: "PIXELS", value: f32(this.typeOf(f)) } : this.typeOf(f); },
+      get() { return f === "fontName" ? this.font : (f === "lineHeight" || f === "letterSpacing") && this._bound[f] ? { unit: "PIXELS", value: f32(this.typeOf(f)) } : this.typeOf(f); },
       set(v) {
         needFont(f === "fontName" ? v : this._raw.fontName);
-        this._raw[f] = v;
+        this._raw[f] = f === "fontName" ? fontName(v) : v;
         for (const b of f === "fontName" ? ["fontFamily", "fontWeight"] : [f]) delete this._bound[b];
       },
     });
@@ -952,6 +1032,13 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         into.appendChild(g);
         return g;
       };
+      /** A colour as a drawing says it: any but #rrggbb and rgb() comes out black. */
+      const coloured = (v: string) => {
+        if (v === "none") return [];
+        const hex = (/^#(..)(..)(..)$/.exec(v) ?? /^#(.)(.)(.)$/.exec(v))?.slice(1).map((n) => parseInt(n.padEnd(2, n), 16));
+        const [r = 0, g = 0, b = 0, a = 1] = hex ?? /^rgba?\(([^)]*)\)$/.exec(v)?.[1].split(",").map(Number) ?? [];
+        return paints([{ type: "SOLID", color: { r: r / 255, g: g / 255, b: b / 255 }, opacity: a }]);
+      };
       /** A shape or a group, in a group with its mask if it has one. What it doesn't say itself, it has from what it is in. */
       const draw = (t: Tag, into: Node, given: (a: string) => string | undefined) => {
         const says = (a: string) => at(t.tag, a) ?? given(a);
@@ -970,14 +1057,27 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         }
         if (!["path", "circle", "rect", "line", "polyline", "polygon", "ellipse"].includes(t.name)) return;
         const v = new Node("VECTOR");
-        v._raw.strokeAlign = "CENTER";
-        v._raw.fills = (says("fill") ?? "#000") !== "none" ? paints([{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }]) : [];
-        v._raw.strokes = (says("stroke") ?? "none") !== "none" ? paints([{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }]) : [];
+        Object.assign(v._raw, { strokeAlign: "CENTER", constraints: { horizontal: "SCALE", vertical: "SCALE" } });
+        v._raw.fills = coloured(says("fill") ?? "#000");
+        v._raw.strokes = coloured(says("stroke") ?? "none");
         for (const s of ["strokeWeight", ...sides]) v._raw[s] = f32(Number(says("stroke-width") ?? 1) * scale);
         into.appendChild(v);
       };
       for (const t of tree.kids) draw(t, n, (a) => at(top, a));
       return n;
+    },
+    /** The frame of a drawing, made a part as it is. */
+    createComponentFromNode(n: Node) {
+      if (n.type !== "FRAME") throw new Error("the stand-in makes parts of frames only");
+      making();
+      const c = new Node("COMPONENT");
+      Object.assign(c, { _name: n._name, _defs: {} });
+      Object.assign(c._raw, n._raw);
+      const up = n._parent!;
+      up.insertChild(up._children!.indexOf(n), c);
+      for (const k of [...n._children!]) c.appendChild(k);
+      n.remove();
+      return c;
     },
     combineAsVariants(nodes: Node[], parent: Node, index?: number) {
       if (!nodes.length || nodes.some((n) => n.type !== "COMPONENT" || n._parent?.type === "COMPONENT_SET")) throw new Error("in combineAsVariants: All nodes must be components that aren't variants");
@@ -993,10 +1093,17 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       }
       return set;
     },
-    async loadFontAsync(f: Any) {
+    async listAvailableFontsAsync() { return known.map((f) => ({ fontName: { ...f } })); },
+    getFontFamilyVariationAxes(family: string) {
+      if (!stylesOf(family).length) throw new Error(`in getFontFamilyVariationAxes: Font family "${family}" is not available. Check that you are using the correct family name.`);
+      return axes[family] ? [...axes[family]] : null;
+    },
+    /** One style, or every one of the family where none is named. */
+    async loadFontAsync({ family, style }: Any) {
       await wait();
-      if (!fonts.includes(`${f.family} ${f.style}`)) throw new Error(`The font "${f.family} ${f.style}" could not be loaded`);
-      loaded.add(`${f.family} ${f.style}`);
+      const has = stylesOf(family);
+      if (style === undefined ? !has.length : !has.includes(style)) throw new Error(style === undefined ? `Cannot load font family "${family}": family is not available. Pass a specific style with figma.loadFontAsync({ family: "${family}", style: "Regular" }).` : `The font "${family} ${style}" could not be loaded`);
+      for (const s of style === undefined ? has : [style]) loaded.add(`${family} ${s}`);
     },
     createTextStyle() {
       making();
