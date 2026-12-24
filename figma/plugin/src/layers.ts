@@ -129,7 +129,7 @@ async function drawInside(walk: Walk, parent: Parent, layers: Layer[], at: At, s
     const label = `${at.label}, ${child.name}`;
     let node = there(child);
     if (!node && !at.loose && (node = strayed(parent, key, child))) {
-      walk.changes.push({ key, what: "by hand", says: `${label}: was moved by hand. It goes back to its place` });
+      walk.changes.push({ key, what: "by hand", says: `${label}: its place was changed by hand` });
       walk.unexplained.push({ layer: label, field: "layer", value: "in another place", reason: `the code has it in ${at.label}` });
       if (walk.write) {
         parent.insertChild(Math.min(index, parent.children.length), node);

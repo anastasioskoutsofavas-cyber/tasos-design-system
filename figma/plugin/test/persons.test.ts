@@ -77,7 +77,7 @@ test("a layer put in a frame inside its part goes back to its place, and the fra
   const frame = figma.createFrame() as Any;
   chip.appendChild(frame);
   frame.appendChild(words);
-  expect(await again()).toEqual([expect.stringMatching(/^Chip, .*words: was moved by hand.*goes back/)]);
+  expect(await again()).toEqual([expect.stringMatching(/^Chip, .*words: its place was changed by hand$/)]);
   expect([words.removed, words.parent, frame.parent]).toEqual([false, chip, chip]);
   expect(chip.findAll((n: Any) => n.type === "TEXT")).toEqual([words]);
   expect(await named()).toEqual([expect.stringMatching(/Frame: the code doesn't have it/)]);

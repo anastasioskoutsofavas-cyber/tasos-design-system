@@ -793,11 +793,10 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     viewport: { scrollAndZoomIntoView() {} },
     commitUndo() {},
   };
-  /** The plugin started anew on the same file: no font is loaded, and only the page that is open. */
+  /** The plugin started anew on the same file: no font is loaded and no page, not even the one that is open. */
   const again = () => {
     loaded.clear();
     open.clear();
-    open.add(page);
   };
   return { figma: figma as unknown as PluginAPI, stopAfter: (n: number) => void (left = n), again };
 }
