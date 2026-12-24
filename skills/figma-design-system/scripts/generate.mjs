@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { openBrowser, sessionOf } from "./browser.mjs";
 import { FORMAT, checkKit, lookName } from "./kit-format.mjs";
 import { readTokens, sameInBoth } from "./read-tokens.mjs";
-import { boxOf, checkMaps, forLook, inWords, layersOf, looksOf, lostIn, setWords } from "./parts.mjs";
+import { asPartHas, boxOf, checkMaps, forLook, inWords, layersOf, looksOf, lostIn, setWords } from "./parts.mjs";
 import { inHundredths } from "./ties.mjs";
 import { wrongFonts } from "./translate.mjs";
 
@@ -121,7 +121,7 @@ export async function generate(settings, { check = false } = {}) {
     const first = settings.parts.map((map) => ({ map, look: looksOf(map)[0] }));
     /** The examples that show nothing: each part says so itself, by its name. @type {Error[]} */
     const lost = [];
-    tokens = settings.tokens?.() ?? (await readTokens(browser, first.map(({ map, look }) => ({ url: site.example(forLook(map.story, look)), root: forLook(map.root, look) })), settings.dark, lost));
+    tokens = (await settings.tokens?.()) ?? (await readTokens(browser, first.map(({ map, look }) => ({ url: site.example(forLook(map.story, look)), root: forLook(map.root, look) })), settings.dark, lost));
     const { variables } = tokens;
     /** @type {{ part: string, says: string, why: string }[]} */
     const found = [];
@@ -190,7 +190,7 @@ export async function generate(settings, { check = false } = {}) {
         key: `example/${e.key}/${theme.toLowerCase()}`,
         name: e.name,
         theme,
-        tree: { name: e.name, kind: /** @type {const} */ ("copy"), fields: {}, of: e.of, look: { Theme: theme, ...e.look }, ...(e.set ? { set: e.set } : {}) },
+        tree: { name: e.name, kind: /** @type {const} */ ("copy"), fields: {}, of: e.of, look: asPartHas({ Theme: theme, ...e.look }, settings.parts.find((p) => p.key === e.of)), ...(e.set ? { set: e.set } : {}) },
       })),
     ),
   };
@@ -222,11 +222,23 @@ export function reportOf({ variables, skipped, components, commit, chosenFonts }
     };
     for (const v of c.variants) walk(v.tree, c.name);
   }
+  /** Looks of one theme that are the same in every value: either is as likely to be one that was never set up. @type {string[]} */
+  const same = [];
+  for (const c of components) {
+    /** @type {Map<string, string[]>} */
+    const drawn = new Map();
+    for (const v of c.variants) {
+      const all = JSON.stringify([v.look.Theme, v.size, v.tree]);
+      drawn.set(all, [...(drawn.get(all) ?? []), lookName(v.look)]);
+    }
+    for (const looks of drawn.values()) if (looks.length > 1) same.push(`${c.name}: ${looks.join(" and ")} came out the same. If they shouldn't, look at the part's "states" and "story".`);
+  }
   return [
     `${count(variables.length, "variable")}, ${count(components.length, "part")} in ${count(components.reduce((n, c) => n + c.variants.length, 0), "look")}${commit ? `, from ${commit}` : ""}.`,
     ...(chosenFonts.length ? [`Drawn in ${chosenFonts.join(" and ")}, chosen in place of fonts that come with a computer.`] : []),
     ...skipped.map((s) => `${s.css ?? s.from} isn't a variable: ${s.reason}`),
     ...notes,
+    ...same,
   ];
 }
 

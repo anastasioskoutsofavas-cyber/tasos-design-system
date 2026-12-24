@@ -109,3 +109,9 @@ test("a folder the kit can't be written in is refused before anything is measure
   expect(() => write(join(folder, "figma", "kit"), made("a"))).toThrow();
   expect(() => roomFor(join(folder, "figma", "kit"))).toThrow(/can't be written.*"out"/s);
 });
+
+test("looks of a part that came out the same are said: one of them may never have been set up", () => {
+  const looks = (["Light", "Dark"] as const).flatMap((Theme) => ["Rest", "Hover", "Focus"].map((State) => ({ look: { Theme, State }, size: { width: 60, height: 36 }, tree: layer("button", State === "Focus" ? { note: "It has a ring." } : {}) })));
+  const two = { ...kit(layer("card")), components: [{ name: "Button", variants: looks }] } as unknown as Kit;
+  expect(reportOf(two)).toContain("Button: Theme=Light, State=Rest and Theme=Light, State=Hover came out the same. If they shouldn't, look at the part's \"states\" and \"story\".");
+});

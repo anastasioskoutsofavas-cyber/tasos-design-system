@@ -38,11 +38,31 @@ import { tiesOf } from "./ties.mjs";
 const PART = ["key", "name", "level", "about", "looks", "story", "root", "props", "tree", "states"];
 const LAYER = ["name", "kind", "at", "place", "prop", "style", "of", "look", "set", "slots", "wide", "fill", "bare", "layers"];
 const LEVELS = ["Atoms", "Molecules", "Organisms"];
+const KINDS = ["frame", "text", "shape", "copy", "slot"];
+/** What Chromium can be told to show an element in. It says nothing of any other, and shows the element as it is. */
+const STATES = "hover active focus focus-visible focus-within target enabled disabled checked indeterminate valid invalid user-valid user-invalid required optional read-only read-write in-range out-of-range placeholder-shown autofill open".split(" ");
 /** Names in a sentence: "a", "b" or "c". @param {string[]} names @param {"and" | "or"} last */
 export const inWords = (names, last) => names.map((n) => `"${n}"`).join(", ").replace(/, (?="[^"]*"$)/, ` ${last} `);
 const whose = (/** @type {string} */ name) => `${name}'${name.endsWith("s") ? "" : "s"}`;
 /** A size or a colour, however it is written. */
 const DRAWN = (/** @type {unknown} */ v) => typeof v === "number" || (typeof v === "string" && /^#[\da-f]{3,8}$|^(rgb|hsl)a?\(|^-?[\d.]+(px|r?em|%|ch|lh)?$/i.test(v.trim()));
+
+/** What isn't in the shape a map is read in. @param {PartMap} m @returns {string[]} */
+function misshapen(m) {
+  /** @type {string[]} */
+  const problems = [];
+  for (const [k, v] of Object.entries(m.looks)) if (!Array.isArray(v)) problems.push(`${whose(m.name)} look ${k} has to be a list, such as ["${v}"].`);
+  if (!Array.isArray(m.props)) problems.push(`${whose(m.name)} "props" has to be a list, such as [{ name: "Label", kind: "TEXT", default: "Save" }].`);
+  const walk = (/** @type {MapLayer} */ l, /** @type {string} */ holder) => {
+    if (!l.name) problems.push(`${m.name}: a layer in ${holder} has no name.`);
+    for (const [k, v] of Object.entries({ layers: l.layers, ...l.slots })) {
+      if (Array.isArray(v)) v.forEach((c) => walk(c, l.name));
+      else if (v !== undefined) problems.push(`${m.name}: ${whose(l.name ?? "a layer")} "${k}" has to be a list of layers.`);
+    }
+  };
+  walk(m.tree, m.name);
+  return problems;
+}
 
 /** What is wrong with the part maps: none when they can be used. @param {readonly PartMap[]} maps @returns {string[]} */
 export function checkMaps(maps) {
@@ -61,19 +81,40 @@ export function checkMaps(maps) {
   };
   const whole = maps.filter((m) => {
     const missing = PART.filter((n) => n !== "key" && n !== "states" && /** @type {Record<string, unknown>} */ (m)[n] === undefined);
-    if (missing.length) problems.push(`${whose(m.name ?? m.key ?? "A part")} map has no ${inWords(missing, "or")}.`);
-    return !missing.length;
+    const wrong = missing.length ? [`${whose(m.name ?? m.key ?? "A part")} map has no ${inWords(missing, "or")}.`] : misshapen(m);
+    problems.push(...wrong);
+    return !wrong.length;
   });
+  for (const key of new Set(whole.map((m) => m.key))) {
+    const same = whole.filter((m) => key && m.key === key);
+    if (same.length > 1) problems.push(`${same.map((m) => m.name).join(" and ")} have one key, "${key}". Give each its own: Figma's part is found by it.`);
+  }
   for (const m of whole) {
     problems.push(...wrongKey(m));
     for (const k of Object.keys(m)) if (!PART.includes(k)) problems.push(`${whose(m.name)} map has "${k}", which isn't part of one: it can have ${inWords(PART, "and")}.`);
     if (!LEVELS.includes(m.level)) problems.push(`${whose(m.name)} level is "${m.level}". It can be ${inWords(LEVELS, "or")}.`);
     for (const s of Object.keys(m.states ?? {})) if (!Object.values(m.looks).flat().includes(s)) problems.push(`${m.name} has the state "${s}", and no look called that for it to show in.`);
+    for (const [look, states] of Object.entries(m.states ?? {})) {
+      for (const s of [states].flat()) if (!STATES.includes(s)) problems.push(`${m.name}'s ${look} has the state "${s}", which a browser can't be told to show. ${STATES.includes(s.replace(/^:+/, "")) ? `Write "${s.replace(/^:+/, "")}".` : `It can be ${inWords(STATES, "or")}.`}`);
+    }
+    for (const v of Object.entries(m.looks).flat(2)) if (/[,=]/.test(v)) problems.push(`${whose(m.name)} look "${v}" has a comma or an equals sign in it. Figma parts the looks in a variant's name with those: write it without.`);
     works(m, `${whose(m.name)} story`, m.story);
     works(m, `${whose(m.name)} root`, m.root);
     if (!m.looks.Theme || String(m.looks.Theme) !== "Light,Dark") problems.push(`${m.name} needs Theme: Light and Dark. Without modes, each part has a light and a dark look.`);
-    for (const p of m.props) if (p.kind === "TEXT" && !p.default) problems.push(`${m.name}'s ${p.name} needs words to start with (default).`);
+    /** The properties a layer names. @type {Set<string>} */
+    const reached = new Set();
+    for (const [n, p] of m.props.entries()) {
+      if (!["TEXT", "SLOT"].includes(p.kind)) problems.push(`${m.name}'s ${p.name} is of kind "${p.kind}". A property is "TEXT" or "SLOT".`);
+      else if (p.kind === "TEXT" && !p.default) problems.push(`${m.name}'s ${p.name} needs words to start with (default).`);
+      if (m.props.findIndex((q) => q.name === p.name) < n) problems.push(`${m.name} has two properties called "${p.name}". Give each its own name.`);
+      if (p.name in m.looks) problems.push(`${m.name} has a property and a look called "${p.name}". Give each its own name.`);
+    }
     const walk = (/** @type {MapLayer} */ l) => {
+      const prop = m.props.find((p) => p.name === l.prop);
+      if (l.prop) reached.add(l.prop);
+      if (!KINDS.includes(l.kind)) problems.push(`${m.name}: ${l.name} ${l.kind ? `is of kind "${l.kind}"` : "has no kind"}. A layer is ${inWords(KINDS, "or")}.`);
+      if (prop && ((l.kind === "slot" && prop.kind === "TEXT") || (l.kind === "text" && prop.kind === "SLOT"))) problems.push(`${m.name}: ${l.name} is ${l.kind === "slot" ? "a slot" : "words"}, and its property ${prop.name} is ${prop.kind === "TEXT" ? "words" : "a slot"}.`);
+      if (l.look && typeof l.look !== "function") problems.push(`${m.name}: ${whose(l.name)} look has to be worked out from the part's: ({ Theme }) => ({ Theme, … }).`);
       for (const [k, v] of Object.entries(l)) {
         if (k !== "set" && k !== "at" && DRAWN(v)) problems.push(`${m.name}: ${l.name} has ${k}. A map says what a part is made of; how it looks is measured.`);
         else if (!LAYER.includes(k)) problems.push(`${m.name}: ${l.name} has "${k}", which isn't part of a layer: it can have ${inWords(LAYER, "and")}.`);
@@ -86,6 +127,7 @@ export function checkMaps(maps) {
       heldIn(l).forEach(walk);
     };
     walk(m.tree);
+    for (const p of m.props) if (["TEXT", "SLOT"].includes(p.kind) && !reached.has(p.name)) problems.push(`${m.name}'s ${p.name} reaches no layer: name it as the "prop" of one.`);
   }
   // Only when each copy has a part to be of: a circle is one of those.
   return problems.length ? problems : circles(maps.map((m) => ({ name: m.name, key: m.key, variants: [{ tree: m.tree }] })));
@@ -94,6 +136,9 @@ export function checkMaps(maps) {
 /** A part's looks, each a variant: every value of the first with every value of the next. @param {Pick<PartMap, "looks">} map @returns {Look[]} */
 export const looksOf = (map) =>
   Object.entries(map.looks).reduce((all, [k, values]) => all.flatMap((l) => values.map((v) => ({ ...l, [k]: v }))), /** @type {Look[]} */ ([{}]));
+
+/** A look with its names in the order of its part's: Figma's variant is found by them. @param {Look} look @param {Pick<PartMap, "looks"> | undefined} of @returns {Look} */
+export const asPartHas = (look, of) => Object.fromEntries([...new Set([...Object.keys(of?.looks ?? {}), ...Object.keys(look)])].filter((k) => k in look).map((k) => [k, look[k]]));
 
 /** @template T @param {T | ((look: Look) => T)} v @param {Look} look @returns {T} */
 export const forLook = (v, look) => (typeof v === "function" ? /** @type {(look: Look) => T} */ (v)(look) : v);
@@ -190,7 +235,7 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
     if (fill) made.fields.layoutSizingHorizontal = { value: "FILL", plain: "layout" };
     if (l.kind === "copy") {
       made.of = l.of;
-      made.look = l.look ? l.look(look) : { Theme: theme };
+      made.look = asPartHas(l.look ? l.look(look) : { Theme: theme }, parts.find((p) => p.key === l.of));
       if (l.set) made.set = l.set;
       for (const [name, held] of Object.entries(l.slots ?? {})) (made.slots ??= {})[name] = await hold(held);
       said(made, pulled(made, beyond, row));

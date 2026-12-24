@@ -180,6 +180,34 @@ export default { ...settings, folder: ${JSON.stringify(folder)}, storybook: "${s
   }
 });
 
+test("a copy's look, and an example's, may be written in any order; one the part doesn't have is told with those it has", async () => {
+  const site = await serve();
+  const [button, card] = settings.parts;
+  const holds = (look: (look: { Theme: string }) => Record<string, string>) => ({
+    parts: [button, { ...card, tree: { ...card.tree, layers: card.tree.layers!.map((l) => (l.name === "body" ? { ...l, layers: l.layers!.map((b) => ({ ...b, look })) } : l)) } }],
+  });
+  try {
+    const { kit: other } = await generate({ ...settings, ...holds(({ Theme }) => ({ Size: "Small", Theme })), folder, storybook: site.address });
+    expect(other).toEqual(kit);
+    expect(await stops(site.address, holds(({ Theme }) => ({ Theme, Size: "Tiny" })))).toContainEqual(expect.stringMatching(/a look it doesn't have \(Theme=Light, Size=Tiny\).*Size=Small.*Size=Large/));
+  } finally {
+    site.close();
+  }
+});
+
+test("tokens may be read by a function that waits for something, such as a file", async () => {
+  const site = await serve();
+  try {
+    const { skipped } = kit;
+    // As the code has it, 0.8: the kit has Figma's hundredths.
+    const variables = kit.variables.map((v) => (v.css === "--quiet" ? { ...v, value: Number(v.value) / 100 } : v));
+    const { kit: own } = await generate({ ...settings, tokens: async () => ({ variables, skipped }), folder, storybook: site.address } as unknown as Parameters<typeof generate>[0]);
+    expect(own).toEqual(kit);
+  } finally {
+    site.close();
+  }
+});
+
 test("a folder of other files stops the kit before anything is measured", async () => {
   await expect(generate({ ...settings, folder, out: join(folder, "src"), storybook: "http://127.0.0.1:1/" })).rejects.toThrow(/other files/);
 });

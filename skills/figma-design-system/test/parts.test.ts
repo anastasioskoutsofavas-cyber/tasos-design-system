@@ -94,3 +94,56 @@ test("a part has a variant for each look, in order", () => {
     { Theme: "Dark", Tone: "Loud" },
   ]);
 });
+
+test("a state is one a browser can be told to show, by its name alone: any other would be measured as it is at rest", () => {
+  const said = (...states: string[]) => checkMaps([{ ...label(), states: { Loud: states } }]);
+  expect(said("hover", "focus-visible", "disabled")).toEqual([]);
+  expect(said(":hover")).toEqual([expect.stringMatching(/^Label's Loud has the state ":hover".*Write "hover"/)]);
+  for (const state of ["hovered", "focusVisible", "first-child"]) expect(said(state)).toEqual([expect.stringMatching(new RegExp(`^Label's Loud has the state "${state}".*"focus-visible"`))]);
+});
+
+test("a kind that isn't one is refused, a layer's or a property's: Figma would get an empty box, or no property", () => {
+  const kind = (kind?: string) => {
+    const map = label();
+    Object.assign(map.tree.layers![0], { kind });
+    return checkMaps([map]);
+  };
+  for (const wrong of ["TEXT", "instance", "svg", undefined]) expect(kind(wrong)).toEqual([expect.stringMatching(/^Label: words.*"frame", "text", "shape", "copy" or "slot"/)]);
+  expect(checkMaps([{ ...label(), props: [{ name: "Words", kind: "text", default: "New" }] } as unknown as PartMap])).toEqual([expect.stringMatching(/^Label's Words.*"TEXT" or "SLOT"/)]);
+});
+
+test("a property has a name of its own and a layer that is what it is: words, or a slot", () => {
+  const more = (name: string) => ({ ...label(), props: [...label().props, { name, kind: "TEXT", default: "Old" } as const] });
+  expect(checkMaps([more("Words")])).toEqual([expect.stringMatching(/^Label has two properties called "Words"/)]);
+  expect(checkMaps([more("Tone")])).toContainEqual(expect.stringMatching(/^Label has a property and a look called "Tone"/));
+  expect(checkMaps([more("Hint")])).toEqual([expect.stringMatching(/^Label's Hint reaches no layer/)]);
+  const map = label();
+  map.tree.layers!.push({ name: "body", kind: "slot", prop: "Words" });
+  expect(checkMaps([map])).toEqual([expect.stringMatching(/^Label: body is a slot, and its property Words is words/)]);
+});
+
+test("a look's name holds no comma and no equals sign: those part the looks in the name Figma gives a variant", () => {
+  for (const name of ["Loud, clear", "Loud=2"]) {
+    const says = [expect.stringMatching(new RegExp(`^Label's look "${name}".*comma`))];
+    expect(checkMaps([{ ...label(), looks: { ...label().looks, Tone: ["Quiet", name] } }])).toEqual(says);
+    expect(checkMaps([{ ...label(), looks: { ...label().looks, [name]: ["Off", "On"] } }])).toEqual(says);
+  }
+});
+
+test("two parts with one key are told as that, not as a part made of itself", () => {
+  const badge = { ...label(), name: "Badge" };
+  badge.tree.layers!.push({ name: "inside", kind: "copy", of: "label" });
+  expect(checkMaps([label(), badge])).toEqual([expect.stringMatching(/^Label and Badge have one key, "label"/)]);
+});
+
+test.each<[string, (map: PartMap) => object, RegExp]>([
+  ["one value in place of a look's list", (m) => ({ looks: { ...m.looks, Tone: "Quiet" } }), /^Label's look Tone.*list/],
+  ["properties by their names, not in a list", () => ({ props: { Words: { kind: "TEXT", default: "New" } } }), /^Label's "props".*list/],
+  ["a layer with no name", (m) => ({ tree: { ...m.tree, layers: [{ kind: "text", prop: "Words", style: "Body" }] } }), /^Label: a layer in label has no name/],
+  ["one layer in place of a list", (m) => ({ tree: { ...m.tree, layers: m.tree.layers![0] } }), /^Label: label's "layers".*list/],
+  ["a copy's look that is one for all", (m) => ({ tree: { ...m.tree, layers: [...m.tree.layers!, { name: "inside", kind: "copy", of: "dot", look: { Theme: "Light" } }] } }), /^Label: inside's look.*\(\{ Theme \}\) =>/],
+])("%s is told in words, not by what broke on it", (_, more, says) => {
+  const dot: PartMap = { ...label(), key: "dot", name: "Dot" };
+  const map = label();
+  expect(checkMaps([dot, { ...map, ...more(map) } as PartMap])).toEqual([expect.stringMatching(says)]);
+});

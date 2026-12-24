@@ -190,7 +190,7 @@ export function checkKit(given, project) {
       const of = parts.get(layer.of ?? "");
       const look = lookName(layer.look ?? {});
       if (!of) problems.push(`${where}: ${layer.name} is a copy of ${layer.of}, which isn't in the kit.`);
-      else if (!of.variants.some((v) => lookName(v.look) === look)) problems.push(`${where}: ${layer.name} is a copy of ${of.name} in a look it doesn't have (${look}).`);
+      else if (!of.variants.some((v) => lookName(v.look) === look)) problems.push(`${where}: ${layer.name} is a copy of ${of.name} in a look it doesn't have (${look}). It has ${of.variants.map((v) => `(${lookName(v.look)})`).join(", ")}.`);
       for (const [kind, names] of /** @type {const} */ ([["TEXT", Object.keys(layer.set ?? {})], ["SLOT", Object.keys(layer.slots ?? {})]])) {
         for (const n of names) if (of && !of.props.some((p) => p.kind === kind && p.name === n)) problems.push(`${where}: ${layer.name} sets ${n}, which isn't ${kind === "TEXT" ? "words" : "a slot"} of ${of.name}.`);
       }
