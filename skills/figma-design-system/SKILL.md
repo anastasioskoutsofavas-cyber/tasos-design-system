@@ -17,20 +17,21 @@ The scripts here measure a project's own examples in a browser and write a **kit
    - the fonts: whether the page loads one of its own (`@font-face`, Google Fonts). If its CSS names only ones that come with a computer (`system-ui`, `Arial`), Figma can't load them for everyone, so the person chooses another to draw in. Suggest Inter, which Figma always has
    - the Storybook: a built folder with `index.json` in it, or a running address. Story ids are the keys of `entries` in `index.json`
    - each component's props and CSS
-2. **Write the settings** at `figma/settings.mjs`, from the example below. Start with three or four parts, small ones before the ones made of them.
-3. **Show the person the parts and ask.** Your message is this table, one row for each part, then your one question:
+2. **Write the settings** at `figma/settings.mjs`, from the example below. Start with three or four parts, small ones before the ones made of them. If the code has only the computer's fonts, put Inter in `fonts`: the person agrees to it, or names another, in step 4.
+3. **Check them:** `node .claude/skills/figma-design-system/scripts/generate.mjs figma/settings.mjs --check`. It measures everything and writes nothing. Put right what it says is wrong and run it again, until it says "The kit can be made", or that only a commit is missing. What it lists under that is for your next message.
+4. **Show the person the parts and ask.** Your message is this table, one row for each part, then your one question:
 
    | Part | Level | Looks | Words and slots | Made of |
    | --- | --- | --- | --- | --- |
    | Button | Atom | Size: Small, Large | Label "Save" | |
    | Card | Molecule | | Title "Water the ferns"; Body slot, offers Button | Button |
 
-   Every part is drawn in light and dark; say that once, above the table. Under it, list what you couldn't tell from the code. If the code has only the computer's fonts, add: "Your code uses the computer's own font, which Figma can't load for everyone. I'll draw it in Inter, or in another you name." End with: "Is this what each part is made of? I'll make the kit once you say yes." **Your turn ends there.** The answer comes from the person; the names and the structure are theirs to live with in Figma.
-4. **Make the kit** after the yes: `node .claude/skills/figma-design-system/scripts/generate.mjs figma/settings.mjs`. It checks the settings, the stories and the fonts itself, and writes all of the kit or nothing, with the reason.
-5. **Read what it says.** It prints the fonts the person chose, each token that isn't a variable, with its reason, and what Figma won't show, such as a shadow. Look at two or three of the pictures: the right part, in the right state, in the right font.
-6. **Tell the person** how many variables, parts and looks there are (a colour is two variables, one for light and one for dark), every line it printed in plain words, and the next step. If they don't have the plugin yet, it is in the same repository as this skill: <https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/tree/main/figma/plugin>. Its README says how to build it, once. Then: in the Figma desktop app, open a new, empty file, run the plugin "Design system from code", choose the kit's folder, read the list, press Draw, then Check, then Compare.
+   Every part is drawn in light and dark; say that once, above the table. Under it, list what you couldn't tell from the code, and what the check says won't be in Figma, in plain words. If it says that code isn't in a commit, ask them to commit it, or whether you may. If the code has only the computer's fonts, add: "Your code uses the computer's own font, which Figma can't load for everyone. I'll draw it in Inter, or in another you name." End with: "Is this what each part is made of? I'll make the kit once you say yes." **Your turn ends there.** The answer comes from the person; the names and the structure are theirs to live with in Figma.
+5. **Make the kit** after the yes: the same command without `--check`. It writes all of the kit or nothing, with the reason.
+6. **Read what it says.** It prints the fonts the person chose, each token that isn't a variable, with its reason, and what Figma won't show, such as a shadow. Look at two or three of the pictures: the right part, in the right state, in the right font.
+7. **Tell the person** how many variables, parts and looks there are (a colour is two variables, one for light and one for dark), every line it printed in plain words, and the next step. If they don't have the plugin yet, it is in the same repository as this skill: <https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/tree/main/figma/plugin>. Its README says how to build it, once. Then: in the Figma desktop app, open a new, empty file, run the plugin "Design system from code", choose the kit's folder, read the list, press Draw, then Check, then Compare.
 
-To bring a Figma file up to date, do 4 to 6 again and choose the new kit in the same file. Ask again (3) only if the parts changed. What the person added or moved in Figma stays; a value they changed by hand is listed before the code's is written over it.
+To bring a Figma file up to date, do 5 to 7 again and choose the new kit in the same file. Check and ask again (3 and 4) only if the parts changed. What the person added or moved in Figma stays; a value they changed by hand is listed before the code's is written over it.
 
 ## The settings
 
@@ -48,7 +49,7 @@ export default {
   storybook: here("../storybook-static"), // or "http://localhost:6006/"
   build: "npm run build-storybook", // named in a message when a story is missing; leave it out for a running address
   dark: { attribute: "data-mode", on: "night" }, // add off: "day" if light has a value too; or { class: "dark" }; or "computer", when only the computer's own setting turns it on
-  // fonts: { "sans-serif": "Inter" }, // only where the code has just the computer's fonts: the one the person chose, for each kind ("sans-serif", "serif", "monospace")
+  // fonts: { "sans-serif": "Inter" }, // only where the code has just the computer's fonts: the one the person agreed to, for each kind ("sans-serif", "serif", "monospace")
   ground: { paper: "page", ink: "copy" }, // two colour tokens, by their CSS names without the "--": what parts are shown on, and labelled in
   out: here("kit"), // a folder of its own: the scripts write nothing in one that holds other files
   parts: [
@@ -128,6 +129,7 @@ Tokens that never become CSS variables, such as ones kept in JavaScript, need a 
 | … holds other files | `out` names a folder that isn't the kit's. Give the kit a folder of its own |
 | … comes with a computer, so Figma can't load it | Ask the person which font to draw it in, then name it in `fonts`, as the message shows |
 | … has the text style X, but not its size, line, weight or font | Give that layer a style name of its own |
-| Its words aren't one piece of text of its own | `at` points at a box round the words. Point it at the element that holds them |
+| … words aren't one piece of text of its own | `at` points at a box round the words. Point it at the element that holds them |
+| … isn't in its story: there is no … | `at` starts at the part's root. Open the story and look. If only some looks have that element, leave the layer out and say so under your table: every look of a part has the same layers |
 | …'s story isn't in the Storybook | Take the id from `index.json`, or build the Storybook again |
 | Playwright isn't installed | Ask before you install it; the message has the command |

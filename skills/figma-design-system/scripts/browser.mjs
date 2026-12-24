@@ -110,8 +110,15 @@ async function settleFonts(page, chosen) {
   }
 }
 
-/** A page that shows one example after another. @param {import("playwright").BrowserContext} context @param {import("./translate.mjs").Fonts} [fonts] */
-async function shower(context, fonts) {
+/** Storybook puts this in a story's place when the story fails. */
+const FAILED = "body.sb-show-errordisplay";
+
+/**
+ * A page that shows one example after another.
+ * @param {import("playwright").BrowserContext} context @param {import("./translate.mjs").Fonts | undefined} fonts
+ * @param {Map<string, Error>} lost the examples that showed nothing, so that none is waited for twice
+ */
+async function shower(context, fonts, lost) {
   const page = await context.newPage();
   const session = await context.newCDPSession(page);
   sessions.set(page, session);
@@ -121,13 +128,19 @@ async function shower(context, fonts) {
    * @param {string} url @param {How} how
    */
   return async (url, { root, dark, theme = "Light", force = [] }) => {
+    const known = lost.get(`${url} ${root}`);
+    if (known) throw known;
     // Before it loads: a script may ask the computer's setting only then.
     await setComputer(page, theme === "Dark");
     const answer = await page.goto(url, { waitUntil: "load" });
     if (answer && !answer.ok() && answer.status() !== 304) throw new Error(`${url} isn't there (${answer.status()}).`);
-    await page.waitForSelector(root, { state: "attached", timeout: 10_000 }).catch((cause) => {
-      throw new Error(`${url} shows no ${root}.`, { cause });
-    });
+    await page.waitForSelector(`${root}, ${FAILED}`, { state: "attached", timeout: 10_000 }).catch(() => undefined);
+    if (!(await page.locator(root).count().catch(() => 0)) || (await page.locator(FAILED).count())) {
+      const words = await page.locator(`${FAILED} #error-message`).textContent({ timeout: 1000 }).catch(() => "");
+      const miss = new Error(words ? `${url} shows an error: ${words.trim()}` : `${url} shows no ${root}. Check "root" in its map.`);
+      lost.set(`${url} ${root}`, miss);
+      throw miss;
+    }
     await page.addStyleTag({ content: STILL });
     await turn(page, dark, theme === "Dark");
     await settleFonts(page, fonts);
@@ -149,14 +162,16 @@ async function shower(context, fonts) {
 export async function openBrowser({ from = process.cwd(), width = 1024, fonts } = {}) {
   // On Linux a browser with no window rounds each letter to whole pixels unless it is told not to, and Figma never does.
   const browser = await playwright(from).chromium.launch({ args: ["--force-device-scale-factor=2", `--window-size=${width},700`, "--hide-scrollbars", "--font-render-hinting=none"] });
-  const show = await shower(await browser.newContext({ viewport: null, reducedMotion: "reduce" }), fonts);
+  /** @type {Map<string, Error>} */
+  const lost = new Map();
+  const show = await shower(await browser.newContext({ viewport: null, reducedMotion: "reduce" }), fonts, lost);
   /** @type {typeof show | undefined} */
   let sized;
   return {
     show,
     /** Shows an example in a window whose width can be changed, for a person who hasn't asked for less motion. @param {string} url @param {How} how */
     async sized(url, how) {
-      sized ??= await shower(await browser.newContext({ viewport: { width: 1024, height: 700 }, reducedMotion: "no-preference" }), fonts);
+      sized ??= await shower(await browser.newContext({ viewport: { width: 1024, height: 700 }, reducedMotion: "no-preference" }), fonts, lost);
       return sized(url, how);
     },
     close: () => browser.close(),

@@ -55,6 +55,37 @@ test("a key the plugin keeps for itself is refused before anything is measured",
   expect(checkMaps([{ ...label(), key: "forms/label" }])).toEqual([expect.stringMatching(/^Label's key.*forms-label/)]);
 });
 
+test("what a map leaves out, or calls by another name, is said by name", () => {
+  expect(checkMaps([{ ...label(), looks: undefined, root: undefined } as unknown as PartMap])).toEqual(['Label\'s map has no "looks" or "root".']);
+  expect(checkMaps([{ ...label(), state: { Loud: ["hover"] } } as PartMap])).toEqual([expect.stringMatching(/^Label's map has "state", which isn't part of one: .*"states"/)]);
+  const map = label();
+  Object.assign(map.tree.layers![0], { slot: "Body" });
+  expect(checkMaps([map])).toEqual([expect.stringMatching(/^Label: words has "slot", which isn't part of a layer: .*"slots"/)]);
+});
+
+test("a level that isn't one, and a state none of its looks is called by, are refused: neither would show in Figma", () => {
+  expect(checkMaps([{ ...label(), level: "Atom" } as unknown as PartMap])).toEqual(['Label\'s level is "Atom". It can be "Atoms", "Molecules" or "Organisms".']);
+  expect(checkMaps([{ ...label(), states: { Hover: ["hover"], Loud: ["focus"] } }])).toEqual([expect.stringMatching(/^Label has the state "Hover", and no look called that/)]);
+});
+
+test("what works out a name for each look has to work for all of them, and says for which it doesn't", () => {
+  expect(checkMaps([{ ...label(), story: (look) => `label--${look.Size.toLowerCase()}` }])).toEqual([expect.stringMatching(/^Label's story can't be worked out for Theme=Light, Tone=Quiet: Cannot read/)]);
+  const map = label();
+  map.tree.layers![0].style = (look) => (look.Theme === "Dark" ? look.Size.trim() : "Body");
+  expect(checkMaps([map])).toEqual([expect.stringMatching(/^Label: words' style can't be worked out for Theme=Dark, Tone=Quiet: Cannot read/)]);
+});
+
+test("a copy of a part that has no map, or of the part it is in, is refused before anything is measured", () => {
+  const holds = (of: string, key = "label") => {
+    const map = { ...label(), key };
+    map.tree.layers!.push({ name: "inside", kind: "copy", of });
+    return map;
+  };
+  expect(checkMaps([holds("badge")])).toEqual(["Label: inside is a copy of badge, which has no map."]);
+  expect(checkMaps([holds("label")])).toEqual(["Label can't be drawn: it is made of itself."]);
+  expect(checkMaps([{ ...holds("two", "one"), name: "One" }, { ...holds("one", "two"), name: "Two" }])).toEqual(["One and Two can't be drawn: each is made of the other."]);
+});
+
 test("a part has a variant for each look, in order", () => {
   expect(looksOf(label())).toEqual([
     { Theme: "Light", Tone: "Quiet" },

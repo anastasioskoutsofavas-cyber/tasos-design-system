@@ -206,14 +206,20 @@ function byKey(things, problems) {
   return map;
 }
 
-/** What a layer holds: its own layers, and what a copy has in its slots. @param {Layer} l @returns {Layer[]} */
+/**
+ * What a layer holds: its own layers, and what a copy has in its slots.
+ * @template {{ layers?: T[], slots?: Record<string, T[]> }} T
+ * @param {T} l @returns {T[]}
+ */
 export const heldIn = (l) => [...(l.layers ?? []), ...Object.values(l.slots ?? {}).flat()];
 
-/** The parts a part is made of, whatever its look. @param {Component} c */
+/** A layer, in a kit or in the map a kit is made from, for the parts in it. @typedef {{ kind: string, of?: string, layers?: Holds[], slots?: Record<string, Holds[]> }} Holds */
+/** @typedef {{ key: string, name: string, variants: { tree: Holds }[] }} Made */
+/** The parts a part is made of, whatever its look. @param {Made} c */
 export function madeOf(c) {
   /** @type {Set<string>} */
   const of = new Set();
-  const walk = (/** @type {Layer} */ l) => {
+  const walk = (/** @type {Holds} */ l) => {
     if (l.kind === "copy" && l.of) of.add(l.of);
     heldIn(l).forEach(walk);
   };
@@ -223,10 +229,11 @@ export function madeOf(c) {
 
 /**
  * The parts, each after those it is made of: the order to draw them in. A part made of itself has no such order.
- * @param {Component[]} components
+ * @template {Made} T
+ * @param {T[]} components
  */
 export function insideOut(components) {
-  /** @type {Component[]} */
+  /** @type {T[]} */
   const done = [];
   let left = [...components];
   while (left.length) {
@@ -238,8 +245,9 @@ export function insideOut(components) {
   return { order: done, stuck: left };
 }
 
-/** @param {Component[]} components */
-function circles(components) {
+/** What is wrong when parts are made of each other. @param {Made[]} components @returns {string[]} */
+export function circles(components) {
   const { stuck } = insideOut(components);
-  return stuck.length ? [`${stuck.map((c) => c.name).join(" and ")} can't be drawn: each is made of the other.`] : [];
+  if (!stuck.length) return [];
+  return [`${stuck.map((c) => c.name).join(" and ")} can't be drawn: ${stuck.length > 1 ? "each is made of the other" : "it is made of itself"}.`];
 }

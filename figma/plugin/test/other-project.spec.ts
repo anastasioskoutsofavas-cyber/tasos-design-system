@@ -1,11 +1,12 @@
 // A project that isn't this one, from its stylesheet to its drawing: names, units and a dark theme the skill and the
 // plugin have never met, and none of the marks this repository puts on its parts.
 import { expect, test } from "@playwright/test";
-import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { execFile, execFileSync } from "node:child_process";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { check } from "../src/check.ts";
 import { draw, plan } from "../src/draw.ts";
 import { standIn } from "./figma.ts";
@@ -17,6 +18,7 @@ import settings from "../../../skills/figma-design-system/test/other-project/set
 test.describe.configure({ mode: "serial" });
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=Fern", "-c", "user.email=fern@example.com", ...args], { cwd: folder });
 let folder: string;
 let made: Awaited<ReturnType<typeof generate>>;
 let kit: Kit;
@@ -26,7 +28,6 @@ test.beforeAll(async () => {
   folder = mkdtempSync(join(tmpdir(), "fern-"));
   cpSync(here("../../../skills/figma-design-system/test/other-project/src"), join(folder, "src"), { recursive: true });
   symlinkSync(here("../../../node_modules"), join(folder, "node_modules"));
-  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=Fern", "-c", "user.email=fern@example.com", ...args], { cwd: folder });
   git("init", "-q");
   git("add", "src");
   git("commit", "-qm", "Fern");
@@ -90,6 +91,73 @@ test("a stop says what to do: no Storybook, an address that isn't one, and a sto
     site.close();
   }
   await at(site.address).toThrow(/^No Storybook is running at http.*Start it/);
+});
+
+/** What Fern says when it is made with these settings: a line for each thing that stops it. */
+const stops = (address: string, more: object) => generate({ ...settings, ...more, folder, storybook: address }).then(() => ["It made a kit."], (e: Error) => e.message.split("\n"));
+
+test("each part's first problem is said, so that one run names them all, and what stops several is said once", async () => {
+  const [button, card] = settings.parts;
+  const with_ = (name: string, more: object) => ({ ...card, tree: { ...card.tree, layers: card.tree.layers!.map((l) => (l.name === name ? { ...l, ...more } : l)) } });
+  const sites = await Promise.all([serve(), serve({ tokens: (css) => css.replace('"Nunito Sans", system-ui', "system-ui") })]);
+  try {
+    expect(await stops(sites[0].address, { parts: [{ ...button, tree: { ...button.tree, layers: [{ ...button.tree.layers![0], at: "> em" }] } }, with_("title", { at: "> .fern-card__titel" })] })).toEqual([
+      'Button, Theme=Light, Size=Small: label isn\'t in its story: there is no .fern-button > em. Check "at" in its map.',
+      'Card, Theme=Light: title isn\'t in its story: there is no .fern-card > .fern-card__titel. Check "at" in its map.',
+    ]);
+    expect(await stops(sites[0].address, { parts: [button, with_("title", { at: "" }), { ...with_("title", { at: "> [" }), key: "other", name: "Other" }] })).toEqual([
+      expect.stringMatching(/^Card, Theme=Light: title's words aren't one piece of text of its own, but 0\. Point "at"/),
+      expect.stringMatching(/^Other, Theme=Light: title can't be looked for: \.fern-card > \[ isn't a selector\./),
+    ]);
+    expect(await stops(sites[1].address, {})).toEqual([expect.stringMatching(/^Button, Theme=Light, Size=Small: label can't be drawn\. system-ui comes with a computer/), 'The same stops "Card".']);
+  } finally {
+    sites.forEach((s) => s.close());
+  }
+});
+
+test("a built Storybook's folder makes the kit its address does, its scripts named .mjs too", async () => {
+  const site = await serve();
+  const built = join(folder, "built");
+  mkdirSync(built);
+  const get = async (path: string) => Buffer.from(await (await fetch(site.address + path)).arrayBuffer());
+  try {
+    const index = await get("index.json");
+    for (const id of Object.keys(JSON.parse(String(index)).entries)) writeFileSync(join(built, `${id}.html`), await get(`iframe.html?id=${id}`));
+    for (const font of ["nunito-sans-regular.woff2", "nunito-sans-bold.woff2"]) writeFileSync(join(built, font), await get(font));
+    writeFileSync(join(built, "iframe.html"), '<!doctype html><html lang="en"><meta charset="utf-8"><title>Fern</title><script type="module" src="./show.mjs"></script></html>');
+    writeFileSync(join(built, "show.mjs"), `const story = await fetch(new URLSearchParams(location.search).get("id") + ".html").then((r) => r.text());
+const page = new DOMParser().parseFromString(story, "text/html");
+document.head.append(...page.head.children);
+document.body.append(...page.body.children);
+`);
+    writeFileSync(join(built, "index.json"), index);
+  } finally {
+    site.close();
+  }
+  expect((await generate({ ...settings, folder, storybook: built })).kit).toEqual(kit);
+});
+
+test("with --check it says what the kit would be and what it waits for, and writes nothing", async () => {
+  const site = await serve();
+  const at = (path: string) => JSON.stringify(here(`../../../skills/figma-design-system/${path}`));
+  writeFileSync(join(folder, "settings.mjs"), `import settings from ${at("test/other-project/settings.mjs")};
+export default { ...settings, folder: ${JSON.stringify(folder)}, storybook: "${site.address}", out: ${JSON.stringify(join(folder, "kit"))} };
+`);
+  const run = async (...args: string[]) => (await promisify(execFile)(process.execPath, [here("../../../skills/figma-design-system/scripts/generate.mjs"), ...args], { cwd: folder })).stdout.trimEnd().split("\n");
+  const size = `${kit.variables.length} variables, 2 parts in 6 looks`;
+  const notes = [expect.stringMatching(/^--card-fluid isn't a variable: /)];
+  try {
+    expect(await run("settings.mjs", "--check")).toEqual([`Checked, and nothing was written. The kit can be made: ${size}, from ${kit.commit}.`, ...notes]);
+    appendFileSync(join(folder, "src", "parts.css"), "/* more to come */\n");
+    expect(await run("--check", "settings.mjs")).toEqual([`Checked, and nothing was written. ${size}.`, expect.stringMatching(/^The code has changes that aren't in a commit/), " M src/parts.css", ...notes]);
+    expect(existsSync(join(folder, "kit"))).toBe(false);
+    git("checkout", "-q", "src");
+    expect(await run("settings.mjs")).toEqual([`kit: ${size}, from ${kit.commit}.`, ...notes]);
+    expect(existsSync(join(folder, "kit", "kit.json"))).toBe(true);
+  } finally {
+    git("checkout", "-q", "src");
+    site.close();
+  }
 });
 
 test("a folder of other files stops the kit before anything is measured", async () => {

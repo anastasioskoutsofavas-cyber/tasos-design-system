@@ -161,15 +161,20 @@ async function readNow(page) {
  * @param {Awaited<ReturnType<typeof import("./browser.mjs").openBrowser>>} browser
  * @param {{ url: string, root: string }[]} examples each part's first, since a part may bring tokens of its own
  * @param {import("./browser.mjs").Dark} dark
+ * @param {Error[]} [lost] takes what each example that can't be shown says, and the others are read; without it, the first stops it
  * @returns {Promise<{ variables: Variable[], skipped: Skipped[] }>}
  */
-export async function readTokens(browser, examples, dark) {
+export async function readTokens(browser, examples, dark, lost) {
   /** Each name in each theme, by the width it was read from. @type {Map<string, Record<Theme, Map<number, Read>>>} */
   const all = new Map();
   /** @type {Set<number>} */
   const starts = new Set([0]);
   for (const { url, root } of examples) {
-    const page = await browser.sized(url, { root, dark });
+    const page = await browser.sized(url, { root, dark }).catch((e) => {
+      if (!lost) throw e;
+      lost.push(e);
+    });
+    if (!page) continue;
     const names = new Set((await declared(page)).keys());
     await turn(page, dark, true);
     for (const n of (await declared(page)).keys()) names.add(n);
@@ -189,7 +194,7 @@ export async function readTokens(browser, examples, dark) {
       }
     }
   }
-  if (!all.size) throw new Error("The examples set no CSS variables on the page's root (:root), so there are no tokens to draw. If they are kept another way, give the settings a tokens function.");
+  if (!all.size && !lost?.length) throw new Error("The examples set no CSS variables on the page's root (:root), so there are no tokens to draw. If they are kept another way, give the settings a tokens function.");
   return asVariables(all, [...starts].sort((a, b) => a - b));
 }
 

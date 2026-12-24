@@ -2,7 +2,7 @@
 // are copies of which other part. The skill proposes it and a person confirms it. It never holds a size or a colour:
 // those are measured, so a part in Figma can't be a drawing by hand.
 import { otherFont } from "./browser.mjs";
-import { lookName, wrongKey } from "./kit-format.mjs";
+import { circles, heldIn, lookName, wrongKey } from "./kit-format.mjs";
 import { inOrder, placeOf } from "./places.mjs";
 import { tiesOf } from "./ties.mjs";
 
@@ -34,7 +34,13 @@ import { tiesOf } from "./ties.mjs";
  * }} PartMap
  */
 
-const KNOWN = ["name", "kind", "at", "place", "prop", "style", "of", "look", "set", "slots", "wide", "fill", "bare", "layers"];
+/** What a part's map says; one with no states of its own can leave them out. */
+const PART = ["key", "name", "level", "about", "looks", "story", "root", "props", "tree", "states"];
+const LAYER = ["name", "kind", "at", "place", "prop", "style", "of", "look", "set", "slots", "wide", "fill", "bare", "layers"];
+const LEVELS = ["Atoms", "Molecules", "Organisms"];
+/** Names in a sentence: "a", "b" or "c". @param {string[]} names @param {"and" | "or"} last */
+export const inWords = (names, last) => names.map((n) => `"${n}"`).join(", ").replace(/, (?="[^"]*"$)/, ` ${last} `);
+const whose = (/** @type {string} */ name) => `${name}'${name.endsWith("s") ? "" : "s"}`;
 /** A size or a colour, however it is written. */
 const DRAWN = (/** @type {unknown} */ v) => typeof v === "number" || (typeof v === "string" && /^#[\da-f]{3,8}$|^(rgb|hsl)a?\(|^-?[\d.]+(px|r?em|%|ch|lh)?$/i.test(v.trim()));
 
@@ -42,23 +48,47 @@ const DRAWN = (/** @type {unknown} */ v) => typeof v === "number" || (typeof v =
 export function checkMaps(maps) {
   /** @type {string[]} */
   const problems = [];
-  for (const m of maps) {
+  /** What a map works out by the look has to work for each. @param {PartMap} m @param {string} what @param {unknown} v */
+  const works = (m, what, v) => {
+    if (typeof v !== "function") return;
+    for (const look of looksOf(m)) {
+      try {
+        v(look);
+      } catch (e) {
+        return void problems.push(`${what} can't be worked out for ${lookName(look)}: ${/** @type {Error} */ (e).message}`);
+      }
+    }
+  };
+  const whole = maps.filter((m) => {
+    const missing = PART.filter((n) => n !== "key" && n !== "states" && /** @type {Record<string, unknown>} */ (m)[n] === undefined);
+    if (missing.length) problems.push(`${whose(m.name ?? m.key ?? "A part")} map has no ${inWords(missing, "or")}.`);
+    return !missing.length;
+  });
+  for (const m of whole) {
     problems.push(...wrongKey(m));
+    for (const k of Object.keys(m)) if (!PART.includes(k)) problems.push(`${whose(m.name)} map has "${k}", which isn't part of one: it can have ${inWords(PART, "and")}.`);
+    if (!LEVELS.includes(m.level)) problems.push(`${whose(m.name)} level is "${m.level}". It can be ${inWords(LEVELS, "or")}.`);
+    for (const s of Object.keys(m.states ?? {})) if (!Object.values(m.looks).flat().includes(s)) problems.push(`${m.name} has the state "${s}", and no look called that for it to show in.`);
+    works(m, `${whose(m.name)} story`, m.story);
+    works(m, `${whose(m.name)} root`, m.root);
     if (!m.looks.Theme || String(m.looks.Theme) !== "Light,Dark") problems.push(`${m.name} needs Theme: Light and Dark. Without modes, each part has a light and a dark look.`);
     for (const p of m.props) if (p.kind === "TEXT" && !p.default) problems.push(`${m.name}'s ${p.name} needs words to start with (default).`);
     const walk = (/** @type {MapLayer} */ l) => {
       for (const [k, v] of Object.entries(l)) {
-        if (!KNOWN.includes(k) || (k !== "set" && k !== "at" && DRAWN(v))) {
-          problems.push(`${m.name}: ${l.name} has ${k}. A map says what a part is made of; how it looks is measured.`);
-        }
+        if (k !== "set" && k !== "at" && DRAWN(v)) problems.push(`${m.name}: ${l.name} has ${k}. A map says what a part is made of; how it looks is measured.`);
+        else if (!LAYER.includes(k)) problems.push(`${m.name}: ${l.name} has "${k}", which isn't part of a layer: it can have ${inWords(LAYER, "and")}.`);
       }
+      works(m, `${m.name}: ${whose(l.name)} style`, l.style);
+      works(m, `${m.name}: ${whose(l.name)} look`, l.look);
+      if (l.kind === "copy" && !maps.some((p) => p.key === l.of)) problems.push(`${m.name}: ${l.name} is a copy of ${l.of}, which has no map.`);
       if (l.place && !["row", "centred"].includes(l.place)) problems.push(`${m.name}: ${l.name} has the place "${l.place}". A map can only say "row" or "centred"; any other place is measured.`);
       if (l.kind === "text" && !l.style) problems.push(`${m.name}: ${l.name} is text and names no text style. Give it one, such as "Body".`);
-      [...(l.layers ?? []), ...Object.values(l.slots ?? {}).flat()].forEach(walk);
+      heldIn(l).forEach(walk);
     };
     walk(m.tree);
   }
-  return problems;
+  // Only when each copy has a part to be of: a circle is one of those.
+  return problems.length ? problems : circles(maps.map((m) => ({ name: m.name, key: m.key, variants: [{ tree: m.tree }] })));
 }
 
 /** A part's looks, each a variant: every value of the first with every value of the next. @param {Pick<PartMap, "looks">} map @returns {Look[]} */
@@ -78,6 +108,27 @@ const FOCUS = "focus-ring";
 const flat = (l) => [l, ...(l.layers ?? []).flatMap(flat)];
 
 /**
+ * The layers whose elements an example doesn't have, each in a sentence.
+ * @param {Page} page @param {string} root @param {MapLayer} tree @returns {Promise<string[]>}
+ */
+export function lostIn(page, root, tree) {
+  /** @param {MapLayer} l @returns {MapLayer[]} */
+  const every = (l) => [l, ...heldIn(l).flatMap(every)];
+  const named = every(tree).filter((l) => l.at).map((l) => ({ name: l.name, find: within(root, l.at) }));
+  return page.evaluate(
+    (named) =>
+      named.flatMap(({ name, find }) => {
+        try {
+          return document.querySelector(find) ? [] : [`${name} isn't in its story: there is no ${find}.`];
+        } catch {
+          return [`${name} can't be looked for: ${find} isn't a selector.`];
+        }
+      }),
+    named,
+  );
+}
+
+/**
  * Puts a part's first words into its example, so that every look says the same: Figma has one default for a property in
  * all of a part's looks, and a width can only match if the words do.
  * @param {Page} page @param {string} root @param {PartMap} map
@@ -86,11 +137,12 @@ export async function setWords(page, root, map) {
   for (const l of flat(map.tree)) {
     const words = l.kind === "text" && map.props.find((p) => p.name === l.prop)?.default;
     if (!words) continue;
-    await page.locator(within(root, l.at)).first().evaluate((el, words) => {
+    const pieces = await page.locator(within(root, l.at)).first().evaluate((el, words) => {
       const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
-      if (own.length !== 1) throw new Error(`Its words aren't one piece of text of its own, but ${own.length}.`);
-      own[0].textContent = words;
+      if (own.length === 1) own[0].textContent = words;
+      return own.length;
     }, words);
+    if (pieces !== 1) throw new Error(`${whose(l.name)} words aren't one piece of text of its own, but ${pieces}. Point "at" at the element that holds them.`);
   }
 }
 
@@ -117,7 +169,6 @@ export const boxOf = (page, root) =>
  */
 export async function layersOf({ page, root, map, look, variables, styles, parts }) {
   const theme = /** @type {"Light" | "Dark"} */ (look.Theme);
-  const where = `${map.name}, ${lookName(look)}`;
 
   /**
    * @param {MapLayer} l @param {Layer} [row] the layer it is in
@@ -147,7 +198,7 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
       if (fill) made.fields.layoutSizingVertical = { value: "FILL", plain: "layout" };
     } else if (!l.bare) {
       const m = await tiesOf(page, selector, l.kind === "slot" ? "frame" : l.kind, variables, theme).catch((cause) => {
-        throw new Error(`${where}: ${l.name} can't be drawn. ${cause.message.split("\n")[0]}`, { cause });
+        throw new Error(`${l.name} can't be drawn. ${cause.message.split("\n")[0]}`, { cause });
       });
       Object.assign(made.fields, m.fields);
       if (!m.painted && (l.kind !== "text" || m.fills.length)) made.fills = m.fills;
@@ -160,7 +211,10 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
         made.words = await wordsOf(page, selector);
         const family = String(made.fields.fontFamily?.value);
         const other = await otherFont(page, selector, family);
-        if (other) throw new Error(`${where}: ${l.name} names ${family}, but the browser drew it in ${other}. Load the font in your examples, or install it on this computer, or its sizes would be another font's.`);
+        if (other) {
+          const why = `names ${family}, but the browser drew it in ${other}. Load the font in your examples, or install it on this computer, or its sizes would be another font's.`;
+          throw new Error(`${l.name} ${why}`, { cause: new Error(why) });
+        }
         // Which side its lines stand to shows only where they have room.
         const kept = own?.left && own.right;
         if (fill || kept) delete made.fields.width;
@@ -291,7 +345,7 @@ export async function layersOf({ page, root, map, look, variables, styles, parts
     /** @param {TextStyle} s */
     const type = (s) => JSON.stringify(Object.entries(s.fields).map(([f, { value, tie }]) => [f, value, tie]));
     if (known && type(known) !== type(style)) {
-      throw new Error(`${where}: ${made.name} has the text style ${name}, but not its size, line, weight, font, capitals or space between letters. Give it a style of its own.`);
+      throw new Error(`${made.name} has the text style ${name}, but not its size, line, weight, font, capitals or space between letters. Give it a style of its own.`);
     }
     styles.set(key, style);
     made.fields = rest;

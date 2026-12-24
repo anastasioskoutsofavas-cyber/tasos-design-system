@@ -36,6 +36,11 @@ test("a note in a copy's slot is said too, and each token that isn't a variable,
   ]);
 });
 
+test("a token with no CSS name is called by its place in the project's tokens", () => {
+  const nameless = { from: "layout.gutters.0.from", css: null, reason: "The width itself is in the names." };
+  expect(reportOf(kit(layer("card"), [nameless]))).toContain("layout.gutters.0.from isn't a variable: The width itself is in the names.");
+});
+
 test("the fonts a person chose are said, since the code names others", () => {
   expect(reportOf(kit(layer("card"), [], ["Inter", "Roboto Mono"]))).toEqual([
     "2 variables, 1 part in 2 looks, from 4de22d02d4.",

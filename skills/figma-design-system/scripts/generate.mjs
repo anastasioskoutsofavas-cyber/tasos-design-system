@@ -1,6 +1,7 @@
 // Writes the kit: node generate.mjs <settings.mjs>. The settings say where a project's tokens and examples are, how its
 // dark theme is turned on, and what each part is made of; everything else is measured. It writes all of the kit or none.
-import { execFileSync } from "node:child_process";
+// With --check it makes the kit and writes nothing: to see whether it can be made, and what Figma won't show.
+import { execFileSync, spawnSync } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { basename, dirname, extname, join, normalize, resolve } from "node:path";
@@ -8,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { openBrowser, sessionOf } from "./browser.mjs";
 import { FORMAT, checkKit, lookName } from "./kit-format.mjs";
 import { readTokens, sameInBoth } from "./read-tokens.mjs";
-import { boxOf, checkMaps, forLook, layersOf, looksOf, setWords } from "./parts.mjs";
+import { boxOf, checkMaps, forLook, inWords, layersOf, looksOf, lostIn, setWords } from "./parts.mjs";
 import { wrongFonts } from "./translate.mjs";
 
 /** @typedef {import("./kit-format.mjs").Kit} Kit */
@@ -32,13 +33,77 @@ import { wrongFonts } from "./translate.mjs";
 /** Room round a part in its picture, so a ring drawn outside it shows. */
 const ROOM = 8;
 
-/** @param {Settings} settings @returns {Promise<{ kit: Kit, pictures: Map<string, Buffer> }>} */
-export async function generate(settings) {
-  const wrong = [...checkMaps(settings.parts), ...wrongFonts(settings.fonts)];
+const text = (/** @type {unknown} */ v) => typeof v === "string" && v !== "";
+const list = (/** @type {unknown} */ v) => Array.isArray(v) && v.length > 0;
+const held = (/** @type {unknown} */ v, /** @type {string[]} */ ...names) => typeof v === "object" && v !== null && names.every((n) => text(/** @type {Record<string, unknown>} */ (v)[n]));
+/** What each setting has to be, and whether it is. Those with `may` can be left out. @type {Record<string, { be: string, is: (v: unknown) => boolean, may?: true }>} */
+const SETTINGS = {
+  project: { be: "the project's name", is: text },
+  version: { be: 'the kit\'s version, such as "0.3.0"', is: text },
+  folder: { be: "the path of the repository", is: text },
+  source: { be: 'a list of the folders the kit describes, such as ["src"]', is: (v) => Array.isArray(v) && list(v) && v.every(text) },
+  tokens: { be: "a function that gives { variables, skipped }", is: (v) => typeof v === "function", may: true },
+  storybook: { be: "a built Storybook's folder, or its address", is: text },
+  build: { be: "the command that builds the Storybook", is: text, may: true },
+  link: { be: "the Storybook's public address", is: text, may: true },
+  dark: {
+    be: 'what turns the dark theme on: { attribute: "data-mode", on: "night" }, { class: "dark" }, or "computer" when only the computer\'s own setting does',
+    is: (v) => v === "computer" || held(v, "class") || held(v, "attribute", "on"),
+  },
+  fonts: { be: 'a font for each kind, such as { "sans-serif": "Inter" }', is: () => true, may: true },
+  ground: { be: 'two colour tokens by their CSS names, such as { paper: "page", ink: "copy" }', is: (v) => held(v, "paper", "ink") },
+  parts: { be: "a list with a map for each part", is: list },
+  examples: { be: "a list of copies to show", is: Array.isArray, may: true },
+  out: { be: "the path of a folder of the kit's own", is: text },
+};
+
+/** What is wrong with the settings: none when they can be used. @param {Settings} settings @returns {string[]} */
+function wrongSettings(settings) {
+  if (typeof settings !== "object" || !settings) return ["The settings file exports nothing by default. Write: export default { … }"];
+  const given = /** @type {Record<string, unknown>} */ (settings);
+  const missing = Object.keys(SETTINGS).filter((n) => !SETTINGS[n].may && given[n] === undefined);
+  return [
+    ...(missing.length ? [`The settings have no ${inWords(missing, "or")}.`] : []),
+    ...Object.keys(given).filter((n) => !SETTINGS[n]).map((n) => `"${n}" isn't one of the settings: they are ${inWords(Object.keys(SETTINGS), "and")}.`),
+    ...Object.entries(SETTINGS).filter(([n, { is }]) => given[n] !== undefined && !is(given[n])).map(([n, { be }]) => `"${n}" in the settings has to be ${be}.`),
+    ...(list(given.parts) ? checkMaps(settings.parts) : []),
+    ...wrongFonts(settings.fonts),
+  ];
+}
+
+/** Problems with the parts, said together. One that stops several is said of the first, with the others' names. @param {{ part: string, says: string, why: string }[]} found */
+function together(found) {
+  /** @type {Map<string, { says: string, others: string[] }>} */
+  const once = new Map();
+  for (const { part, says, why } of found) {
+    const known = once.get(why);
+    if (known) known.others.push(part);
+    else once.set(why, { says, others: [] });
+  }
+  return [...once.values()].map(({ says, others }) => (others.length ? `${says}\nThe same stops ${inWords(others, "and")}.` : says)).join("\n");
+}
+
+/**
+ * Makes the kit. What stops it is said all at once, as far as it can be told: each part's first problem.
+ * @param {Settings} settings
+ * @param {{ check?: boolean }} [how] `check`: to see whether it can be made, so what only its commit waits for doesn't stop it
+ * @returns {Promise<{ kit: Kit, pictures: Map<string, Buffer>, waits?: string }>} `waits`: what has to be done before the kit can be made
+ */
+export async function generate(settings, { check = false } = {}) {
+  const wrong = wrongSettings(settings);
   if (wrong.length) throw new Error(wrong.join("\n"));
-  roomFor(settings.out);
-  const commit = sourceCommit(settings);
-  const site = await examplesAt(settings);
+  const { commit, files, waits, problems } = sourceOf(settings);
+  if (waits && !check) problems.push(waits);
+  try {
+    roomFor(settings.out);
+  } catch (e) {
+    problems.unshift(/** @type {Error} */ (e).message);
+  }
+  const site = await examplesAt(settings, files).catch((e) => void problems.push(e.message));
+  if (!site || problems.length) {
+    site?.close();
+    throw new Error(problems.join("\n"));
+  }
   /** @type {Map<string, import("./kit-format.mjs").TextStyle>} */
   const styles = new Map();
   /** @type {Map<string, Buffer>} */
@@ -53,51 +118,53 @@ export async function generate(settings) {
   let tokens;
   try {
     const first = settings.parts.map((map) => ({ map, look: looksOf(map)[0] }));
-    tokens = settings.tokens?.() ?? (await readTokens(browser, first.map(({ map, look }) => ({ url: site.example(forLook(map.story, look)), root: forLook(map.root, look) })), settings.dark));
-    const same = sameInBoth(tokens.variables, settings.dark);
-    if (same) throw new Error(same);
+    /** The examples that show nothing: each part says so itself, by its name. @type {Error[]} */
+    const lost = [];
+    tokens = settings.tokens?.() ?? (await readTokens(browser, first.map(({ map, look }) => ({ url: site.example(forLook(map.story, look)), root: forLook(map.root, look) })), settings.dark, lost));
     const { variables } = tokens;
+    /** @type {{ part: string, says: string, why: string }[]} */
+    const found = [];
+    const same = variables.length || !lost.length ? sameInBoth(variables, settings.dark) : undefined;
+    if (same) found.push({ part: "", says: same, why: same });
     for (const map of settings.parts) {
       /** @type {import("./kit-format.mjs").Variant[]} */
       const variants = [];
+      const story = forLook(map.story, looksOf(map)[0]);
+      components.push({ key: map.key, name: map.name, level: map.level, about: map.about, story: settings.link ? `${settings.link}?path=/story/${story}` : story, props: map.props, variants });
       for (const look of looksOf(map)) {
         const root = forLook(map.root, look);
         const states = Object.values(look).flatMap((v) => map.states?.[v] ?? []);
-        const page = await browser.show(site.example(forLook(map.story, look)), {
-          root,
-          dark: settings.dark,
-          theme: /** @type {"Light" | "Dark"} */ (look.Theme),
-          force: states.length ? [{ selector: root, states }] : [],
-        });
-        await setWords(page, root, map).catch((cause) => {
-          throw new Error(`${map.name}, ${lookName(look)}: its words couldn't be set. ${cause.message.split("\n")[0]}`, { cause });
-        });
-        const box = await boxOf(page, root);
-        const tree = await layersOf({ page, root, map, look, variables, styles, parts: settings.parts });
-        const called = [map.key, ...Object.values(look)].join("-").toLowerCase().replace(/[^\w-]+/g, "-");
-        // Two looks named in letters a file's name leaves out would share one.
-        let picture = `pictures/${called}.png`;
-        for (let n = 2; pictures.has(picture); n++) picture = `pictures/${called}-${n}.png`;
-        pictures.set(picture, await pictureOf(page, box));
-        variants.push({ look, size: { width: box.width, height: box.height }, texts: 0, picture, tree });
+        try {
+          const page = await browser.show(site.example(forLook(map.story, look)), {
+            root,
+            dark: settings.dark,
+            theme: /** @type {"Light" | "Dark"} */ (look.Theme),
+            force: states.length ? [{ selector: root, states }] : [],
+          });
+          const missing = await lostIn(page, root, map.tree);
+          if (missing.length) throw new Error(`${missing.join(" ")} Check "at" in its map.`);
+          await setWords(page, root, map);
+          const box = await boxOf(page, root);
+          const tree = await layersOf({ page, root, map, look, variables, styles, parts: settings.parts });
+          const called = [map.key, ...Object.values(look)].join("-").toLowerCase().replace(/[^\w-]+/g, "-");
+          // Two looks named in letters a file's name leaves out would share one.
+          let picture = `pictures/${called}.png`;
+          for (let n = 2; pictures.has(picture); n++) picture = `pictures/${called}-${n}.png`;
+          pictures.set(picture, await pictureOf(page, box));
+          variants.push({ look, size: { width: box.width, height: box.height }, texts: 0, picture, tree });
+        } catch (e) {
+          const { message, cause } = /** @type {Error} */ (e);
+          found.push({ part: map.name, says: `${map.name}, ${lookName(look)}: ${message}`, why: cause instanceof Error ? cause.message : message });
+          break;
+        }
       }
-      const story = forLook(map.story, looksOf(map)[0]);
-      components.push({ key: map.key, name: map.name, level: map.level, about: map.about, story: settings.link ? `${settings.link}?path=/story/${story}` : story, props: map.props, variants });
     }
+    if (found.length) throw new Error(together(found));
+    if (lost.length) throw lost[0];
   } finally {
     await browser.close();
     site.close();
   }
-
-  // How many pieces of text a part holds, its copies' too: each can be a hair wider in Figma than in a browser.
-  /** @param {Layer} l @param {Layer["slots"]} [filled] what a copy of it holds in its slots @returns {number} */
-  const texts = (l, filled = {}) => (l.kind === "text" ? 1 : 0) + (l.of ? texts(copied(l), l.slots) : (filled[l.prop ?? ""] ?? l.layers ?? []).reduce((n, c) => n + texts(c, filled), 0));
-  const copied = (/** @type {Layer} */ l) => {
-    const of = components.find((c) => c.key === l.of)?.variants[0].tree;
-    if (!of) throw new Error(`${l.name} is a copy of ${l.of}, which has no part map.`);
-    return of;
-  };
-  for (const c of components) for (const v of c.variants) v.texts = texts(v.tree);
 
   const used = new Set([...styles.values()].map((s) => s.fields.fontFamily.value).concat(tokens.variables.map((v) => (v.type === "STRING" ? String(v.value) : ""))));
   /** @type {Kit} */
@@ -120,9 +187,15 @@ export async function generate(settings) {
       })),
     ),
   };
-  const problems = checkKit(kit, settings.project);
-  if (problems.length) throw new Error(`The kit can't be drawn:\n${problems.join("\n")}`);
-  return { kit, pictures };
+  const cannot = checkKit(kit, settings.project);
+  if (cannot.length) throw new Error(`The kit can't be drawn:\n${cannot.join("\n")}`);
+
+  // How many pieces of text a part holds, its copies' too: each can be a hair wider in Figma than in a browser.
+  /** @param {Layer} l @param {Layer["slots"]} [filled] what a copy of it holds in its slots @returns {number} */
+  const texts = (l, filled = {}) => (l.kind === "text" ? 1 : 0) + (l.of ? texts(copied(l), l.slots) : (filled[l.prop ?? ""] ?? l.layers ?? []).reduce((n, c) => n + texts(c, filled), 0));
+  const copied = (/** @type {Layer} */ l) => /** @type {Kit["components"][number]} */ (components.find((c) => c.key === l.of)).variants[0].tree;
+  for (const c of components) for (const v of c.variants) v.texts = texts(v.tree);
+  return { kit, pictures, ...(waits ? { waits } : {}) };
 }
 
 /**
@@ -142,9 +215,9 @@ export function reportOf({ variables, skipped, components, commit, chosenFonts }
     for (const v of c.variants) walk(v.tree, c.name);
   }
   return [
-    `${count(variables.length, "variable")}, ${count(components.length, "part")} in ${count(components.reduce((n, c) => n + c.variants.length, 0), "look")}, from ${commit}.`,
+    `${count(variables.length, "variable")}, ${count(components.length, "part")} in ${count(components.reduce((n, c) => n + c.variants.length, 0), "look")}${commit ? `, from ${commit}` : ""}.`,
     ...(chosenFonts.length ? [`Drawn in ${chosenFonts.join(" and ")}, chosen in place of fonts that come with a computer.`] : []),
-    ...skipped.map((s) => `${s.css} isn't a variable: ${s.reason}`),
+    ...skipped.map((s) => `${s.css ?? s.from} isn't a variable: ${s.reason}`),
     ...notes,
   ];
 }
@@ -215,16 +288,37 @@ export function write(out, { kit, pictures }) {
   for (const name of old) if (!pictures.has(name)) rmSync(join(out, name), { force: true });
 }
 
-/** The commit the kit describes: the last to touch its source, which must hold no change that isn't in one. @param {Settings} settings */
-function sourceCommit({ folder, source }) {
-  const git = (/** @type {string[]} */ ...args) => execFileSync("git", [...args, "--", ...source], { cwd: folder, encoding: "utf8" }).trim();
-  const changed = git("status", "--porcelain");
-  if (changed) throw new Error(`The code has changes that aren't in a commit, so the kit couldn't say which code it describes:\n${changed}`);
-  return git("log", "-1", "--format=%h", "--abbrev=10");
+/**
+ * The commit the kit describes, the last to touch its source, and the files it is made of: those git keeps or would keep, so
+ * none that a build writes. `waits` is what has to be done before there is such a commit; `problems` are the settings'.
+ * @param {Settings} settings @returns {{ commit: string, files: string[], waits?: string, problems: string[] }}
+ */
+function sourceOf({ folder, source }) {
+  if (!existsSync(folder)) return { commit: "", files: [], problems: [`"folder" in the settings is ${folder}, and there is no such folder.`] };
+  const git = (/** @type {string[]} */ ...args) => execFileSync("git", args, { cwd: folder, encoding: "utf8", stdio: "pipe", maxBuffer: Infinity });
+  const there = source.filter((name) => existsSync(join(folder, name)));
+  const problems = source.filter((name) => !there.includes(name)).map((name) => `"source" in the settings names ${name}, and there is nothing by that name in ${folder}.`);
+  try {
+    const files = there.flatMap((name) => {
+      const kept = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", name).split("\0").filter(Boolean);
+      if (!kept.length) problems.push(`"source" in the settings names ${name}, and git keeps nothing in it, so no commit would hold it. Name the folder the code is written in.`);
+      return kept;
+    });
+    const changed = there.length ? git("status", "--porcelain", "--", ...there).trimEnd() : "";
+    if (changed) return { commit: "", files, problems, waits: `The code has changes that aren't in a commit, so the kit couldn't say which code it describes:\n${changed}` };
+    return { commit: there.length ? git("log", "-1", "--format=%h", "--abbrev=10", "--", ...there).trim() : "", files, problems };
+  } catch (e) {
+    const { stderr, message } = /** @type {Error & { stderr?: string }} */ (e);
+    const says = (stderr || message).trim().split("\n").at(-1)?.replace(/^fatal: /, "");
+    return { commit: "", files: [], problems, waits: `The kit names the commit it describes, and git can't say which that is: ${says}` };
+  }
 }
 
-/** Where the examples are: a server for a built Storybook's folder, or its address. Every story asked for is there. @param {Settings} settings */
-async function examplesAt({ storybook, build = "npm run build", parts, folder, source }) {
+/**
+ * Where the examples are: a server for a built Storybook's folder, or its address. Every story asked for is there.
+ * @param {Settings} settings @param {string[]} files the code they show
+ */
+async function examplesAt({ storybook, build = "npm run build", parts, folder }, files) {
   const remote = /^https?:/.test(storybook);
   /** @type {{ entries: Record<string, unknown> }} */
   let index;
@@ -239,8 +333,9 @@ async function examplesAt({ storybook, build = "npm run build", parts, folder, s
   } else {
     const file = join(storybook, "index.json");
     if (!existsSync(file)) throw new Error(`The Storybook isn't built: there is no ${file}. Run: ${build}`);
-    const written = Number(execFileSync("git", ["log", "-1", "--format=%ct", "--", ...source], { cwd: folder, encoding: "utf8" }));
-    if (statSync(file).mtimeMs / 1000 < written) throw new Error(`The Storybook is older than the code. Run: ${build}`);
+    const built = statSync(file).mtimeMs;
+    const since = files.find((f) => (statSync(join(folder, f), { throwIfNoEntry: false })?.mtimeMs ?? 0) > built);
+    if (since) throw new Error(`The Storybook is older than the code: ${since} changed after it was built. Run: ${build}`);
     index = JSON.parse(readFileSync(file, "utf8"));
     ({ base, close } = await serve(storybook));
   }
@@ -252,7 +347,12 @@ async function examplesAt({ storybook, build = "npm run build", parts, folder, s
   return { example: (/** @type {string} */ story) => `${base}iframe.html?viewMode=story&id=${story}`, close };
 }
 
-const TYPES = /** @type {Record<string, string>} */ ({ ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff", ".png": "image/png" });
+/** A browser runs no script, and shows no svg, that is sent as anything else. @type {Record<string, string>} */
+const TYPES = {
+  ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm",
+  ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".avif": "image/avif", ".ico": "image/x-icon",
+  ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf",
+};
 
 /** Serves a folder on this computer only, for as long as the kit takes. @param {string} folder @returns {Promise<{ base: string, close: () => void }>} */
 function serve(folder) {
@@ -272,17 +372,27 @@ function serve(folder) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const given = process.argv[2];
-  if (!given) {
-    console.error("Say which settings to use: node generate.mjs settings.mjs");
-    process.exit(1);
-  }
+  const given = process.argv.slice(2);
+  const check = given.includes("--check");
+  const [file, other] = given.filter((a) => a !== "--check");
+  const strange = file?.startsWith("-") ? file : other;
   try {
+    if (!file || strange) throw new Error(`${strange ? `"${strange}" means nothing here. ` : ""}Say which settings to use: node generate.mjs settings.mjs. Add --check to see whether the kit can be made, and write nothing.`);
     /** @type {{ default: Settings }} */
-    const { default: settings } = await import(pathToFileURL(resolve(given)).href);
-    const made = await generate(settings);
-    write(settings.out, made);
-    console.log(`${basename(settings.out)}: ${reportOf(made.kit).join("\n")}`);
+    const { default: settings } = await import(pathToFileURL(resolve(file)).href).catch((e) => {
+      // Which line goes wrong is in the stack, above Node's own; of code it can't read, Node says so only when it runs the file.
+      const says = (e instanceof SyntaxError && spawnSync(process.execPath, [resolve(file)], { encoding: "utf8" }).stderr) || String(e.stack);
+      const lines = says.split("\n");
+      const own = lines.findIndex((l) => /^\s+at .*\bnode:/.test(l));
+      throw new Error(`${file} can't be read.\n${lines.slice(0, own < 0 ? undefined : own).join("\n").trim()}`);
+    });
+    const { waits, ...made } = await generate(settings, { check });
+    const [size, ...rest] = reportOf(made.kit);
+    if (check) console.log([`Checked, and nothing was written. ${waits ? "" : "The kit can be made: "}${size}`, ...(waits ? [waits] : []), ...rest].join("\n"));
+    else {
+      write(settings.out, made);
+      console.log(`${basename(settings.out)}: ${[size, ...rest].join("\n")}`);
+    }
   } catch (e) {
     console.error(/** @type {Error} */ (e).message);
     process.exit(1);
