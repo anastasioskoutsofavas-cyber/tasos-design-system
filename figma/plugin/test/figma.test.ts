@@ -178,3 +178,155 @@ test("a text style holds an underline's thickness and distance: its texts have t
   says(other, "Other words");
   expect([of(text), of(other.children[0])]).toEqual([["UNDERLINE", { unit: "PIXELS", value: 2 }, { unit: "PIXELS", value: 4 }], three]);
 });
+
+// The second round of questions, 24 December 2026, evening.
+test("a number in a variable is a percentage where it is tied to how see-through a layer is", () => {
+  const c = figma.variables.createVariableCollection("Numbers") as Any;
+  const seen = (n: number) => {
+    const v = figma.variables.createVariable(`n ${String(n).replace(".", ",")}`, c, "FLOAT");
+    v.setValueForMode(c.modes[0].modeId, n);
+    const r = make("Rectangle");
+    r.setBoundVariable("opacity", v);
+    const tied = r.opacity;
+    r.setBoundVariable("opacity", null);
+    return [tied, r.opacity].map((o) => Math.round(o * 1000) / 1000);
+  };
+  expect([seen(0.5), seen(50), seen(100)]).toEqual([[0.005, 0.005], [0.5, 0.5], [1, 1]]);
+});
+
+test("a line at 0% takes its room, a hidden one takes none", () => {
+  const f = row(make("Frame"), "HORIZONTAL", 10);
+  block(f, 42, 17);
+  Object.assign(f, { strokeWeight: 4, strokeAlign: "INSIDE", strokesIncludedInLayout: true });
+  const line = (more: object) => {
+    f.strokes = [{ type: "SOLID", color: { r: 1, g: 0, b: 0 }, ...more }];
+    return [f.width, f.height];
+  };
+  expect([line({}), line({ opacity: 0 }), line({ visible: false })]).toEqual([[70, 45], [70, 45], [62, 37]]);
+});
+
+/** A set of two looks with words from one property, and a slot if asked. */
+const twoLooks = async (slots = false) => {
+  await figma.loadFontAsync({ family: "Inter", style: "Regular" });
+  const looks = ["Theme=Light, Fill=One", "Theme=Dark, Fill=One"].map((name) => {
+    const c = row(make("Component"), "HORIZONTAL", 4);
+    c.name = name;
+    const text = make("Text");
+    text.characters = "Old";
+    c.appendChild(text);
+    if (slots) c.createSlot();
+    return c;
+  });
+  const set = figma.combineAsVariants(looks, figma.currentPage) as Any;
+  set.name = "Set";
+  const words = set.addComponentProperty("Words", "TEXT", "Old");
+  for (const c of looks) c.children[0].componentPropertyReferences = { characters: words };
+  return { set, looks, words };
+};
+
+test("a property deleted takes the copies' own words with it", async () => {
+  const { set, looks, words } = await twoLooks();
+  const copy = looks[1].createInstance();
+  copy.setProperties({ [words]: "Own" });
+  expect(copy.children[0].characters).toBe("Own");
+  set.deleteComponentProperty(words);
+  const text = looks[1].children[0];
+  expect([copy.children[0].characters, text.characters, text.componentPropertyReferences]).toEqual(["Old", "Old", {}]);
+  const again = set.addComponentProperty("Words", "TEXT", "Old");
+  for (const c of looks) c.children[0].componentPropertyReferences = { characters: again };
+  expect(copy.children[0].characters).toBe("Old");
+  copy.setProperties({ [again]: "Own again" });
+  expect(copy.children[0].characters).toBe("Own again");
+});
+
+test("a look deleted stays with its copies: they keep their words, what their slots hold and their size, and a new look takes their words over", async () => {
+  const { set, looks, words } = await twoLooks(true);
+  const copy = looks[1].createInstance();
+  copy.setProperties({ [words]: "Own" });
+  const own = make("Rectangle");
+  own.name = "Mine";
+  copy.children[1].appendChild(own);
+  const before = [copy.children[0].characters, copy.children[1].children.map((n: Any) => n.name), copy.width];
+  looks[1].remove();
+  const main = await copy.getMainComponentAsync();
+  expect([main.name, main.removed, main.parent]).toEqual(["Set/Dark/One", false, null]);
+  expect([copy.children[0].characters, copy.children[1].children.map((n: Any) => n.name), copy.width]).toEqual(before);
+  const fresh = row(make("Component"), "HORIZONTAL", 4);
+  fresh.name = "Theme=Dark, Fill=One";
+  set.appendChild(fresh);
+  const text = make("Text");
+  text.characters = "Old";
+  fresh.appendChild(text);
+  text.componentPropertyReferences = { characters: words };
+  copy.swapComponent(fresh);
+  expect([copy.children[0].characters, copy.children.length]).toEqual(["Own", 1]);
+});
+
+test.each(["Mine", "Theme=Light"])("nothing can be read of a part with a look called %s, nor of its copies", async (name) => {
+  const { set, looks } = await twoLooks();
+  const copy = looks[0].createInstance();
+  looks[1].name = name;
+  expect(() => set.componentPropertyDefinitions).toThrow(/existing errors/);
+  expect(() => copy.componentProperties).toThrow(/existing errors/);
+  looks[1].name = "Theme=Dark, Fill=One";
+  expect(Object.keys(set.componentPropertyDefinitions).map((k) => k.split("#")[0])).toEqual(["Words", "Theme", "Fill"]);
+});
+
+test("a slot whose property is deleted stays a slot, with what it holds and no property", async () => {
+  const { set, looks } = await twoLooks(true);
+  const slot = looks[0].children[1];
+  slot.appendChild(make("Rectangle"));
+  set.deleteComponentProperty(slot.componentPropertyReferences.slotContentId);
+  expect([slot.type, slot.componentPropertyReferences, slot.children.length]).toEqual(["SLOT", {}, 1]);
+  expect(Object.keys(set.componentPropertyDefinitions).filter((k) => /^Slot/.test(k))).toHaveLength(1);
+});
+
+test("a text shows its style's numbers, those a variable gives it too", async () => {
+  const c = figma.variables.createVariableCollection("Numbers") as Any;
+  const style = figma.createTextStyle() as Any;
+  const text = make("Text");
+  await figma.loadFontAsync(text.fontName);
+  text.characters = "Words";
+  await text.setTextStyleIdAsync(style.id);
+  for (const [f, n] of [["lineHeight", 30], ["letterSpacing", 2], ["fontSize", 18]] as const) {
+    const v = figma.variables.createVariable(f, c, "FLOAT");
+    v.setValueForMode(c.modes[0].modeId, n);
+    style.setBoundVariable(f, v);
+  }
+  expect([text.lineHeight, text.letterSpacing, text.fontSize]).toEqual([{ unit: "PIXELS", value: 30 }, { unit: "PIXELS", value: 2 }, 18]);
+});
+
+test.each(["VERTICAL", "HORIZONTAL"])("a %s layout as big as what it holds stays so when all of that fills it across", async (mode) => {
+  await figma.loadFontAsync({ family: "Inter", style: "Regular" });
+  const c = row(make("Component"), mode, 2);
+  const boxes = ["One", "Three words here"].map((characters) => {
+    const b = row(make("Frame"), "HORIZONTAL", 1);
+    const text = make("Text");
+    text.characters = characters;
+    b.appendChild(text);
+    c.appendChild(b);
+    return b;
+  });
+  const [short, long] = boxes.map((b) => [b.width, b.height]);
+  const before = [c.width, c.height];
+  for (const b of boxes) b[mode === "VERTICAL" ? "layoutSizingHorizontal" : "layoutSizingVertical"] = "FILL";
+  expect([c.width, c.height]).toEqual(before);
+  expect(boxes.map((b) => [b.width, b.height])).toEqual(mode === "VERTICAL" ? [long, long] : [short, long]);
+});
+
+test("a slot's line can take room too", () => {
+  const c = row(make("Component"));
+  const slot = c.createSlot();
+  slot.layoutMode = "HORIZONTAL";
+  slot.layoutSizingHorizontal = slot.layoutSizingVertical = "HUG";
+  block(slot, 25, 17);
+  Object.assign(slot, { strokes: [{ type: "SOLID", color: { r: 1, g: 0, b: 0 } }], strokeWeight: 3, strokeAlign: "INSIDE" });
+  const thin = [slot.width, slot.height];
+  slot.strokesIncludedInLayout = true;
+  expect([thin, slot.strokesIncludedInLayout, slot.width, slot.height]).toEqual([[25, 17], true, 31, 23]);
+});
+
+test("a drawing is as wide as it says, whatever comes before that", () => {
+  const n = figma.createNodeFromSvg('<svg xmlns="http://www.w3.org/2000/svg" stroke-width="2" width="16" height="12" viewBox="0 0 24 18"><path stroke="#000" stroke-width="2" d="M0 0L24 18"/></svg>');
+  expect([n.width, n.height]).toEqual([16, 12]);
+});

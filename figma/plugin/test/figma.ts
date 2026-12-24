@@ -75,6 +75,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     _raw: Record<string, Any>;
     _defs: Record<string, Any> | null = null;
     _main: Node | null = null;
+    _ghost: Node | null = null;
     _props: Record<string, Any> = {};
     /** What a words property holds besides its words: their underline. */
     _over: Record<string, Any> = {};
@@ -128,7 +129,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     get absoluteRenderBounds(): Any {
       const own = this.absoluteBoundingBox;
       const out = { INSIDE: 0, CENTER: 0.5, OUTSIDE: 1 }[this._raw.strokeAlign as string] ?? 0;
-      const [top, right, bottom, left] = ["Top", "Right", "Bottom", "Left"].map((side) => (this._raw.strokes?.length ? out * this.get(`stroke${side}Weight`) : 0));
+      const [top, right, bottom, left] = ["Top", "Right", "Bottom", "Left"].map((side) => (this.lined() ? out * this.get(`stroke${side}Weight`) : 0));
       Object.assign(own, { x: own.x - left, y: own.y - top, width: own.width + left + right, height: own.height + top + bottom });
       if (!this._children || this._raw.clipsContent) return own;
       const all = [own, ...this.children.map((n: Any) => n.absoluteRenderBounds)];
@@ -154,7 +155,10 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     get(field: string) {
       if (!(field in this._raw)) return undefined;
       const b = this._bound[field];
-      return b ? f32(resolve(variables.get(b.id))) : this._raw[field];
+      if (!b) return this._raw[field];
+      const n = resolve(variables.get(b.id));
+      // How see-through a layer is runs from 0 to 1, but a variable's number for it is a percentage.
+      return f32(field === "opacity" ? Math.max(0, Math.min(1, n / 100)) : n);
     }
     put(field: string, v: Any) {
       this.mine(field);
@@ -212,11 +216,25 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     }
     remove() {
       this.mine("remove");
-      if (this._parent) this._parent.drop(this);
+      const from = this._parent;
+      if (from) from.drop(this);
+      if (this.type === "COMPONENT") this.haunt(from);
       this._parent = null;
       this.removed = true;
       if (this._children) for (const c of [...this._children]) c.remove();
     }
+    /** A part's look that is deleted lives on for its copies, in no place and under another name, with all it had. */
+    haunt(set: Node | null) {
+      const ghost = new Node("COMPONENT");
+      const values = this._name.split(", ").map((p) => p.split("=")[1] ?? p);
+      Object.assign(ghost, { _name: set?.type === "COMPONENT_SET" ? [set._name, ...values].join("/") : this._name, _bound: this._bound, _refs: this._refs, _shared: this._shared, _defs: copy((set?.type === "COMPONENT_SET" ? set : this)._defs), _children: this._children });
+      Object.assign(ghost._raw, this._raw);
+      for (const c of ghost._children!) c._parent = ghost;
+      this._children = [];
+      this._ghost = ghost;
+    }
+    /** What a copy copies, if only what is left of it. */
+    get original(): Node { return this._main!._ghost ?? this._main!; }
     findAll(want: (n: Node) => boolean = () => true): Node[] {
       return this.children.flatMap((c) => [...(want(c) ? [c] : []), ...(c._children || c.type === "INSTANCE" ? c.findAll(want) : [])]);
     }
@@ -227,8 +245,9 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
 
     // Layout.
     laid() { return this._raw.layoutMode !== undefined && this._raw.layoutMode !== "NONE"; }
+    lined() { return (this._raw.strokes ?? []).some((p: Paint) => p.visible !== false); }
     lines(side: string) {
-      if (!this._raw.strokesIncludedInLayout || !this._raw.strokes.length || this._raw.strokeAlign !== "INSIDE") return 0;
+      if (!this._raw.strokesIncludedInLayout || !this.lined() || this._raw.strokeAlign !== "INSIDE") return 0;
       return this._bound.strokeWeight ? this.get("strokeWeight") : this.get(`stroke${side}Weight`);
     }
     axis(h: boolean): number {
@@ -237,10 +256,12 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (this.type === "INSTANCE") this.drawn();
       const held = (n: number) => Math.max(this.get(min) ?? 0, Math.min(this.get(max) ?? Infinity, n));
       if (this.pinned(h) === "STRETCH") return held(this._parent!.axis(h) - this._raw[h ? "x" : "y"] - this._raw[h ? "endX" : "endY"]);
-      if (this.type === "TEXT" && !(h && this._raw.textAutoResize !== "WIDTH_AND_HEIGHT")) return held(this.words(h));
+      if (this.type === "TEXT" && this._raw[size] !== "FILL" && !(h && this._raw.textAutoResize !== "WIDTH_AND_HEIGHT")) return held(this.words(h));
       const up = this._parent;
       if (this._raw[size] === "FILL" && up?.laid()) {
         const [a, b] = h ? ["Left", "Right"] : ["Top", "Bottom"];
+        // In a row as long as what it holds, there is no room left to fill.
+        if (up._raw[size] === "HUG" && (up._raw.layoutMode === "HORIZONTAL") === h) return held(this.natural(h));
         let room = up.axis(h) - up.get(`padding${a}`) - up.get(`padding${b}`) - up.lines(a) - up.lines(b);
         if ((up._raw.layoutMode === "HORIZONTAL") === h) {
           const row = up.kids().filter((c) => c !== this);
@@ -250,13 +271,20 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         return held(Math.max(0, room));
       }
       if (this._raw[size] !== "HUG" || !this.laid()) return held(this.get(field));
+      return held(this.around(h));
+    }
+    /** How big a layer that fills would be by itself: as its words need, or what it holds, or as it was. */
+    natural(h: boolean): number { return this.type === "TEXT" ? this.words(h) : this.laid() ? this.around(h) : this.get(h ? "width" : "height"); }
+    /** As big as what it holds, one way. Empty, it keeps the size it had. */
+    around(h: boolean): number {
+      const size = h ? "sizeH" : "sizeV";
       const kids = this.kids();
-      if (!kids.length) return held(this.get(field));
-      const sizes = kids.map((c) => (c._raw[size] === "FILL" ? 0 : c.axis(h)));
+      if (!kids.length) return this.get(h ? "width" : "height");
+      const sizes = kids.map((c) => (c._raw[size] === "FILL" ? c.natural(h) : c.axis(h)));
       const along = (this._raw.layoutMode === "HORIZONTAL") === h;
       const inner = along ? sizes.reduce((a, b) => a + b, 0) + Math.max(0, kids.length - 1) * this.get("itemSpacing") : Math.max(0, ...sizes);
       const [a, b] = h ? ["Left", "Right"] : ["Top", "Bottom"];
-      return held(inner + this.get(`padding${a}`) + this.get(`padding${b}`) + this.lines(a) + this.lines(b));
+      return inner + this.get(`padding${a}`) + this.get(`padding${b}`) + this.lines(a) + this.lines(b);
     }
     /** What a layer out of the row is pinned to, across or down. */
     pinned(h: boolean): string | null { return this._raw.layoutPositioning === "ABSOLUTE" ? this._raw.constraints[h ? "horizontal" : "vertical"] : null; }
@@ -338,10 +366,11 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (!this._defs) throw new TypeError("no such property");
       const all: Any = copy(this._defs);
       if (this.type === "COMPONENT_SET") {
-        if (new Set(this._children!.map((c) => c._name)).size < this._children!.length) throw new Error("in get_componentPropertyDefinitions: Component set has existing errors");
+        const names = this._children!.map((c) => c._name);
+        const sayWhat = new Set(names.map((name) => name.split(", ").map((part) => part.split("=")[0]).sort().join()));
+        if (new Set(names).size < names.length || sayWhat.size > 1 || names.some((name) => name.split(", ").some((part) => !part.includes("=")))) throw new Error("in get_componentPropertyDefinitions: Component set has existing errors");
         for (const c of this._children!) for (const part of c._name.split(", ")) {
           const [k, v] = part.split("=");
-          if (v === undefined) throw new Error("in get_componentPropertyDefinitions: Component set has existing errors");
           all[k] ??= { type: "VARIANT", defaultValue: v, variantOptions: [] };
           if (!all[k].variantOptions.includes(v)) all[k].variantOptions.push(v);
         }
@@ -419,7 +448,8 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     }
     deleteComponentProperty(key: string) {
       if (!this._defs?.[key]) throw new Error(`in deleteComponentProperty: no property ${key}`);
-      if (this.findAll((n) => n._refs?.slotContentId === key).length) throw new Error("in deleteComponentProperty: the stand-in keeps a slot's property while a slot has it");
+      // Whatever it reached is on its own from then on, and the copies' own words go with it.
+      for (const n of this.findAll()) n._refs &&= Object.fromEntries(Object.entries(n._refs).filter(([, k]) => k !== key));
       delete this._defs[key];
     }
     get key() {
@@ -456,17 +486,17 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       return i;
     }
     get mainComponent() { return sync("getMainComponent")(); }
-    async getMainComponentAsync() { making(); return this._main; }
+    async getMainComponentAsync() { making(); return this.original; }
     swapComponent(c: Node) {
       if (c.type !== "COMPONENT") throw new Error("in swapComponent: expected a component");
       this._main = c;
       this._drawn = null;
     }
-    owner() { return this._main!._parent?.type === "COMPONENT_SET" ? this._main!._parent! : this._main!; }
+    owner() { return this.original._parent?.type === "COMPONENT_SET" ? this.original._parent! : this.original; }
     get componentProperties() {
       const all: Any = {};
       for (const [k, d] of Object.entries(this.owner().componentPropertyDefinitions) as Any) {
-        all[k] = { type: d.type, value: d.type === "VARIANT" ? Object.fromEntries(this._main!._name.split(", ").map((p) => p.split("=")))[k] : (this._props[k.split("#")[1]] ?? d.defaultValue) };
+        all[k] = { type: d.type, value: d.type === "VARIANT" ? Object.fromEntries(this.original._name.split(", ").map((p) => p.split("=")))[k] : (this._props[k.split("#")[1]] ?? d.defaultValue) };
       }
       return deepFreeze(all);
     }
@@ -475,13 +505,13 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       const known = this.owner().componentPropertyDefinitions as Any;
       for (const [k, v] of Object.entries(p)) {
         if (!known[k]) throw new Error(`in setProperties: Could not find a component property with name: '${k}'`);
-        for (const t of this._main!.findAll((n) => n._refs?.characters === k)) needFont(t._raw.fontName);
+        for (const t of this.original.findAll((n) => n._refs?.characters === k)) needFont(t._raw.fontName);
         this._props[k.split("#")[1]] = v;
       }
     }
     /** What a copy shows: its original's layers, with its own words, all as wide as they need. */
     drawn(): Node[] {
-      const main = this._main!;
+      const main = this.original;
       const same = (n: Node, up: Node): Node => {
         const c = new Node(n.type);
         Object.assign(c, { _name: n._name, _parent: up, _bound: n._bound, _refs: n._refs, _main: n._main, _props: n._props, _shared: n._shared });
@@ -597,7 +627,11 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       // Words on one line are as wide as they are, so they can't fill a row.
       if (f === "textAutoResize") Object.assign(n._raw, v === "WIDTH_AND_HEIGHT" ? { sizeH: "HUG", sizeV: "HUG" } : v === "HEIGHT" ? { sizeV: "HUG" } : {});
       if (["fontName", "fontSize", "lineHeight", "letterSpacing"].includes(f)) n._raw.textStyleId = "";
-    }, (n) => (n.type === "TEXT" ? n._raw[f] : undefined));
+    }, (n) => {
+      if (n.type !== "TEXT") return undefined;
+      const style = ["fontSize", "lineHeight", "letterSpacing"].includes(f) && textStyles.get(n._raw.textStyleId);
+      return style ? style[f] : n._raw[f];
+    });
   }
   for (const f of ["textDecoration", "textDecorationOffset", "textDecorationThickness"]) {
     field(f, (n, v) => {
@@ -747,7 +781,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     createNodeFromSvg(svg: string) {
       const n = put("FRAME")();
       n._raw.fills = [];
-      const at = (tag: string, a: string) => new RegExp(`\\b${a}="([^"]*)"`).exec(tag)?.[1];
+      const at = (tag: string, a: string) => new RegExp(`(?<![\\w-])${a}="([^"]*)"`).exec(tag)?.[1];
       const top = /<svg[^>]*>/.exec(svg)?.[0];
       if (!top) throw new Error("in createNodeFromSvg: Failed to convert SVG file");
       const [w, h] = [Number(at(top, "width")), Number(at(top, "height"))];
