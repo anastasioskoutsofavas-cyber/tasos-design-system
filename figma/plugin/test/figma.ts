@@ -95,6 +95,8 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     _mine = new Set<string>();
     removed = false;
     type: string;
+    /** Only what can hold layers has them: asked whether it has any, words say no. */
+    declare readonly children: readonly Node[];
 
     constructor(type: string) {
       super();
@@ -120,6 +122,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (type === "TEXT") {
         Object.assign(this._raw, { characters: "", fontName: { family: "Inter", style: "Regular" }, fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textDecoration: null, textDecorationOffset: null, textDecorationThickness: null, textAutoResize: "WIDTH_AND_HEIGHT", textAlignHorizontal: "LEFT", textTruncation: "DISABLED", maxLines: null, textStyleId: "", hyperlink: null, fills: [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }], strokeAlign: "OUTSIDE", sizeH: "HUG", sizeV: "HUG" });
       }
+      if (this._children || type === "INSTANCE") Object.defineProperty(this, "children", { get: this.holds });
       Object.seal(this);
     }
 
@@ -160,13 +163,12 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (how?.format !== "PNG") throw new Error("the stand-in exports PNG only");
       return new Uint8Array([137, 80, 78, 71]);
     }
-    get children(): readonly Node[] {
+    holds(): readonly Node[] {
       // A page a plugin hasn't asked for keeps what it holds to itself.
       if (this.type === "PAGE" && !open.has(this)) throw new Error("in get_children: Cannot access children on a page that has not been explicitly loaded. Call page.loadAsync() first.");
       const seen = (all: Node[]) => (skipHidden && this.copied() ? all.filter((n) => n._raw.visible) : all);
       if (this.type === "INSTANCE") return seen(this.drawn());
-      if (!this._children) return undefined as Any;
-      return Object.freeze([...seen(this._children)]);
+      return Object.freeze([...seen(this._children!)]);
     }
     /** Every write passes here: is it this node's, and does this kind of node have it. */
     mine(field: string) {

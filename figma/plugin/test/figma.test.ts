@@ -473,6 +473,8 @@ test("what a person puts in a copy's slot stays when the copy shows another look
 
 test("words hold no layers, and say so by having none", () => {
   expect(make("Text").children).toBeUndefined();
+  expect(["Text", "Rectangle", "Frame", "Component"].map((type) => "children" in make(type as "Text"))).toEqual([false, false, true, true]);
+  expect("children" in make("Component").createInstance()).toBe(true);
 });
 
 /** A variable of a colour. */
