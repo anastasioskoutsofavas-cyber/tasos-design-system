@@ -1,7 +1,9 @@
 // What is wrong with the settings, with the code's commit or with the Storybook's age is said before a browser opens, all
 // of it at once: a person, or an agent, puts it right in one go.
 import { execFile, execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -82,6 +84,47 @@ test("a Storybook is older than the code when a file changed after it was built,
   expect(await said({ build: "npm run stories" })).toEqual(["The Storybook is older than the code: src/parts.css changed after it was built. Run: npm run stories"]);
 });
 
+test("a folder of source may be named by its whole path, as the repository and the kit's folder are", async () => {
+  expect(await said({ source: [join(folder, "src")] })).toEqual(NONE);
+});
+
+test("a kit inside its own source isn't code: the next one asks for no commit of it, and no new build", async () => {
+  git("add", ".");
+  git("commit", "-qm", "All of it");
+  put("kit/kit.json", '{ "format": 2, "components": [] }', Date.now() / 1000 + 100);
+  expect(await said({ source: ["."] })).toEqual(NONE);
+  expect(await said({ source: ["src/"] })).toEqual(NONE);
+});
+
+test("a check leaves git's own files as they are, too", async () => {
+  const index = join(folder, ".git", "index");
+  const was = statSync(index).ino;
+  expect(await said({}, { check: true })).toEqual(NONE);
+  expect(statSync(index).ino).toBe(was);
+});
+
+test("an address without http:// isn't taken for a folder, and one that can't be reached says why", async () => {
+  expect(await said({ storybook: "localhost:6006" })).toEqual([expect.stringMatching(/"storybook" in the settings.*http:\/\/localhost:6006/)]);
+  const server = createServer((_, answer) => void answer.end("{}"));
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  try {
+    // One is running there, and what it speaks isn't https.
+    expect(await said({ storybook: `https://127.0.0.1:${(server.address() as AddressInfo).port}/` })).toEqual([expect.stringMatching(/ssl|tls/i)]);
+  } finally {
+    server.close();
+  }
+});
+
+test("a Storybook that can't list its stories is told in its own words: one file with a mistake in it stops them all", async () => {
+  const server = createServer((_, answer) => void answer.writeHead(500).end("Error: Unable to index ./src/Button.stories.tsx:\n  SyntaxError: Unexpected token (3:1)"));
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  try {
+    expect((await said({ storybook: `http://127.0.0.1:${(server.address() as AddressInfo).port}/` })).join("\n")).toMatch(/can't list its stories.*Button\.stories\.tsx.*Unexpected token/s);
+  } finally {
+    server.close();
+  }
+});
+
 const script = fileURLToPath(new URL("../scripts/generate.mjs", import.meta.url));
 /** The command itself, as a person runs it: how it ended and what it said. A busy computer starts it slowly. */
 const run = (...args: string[]) =>
@@ -104,4 +147,10 @@ test("settings that can't be read say where they go wrong", SLOW, async () => {
   expect((await run("settings.mjs")).stderr).toMatch(/settings\.mjs can't be read.*Theme is not defined\n.*settings\.mjs:3/s);
   put("settings.mjs", "export default {\n  project: 'fern'\n  parts: [],\n};\n");
   expect((await run("--check", "settings.mjs")).stderr).toMatch(/settings\.mjs can't be read.*settings\.mjs:3.*SyntaxError/s);
+});
+
+test("run through a link to the skill's folder, as an installer may leave it, it runs all the same", SLOW, async () => {
+  symlinkSync(fileURLToPath(new URL("..", import.meta.url)), join(folder, "skill"));
+  const linked = promisify(execFile)(process.execPath, [join(folder, "skill", "scripts", "generate.mjs")], { cwd: folder });
+  await expect(linked).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining("node generate.mjs settings.mjs") });
 });

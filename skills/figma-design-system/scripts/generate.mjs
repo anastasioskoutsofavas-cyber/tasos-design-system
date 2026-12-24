@@ -2,9 +2,9 @@
 // dark theme is turned on, and what each part is made of; everything else is measured. It writes all of the kit or none.
 // With --check it makes the kit and writes nothing: to see whether it can be made, and what Figma won't show.
 import { execFileSync, spawnSync } from "node:child_process";
-import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { basename, dirname, extname, join, normalize, resolve } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { openBrowser, sessionOf } from "./browser.mjs";
 import { FORMAT, checkKit, lookName } from "./kit-format.mjs";
@@ -273,6 +273,13 @@ function lastKit(out) {
 
 /** Stops when a folder holds other work: only one that is empty, or has a kit in it, takes the next. @param {string} out */
 export function roomFor(out) {
+  let there = resolve(out);
+  while (!existsSync(there)) there = dirname(there);
+  try {
+    accessSync(there, constants.W_OK);
+  } catch {
+    throw new Error(`The kit can't be written in ${out}: ${there} takes no files from you. Name another folder as "out" in the settings. Nothing was written.`);
+  }
   if (!existsSync(out) || lastKit(out)) return;
   const others = readdirSync(out).filter((f) => !/^(\.DS_Store|Thumbs\.db|desktop\.ini)$/.test(f));
   if (others.length) throw new Error(`${out} holds other files (${others.slice(0, 3).join(", ")}${others.length > 3 ? " and more" : ""}). Name a folder of the kit's own as "out" in the settings. Nothing was written.`);
@@ -301,20 +308,23 @@ export function write(out, { kit, pictures }) {
  * none that a build writes. `waits` is what has to be done before there is such a commit; `problems` are the settings'.
  * @param {Settings} settings @returns {{ commit: string, files: string[], waits: string[], problems: string[] }}
  */
-function sourceOf({ folder, source }) {
+function sourceOf({ folder, source, out }) {
   if (!existsSync(folder)) return { commit: "", files: [], waits: [], problems: [`"folder" in the settings is ${folder}, and there is no such folder.`] };
   const git = (/** @type {string[]} */ ...args) => execFileSync("git", args, { cwd: folder, encoding: "utf8", stdio: "pipe", maxBuffer: Infinity });
-  const there = source.filter((name) => existsSync(join(folder, name)));
+  const there = source.filter((name) => existsSync(resolve(folder, name)));
+  // The kit itself is no code, where a source takes its folder in. Beside such a path git finds nothing in "src/".
+  const kit = relative(folder, resolve(out));
+  const but = kit && !kit.startsWith("..") && !isAbsolute(kit) ? [`:(exclude)${kit}`] : [];
   const problems = source.filter((name) => !there.includes(name)).map((name) => `"source" in the settings names ${name}, and there is nothing by that name in ${folder}.`);
   try {
     const files = there.flatMap((name) => {
-      const kept = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", name).split("\0").filter(Boolean);
+      const kept = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", name.replace(/(?<=.)\/+$/, ""), ...but).split("\0").filter(Boolean);
       if (!kept.length) problems.push(`"source" in the settings names ${name}, and git keeps nothing in it, so no commit would hold it. Name the folder the code is written in.`);
       return kept;
     });
-    const changed = there.length ? git("status", "--porcelain", "--", ...there).trimEnd() : "";
+    const changed = there.length ? git("--no-optional-locks", "status", "--porcelain", "--", ...there, ...but).trimEnd() : "";
     if (changed) return { commit: "", files, problems, waits: [`The code has changes that aren't in a commit, so the kit couldn't say which code it describes:\n${changed}`] };
-    return { commit: there.length ? git("log", "-1", "--format=%h", "--abbrev=10", "--", ...there).trim() : "", files, waits: [], problems };
+    return { commit: there.length ? git("log", "-1", "--format=%h", "--abbrev=10", "--", ...there, ...but).trim() : "", files, waits: [], problems };
   } catch (e) {
     const { stderr, message } = /** @type {Error & { stderr?: string }} */ (e);
     const says = (stderr || message).trim().split("\n").at(-1)?.replace(/^fatal: /, "");
@@ -328,14 +338,17 @@ function sourceOf({ folder, source }) {
  */
 async function examplesAt({ storybook, build = "npm run build", parts, folder }, files) {
   const remote = /^https?:/.test(storybook);
+  if (/^[\w.-]+:\d+(\/|$)/.test(storybook)) throw new Error(`"storybook" in the settings is ${storybook}. If that is its address, write http://${storybook}`);
   /** @type {{ entries: Record<string, unknown> }} */
   let index;
   let base = storybook.replace(/\/?$/, "/");
   let close = () => {};
   if (remote) {
     const answer = await fetch(`${base}index.json`).catch((cause) => {
-      throw new Error(`No Storybook is running at ${base}. Start it, then make the kit again.`, { cause });
+      const why = cause.cause?.message?.trim();
+      throw new Error(`No Storybook is running at ${base}${why ? `, or it can't be reached (${why})` : ""}. Start it, then make the kit again.`, { cause });
     });
+    if (answer.status >= 500) throw new Error(`The Storybook at ${base} can't list its stories: ${(await answer.text()).trim().slice(0, 500)}`);
     index = await answer.json().catch(() => ({}));
     if (!answer.ok || !index.entries) throw new Error(`What answers at ${base} isn't a Storybook: it has no index.json with stories in it. Check "storybook" in the settings.`);
   } else {
@@ -379,7 +392,8 @@ function serve(folder) {
   );
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Its folder may be a link to where an installer keeps it, and then only one of the two is the file's own address.
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const given = process.argv.slice(2);
   const check = given.includes("--check");
   const [file, other] = given.filter((a) => a !== "--check");

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -102,4 +102,10 @@ test("an empty folder is used, whatever the computer keeps in it for itself", ()
   expect(() => roomFor(folder)).not.toThrow();
   write(folder, made("a"));
   expect(files(folder)).toContain("kit.json");
+});
+
+test("a folder the kit can't be written in is refused before anything is measured, though it isn't there yet", () => {
+  chmodSync(folder, 0o500);
+  expect(() => write(join(folder, "figma", "kit"), made("a"))).toThrow();
+  expect(() => roomFor(join(folder, "figma", "kit"))).toThrow(/can't be written.*"out"/s);
 });
