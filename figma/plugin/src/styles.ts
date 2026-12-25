@@ -1,6 +1,6 @@
 // The fonts, and the kit's text styles, each tied to the size, line, weight and font it is made of.
 import type { Kit, TextField } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
-import { keyOf, mark } from "./keys.ts";
+import { byKey, keyOf, mark } from "./keys.ts";
 import { underlineSettings } from "./layers.ts";
 import { gone, settle, type Face, type Setting, type Walk } from "./settle.ts";
 
@@ -97,9 +97,7 @@ export async function loadWritten(walk: Walk, styles: Styles) {
 }
 
 export async function readStyles(walk: Walk) {
-  for (const s of await figma.getLocalTextStylesAsync()) {
-    const key = keyOf(s);
-    if (!key || walk.styles.has(key)) continue;
+  for (const [key, s] of byKey(await figma.getLocalTextStylesAsync())) {
     walk.styles.set(key, s);
     walk.keys.set(s.id, key);
   }

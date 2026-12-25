@@ -233,9 +233,12 @@ export function checkKit(given, project) {
       }
     }
   };
+  const gives = (/** @type {{ look: Look }} */ v) => Object.keys(v.look).sort().join();
   for (const c of kit.components) {
     const looks = new Set();
     problems.push(...wrongKey(c));
+    const odd = c.variants.find((v) => gives(v) !== gives(c.variants[0]));
+    if (odd) problems.push(`${c.name}'s looks don't all give the same properties: one is ${lookName(odd.look)}, another ${lookName(c.variants[0].look)}. Figma can't read such a part.`);
     for (const p of c.props) for (const o of p.offers ?? []) if (!parts.has(o)) problems.push(`${c.name}'s ${p.name} offers ${o}, which isn't in the kit.`);
     for (const v of c.variants) {
       const look = lookName(v.look);

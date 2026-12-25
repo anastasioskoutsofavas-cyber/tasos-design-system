@@ -9,6 +9,8 @@ import type { Change } from "./settle.ts";
 type Asked = { ask: "plan"; kit: string } | { ask: "draw" | "check" | "compare" } | { ask: "look"; at: number };
 
 let kit: Kit | null = null;
+/** What the plan in the window says, as it was sent. */
+let shown = "";
 let busy = false;
 
 figma.showUI(__html__, { width: 560, height: 640, themeColors: true });
@@ -20,6 +22,13 @@ const tell = (text: string) => {
   doing = text;
   post({ say: "step", text });
 };
+
+/** Shows a plan, which is what a person then says yes to. */
+async function show(kit: Kit, changes: Change[], again = false) {
+  const said = summary(changes);
+  shown = JSON.stringify(said);
+  post({ say: "plan", project: `${kit.project} ${kit.version}`, again, drawn: (await compareSizes(kit)).some((c) => c.figma), changes: said });
+}
 
 /** The changes in few words: how many variables, and each part by name. */
 function summary(changes: Change[]) {
@@ -54,13 +63,17 @@ figma.ui.onmessage = async (message: Asked) => {
       }
       const changes = await plan(given);
       kit = given;
-      post({ say: "plan", project: `${kit.project} ${kit.version}`, drawn: (await compareSizes(kit)).some((c) => c.figma), changes: summary(changes) });
+      await show(kit, changes);
     } else if (message.ask === "draw" && kit) {
-      const changes = await draw(kit, { today: today(), tell });
-      figma.commitUndo();
-      post({ say: "drawn", changes: changes.length, parts: kit.components.length });
-      const page = figma.currentPage;
-      figma.viewport.scrollAndZoomIntoView(page.children);
+      // The file is open beside the window, and what someone changes in it after the plan was read is in no plan they said
+      // yes to: they read it again first.
+      const isShown = (changes: Change[]) => JSON.stringify(summary(changes)) === shown;
+      const changes = await draw(kit, { today: today(), tell, agreed: isShown });
+      if (isShown(changes)) {
+        figma.commitUndo();
+        post({ say: "drawn", changes: changes.length, parts: kit.components.length });
+        figma.viewport.scrollAndZoomIntoView(figma.currentPage.children);
+      } else await show(kit, changes, true);
     } else if (message.ask === "check" && kit) {
       post({ say: "checked", ...(await check(kit)) });
     } else if (message.ask === "compare" && kit) {

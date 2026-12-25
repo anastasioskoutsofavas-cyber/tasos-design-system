@@ -2,11 +2,13 @@
 // parts in use. What is placed here is placed once: a person may move it, and drawing again leaves it where it is,
 // unless something new needs room.
 import { heldIn, insideOut, lookName, standsOn, type Component, type Kit, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
-import { isRow, keep, keyOf, mark, note, rowKey } from "./keys.ts";
+import { isRow, keep, keyOf, mark, note, noted, own, rowKey } from "./keys.ts";
 import { drawLayer, mine, plainly, tiedTo, type Keyed } from "./layers.ts";
+import { lookIn, nameOf, strayLook } from "./looks.ts";
 import { shownOf } from "./paint.ts";
+import { numberIn, propertyOf, reaches } from "./properties.ts";
 import { gone, learn, settle, type Walk } from "./settle.ts";
-import { offers, propertyOf } from "./slots.ts";
+import { offers } from "./slots.ts";
 
 export const SECTIONS = ["Foundations", "Atoms", "Molecules", "Organisms", "Examples"] as const;
 const THEMES = ["Light", "Dark"] as const;
@@ -31,19 +33,21 @@ export async function readPage(walk: Walk) {
     const type = key.startsWith("section/") ? "SECTION" : key.startsWith("example/") ? "INSTANCE" : parts.has(key) ? "COMPONENT_SET" : walk.looks.has(key) ? "COMPONENT" : null;
     return type ? n.type === type : n.type !== "INSTANCE";
   };
+  const found = new Map<string, SceneNode[]>();
   const look = (nodes: readonly SceneNode[]) => {
     for (const n of nodes) {
       const key = keyOf(n);
-      if (key && isIt(key, n)) {
-        if (!walk.tops.has(key)) walk.tops.set(key, n);
-        else if (parts.has(key)) walk.unexplained.push({ layer: `A second ${parts.get(key)}`, field: "layer", value: "there", reason: "the code has one" });
-      }
+      if (key && isIt(key, n)) found.set(key, [...(found.get(key) ?? []), n]);
       if (n.type === "SECTION" || n.type === "FRAME" || n.type === "GROUP") look(n.children);
     }
   };
   for (const p of [walk.page, ...figma.root.children.filter((p) => p !== walk.page && p.id !== walk.page!.id)]) {
     await p.loadAsync();
     look(p.children);
+  }
+  for (const [key, all] of found) {
+    walk.tops.set(key, own(all)!);
+    if (parts.has(key)) for (const n of all) if (n !== own(all)) walk.unexplained.push({ layer: `A second ${parts.get(key)}`, field: "layer", value: "there", reason: "the code has one" });
   }
 }
 
@@ -88,7 +92,8 @@ function toLay(walk: Walk, on: SectionNode | ComponentSetNode | undefined, key: 
 /** One thing on the page that isn't a part: a heading, a ground, a name, an example. */
 async function top(walk: Walk, section: SectionNode | undefined, key: string, layer: Layer, label: string, quiet = false, behind = false) {
   const there = walk.tops.get(key) ?? null;
-  const node = await drawLayer(walk, there, layer, { parent: section as SectionNode, index: behind ? 0 : Infinity, key, label, quiet, loose: true });
+  // One that is there already isn't new, however new what it stands round.
+  const node = await drawLayer(walk, there, layer, { parent: section as SectionNode, index: behind ? 0 : Infinity, key, label, quiet: quiet && !there, loose: true });
   if (node && !there) walk.tops.set(key, node);
   return { node, made: !there && node !== null };
 }
@@ -120,26 +125,31 @@ async function drawPart(walk: Walk, c: Component) {
     walk.changes.push({ key: c.key, what: "make", says: `${c.name}, in ${c.variants.length} looks` });
     missing(c.name);
   }
-  if (fresh && !walk.write) return;
+  if (set) renameProperties(walk, c, set);
   // A slot's property is all the looks', and each look's slot is made anew without it.
-  for (const p of c.props) if (set && p.kind === "SLOT" && isLost(set, p.name)) sayLost(walk, c, p.name);
+  for (const p of c.props) if (set && p.kind === "SLOT" && isLost(walk, set, p.name)) sayLost(walk, c, p.name);
 
   for (const v of c.variants) {
     const name = lookName(v.look);
     const key = `${c.key}/${name}`;
-    let node = set?.children.find((n) => keyOf(n) === key) as ComponentNode | undefined;
-    const made = !node;
-    if (!node) {
-      if (!fresh) {
-        walk.changes.push({ key, what: "make", says: `${c.name}, ${name}` });
-        missing(`${c.name}, ${name}`);
+    let node = set && lookIn(walk, set, key);
+    const called = nameOf(walk, c, v.look);
+    const stray = node ? undefined : strayLook(walk, key, called);
+    const made = !node && !stray;
+    if (stray) {
+      walk.changes.push({ key, what: "by hand", says: `${c.name}, ${name}: its place was changed by hand` });
+      walk.unexplained.push({ layer: `${c.name}, ${name}`, field: "layer", value: "in another place", reason: `the code has it in ${c.name}` });
+    } else if (made && !fresh) {
+      walk.changes.push({ key, what: "make", says: `${c.name}, ${name}` });
+      missing(`${c.name}, ${name}`);
+    }
+    if (!node && walk.write) {
+      node = stray ?? figma.createComponent();
+      if (made) {
+        mark(node, key);
+        if (v.tree.kind !== "shape") node.layoutMode = "HORIZONTAL";
       }
-      if (!walk.write) continue;
-      // One that is outside its set, after a stop or by hand, goes back in.
-      node = (walk.tops.get(key) as ComponentNode | undefined) ?? figma.createComponent();
-      mark(node, key);
-      node.name = name;
-      if (v.tree.kind !== "shape") node.layoutMode = "HORIZONTAL";
+      node.name = called;
       // Straight into its set, and the set straight into its section: a stop leaves no part outside one.
       if (set) set.appendChild(node);
       else {
@@ -152,12 +162,16 @@ async function drawPart(walk: Walk, c: Component) {
       }
       moved = true;
     }
-    await drawLayer(walk, node, { ...v.tree, fields: v.tree.fields }, { parent: set!, index: 0, key, label: `${c.name}, ${name}`, quiet: made });
+    // In a plan, one that goes on under another key has its old one still, and so has all it holds.
+    const it = node ?? stray;
+    if (it) await drawLayer(walk, it, { ...v.tree, fields: v.tree.fields }, { parent: set ?? section!, index: 0, key: keyOf(it), label: `${c.name}, ${name}`, quiet: made });
   }
-  if (!set) return;
-  await properties(walk, c, set, fresh);
-  await describe(walk, c, set, fresh);
+  if (set) {
+    await properties(walk, c, set, fresh);
+    await describe(walk, c, set, fresh);
+  }
   if (await surroundings(walk, c, set, section, fresh)) moved = true;
+  if (!set) return;
   if (toLay(walk, set, c.key, c.name, moved)) {
     arrange(walk, c, set, !note(set, "laid"));
     keep(set, "laid", "yes");
@@ -165,10 +179,40 @@ async function drawPart(walk: Walk, c: Component) {
 }
 
 /** Whether a property the part once had is gone from it: a person deleted it. */
-const isLost = (set: ComponentSetNode, name: string) => note(set, `property/${name}`) !== "" && !propertyOf(set, name);
+const isLost = (walk: Walk, set: ComponentSetNode, name: string) => note(set, `property/${name}`) !== "" && !propertyOf(walk, set, name);
 function sayLost(walk: Walk, c: Component, name: string) {
   walk.changes.push({ key: `${c.key}/property/${name}`, what: "by hand", says: `${c.name}: its property ${name} was deleted by hand` });
   walk.unexplained.push({ layer: c.name, field: "property", value: "not there", reason: `the code has ${name}` });
+}
+
+/**
+ * A property that the code calls something else is the same one: its layers are on it, and the kit no longer has the name
+ * it was made under. So copies keep what they hold. One that a person gave a name of their own keeps that.
+ */
+function renameProperties(walk: Walk, c: Component, set: ComponentSetNode) {
+  for (const p of c.props) {
+    if (note(set, `property/${p.name}`)) continue;
+    const on = c.variants.flatMap((v) => {
+      const look = lookIn(walk, set, `${c.key}/${lookName(v.look)}`);
+      return look ? reached(v.tree, look, p.name, "").flatMap(({ node }) => reaches(node) ?? []) : [];
+    });
+    const old = noted(set, "property/").filter((name) => !c.props.some((o) => o.name === name));
+    const was = old.find((name) => on.some((id) => numberIn(id) === note(set, `property/${name}`)));
+    const id = was && propertyOf(walk, set, was);
+    if (!id) continue;
+    const theirs = !id.startsWith(`${was}#`);
+    if (!theirs) {
+      walk.changes.push({ key: `${c.key}/property/${p.name}`, what: "change", says: `${c.name}: its property ${was} is called ${p.name} now` });
+      walk.unexplained.push({ layer: c.name, field: "property", value: was, reason: `the code calls it ${p.name}` });
+    }
+    if (!walk.write) {
+      walk.called.set(`${c.key}/${p.name}`, numberIn(id));
+      continue;
+    }
+    if (!theirs) set.editComponentProperty(id, { name: p.name });
+    keep(set, `property/${p.name}`, numberIn(id));
+    keep(set, `property/${was}`, "");
+  }
 }
 
 /** The part's properties, and which layer each reaches in every look. `quiet` is for a part just made. */
@@ -176,26 +220,25 @@ async function properties(walk: Walk, c: Component, set: ComponentSetNode, quiet
   for (const p of c.props) {
     if (p.kind !== "TEXT") continue;
     const first = p.default ?? "";
-    let id = propertyOf(set, p.name);
+    let id = propertyOf(walk, set, p.name);
     const fresh = !id;
     if (!id) {
-      if (isLost(set, p.name)) sayLost(walk, c, p.name);
+      if (isLost(walk, set, p.name)) sayLost(walk, c, p.name);
       else {
         if (!quiet) walk.changes.push({ key: `${c.key}/property/${p.name}`, what: "make", says: `${c.name}: a property for its words, ${p.name}` });
         walk.unexplained.push({ layer: c.name, field: "property", value: "not there", reason: `the code has ${p.name}` });
       }
       if (!walk.write) continue;
       id = set.addComponentProperty(p.name, "TEXT", first);
-      keep(set, `property/${p.name}`, id.split("#")[1]);
+      keep(set, `property/${p.name}`, numberIn(id));
       walk.made.add(id);
     }
     const property = id;
     const reach = c.variants.flatMap((v) => {
-      const key = `${c.key}/${lookName(v.look)}`;
-      const variant = set.children.find((n) => keyOf(n) === key) as ComponentNode | undefined;
-      return variant ? reached(v.tree, variant, p.name, `${c.name}, ${lookName(v.look)}`) : [];
+      const look = lookIn(walk, set, `${c.key}/${lookName(v.look)}`);
+      return look ? (reached(v.tree, look, p.name, `${c.name}, ${lookName(v.look)}`) as { node: TextNode; label: string }[]) : [];
     });
-    for (const { text, label } of reach) {
+    for (const { node: text, label } of reach) {
       await settle(walk, text, label, keyOf(text), [{
         field: "property",
         want: p.name,
@@ -204,16 +247,16 @@ async function properties(walk: Walk, c: Component, set: ComponentSetNode, quiet
       }], fresh || walk.made.has(text.id));
     }
     // New first words take away an underline someone put on, in every look at once: each then has its style's.
-    if (reach.some(({ text }) => walk.underlined.has(text.id))) for (const words of [`${first} `, first]) set.editComponentProperty(property, { defaultValue: words });
+    if (reach.some(({ node }) => walk.underlined.has(node.id))) for (const words of [`${first} `, first]) set.editComponentProperty(property, { defaultValue: words });
     await settle(walk, set, `${c.name}: ${p.name}`, c.key, [
-      { field: `first ${p.name}`, want: first, now: () => String(set.componentPropertyDefinitions[property].defaultValue), set: () => void set.editComponentProperty(property, { defaultValue: first }) },
+      { field: `first ${numberIn(property)}`, called: `first ${p.name}`, want: first, now: () => String(set.componentPropertyDefinitions[property].defaultValue), set: () => void set.editComponentProperty(property, { defaultValue: first }) },
     ], fresh);
   }
 }
 
-/** The text layers of a look that a property reaches, and what each is called to a person. */
-function reached(layer: Layer, node: SceneNode, prop: string, label: string): { text: TextNode; label: string }[] {
-  if (layer.kind === "text") return layer.prop === prop ? [{ text: node as TextNode, label }] : [];
+/** The texts, or the slots, of a look that a property reaches, and what each is called to a person. */
+function reached(layer: Layer, node: SceneNode, prop: string, label: string): { node: TextNode | SlotNode; label: string }[] {
+  if (layer.prop !== undefined && layer.prop === prop) return [{ node: node as TextNode | SlotNode, label }];
   if (!layer.layers || !("children" in node)) return [];
   return layer.layers.flatMap((l) => {
     const child = mine(node, `${keyOf(node)}/${l.name}`, l);
@@ -239,10 +282,12 @@ async function describe(walk: Walk, c: Component, set: ComponentSetNode, fresh: 
 }
 
 /** What stands round a part: its heading, its description, its two grounds, and its looks' names. Says whether any is new. */
-async function surroundings(walk: Walk, c: Component, set: ComponentSetNode, section: SectionNode | undefined, quiet: boolean) {
-  const home = (set.parent?.type === "SECTION" ? set.parent : section) as SectionNode;
+async function surroundings(walk: Walk, c: Component, set: ComponentSetNode | undefined, section: SectionNode | undefined, quiet: boolean) {
+  const home = (set?.parent?.type === "SECTION" ? set.parent : section) as SectionNode;
   let made = false;
   const put = async (key: string, layer: Layer, label: string, behind = false) => {
+    // In the plan of a part that isn't there, only what someone left of it has anything to say.
+    if (!set && !walk.tops.has(`${c.key}/${key}`)) return { node: null, made: false };
     const t = await top(walk, home, `${c.key}/${key}`, layer, `${c.name}: ${label}`, quiet, behind);
     made ||= t.made;
     return t;
@@ -273,7 +318,7 @@ async function surroundings(walk: Walk, c: Component, set: ComponentSetNode, sec
 function arrange(walk: Walk, c: Component, set: ComponentSetNode, fresh: boolean) {
   const at = (key: string) => walk.tops.get(`${c.key}/${key}`) as (SceneNode & LayoutMixin) | undefined;
   const rows = THEMES.map((theme) => c.variants.filter((v) => v.look.Theme === theme).map((v) => ({
-    node: set.children.find((n) => keyOf(n) === `${c.key}/${lookName(v.look)}`) as ComponentNode,
+    node: lookIn(walk, set, `${c.key}/${lookName(v.look)}`)!,
     name: at(`name/${lookName(v.look)}`),
   })));
   const wide: number[] = [];

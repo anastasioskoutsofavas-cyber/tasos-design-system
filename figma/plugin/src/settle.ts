@@ -26,12 +26,15 @@ export interface Setting {
   says?: string;
   /** Figma changed it, not a person. */
   figmas?: boolean;
+  /** Only written beside a value: when the code changes it, that goes without saying where something else of the thing is said. */
+  aside?: boolean;
 }
 
 export interface Change {
   key: string;
   what: "make" | "change" | "by hand" | "gone";
   says: string;
+  aside?: boolean;
 }
 
 export interface Found {
@@ -59,6 +62,12 @@ export interface Walk {
   tops: Map<string, SceneNode>;
   /** The keys of the parts' looks. */
   looks: Set<string>;
+  /** In a plan, looks that are to go on under another key, by that key. */
+  went: Map<string, ComponentNode>;
+  /** The properties a person gave every look of a part, by its key, each with a value. */
+  theirs: Map<string, Record<string, string>>;
+  /** In a plan, the numbers of properties that are to be called something else, by their part and that name. */
+  called: Map<string, string>;
   /** The ids of the layers and properties made in this pass: what they lacked until then is nobody's doing. */
   made: Set<string>;
   /** The ids of the layers found out of their place, which was said where they belong. */
@@ -131,6 +140,8 @@ export async function settle(walk: Walk, thing: Thing, label: string, key: strin
   const kept = note(thing, "last");
   const last: Record<string, Held> = kept ? JSON.parse(kept) : {};
   let learnt = false;
+  // What came from another file has new ids. The one that is taken for ours from then on is ours.
+  if (walk.write && note(thing, "id") !== thing.id) keep(thing, "id", thing.id);
   for (const s of settings) {
     const now = await s.now();
     const word = s.called ?? wordFor(s.field);
@@ -149,7 +160,7 @@ export async function settle(walk: Walk, thing: Thing, label: string, key: strin
       if (!quiet) {
         const what = s.field ? `${label}: ${word}` : label;
         const byThem = s.says || say(last[s.field]) === say(now) ? "" : ` from ${say(last[s.field])} to ${say(now)}`;
-        walk.changes.push({ key, what: byHand ? "by hand" : "change", says: byHand ? `${what} was changed by hand${byThem}` : says ? `${what} ${says}` : `${what} goes from ${say(now)} to ${say(s.want)}` });
+        walk.changes.push({ key, what: byHand ? "by hand" : "change", ...(s.aside ? { aside: true } : {}), says: byHand ? `${what} was changed by hand${byThem}` : says ? `${what} ${says}` : `${what} goes from ${say(now)} to ${say(s.want)}` });
       }
       if (walk.write) await s.set();
     }

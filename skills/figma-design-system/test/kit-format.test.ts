@@ -162,6 +162,16 @@ describe("a kit is refused", () => {
     expect(spoiled((k) => void k.components[0].variants.push({ ...k.components[0].variants[0] }))).toEqual([expect.stringMatching(/Label.*Light/)]);
   });
 
+  test("when its looks don't all give the same properties: Figma can't read such a part", () => {
+    const said = spoiled((k) => void k.components[0].variants.push({ ...k.components[0].variants[0], look: { Theme: "Light", Size: "Big" } }));
+    expect(said).toEqual([expect.stringMatching(/^Label.*Theme=Light, Size=Big.*Theme=Light/)]);
+    const turned = spoiled((k) => {
+      const [first, ...others] = k.components[0].variants;
+      k.components[0].variants = [{ ...first, look: { ...first.look, Size: "Big" } }, ...others.map((v) => ({ ...v, look: { Size: "Big", ...v.look } }))];
+    });
+    expect(turned.filter((s) => /properties/.test(s))).toEqual([]);
+  });
+
   test("when a value is neither tied nor explained", () => {
     expect(spoiled((k) => void (frame(k).fields.itemSpacing = { value: 3 } as never))).toEqual([expect.stringMatching(/Label.*itemSpacing/)]);
   });

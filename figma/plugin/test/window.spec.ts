@@ -37,6 +37,17 @@ test("the plan is read before Draw can be pressed, and what is gone gives nothin
   await expect(page.getByRole("listitem")).toHaveText(["Link is no longer in the code"]);
 });
 
+test("a file that changed since the plan was read: the plan is shown again, and nothing is drawn until the next yes", async ({ page }) => {
+  await answer(page, { say: "plan", project: "small 1.0.0", drawn: true, changes: [{ what: "change", says: "Chip: gap goes from 4 to 8" }] });
+  await page.getByRole("button", { name: "Draw" }).click();
+  await expect(page.getByRole("button", { name: "Draw" })).toBeDisabled();
+  await answer(page, { say: "plan", project: "small 1.0.0", again: true, drawn: true, changes: [{ what: "by hand", says: "Chip: fill was changed by hand" }, { what: "change", says: "Chip: gap goes from 4 to 8" }] });
+  await expect(page.getByRole("status")).toContainText("changed since you read this, so nothing is drawn yet");
+  await expect(page.getByRole("listitem")).toHaveText([/Chip: fill was changed by hand/, "Chip: gap goes from 4 to 8"]);
+  await page.getByRole("button", { name: "Draw" }).click();
+  await expect.poll(() => asked(page)).toEqual(["plan", "draw", "draw"]);
+});
+
 test("Check and Compare wait until something is drawn", async ({ page }) => {
   await answer(page, { say: "plan", project: "small 1.0.0", drawn: false, changes: [{ what: "make", says: "Chip" }] });
   for (const name of ["Check", "Compare"]) await expect(page.getByRole("button", { name })).toBeDisabled();

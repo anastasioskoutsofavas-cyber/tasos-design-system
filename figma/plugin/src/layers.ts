@@ -1,10 +1,12 @@
 // A layer of the kit as a layer in Figma: made if it isn't there, then brought to what the kit says, then its own layers.
 import { lookName, type Layer, type Look, type Rgba, type Value } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { digest, drawnFrom, imported, painted, piecesOf, redraw, strangersIn } from "./drawings.ts";
-import { isRow, keep, keyOf, mark, note } from "./keys.ts";
+import { isRow, keep, keyOf, mark, note, own } from "./keys.ts";
+import { lookIn } from "./looks.ts";
 import { paintSetting, shadowSetting, shownOf } from "./paint.ts";
+import { numberIn, propertyOf } from "./properties.ts";
 import { gone, reason, same, settle, single, type Held, type Setting, type Walk } from "./settle.ts";
-import { filledByHand, isBare, isStart, propertyOf, slotIn, slotSetting, start } from "./slots.ts";
+import { filledByHand, isBare, isStart, slotIn, slotSetting, start } from "./slots.ts";
 
 type Fields = Layer["fields"];
 /** A layer that may have a key of its own, by which it is found wherever it stands, in place of one made of its place. */
@@ -45,8 +47,8 @@ function fits(layer: Layer, n: SceneNode) {
 }
 const KINDS = { frame: "a frame", shape: "a drawing", text: "text", copy: "a copy", slot: "a slot" };
 
-/** The kit's own layer in what holds it: the first with its key and of its kind. One after it is a person's double. */
-export const mine = (parent: ChildrenMixin, key: string, layer: Layer) => (parent.children as readonly SceneNode[]).find((n) => keyOf(n) === key && fits(layer, n)) ?? null;
+/** The kit's own layer in what holds it, by its key and its kind. */
+export const mine = (parent: ChildrenMixin, key: string, layer: Layer) => own((parent.children as readonly SceneNode[]).filter((n) => keyOf(n) === key && fits(layer, n))) ?? null;
 
 /** What can hold layers, of a part's own. What a copy holds is its part's. */
 const HOLDS = ["FRAME", "COMPONENT", "SLOT", "GROUP", "BOOLEAN_OPERATION", "SECTION"];
@@ -57,11 +59,21 @@ const under = (n: ChildrenMixin): SceneNode[] => (n.children as readonly SceneNo
 function strayed(parent: Parent, key: string, layer: Layer) {
   let root: BaseNode | null = parent;
   if (!inCopy(parent)) while (root && root.type !== "COMPONENT") root = root.parent;
-  return (root && under(root as ComponentNode).find((n) => keyOf(n) === key && fits(layer, n))) || null;
+  return (root && own(under(root as ComponentNode).filter((n) => keyOf(n) === key && fits(layer, n)))) || null;
 }
 
-/** Whether a layer holds anything that isn't the plugin's. */
-const holdsTheirs = (walk: Walk, n: SceneNode, key: string) => (n.type === "INSTANCE" ? filledByHand(walk, n) : HOLDS.includes(n.type) && under(n as Parent).some((c) => !keyOf(c).startsWith(`${key}/`)));
+const keyIn = (at: At, l: Keyed) => l.key ?? `${at.key}/${l.name}`;
+/** What a layer holds that the one made in its place holds too. */
+const goingOver = (old: SceneNode, layer: Layer, at: At) => new Map((layer.layers ?? []).flatMap((l) => {
+  const n = HOLDS.includes(old.type) && layer.kind !== "copy" && mine(old as Parent, keyIn(at, l), l);
+  return n ? [[l, n] as const] : [];
+}));
+/** Whether a layer holds anything of a person's, but for what goes over: a layer of their own, or one in a copy's slot. */
+function holdsTheirs(walk: Walk, n: SceneNode, key: string, over: readonly SceneNode[] = []): boolean {
+  if (n.type === "INSTANCE") return filledByHand(walk, n);
+  if (!HOLDS.includes(n.type)) return false;
+  return (n as Parent).children.some((c) => !over.some((o) => o.id === c.id) && (!keyOf(c).startsWith(`${key}/`) || holdsTheirs(walk, c, key)));
+}
 
 /** Draws a layer and all it holds, or says what it would do. Without `write`, a layer that isn't there is null. */
 export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer, at: At): Promise<SceneNode | null> {
@@ -76,15 +88,18 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
   }
   if (!node) {
     const { old } = at;
-    const stays = old ? holdsTheirs(walk, old, at.key) : false;
+    const over = old ? goingOver(old, layer, at) : new Map<Keyed, SceneNode>();
+    const stays = old ? holdsTheirs(walk, old, at.key, [...over.values()]) : false;
     if (old) walk.changes.push({ key: at.key, what: "change", says: `${at.label} is now ${KINDS[layer.kind]}${stays ? ". What was there holds something of yours, so it stays beside it" : ""}` });
     else if (!quiet) walk.changes.push({ key: at.key, what: "make", says: at.label });
     if (!walk.write) {
       walk.unexplained.push({ layer: at.label, field: "layer", value: old ? "of another kind" : "not there", reason: "the code has it" });
+      await comeAlong(walk, layer.layers ?? [], at, over);
       return null;
     }
     node = made(walk, layer, at);
-    // Without its key it is a layer of the person's own.
+    // With nothing in between, so that a stop never leaves both. Without its key it is a layer of the person's own.
+    for (const n of over.values()) (node as Parent).appendChild(n);
     if (stays) keep(old!, "key", "");
     else old?.remove();
     quiet = true;
@@ -101,20 +116,22 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
   }
   const inside = { ...at, quiet };
   if (layer.kind !== "copy" && laid(layer)) await drawInside(walk, node as Parent, layer.layers ?? [], inside);
+  const part = layer.kind === "copy" ? (walk.tops.get(layer.of!) as ComponentSetNode | undefined) : undefined;
   for (const [name, held] of Object.entries(layer.slots ?? {})) {
-    const part = walk.tops.get(layer.of!) as ComponentSetNode | undefined;
-    const slot = part ? slotIn(node as InstanceNode, part, name) : null;
-    if (!slot) {
+    const property = part && propertyOf(walk, part, name);
+    const slot = property ? slotIn(node as InstanceNode, property) : null;
+    if (!property || !slot) {
       if (walk.write) throw new Error(`${at.label} has no slot ${name} to fill. Draw again to put it back.`);
       continue;
     }
     await settle(walk, node, at.label, at.key, [start(walk, slot, name, layer.of!, quiet)], quiet);
-    await drawInside(walk, slot, held, { ...inside, key: `${at.key}/${name}` }, { copy: node as InstanceNode, of: layer.of!, name });
+    await drawInside(walk, slot, held, { ...inside, key: `${at.key}/${numberIn(property)}` }, { copy: node as InstanceNode, of: layer.of!, name, number: numberIn(property) });
   }
   // A slot an older kit filled and this one leaves to the part: what was drawn there is said, like all the code no longer has.
-  if (layer.kind === "copy") for (const p of propsOf(walk, layer)) {
-    const slot = p.kind === "SLOT" && !layer.slots?.[p.name] && `order of ${p.name}` in had(node) && slotIn(node as InstanceNode, walk.tops.get(layer.of!) as ComponentSetNode, p.name);
-    if (slot) await drawInside(walk, slot, [], { ...inside, key: `${at.key}/${p.name}` }, { copy: node as InstanceNode, of: layer.of!, name: p.name });
+  for (const p of part ? propsOf(walk, layer) : []) {
+    const property = p.kind === "SLOT" && !layer.slots?.[p.name] && propertyOf(walk, part!, p.name);
+    const slot = property && `order of ${numberIn(property)}` in had(node) ? slotIn(node as InstanceNode, property) : null;
+    if (property && slot) await drawInside(walk, slot, [], { ...inside, key: `${at.key}/${numberIn(property)}` }, { copy: node as InstanceNode, of: layer.of!, name: p.name, number: numberIn(property) });
   }
   // How far it is from a side is known once it holds what it holds.
   if (layer.place === "centred" || layer.place === "own") await settle(walk, node, at.label, at.key, placeSettings(layer, node as Frame), quiet);
@@ -144,32 +161,52 @@ function rowSetting(n: Frame, inside: boolean): Setting {
 /** On by default. The browser shows no part that is hidden, so none in the kit is. */
 const shown = (n: SceneNode, hidden = false): Setting => ({ field: "visible", want: hidden ? "hidden" : "shown", now: () => (n.visible ? "shown" : "hidden"), set: () => void (n.visible = !hidden) });
 
+/**
+ * A layer of the kit's that stands somewhere else: one known by itself, or one a person moved within its part. That it
+ * does is said. What they did to it is its own to say, however new what is to hold it.
+ */
+function elsewhere(walk: Walk, parent: Parent, child: Keyed, label: string, at: At): SceneNode | null {
+  const key = keyIn(at, child);
+  const known = child.key ? walk.tops.get(child.key) : undefined;
+  const node = known ? (fits(child, known) ? known : null) : at.loose ? null : strayed(parent, key, child);
+  if (!node) return null;
+  walk.away.add(node.id);
+  // One known by itself changes places when the code's name for it does, so it isn't said to be a person's doing.
+  if (!child.key) walk.changes.push({ key, what: "by hand", says: `${label}: its place was changed by hand` });
+  else if (!at.quiet) walk.changes.push({ key, what: "change", says: `${label}: put in its place` });
+  walk.unexplained.push({ layer: label, field: "layer", value: "in another place", reason: `the code has it in ${at.label}` });
+  return node;
+}
+
+/** In a plan, what is to go into a layer that is still to be made: what goes over from the one in its place, and what stands elsewhere. */
+async function comeAlong(walk: Walk, layers: Keyed[], at: At, over = new Map<Keyed, SceneNode>()) {
+  for (const child of layers) {
+    const [key, label] = [keyIn(at, child), `${at.label}, ${child.name}`];
+    const node = over.get(child) ?? (at.old ? null : elsewhere(walk, at.parent as Parent, child, label, { ...at, quiet: true }));
+    if (node) await drawLayer(walk, node, child, { ...at, key, label, quiet: false, old: null });
+    else await comeAlong(walk, child.layers ?? [], { ...at, key, label });
+  }
+}
+
 /** Draws what a layer holds, or a slot of a copy, each in its place. What a person added there stays, and Check names it. */
-async function drawInside(walk: Walk, parent: Parent, layers: Keyed[], at: At, slot?: { copy: InstanceNode; of: string; name: string }) {
-  const keyFor = (l: Keyed) => l.key ?? `${at.key}/${l.name}`;
+async function drawInside(walk: Walk, parent: Parent, layers: Keyed[], at: At, slot?: { copy: InstanceNode; of: string; name: string; number: string }) {
+  const keyFor = (l: Keyed) => keyIn(at, l);
   // Looked up again each time: a slot in a copy is drawn anew when it first changes.
   const there = (l: Layer) => mine(parent, keyFor(l), l);
   for (const [index, child] of layers.entries()) {
     const key = keyFor(child);
     const label = `${at.label}, ${child.name}`;
     let node = there(child);
-    const known = child.key ? walk.tops.get(child.key) : undefined;
-    const away = node ? null : known ? (fits(child, known) ? known : null) : at.loose ? null : strayed(parent, key, child);
+    const away = node ? null : elsewhere(walk, parent, child, label, at);
     if (away) {
-      node = away;
-      walk.away.add(node.id);
-      // One known by itself changes places when the code's name for it does, so it isn't said to be a person's doing.
-      if (!child.key) walk.changes.push({ key, what: "by hand", says: `${label}: its place was changed by hand` });
-      else if (!at.quiet) walk.changes.push({ key, what: "change", says: `${label}: put in its place` });
-      walk.unexplained.push({ layer: label, field: "layer", value: "in another place", reason: `the code has it in ${at.label}` });
-      if (walk.write) {
-        parent.insertChild(Math.min(index, parent.children.length), node);
-        node = there(child);
-      }
+      if (walk.write) parent.insertChild(Math.min(index, parent.children.length), away);
+      node = walk.write ? there(child) : away;
     }
     const old = node ? null : (parent.children.find((c) => keyOf(c) === key) ?? null);
-    const drawn = await drawLayer(walk, node, child, { parent, index, key, label, quiet: at.quiet, loose: at.loose, old });
-    if (drawn && child.key) await settle(walk, drawn, label, key, [{ field: "name", want: child.name, theirs: true, now: () => drawn.name, set: () => void (drawn.name = child.name) }], at.quiet);
+    // One that came along isn't new, however new what holds it: a person may have been in it.
+    const quiet = at.quiet && !node;
+    const drawn = await drawLayer(walk, node, child, { parent, index, key, label, quiet, loose: at.loose, old });
+    if (drawn && child.key) await settle(walk, drawn, label, key, [{ field: "name", want: child.name, theirs: true, now: () => drawn.name, set: () => void (drawn.name = child.name) }], quiet);
   }
   const known = new Set(layers.map(keyFor));
   const ours = new Set(layers.flatMap((l) => there(l)?.id ?? []));
@@ -188,13 +225,22 @@ async function drawInside(walk: Walk, parent: Parent, layers: Keyed[], at: At, s
   };
   const has = now();
   await settle(walk, slot?.copy ?? parent, at.label, at.key, [{
-    field: slot ? `order of ${slot.name}` : "order",
+    field: slot ? `order of ${slot.number}` : "order",
+    ...(slot ? { called: `order of ${slot.name}` } : {}),
     want: layers.flatMap((l) => (has.includes(l.name) ? l.name : [])).join(", "),
     now: () => now().join(", "),
+    // Only ours change places, among the places they have: what a person put between them stays there.
     set: () => {
-      for (const l of layers) {
-        const n = there(l);
-        if (n) parent.appendChild(n);
+      const all = layers.flatMap((l) => (there(l) ? { l, n: there(l)! } : []));
+      const row = parent.children.map((c) => (all.some(({ n }) => n.id === c.id) ? null : c.id));
+      for (const [i, theirs] of row.entries()) {
+        if (theirs) continue;
+        const { l, n } = all.shift()!;
+        // A slot in a copy is drawn anew when it first changes.
+        const it = n.removed ? there(l)! : n;
+        const next = row.slice(i).find(Boolean);
+        if (next) parent.insertChild(parent.children.findIndex((c) => c.id === next), it);
+        else parent.appendChild(it);
       }
     },
     // A token that comes back stands last until then, which is nobody's doing, and a group's names are many.
@@ -210,11 +256,14 @@ async function drawInside(walk: Walk, parent: Parent, layers: Keyed[], at: At, s
 const inCopy = (n: BaseNode | null): boolean => n !== null && (n.type === "INSTANCE" || inCopy(n.parent));
 
 /** The variant a copy copies, if it is there. */
-const lookFor = (walk: Walk, of: string, look: Look) => (walk.tops.get(of) as ComponentSetNode | undefined)?.children.find((v) => keyOf(v) === `${of}/${lookName(look)}`);
+function lookFor(walk: Walk, of: string, look: Look) {
+  const set = walk.tops.get(of) as ComponentSetNode | undefined;
+  return set && lookIn(walk, set, `${of}/${lookName(look)}`);
+}
 function original(walk: Walk, of: string, look: Look): ComponentNode {
   const found = lookFor(walk, of, look);
   if (!found) throw new Error(`There is no ${of} with ${lookName(look)} to copy. Draw again to put it back.`);
-  return found as ComponentNode;
+  return found;
 }
 
 function create(walk: Walk, layer: Layer, at: At): SceneNode {
@@ -520,8 +569,10 @@ function copySettings(walk: Walk, layer: Layer, n: InstanceNode): Setting[] {
   const set = walk.tops.get(layer.of!) as ComponentSetNode | undefined;
   // What an older kit gave it and this one leaves out is its part's own again.
   const before = had(n);
-  const sets = { ...Object.fromEntries(propsOf(walk, layer).flatMap((p) => (p.kind === "TEXT" && `property ${p.name}` in before ? [[p.name, p.default!]] : []))), ...layer.set };
-  const across = () => (layer.fields.layoutSizingHorizontal ? "FILL" : (lookFor(walk, layer.of!, layer.look!) as ComponentNode | undefined)?.layoutSizingHorizontal ?? n.layoutSizingHorizontal);
+  const id = (name: string) => (set && propertyOf(walk, set, name)) ?? "";
+  const field = (name: string) => `property ${numberIn(id(name))}`;
+  const sets = { ...Object.fromEntries(propsOf(walk, layer).flatMap((p) => (p.kind === "TEXT" && field(p.name) in before ? [[p.name, p.default!]] : []))), ...layer.set };
+  const across = () => (layer.fields.layoutSizingHorizontal ? "FILL" : lookFor(walk, layer.of!, layer.look!)?.layoutSizingHorizontal ?? n.layoutSizingHorizontal);
   const sized = layer.place !== "own" && ["layoutSizingHorizontal", "distance from the right"].some((f) => f in before);
   return [
     {
@@ -538,12 +589,15 @@ function copySettings(walk: Walk, layer: Layer, n: InstanceNode): Setting[] {
       if (across() === "FIXED") wide(n as unknown as Shaped, original(walk, layer.of!, layer.look!).width);
       n.layoutSizingHorizontal = across();
     } }] : []),
-    ...Object.entries(sets).map(([name, words]): Setting => {
-      const id = () => (set && propertyOf(set, name)) ?? "";
-      // In the examples a person may type their own, unless their property was deleted, and with it what they typed.
-      const theirs = keyOf(n).startsWith("example/") && !walk.made.has(id());
+    ...Object.entries(sets).map(([name, words]): Setting => ({
+      field: field(name),
+      called: name,
+      want: words,
+      // In the examples a person may type their own. When their property was deleted that went with it: another has another number.
+      theirs: keyOf(n).startsWith("example/"),
       // A copy whose look or property was deleted has none to read. That is said there, and the words come back with it.
-      return { field: `property ${name}`, called: name, want: words, theirs, now: () => (n.componentProperties[id()]?.value as string) ?? words, set: () => n.setProperties({ [id()]: words }) };
-    }),
+      now: () => (n.componentProperties[id(name)]?.value as string) ?? words,
+      set: () => n.setProperties({ [id(name)]: words }),
+    })),
   ];
 }

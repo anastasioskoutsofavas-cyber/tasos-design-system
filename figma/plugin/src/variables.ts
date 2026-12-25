@@ -1,8 +1,8 @@
 // The kit's tokens as Figma variables. They are all made first and given their values after, so that a link finds the
 // variable it names whatever their order.
 import type { Kit } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
-import { keep, keyOf, mark, note } from "./keys.ts";
-import { gone, settle, type Held, type Setting, type Walk } from "./settle.ts";
+import { byKey, keep, keyOf, mark, note } from "./keys.ts";
+import { gone, learn, settle, type Held, type Setting, type Walk } from "./settle.ts";
 
 type Token = Kit["variables"][number];
 const COLLECTIONS = ["Colour light", "Colour dark", "Size and type"] as const;
@@ -11,17 +11,14 @@ const KINDS = { FLOAT: "a number", STRING: "words", COLOR: "a colour", BOOLEAN: 
 
 /** The file's variables, by key. */
 export async function readVariables(walk: Walk) {
-  for (const v of await figma.variables.getLocalVariablesAsync()) {
-    const key = keyOf(v);
-    if (!key || walk.variables.has(key)) continue;
+  for (const [key, v] of byKey(await figma.variables.getLocalVariablesAsync())) {
     walk.variables.set(key, v);
     walk.keys.set(v.id, key);
   }
 }
 
 export async function drawVariables(walk: Walk) {
-  const collections = new Map<string, VariableCollection>();
-  for (const c of await figma.variables.getLocalVariableCollectionsAsync()) if (keyOf(c)) collections.set(keyOf(c), c);
+  const collections = byKey(await figma.variables.getLocalVariableCollectionsAsync());
   const fresh = new Set<string>();
   const again = await clearNames(walk);
   for (const name of COLLECTIONS) {
@@ -32,6 +29,8 @@ export async function drawVariables(walk: Walk) {
       mark(collection, name);
       collection.renameMode(collection.modes[0].modeId, "Value");
     }
+    // Here too, for a file whose page someone deletes.
+    if (collection && walk.write && !note(collection, "project")) keep(collection, "project", walk.kit.project);
     for (const t of tokens) {
       if (walk.variables.has(t.key)) continue;
       if (!again.kinds.has(t.key)) walk.changes.push({ key: t.key, what: "make", says: `${t.name} in ${name}` });
@@ -101,7 +100,10 @@ async function clearNames(walk: Walk) {
   if (walk.write) {
     // With nothing in between, so that a stop never leaves one halfway.
     moving.forEach(([v], i) => void (v.name = `moving ${i} ${v.id.replace(/\W/g, " ")}`));
-    for (const [v, t] of moving) v.name = nameOf(t);
+    for (const [v, t] of moving) {
+      v.name = nameOf(t);
+      learn(v, "name", v.name);
+    }
   }
   return { kinds, nameOf };
 }
@@ -124,15 +126,15 @@ function settingsOf(walk: Walk, t: Token, v: Variable, name: string): Setting[] 
       },
       set: () => v.setValueForMode(mode, link ? figma.variables.createVariableAlias(walk.variables.get(link)!) : (t.value as VariableValue)),
     },
-    { field: "description", want: about, now: () => v.description, set: () => void (v.description = about), says: "is new" },
-    { field: "nameInCode", want: css, now: () => v.codeSyntax.WEB ?? "", set: () => (css ? v.setVariableCodeSyntax("WEB", css) : v.removeVariableCodeSyntax("WEB")) },
+    { field: "description", want: about, now: () => v.description, set: () => void (v.description = about), says: "is new", aside: true },
+    { field: "nameInCode", aside: true, want: css, now: () => v.codeSyntax.WEB ?? "", set: () => (css ? v.setVariableCodeSyntax("WEB", css) : v.removeVariableCodeSyntax("WEB")) },
   ];
   // It says which group a token is in, so it can change with its neighbours. A person's own name for it stays.
-  settings.push({ field: "name", want: name, theirs: true, now: () => v.name, set: () => void (v.name = name) });
+  settings.push({ field: "name", aside: true, want: name, theirs: true, now: () => v.name, set: () => void (v.name = name) });
   // Figma offers a true or false everywhere, and nothing else can be asked of it.
   if (t.type !== "BOOLEAN") {
     const places = [...t.scopes].sort().join(", ");
-    settings.push({ field: "places", want: places, now: () => [...v.scopes].sort().join(", "), set: () => void (v.scopes = t.scopes as VariableScope[]), says: "is offered in other places" });
+    settings.push({ field: "places", aside: true, want: places, now: () => [...v.scopes].sort().join(", "), set: () => void (v.scopes = t.scopes as VariableScope[]), says: "is offered in other places" });
   }
   return settings;
 }

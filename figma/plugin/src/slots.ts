@@ -1,20 +1,9 @@
 // Slots: the places in a part that take anything. Each is one property of its part, shared by all its looks, and is
 // found by that property: Figma names a slot's layer after it, and a person may rename both.
 import type { Component } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
-import { keep, keyOf, note } from "./keys.ts";
+import { keep, keyOf } from "./keys.ts";
+import { numberIn, propertyOf, reaches, type Owner } from "./properties.ts";
 import { settle, type Setting, type Walk } from "./settle.ts";
-
-type Owner = ComponentNode | ComponentSetNode;
-
-/** A part's property by the name the kit gives it, whatever the person has renamed it to: Figma keeps its number. */
-export function propertyOf(owner: Owner, name: string): string | null {
-  const number = note(owner, `property/${name}`);
-  return (number && Object.keys(owner.componentPropertyDefinitions).find((p) => p.split("#")[1] === number)) || null;
-}
-
-/** Figma's types leave a slot's own reference out. */
-type Reference = { slotContentId?: string };
-const propertyOn = (slot: SlotNode) => (slot.componentPropertyReferences as Reference | null)?.slotContentId ?? null;
 const slotsIn = (node: SceneNode & ChildrenMixin) => node.findAll((n) => n.type === "SLOT") as SlotNode[];
 
 /** What a slot's property is on: the set of its part's looks. The slot may stand in a box of its look. */
@@ -25,23 +14,23 @@ function ownerOf(slot: SlotNode): Owner {
 }
 
 /** Whether a slot has lost its property. Figma gives it one only when it is made. */
-export const isBare = (slot: SlotNode) => !propertyOn(slot);
+export const isBare = (slot: SlotNode) => !reaches(slot);
 
 /** Makes a look's slot the part's own by this name: the first look's names the property, the others share it. */
 function claim(walk: Walk, owner: Owner, slot: SlotNode, name: string) {
-  const own = propertyOn(slot);
-  const shared = propertyOf(owner, name);
+  const own = reaches(slot);
+  const shared = propertyOf(walk, owner, name);
   if (!shared) {
     if (!own) throw new Error(`The slot ${name} has no property. Take the slot out and draw again.`);
     // It has the name of its layer already, and Figma refuses to give a slot the name it has.
     const named = own.startsWith(`${name}#`) ? own : owner.editComponentProperty(own, { name });
-    keep(owner, `property/${name}`, named.split("#")[1]);
+    keep(owner, `property/${name}`, numberIn(named));
     walk.made.add(named);
     return;
   }
   slot.componentPropertyReferences = { ...slot.componentPropertyReferences, slotContentId: shared } as SlotNode["componentPropertyReferences"];
   // The property Figma gave the new slot is left with nothing.
-  if (own && own !== shared && !slotsIn(owner).some((s) => propertyOn(s) === own)) owner.deleteComponentProperty(own);
+  if (own && own !== shared && !slotsIn(owner).some((s) => reaches(s) === own)) owner.deleteComponentProperty(own);
 }
 
 /** The property a slot is under, as one more of its settings. */
@@ -51,7 +40,9 @@ export function slotSetting(walk: Walk, slot: SlotNode, name: string): Setting {
     field: "property",
     want: name,
     now: () => {
-      const [on, shared] = [propertyOn(slot), propertyOf(owner, name)];
+      // A look that is out of its part has none of the part's properties, which is said of the look.
+      if (owner.type === "COMPONENT") return name;
+      const [on, shared] = [reaches(slot), propertyOf(walk, owner, name)];
       // One deleted from the whole part is said there.
       return on === shared ? name : on;
     },
@@ -60,10 +51,7 @@ export function slotSetting(walk: Walk, slot: SlotNode, name: string): Setting {
 }
 
 /** A copy's slot, by the property it has on the part that was copied. */
-export function slotIn(copy: InstanceNode, owner: Owner, name: string): SlotNode | null {
-  const property = propertyOf(owner, name);
-  return (property && slotsIn(copy).find((s) => propertyOn(s) === property)) || null;
-}
+export const slotIn = (copy: InstanceNode, property: string): SlotNode | null => slotsIn(copy).find((s) => reaches(s) === property) ?? null;
 
 /**
  * What a copy's slot starts with: what its part has in it. That goes, and the kit's own is drawn there. What a person
@@ -71,10 +59,12 @@ export function slotIn(copy: InstanceNode, owner: Owner, name: string): SlotNode
  */
 export const isStart = (walk: Walk, of: string, n: SceneNode) => keyOf(n).startsWith(`${of}/`) && !walk.looks.has(keyOf(n)) && keyOf(n).includes("/", of.length + 1);
 export function start(walk: Walk, slot: SlotNode, name: string, of: string, made: boolean): Setting {
-  const all = made || walk.made.has(propertyOn(slot) ?? "");
+  const property = reaches(slot) ?? "";
+  const all = made || walk.made.has(property);
   const first = () => slot.children.filter((n) => all || isStart(walk, of, n));
   return {
-    field: `what ${name} starts with`,
+    field: `what ${numberIn(property)} starts with`,
+    called: `what ${name} starts with`,
     want: [],
     now: () => first().map((n) => n.name),
     // Read again after each: a slot in a copy is drawn anew when it first changes.
@@ -96,7 +86,7 @@ export async function offers(walk: Walk, c: Component) {
   if (!set) return;
   const fresh = walk.changes.some((ch) => ch.key === c.key && ch.what === "make");
   for (const p of c.props) {
-    const id = p.kind === "SLOT" ? propertyOf(set, p.name) : null;
+    const id = p.kind === "SLOT" ? propertyOf(walk, set, p.name) : null;
     if (!id) continue;
     const sets = new Map((p.offers ?? []).flatMap((o) => {
       const part = walk.tops.get(o) as ComponentSetNode | undefined;
@@ -108,7 +98,8 @@ export async function offers(walk: Walk, c: Component) {
     const copied = offered.length > 0 && !partsHere().some((k) => offered.includes(k));
     await settle(walk, set, `${c.name}: ${p.name}`, c.key, [
       {
-        field: `what ${p.name} offers`,
+        field: `what ${numberIn(id)} offers`,
+        called: `what ${p.name} offers`,
         ...(copied ? { figmas: true, says: "points at parts that aren't in this file, as in a copied one" } : {}),
         want: p.offers ?? [],
         now,
