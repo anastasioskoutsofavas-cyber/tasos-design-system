@@ -29,8 +29,8 @@ function claim(walk: Walk, owner: Owner, slot: SlotNode, name: string) {
     return;
   }
   slot.componentPropertyReferences = { ...slot.componentPropertyReferences, slotContentId: shared } as SlotNode["componentPropertyReferences"];
-  // The property Figma gave the new slot is left with nothing.
-  if (own && own !== shared && !slotsIn(owner).some((s) => reaches(s) === own)) owner.deleteComponentProperty(own);
+  // The property Figma gave the new slot is left with nothing. A look that was out of its part may still say an old name.
+  if (own && own !== shared && own in owner.componentPropertyDefinitions && !slotsIn(owner).some((s) => reaches(s) === own)) owner.deleteComponentProperty(own);
 }
 
 /** The property a slot is under, as one more of its settings. */

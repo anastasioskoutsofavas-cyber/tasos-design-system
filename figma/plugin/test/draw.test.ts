@@ -301,6 +301,22 @@ test("a title is one line, cut short where it has no room", async () => {
   expect([path.textTruncation, path.maxLines, status.textTruncation, status.characters]).toEqual(["ENDING", 1, "DISABLED", " — zsh"]);
 });
 
+test("the page's own words are in the kit's small style, whatever its name, and stay in it when the code adds one", async () => {
+  const called = (key: string) => figma.getLocalTextStylesAsync().then((all) => all.find((s) => s.id === drawn(key).textStyleId)?.name);
+  const styled = (name: string, size: number, on: number) => {
+    const next = structuredClone(kit);
+    const [first] = structuredClone(next.textStyles);
+    next.textStyles.unshift({ ...first, key: `style/${name}`, name, fields: { ...first.fields, fontSize: { value: size, plain: `${size}px` }, lineHeight: { value: on, plain: `${on}px` } } });
+    return next;
+  };
+  await draw(styled("Banner", 56, 64));
+  expect([await called("stamp"), await called("chip/name/Theme=Light, Fill=Step")]).toEqual(["Bar title", "Bar title"]);
+  const more = styled("Aside", 13, 20);
+  expect((await plan(more)).map((c) => c.says)).toEqual(expect.not.arrayContaining([expect.stringContaining("Aside,"), expect.stringMatching(/text style goes/)]));
+  await draw(more);
+  expect(await called("chip/name/Theme=Light, Fill=Step")).toBe("Bar title");
+});
+
 test("one page with five sections, side by side, each as big as what it holds", async () => {
   await draw(kit);
   expect(figma.root.children).toHaveLength(1);

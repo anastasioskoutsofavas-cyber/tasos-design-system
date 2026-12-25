@@ -2,10 +2,10 @@
 import { lookName, type Layer, type Look, type Rgba, type Value } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { digest, drawnFrom, imported, painted, piecesOf, redraw, strangersIn } from "./drawings.ts";
 import { isRow, keep, keyOf, mark, note, own } from "./keys.ts";
-import { lookIn } from "./looks.ts";
+import { lookIn, nameOf, strayLook } from "./looks.ts";
 import { paintSetting, shadowSetting, shownOf } from "./paint.ts";
 import { numberIn, propertyOf } from "./properties.ts";
-import { gone, reason, same, settle, single, type Held, type Setting, type Walk } from "./settle.ts";
+import { gone, reason, same, sayTheirs, settle, single, type Held, type Setting, type Walk } from "./settle.ts";
 import { filledByHand, isBare, isStart, slotIn, slotSetting, start } from "./slots.ts";
 
 type Fields = Layer["fields"];
@@ -39,9 +39,12 @@ interface At {
 
 const laid = (layer: Layer) => Boolean(layer.kind === "slot" || layer.layers?.length || layer.fields.layoutMode);
 
+const isDrawing = (n: SceneNode) => n.type === "FRAME" && note(n, "drawing") !== "";
+/** Whether it is a box, with or without something in it: those have the same fields. */
+const isBox = (n: SceneNode) => ["FRAME", "RECTANGLE", "SLOT"].includes(n.type) && !isDrawing(n);
 /** Whether a layer in Figma is of the kind the kit has: one of another kind can't be given its values. */
 function fits(layer: Layer, n: SceneNode) {
-  const drawing = n.type === "FRAME" && note(n, "drawing") !== "";
+  const drawing = isDrawing(n);
   if (layer.kind === "frame") return laid(layer) ? n.type === "FRAME" && !drawing : n.type === "RECTANGLE";
   return layer.kind === "shape" ? drawing : n.type === { text: "TEXT", copy: "INSTANCE", slot: "SLOT" }[layer.kind];
 }
@@ -90,8 +93,10 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
     const { old } = at;
     const over = old ? goingOver(old, layer, at) : new Map<Keyed, SceneNode>();
     const stays = old ? holdsTheirs(walk, old, at.key, [...over.values()]) : false;
-    if (old) walk.changes.push({ key: at.key, what: "change", says: `${at.label} is now ${KINDS[layer.kind]}${stays ? ". What was there holds something of yours, so it stays beside it" : ""}` });
-    else if (!quiet) walk.changes.push({ key: at.key, what: "make", says: at.label });
+    if (old) {
+      walk.changes.push({ key: at.key, what: "change", says: `${at.label} is now ${KINDS[layer.kind]}${stays ? ". What was there holds something of yours, so it stays beside it" : ""}` });
+      if (!stays && isBox(old) && (layer.kind === "frame" || layer.kind === "slot")) await sayTheirs(walk, old, at.label, at.key, settingsOf(walk, { ...layer, kind: "frame" }, old, at.key));
+    } else if (!quiet) walk.changes.push({ key: at.key, what: "make", says: at.label });
     if (!walk.write) {
       walk.unexplained.push({ layer: at.label, field: "layer", value: old ? "of another kind" : "not there", reason: "the code has it" });
       await comeAlong(walk, layer.layers ?? [], at, over);
@@ -255,10 +260,11 @@ async function drawInside(walk: Walk, parent: Parent, layers: Keyed[], at: At, s
 
 const inCopy = (n: BaseNode | null): boolean => n !== null && (n.type === "INSTANCE" || inCopy(n.parent));
 
-/** The variant a copy copies, if it is there. */
+/** The variant a copy copies, if it is there. One that is out of its part goes back into it. */
 function lookFor(walk: Walk, of: string, look: Look) {
   const set = walk.tops.get(of) as ComponentSetNode | undefined;
-  return set && lookIn(walk, set, `${of}/${lookName(look)}`);
+  const key = `${of}/${lookName(look)}`;
+  return (set && lookIn(walk, set, key)) ?? strayLook(walk, key, nameOf(walk, of, look));
 }
 function original(walk: Walk, of: string, look: Look): ComponentNode {
   const found = lookFor(walk, of, look);
@@ -555,8 +561,7 @@ function roomSettings(walk: Walk, fields: Fields, n: TextNode): Setting[] {
     } });
   }
   if (fill) settings.push({ field: "layoutSizingHorizontal", want: "FILL", now: () => n.layoutSizingHorizontal, set: () => void (n.layoutSizingHorizontal = "FILL") });
-  // Cut short on one line, words keep the size they have.
-  return fields.textTruncation && !breaks ? settings.slice(0, 1) : settings;
+  return settings;
 }
 
 /** The properties of the part a copy is of. */

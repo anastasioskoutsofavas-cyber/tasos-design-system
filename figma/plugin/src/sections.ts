@@ -98,8 +98,18 @@ async function top(walk: Walk, section: SectionNode | undefined, key: string, la
   return { node, made: !there && node !== null };
 }
 
-/** The styles a page's own words are in: the kit's first, and its boldest for headings. */
-const words = (walk: Walk, name: string, said: string, theme = "Light"): Layer => ({ name, kind: "text", fields: {}, words: said, style: (walk.kit.textStyles.find((s) => !s.fields.textDecoration) ?? walk.kit.textStyles[0]).key, fills: [inkOf(walk, theme)] });
+/** The style a page's own words are in: the kit's nearest to a small one. They stay in it for as long as the kit has it. */
+function smallStyle(walk: Walk): string {
+  const kept = walk.page && note(walk.page, "words");
+  if (kept && walk.kit.textStyles.some((s) => s.key === kept)) return kept;
+  const plain = walk.kit.textStyles.filter((s) => !s.fields.textDecoration);
+  const off = (s: Kit["textStyles"][number]) => Math.abs(Number(s.fields.fontSize.value) - 13);
+  const { key } = (plain.length ? plain : walk.kit.textStyles).reduce((a, b) => (off(b) < off(a) ? b : a));
+  if (walk.write && walk.page) keep(walk.page, "words", key);
+  return key;
+}
+const words = (walk: Walk, name: string, said: string, theme = "Light"): Layer => ({ name, kind: "text", fields: {}, words: said, style: smallStyle(walk), fills: [inkOf(walk, theme)] });
+/** Headings are in the kit's boldest. */
 const heading = (walk: Walk, name: string, said: string, size = 28): Layer => {
   const bold = walk.kit.textStyles.reduce((a, b) => (Number(b.fields.fontWeight.value) > Number(a.fields.fontWeight.value) ? b : a)).fields;
   return { name, kind: "text", words: said, fills: [inkOf(walk, "Light")], fields: { fontFamily: plainly(bold.fontFamily.value), fontWeight: plainly(bold.fontWeight.value), fontSize: plainly(size) } };
@@ -133,7 +143,7 @@ async function drawPart(walk: Walk, c: Component) {
     const name = lookName(v.look);
     const key = `${c.key}/${name}`;
     let node = set && lookIn(walk, set, key);
-    const called = nameOf(walk, c, v.look);
+    const called = nameOf(walk, c.key, v.look);
     const stray = node ? undefined : strayLook(walk, key, called);
     const made = !node && !stray;
     if (stray) {
@@ -242,7 +252,8 @@ async function properties(walk: Walk, c: Component, set: ComponentSetNode, quiet
       await settle(walk, text, label, keyOf(text), [{
         field: "property",
         want: p.name,
-        now: () => (text.componentPropertyReferences?.characters === property ? p.name : null),
+        // Words someone took off it and wrote anew are written over, so they are named.
+        now: () => (text.componentPropertyReferences?.characters === property ? p.name : text.characters === set.componentPropertyDefinitions[property].defaultValue ? null : `"${text.characters}"`),
         set: () => void (text.componentPropertyReferences = { ...text.componentPropertyReferences, characters: property }),
       }], fresh || walk.made.has(text.id));
     }

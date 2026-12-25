@@ -63,7 +63,7 @@ test("words taken off their part's property are named, tied again, and no longer
   await figma.loadFontAsync(words.fontName);
   words.characters = "Mine";
   expect(await named()).toEqual(["Chip, Theme=Light, Fill=Step, words: the code has Words"]);
-  expect(await again()).toEqual(["Chip, Theme=Light, Fill=Step, words: property was changed by hand from Words to nothing"]);
+  expect(await again()).toEqual(['Chip, Theme=Light, Fill=Step, words: property was changed by hand from Words to "Mine"']);
   expect([words.componentPropertyReferences, words.characters]).toEqual([tied, "Drafts the reply"]);
   expect(await again()).toEqual([]);
 });
@@ -417,4 +417,16 @@ test("a copied file's slots still offer the first file's parts: that isn't calle
   // One taken out by a person is still theirs, and said so.
   bar.editComponentProperty(id, { preferredValues: [{ type: "COMPONENT_SET", key: own[0] }] });
   expect((await again())[0]).toMatch(/what Title offers was changed by hand/);
+});
+
+test("words that are cut short, resized by hand, are as wide as they are again, and that is said", async () => {
+  const words = drawn("title-text").children[1].children[0];
+  const size = [words.width, words.height];
+  await figma.loadFontAsync(words.fontName);
+  words.resize(55, 10);
+  file.again();
+  expect((await plan(kit)).map((c) => `${c.what}: ${c.says}`)).toEqual(["by hand: Title text, Theme=Dark, words: text auto resize was changed by hand from WIDTH_AND_HEIGHT to NONE"]);
+  file.again();
+  await draw(kit);
+  expect([words.width, words.height]).toEqual(size);
 });

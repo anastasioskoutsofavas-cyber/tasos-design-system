@@ -80,7 +80,7 @@ export function renameLooks(walk: Walk) {
 }
 
 /** What a look is called in the file: as the code has it, and with the properties a person gave every look of its part. */
-export const nameOf = (walk: Walk, c: Component, look: Look) => lookName({ ...look, ...walk.theirs.get(c.key) });
+export const nameOf = (walk: Walk, part: string, look: Look) => lookName({ ...look, ...walk.theirs.get(part) });
 
 /** Which looks of a part go on under another key, and the names that change. */
 function newNames(walk: Walk, c: Component, set: Set) {
@@ -94,7 +94,7 @@ function newNames(walk: Walk, c: Component, set: Set) {
   const all = [...props, ...Object.keys(theirs)];
   const fits = (n: ComponentNode) => propertiesOf(read(n.name)) === [...all].sort().join();
 
-  const looks = c.variants.map(({ look, size }) => ({ look, size, name: nameOf(walk, c, look), key: `${c.key}/${lookName(look)}` }));
+  const looks = c.variants.map(({ look, size }) => ({ look, size, name: nameOf(walk, c.key, look), key: `${c.key}/${lookName(look)}` }));
   const there = new Map(looks.map((l) => [l.key, lookIn(walk, set, l.key)]));
   const others = here.filter((n) => ![...there.values()].includes(n));
   const dropped = others.filter((n) => keyOf(n).startsWith(`${c.key}/`) && !walk.looks.has(keyOf(n)) && own(others.filter((o) => keyOf(o) === keyOf(n))) === n);

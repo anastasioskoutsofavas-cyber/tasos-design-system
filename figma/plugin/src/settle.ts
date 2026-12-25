@@ -132,6 +132,19 @@ const WORDS: Record<string, string> = {
 };
 const wordFor = (field: string) => WORDS[field] ?? (field.includes(" ") ? field : field.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`));
 
+/** A field someone changed, as it is said to them. */
+const byThem = (label: string, s: Setting, was: Held, now: Held) => `${s.field ? `${label}: ${s.called ?? wordFor(s.field)}` : label} was changed by hand${s.says || say(was) === say(now) ? "" : ` from ${say(was)} to ${say(now)}`}`;
+
+/** What someone did to a thing that is made again in another kind, which has the code's values: said, for it goes with the old one. */
+export async function sayTheirs(walk: Walk, thing: Thing, label: string, key: string, settings: Setting[]) {
+  const last: Record<string, Held> = JSON.parse(note(thing, "last") || "{}");
+  for (const s of settings) {
+    if (s.figmas || !(s.field in last)) continue;
+    const now = await s.now();
+    if (!same(now, last[s.field])) walk.changes.push({ key, what: "by hand", says: byThem(label, s, last[s.field], now) });
+  }
+}
+
 /**
  * Brings a thing's fields to what the kit says. `label` names it to a person; `quiet` is for a thing just made, whose
  * making was said already.
@@ -159,8 +172,7 @@ export async function settle(walk: Walk, thing: Thing, label: string, key: strin
       walk.unexplained.push({ layer: label, field: word, ...(says ? { value: "not the code's", reason: "the code has another" } : { value: say(now), reason: `the code has ${say(s.want)}` }) });
       if (!quiet) {
         const what = s.field ? `${label}: ${word}` : label;
-        const byThem = s.says || say(last[s.field]) === say(now) ? "" : ` from ${say(last[s.field])} to ${say(now)}`;
-        walk.changes.push({ key, what: byHand ? "by hand" : "change", ...(s.aside ? { aside: true } : {}), says: byHand ? `${what} was changed by hand${byThem}` : says ? `${what} ${says}` : `${what} goes from ${say(now)} to ${say(s.want)}` });
+        walk.changes.push({ key, what: byHand ? "by hand" : "change", ...(s.aside ? { aside: true } : {}), says: byHand ? byThem(label, s, last[s.field], now) : says ? `${what} ${says}` : `${what} goes from ${say(now)} to ${say(s.want)}` });
       }
       if (walk.write) await s.set();
     }

@@ -123,6 +123,20 @@ test("a box that the code makes a slot takes over what it held, with what a pers
   expect(names(slotIn(bar, "End"))).toEqual(had);
 });
 
+test("what a person did to a box that the code makes a slot, or gives its first layer, is said before the code's is made", async () => {
+  await started();
+  await draw(boxed("frame"));
+  one("nav/Theme=Light").children[0].fills = [red];
+  expect((await again(boxed("slot"))).filter((s) => s.includes("Light"))).toEqual(["change: Nav, Theme=Light, shell is now a slot", "by hand: Nav, Theme=Light, shell: fill was changed by hand from nothing to #ff0000"]);
+  await started();
+  await draw(kit);
+  one("lights/Theme=Light").children[0].fills = [red];
+  const next = later((k) => {
+    for (const v of partOf(k, "lights").variants) v.tree.layers![0].layers = [{ name: "cross", kind: "text", fields: {}, words: "x", style: k.textStyles[0].key, fills: [] }];
+  });
+  expect((await again(next)).filter((s) => s.startsWith("by hand"))).toEqual([expect.stringMatching(/^by hand: Lights, Theme=Light, close: fill was changed by hand from .* to #ff0000$/)]);
+});
+
 test("a copy with something of a person's in it stays when the code no longer has it in that box", async () => {
   await started();
   await draw(boxed("frame"));
@@ -147,6 +161,11 @@ test("a look dragged out of its part goes back in with what a person put in it, 
   expect(said).toContain("by hand: Nav, Theme=Light: its place was changed by hand");
   expect(said.filter((s) => s.startsWith("make"))).toEqual([]);
   expect([one("nav").children.includes(look), mine.removed, names(slotIn(look, "End"))]).toEqual([true, false, had]);
+});
+
+test("the copies of a look that is out of its part are still copies of it", async () => {
+  figma.currentPage.appendChild(one("chip/Theme=Dark, Fill=Focus"));
+  expect(await again()).toEqual(["by hand: Chip, Theme=Dark, Fill=Focus: its place was changed by hand"]);
 });
 
 test("what a person did to a look outside its part is said before it is put right", async () => {

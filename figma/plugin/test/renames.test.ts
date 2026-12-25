@@ -100,11 +100,19 @@ test("a slot the code calls something else is the same slot, and each copy holds
   expect([slot().name, names(slot())]).toEqual(["End", had]);
 });
 
-/** The kit where Link's words have another name. */
+/** The kit where Chip's words have another name. */
 const wordsCalled = (name: string) => later((k) => {
   partOf(k, "chip").props[0].name = name;
   for (const v of partOf(k, "chip").variants) v.tree.layers![0].prop = name;
   for (const l of allLayers(k)) if (l.of === "chip" && l.set) l.set = { [name]: l.set.Words };
+});
+
+test("a look that is out of its part when its slot gets another name goes back in under that name", async () => {
+  const look = drawn("title-bar").children[0];
+  page().appendChild(look);
+  expect(await again(slotCalled("Actions"))).toContain("Title bar, Theme=Light: its place was changed by hand");
+  const slots = look.findAll((n: Any) => n.type === "SLOT").map((n: Any) => n.componentPropertyReferences.slotContentId.split("#")[0]);
+  expect([look.parent.name, slots]).toEqual(["Title bar", ["Title", "Actions"]]);
 });
 
 test("words the code calls something else are the same property, so copies keep the words a person typed", async () => {
