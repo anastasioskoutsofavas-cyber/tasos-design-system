@@ -96,6 +96,17 @@ describe("a kit is refused", () => {
     expect(said).toEqual([expect.stringMatching(/card fills Content.*Theme=Light/)]);
   });
 
+  test("a slot that sits in the slot of another copy is there all the same", () => {
+    const said = spoiled((k) => {
+      const card = k.components.find((c) => c.key === "card")!;
+      const slot: Layer = { name: "inner", kind: "slot", prop: "Inner", fields: {}, fills: [], layers: [] };
+      const variants = card.variants.map((v) => ({ ...v, tree: { name: "panel", kind: "frame" as const, fields: {}, fills: [], layers: [{ name: "shell", kind: "copy" as const, fields: {}, of: "card", look: v.look, slots: { Content: [slot] } }] } }));
+      k.components.push({ ...card, key: "panel", name: "Panel", props: [{ name: "Inner", kind: "SLOT" }], variants });
+      k.examples[0].tree = { name: "panel", kind: "copy", fields: {}, of: "panel", look: card.variants[0].look, slots: { Inner: [] } };
+    });
+    expect(said).toEqual([]);
+  });
+
   test("when a part is made, through a slot of a copy, of itself", () => {
     expect(spoiled((k) => void (k.components[0].variants[0].tree.layers = [{ name: "card", kind: "copy", fields: {}, of: "card", look: { Theme: "Light" }, slots: { Content: [{ name: "me", kind: "copy", fields: {}, of: "label", look: { Theme: "Light" } }] } }]))).not.toEqual([]);
   });

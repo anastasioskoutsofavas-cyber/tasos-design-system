@@ -126,7 +126,7 @@ export function wrongKey({ key, name }) {
 }
 
 /** Whether a layer has this slot in it. @param {Layer} layer @param {string} name @returns {boolean} */
-const hasSlot = (layer, name) => (layer.kind === "slot" && layer.prop === name) || (layer.layers ?? []).some((l) => hasSlot(l, name));
+const hasSlot = (layer, name) => (layer.kind === "slot" && layer.prop === name) || [layer.layers ?? [], ...Object.values(layer.slots ?? {})].flat().some((l) => hasSlot(l, name));
 
 /**
  * What is wrong with a kit, each in a sentence that names it: none when it can be drawn.
