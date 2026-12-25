@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -6,9 +6,10 @@ import { reportOf, roomFor, write } from "../scripts/generate.mjs";
 import type { Kit, Layer } from "../scripts/kit-format.mjs";
 
 const layer = (name: string, more: Partial<Layer> = {}): Layer => ({ name, kind: "frame", fields: {}, ...more });
-const kit = (tree: Layer, skipped: Kit["skipped"] = []) =>
+const kit = (tree: Layer, skipped: Kit["skipped"] = [], chosenFonts: string[] = []) =>
   ({
     commit: "4de22d02d4",
+    chosenFonts,
     variables: [{}, {}],
     skipped,
     components: [{ name: "Card", variants: (["Light", "Dark"] as const).map((Theme) => ({ look: { Theme }, tree })) }],
@@ -32,6 +33,18 @@ test("a note in a copy's slot is said too, and each token that isn't a variable,
     "2 variables, 1 part in 2 looks, from 4de22d02d4.",
     "--fluid isn't a variable: Figma can't work out calc(100% - 2rem).",
     "Card, tag: Its line isn't solid; it is drawn solid.",
+  ]);
+});
+
+test("a token with no CSS name is called by its place in the project's tokens", () => {
+  const nameless = { from: "layout.gutters.0.from", css: null, reason: "The width itself is in the names." };
+  expect(reportOf(kit(layer("card"), [nameless]))).toContain("layout.gutters.0.from isn't a variable: The width itself is in the names.");
+});
+
+test("the fonts a person chose are said, since the code names others", () => {
+  expect(reportOf(kit(layer("card"), [], ["Inter", "Roboto Mono"]))).toEqual([
+    "2 variables, 1 part in 2 looks, from 4de22d02d4.",
+    "Drawn in Inter and Roboto Mono, chosen in place of fonts that come with a computer.",
   ]);
 });
 
@@ -89,4 +102,16 @@ test("an empty folder is used, whatever the computer keeps in it for itself", ()
   expect(() => roomFor(folder)).not.toThrow();
   write(folder, made("a"));
   expect(files(folder)).toContain("kit.json");
+});
+
+test("a folder the kit can't be written in is refused before anything is measured, though it isn't there yet", () => {
+  chmodSync(folder, 0o500);
+  expect(() => write(join(folder, "figma", "kit"), made("a"))).toThrow();
+  expect(() => roomFor(join(folder, "figma", "kit"))).toThrow(/can't be written.*"out"/s);
+});
+
+test("looks of a part that came out the same are said: one of them may never have been set up", () => {
+  const looks = (["Light", "Dark"] as const).flatMap((Theme) => ["Rest", "Hover", "Focus"].map((State) => ({ look: { Theme, State }, size: { width: 60, height: 36 }, tree: layer("button", State === "Focus" ? { note: "It has a ring." } : {}) })));
+  const two = { ...kit(layer("card")), components: [{ name: "Button", variants: looks }] } as unknown as Kit;
+  expect(reportOf(two)).toContain("Button: Theme=Light, State=Rest and Theme=Light, State=Hover came out the same. If they shouldn't, look at the part's \"states\" and \"story\".");
 });

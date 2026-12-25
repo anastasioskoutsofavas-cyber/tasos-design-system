@@ -43,6 +43,14 @@ test("a line that isn't drawn has no width", async () => {
   expect(m.ring).toBeUndefined();
 });
 
+test("a line of no width is no line, on every side or on some", async () => {
+  // Many a reset gives every box a solid line of nothing.
+  const none = await sizes(".it{border:0 solid red}");
+  expect([Object.keys(none.fields).filter((f) => f.startsWith("stroke")), none.strokes]).toEqual([[], []]);
+  const under = await sizes(".it{border:0 solid red;border-bottom:2px solid var(--ink)}");
+  expect([Object.keys(under.fields).filter((f) => f.startsWith("stroke")), under.strokes]).toEqual([["strokeBottomWeight"], [{ value: { r: 0, g: 0, b: 0, a: 1 }, plain: "border-bottom: 2px solid var(--ink)" }]]);
+});
+
 test("a line on one side is that side's", async () => {
   const m = await sizes(".it{border-bottom:1px solid var(--ink)}");
   expect(m.fields.strokeBottomWeight.value).toBe(1);
@@ -66,17 +74,33 @@ test("words cut short, a box that hides what runs over, and a row pushed to its 
   expect((await sizes(".it{display:flex}")).fields.primaryAxisAlignItems.value).toBe("MIN");
 });
 
-test("a tint is a second fill over the first, and a real shadow is noted, not drawn", async () => {
+test("a tint is a second fill over the first", async () => {
   const m = await ties(".it{background:var(--paper);box-shadow:inset 0 0 0 100vmax var(--tint)}");
   expect(m.fills.map((f) => f.tie)).toEqual(["Colour light/paper", "Colour light/tint"]);
-  expect((await sizes(".it{box-shadow:0 2px 4px red}")).notes).toEqual([expect.stringContaining("shadow")]);
 });
 
-test("a part whose words can't be drawn is named", async () => {
+test("corners of another shape than round are said, where there are any", async () => {
+  expect((await sizes(".it{border-radius:8px;corner-shape:scoop}")).notes).toEqual([expect.stringMatching(/^Its corners aren't round \(corner-shape\)/)]);
+  expect((await sizes(".it{border-radius:0 0 8px 0;corner-bottom-right-shape:bevel}")).notes).toHaveLength(1);
+  for (const css of ["border-radius:8px", "border-radius:8px;corner-shape:round", "corner-shape:squircle", "border-radius:0 8px;corner-top-left-shape:notch"]) expect((await sizes(`.it{${css}}`)).notes, css).toEqual([]);
+});
+
+test("a border or a ring written as a shadow is a line, tied to its tokens; one of nothing isn't mentioned", async () => {
+  const none = "0 0 0 0 transparent, inset 0 0 0 0 red, 0 0 0 9px transparent";
+  const m = await ties(`.it{border:0 solid red;border-radius:6px;box-shadow:${none}, 0 0 0 calc(var(--gap) - 10px) var(--blue), ${none}}`);
+  expect([m.strokes.map((s) => s.tie), m.fields.strokeWeight.value, m.fields.strokeAlign.value, m.notes]).toEqual([["Colour light/blue"], 2, "OUTSIDE", []]);
+  expect(m.fields.strokeWeight.plain).toContain("--gap");
+  const gap = await ties(`.it{box-shadow:0 0 0 2px var(--paper), 0 0 0 var(--gap) var(--ink), 0 4px 8px red}`);
+  expect([gap.strokes[0].tie, gap.rings!.map((r) => [r.strokes[0].tie, r.fields.strokeWeight.value, r.fields.offset.value])]).toEqual(["Colour light/paper", [["Colour light/ink", 10, 2]]]);
+  // The outer line is a layer, which the box can't hide, so how far its shadow spreads can't be shown.
+  expect([gap.shadows!.map((s) => [s.y.value, s.blur.value, s.spread.value]), gap.notes]).toEqual([[[4, 8, -2]], [expect.stringMatching(/^Its shadow reaches 2px further than in the browser: /)]]);
+});
+
+test("a layer whose words can't be drawn is named", async () => {
   const p = await show(".it{font-family:Georgia}");
   const map = { key: "note", name: "Note", level: "Atoms", about: "", looks: { Theme: ["Light", "Dark"] }, story: "", root: ".it", props: [], tree: { name: "note", kind: "frame", layers: [{ name: "words", kind: "text", style: "Note" }] } } as const;
-  const drawing = layersOf({ page: p, root: ".it", map: map as unknown as PartMap, look: { Theme: "Light" }, variables, styles: new Map(), over: 0 });
-  await expect(drawing).rejects.toThrow(/^Note, Theme=Light: words can't be drawn\. Georgia names only fonts/);
+  const drawing = layersOf({ page: p, map: map as unknown as PartMap, look: { Theme: "Light" }, variables, styles: new Map(), parts: [] });
+  await expect(drawing).rejects.toThrow(/^words can't be drawn\. Georgia comes with a computer/);
 });
 
 test("a dark theme turned on by a class", async () => {
@@ -99,7 +123,7 @@ test("the pointer over a part, without a pointer", async () => {
   const p = await show(".it:hover{color:var(--teal);text-decoration:underline;text-underline-offset:4px}", { force: [{ selector: ".it", states: ["hover"] }] });
   const m = await tiesOf(p, ".it", "text", variables, "Light");
   expect(m.fills[0].tie).toBe("Colour light/teal");
-  expect(m.fields).toMatchObject({ textDecoration: { value: "UNDERLINE" }, textDecorationOffset: { value: 4 } });
+  expect(m.fields).toMatchObject({ textDecoration: { value: "UNDERLINE" }, textDecorationOffset: { value: 4 }, textDecorationThickness: { value: 1 } });
 });
 
 test("a state stays for every layer measured, not only the first", async () => {
@@ -138,9 +162,8 @@ test("text: its font, size, line, weight and colour", async () => {
 test("a line height the CSS doesn't set is Figma's own, and an inline part is as tall as its words", async () => {
   const p = await show(".it{display:inline;line-height:normal;font-family:'Fern Sans'}");
   expect((await tiesOf(p, ".it", "text", variables, "Light")).fields.lineHeight).toEqual({ value: "AUTO", plain: "line-height: normal" });
-  const box = await boxOf(p, ".it");
-  expect(box.height).toBeGreaterThan(10);
-  expect(box.over).toBe(0);
+  expect((await boxOf(p, ".it")).height).toBeGreaterThan(10);
+  expect((await tiesOf(p, ".it", "frame", variables, "Light")).over).toBeUndefined();
 });
 
 test("a round corner is tied", async () => {
@@ -183,4 +206,65 @@ test("the page is left as it was", async () => {
   const before = await state();
   await tiesOf(p, ".it", "frame", variables, "Light");
   expect(await state()).toEqual(before);
+});
+
+test("the keyboard is on what can have it: a field's input has the ring, and what is round it knows", async () => {
+  const css = ".it:focus-within{color:var(--teal)} input:focus-visible{outline:2px solid var(--blue);outline-offset:3px}";
+  const p = await show(css, { force: [{ selector: ".it", states: ["focus-visible"] }] }, '<label class="it">Words<input value="More"></label>');
+  expect((await tiesOf(p, ".it", "frame", variables, "Light")).ring).toBeUndefined();
+  expect((await tiesOf(p, ".it input", "frame", variables, "Light")).ring).toMatchObject({ fields: { strokeWeight: { value: 2 }, offset: { value: 3 } }, strokes: [{ tie: "Colour light/blue" }] });
+  expect((await tiesOf(p, ".it", "text", variables, "Light")).fills[0].tie).toBe("Colour light/teal");
+});
+
+test("what has the keyboard has :focus too, as in a browser: a ring its reset takes off there isn't drawn", async () => {
+  const css = ".it:focus{outline:none} .it:focus-visible{box-shadow:0 0 0 3px var(--blue)}";
+  const p = await show(css, { force: [{ selector: ".it", states: ["focus-visible"] }] }, '<button class="it">Words</button>');
+  expect(await p.evaluate(() => getComputedStyle(document.querySelector(".it")!).outlineStyle)).toBe("none");
+  expect((await tiesOf(p, ".it", "frame", variables, "Light")).ring).toBeUndefined();
+});
+
+test("words cut short after some lines say after how many", async () => {
+  const m = await sizes(".it{display:-webkit-box;width:80px;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}", "text");
+  expect(m.fields).toMatchObject({ textTruncation: { value: "ENDING" }, maxLines: { value: 2, plain: "-webkit-line-clamp: 2" } });
+});
+
+test("the keyboard's ring is as round as the browser draws it: by the box's corner, its distance and its line", async () => {
+  const ring = async (css: string) => {
+    const { cornerRadius, topLeftRadius, topRightRadius } = (await sizes(`.it{outline:2px solid red;outline-offset:3px;${css}}`)).ring!.fields;
+    return [cornerRadius, topLeftRadius, topRightRadius].map((v) => v?.value);
+  };
+  expect(await ring("border-radius:8px")).toEqual([13, undefined, undefined]);
+  expect(await ring("border-radius:8px 0 0 8px")).toEqual([undefined, 13, 0]);
+  expect(await ring("border-radius:50%;width:20px;height:20px")).toEqual([9999, undefined, undefined]);
+  expect(await ring("")).toEqual([undefined, undefined, undefined]);
+  expect((await sizes(".it{outline:2px dashed red}")).notes).toEqual([expect.stringMatching(/isn't solid/)]);
+});
+
+test("a space between letters given as a share of their size is that many pixels", async () => {
+  expect((await sizes(".it{font-size:20px;letter-spacing:10%}", "text")).fields.letterSpacing).toEqual({ value: 2, plain: "letter-spacing: 10%" });
+});
+
+test("words that start at the right, and a row set to the right, stand there", async () => {
+  expect((await sizes(".it{direction:rtl}", "text")).fields.textAlignHorizontal?.value).toBe("RIGHT");
+  expect((await sizes(".it{display:flex;justify-content:right}")).fields.primaryAxisAlignItems.value).toBe("MAX");
+});
+
+test("half of a box that isn't square is an oval, which Figma's corners can't draw", async () => {
+  expect((await sizes(".it{width:80px;height:20px;border-radius:50%}")).notes).toEqual([expect.stringMatching(/oval/)]);
+  expect((await sizes(".it{width:20px;height:20px;border-radius:50%}")).notes).toEqual([]);
+});
+
+test("a value is tied to the token the part names, also when that one is made from another", async () => {
+  const url = page(":root{--radius-md:calc(var(--gap) - 4px);--ink-soft:color-mix(in srgb,var(--ink),white 50%)} .it{border-radius:var(--radius-md);background:var(--ink-soft);padding:calc(var(--radius-md) + var(--gap))}");
+  const own = (await readTokens(browser, [{ url, root: ".it" }], dark)).variables;
+  const m = await tiesOf(await browser.show(url, { root: ".it", dark }), ".it", "frame", own, "Light");
+  expect([m.fields.cornerRadius.tie, m.fills[0].tie]).toEqual(["Size and type/radius-md", "Colour light/ink-soft"]);
+  // A sum of the two is neither's.
+  expect(m.fields.paddingLeft).toEqual({ value: 20, plain: expect.stringMatching(/^worked out from/) });
+});
+
+test("a sum that comes to a token's own value today isn't the token's", async () => {
+  // With --gap at 20px it would be 4.
+  const m = await ties(".it{padding:calc(24px - var(--gap));gap:calc(var(--gap) / 2 + 6px)}");
+  for (const field of ["paddingLeft", "itemSpacing"]) expect(tie(m, field)).toEqual({ value: 12, plain: expect.stringMatching(/^worked out from --gap/) });
 });

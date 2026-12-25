@@ -181,11 +181,13 @@ test("text styles hold their size, line, weight and font, each tied", () => {
     fontWeight: { value: 400, tie: "Size and type/weight/regular" },
     lineHeight: { value: 22, tie: "Size and type/type/body/line" },
   });
-  expect(style("Body, underlined")).toEqual({ ...style("Body"), textDecoration: { value: "UNDERLINE", plain: expect.any(String) } });
+  // Left to itself, a line is as thick as the browser draws it for letters of that size, and as far below them.
+  const thin = { textDecorationThickness: { value: 1, plain: expect.stringContaining("the browser's own for letters of") } };
+  expect(style("Body, underlined")).toEqual({ ...style("Body"), textDecoration: { value: "UNDERLINE", plain: expect.any(String) }, ...thin, textDecorationOffset: { value: 1, plain: expect.stringContaining("the browser's own for a line of") } });
   expect(style("Chip")).toMatchObject({ fontWeight: { value: 700 }, lineHeight: { value: 20, tie: "Size and type/diagram/chip-line" } });
   expect(style("Bar title")).toMatchObject({ fontSize: { value: 13, tie: "Size and type/terminal/title/size" }, lineHeight: { value: 16, tie: "Size and type/terminal/title/line" } });
   expect(style("Nav link")).toMatchObject({ fontSize: { value: 13, tie: "Size and type/terminal/title/size" }, lineHeight: { value: 22, tie: "Size and type/type/body/line" } });
-  expect(style("Nav link, underlined 4px below")).toEqual({ ...style("Nav link"), textDecoration: { value: "UNDERLINE", plain: expect.any(String) }, textDecorationOffset: { value: 4, plain: expect.stringContaining("4px") } });
+  expect(style("Nav link, underlined 4px below")).toEqual({ ...style("Nav link"), textDecoration: { value: "UNDERLINE", plain: expect.any(String) }, ...thin, textDecorationOffset: { value: 4, plain: expect.stringContaining("4px") } });
   expect(kit.textStyles).toHaveLength(6);
 });
 

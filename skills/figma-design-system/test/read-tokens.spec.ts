@@ -83,6 +83,13 @@ test("fonts, and words in quotes", async () => {
   expect(why("--font-ui")).toContain("system-ui");
 });
 
+test("a token is offered only where Figma takes its kind: words with a number's name, or a number with a font's, are not", async () => {
+  const { of } = await read(`:root{${PAGE}--border-style:solid;--font-lg:18px;--text-opacity:0.6;--text-lg:18px;--sign-size:"M"} ${DARK}`);
+  expect(["border-style", "font-lg", "text-opacity", "text-lg", "sign-size"].map((n) => [of(`Size and type/${n}`)?.type, of(`Size and type/${n}`)?.scopes])).toEqual([
+    ["STRING", []], ["FLOAT", []], ["FLOAT", ["OPACITY"]], ["FLOAT", ["FONT_SIZE"]], ["STRING", []],
+  ]);
+});
+
 test("a value for each screen width is a variable each, however the width is written, and so is a link to it", async () => {
   const { variables, of } = await read(`:root{${PAGE}--gutter:16px;--pad:var(--gutter);--gap:8px;--same:1px} ${DARK}
     @media (min-width:48em){:root{--gutter:24px;--same:1px}} @media screen and (min-width:1200px){:root{--gutter:32px;@media (width < 1500px){--gap:12px}}} @media (max-width:499.98px){:root{--gap:4px}}`);
@@ -132,12 +139,45 @@ test("tokens that only one part's example loads are read too", async () => {
   expect(of("Colour dark/card-edge")?.value).toEqual({ link: "Colour dark/page" });
 });
 
+test("a theme that follows only the computer's own setting is read, and measured, in both", async () => {
+  const css = `:root{${PAGE}--copy:#111111} @media (prefers-color-scheme: dark){:root{--page:#000000;--copy:#eeeeee}} .it{background:var(--page)}`;
+  const { of } = await read(css, "computer");
+  expect(["light/page", "dark/page", "light/copy", "dark/copy"].map((k) => of(`Colour ${k}`)?.code)).toEqual(["#ffffff", "#000000", "#111111", "#eeeeee"]);
+  const pair = await read(":root{color-scheme:light dark;--page:light-dark(#ffffff,#000000)}", "computer");
+  expect(["light", "dark"].map((k) => pair.of(`Colour ${k}/page`)?.value)).toEqual([rgb(255, 255, 255), rgb(0, 0, 0)]);
+  const ground = async (theme: "Light" | "Dark") => (await browser.show(page(css), { root: ".it", dark: "computer", theme })).locator(".it").evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect([await ground("Dark"), await ground("Light")]).toEqual(["rgb(0, 0, 0)", "rgb(255, 255, 255)"]);
+});
+
+test("a theme with a switch of its own is read with the computer set the same way, from before the page loads", async () => {
+  const { of } = await read(`:root{${PAGE}--edge:#dddddd} ${DARK} @media (prefers-color-scheme: dark){:root{--edge:#222222}}`);
+  expect([of("Colour light/edge")?.code, of("Colour dark/edge")?.code]).toEqual(["#dddddd", "#222222"]);
+  const asks = `data:text/html,${encodeURIComponent('<!doctype html><script>document.documentElement.dataset.saw=matchMedia("(prefers-color-scheme: dark)").matches</script><div class="it">Words</div>')}`;
+  const saw = async (theme: "Light" | "Dark") => (await browser.show(asks, { root: ".it", dark: night, theme })).locator(":root").getAttribute("data-saw");
+  expect([await saw("Dark"), await saw("Light")]).toEqual(["true", "false"]);
+});
+
 test("a page with no tokens stops the kit, and so does a dark theme that changes no colour", async () => {
   await expect(read(".card{--page:#fff}")).rejects.toThrow(/no CSS variables.*:root/);
   const said = async (css: string) => sameInBoth((await read(css)).variables, night);
   expect(await said(`:root{${PAGE}} ${DARK}`)).toBeUndefined();
-  expect(await said(`:root{${PAGE}} @media (prefers-color-scheme: dark){:root{--page:#000000}}`)).toMatch(/No colour changes.*data-mode="night"/);
+  expect(await said(`:root{${PAGE}} [data-mode="dusk"]{--page:#000000}`)).toMatch(/No colour changes.*data-mode="night".*"computer"/);
+  expect(sameInBoth((await read(`:root{${PAGE}} ${DARK}`, "computer")).variables, "computer")).toMatch(/No colour changes when the computer is set to dark/);
   expect(await said(`:root{${PAGE}--copy:#111111} [data-mode="night"]{--copy:#111}`)).toMatch(/No colour changes/);
   // One text in both themes, and another colour in each.
   expect(await said(`:root{color-scheme:light;--page:light-dark(#ffffff,#000000)} [data-mode="night"]{color-scheme:dark}`)).toBeUndefined();
+});
+
+test("a length in quotes, kept for a script to read, is listed with its reason and doesn't stop the kit", async () => {
+  const { why, of } = await read(`:root{${PAGE}--bp:"768px";--breakpoints:640px, 768px;--sign:"~ %"} ${DARK}`);
+  expect([why("--bp"), why("--breakpoints")]).toEqual([expect.stringContaining("768px"), expect.stringContaining("640px, 768px")]);
+  expect(of("Size and type/sign")?.value).toBe("~ %");
+});
+
+test("the width a rule starts at may be a sum, or in any unit, or stand on the stylesheet's own tag", async () => {
+  const gaps = async (css: string) => (await read(`:root{${PAGE}--gap:8px} ${DARK}${css}`)).variables.filter((v) => v.css === "--gap").map((v) => [v.name, v.value]);
+  const both = [["gap/0", 8], ["gap/900", 12]];
+  expect(await gaps("@media (min-width:calc(500px + 25rem)){:root{--gap:12px}}")).toEqual(both);
+  expect(await gaps("@media (min-width:675pt){:root{--gap:12px}}")).toEqual(both);
+  expect(await gaps('</style><style media="(min-width:900px)">:root{--gap:12px}')).toEqual(both);
 });

@@ -177,7 +177,7 @@
       list(m.changes.map(inWords));
       const todo = m.changes.some((c) => c.what !== "gone");
       allow({ draw: todo, look: m.drawn });
-      say(todo ? `${m.project}. This is what drawing it will do. Press Draw to say yes.` : `${m.project} is drawn already, and nothing has changed.${m.changes.length ? " These are no longer in the code:" : ""}`);
+      say(todo ? `${m.again ? "Something in the file has changed since you read this, so nothing is drawn yet. This is what drawing will do now." : `${m.project}. This is what drawing it will do.`} Press Draw to say yes.` : `${m.project} is drawn already, and nothing has changed.${m.changes.length ? " These are no longer in the code:" : ""}`);
     }
     if (m.say === "drawn") {
       allow({ draw: false, look: true });

@@ -1,7 +1,7 @@
 // Compare: each look of each part against the code. The sizes are measured here; the pictures are for a person's eye,
 // the code's from the kit's folder and Figma's its own export.
-import { lookName, type Kit, type Rgba } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
-import { keyOf } from "./keys.ts";
+import { lookName, standsOn, type Kit, type Rgba } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
+import { byKey, keyOf } from "./keys.ts";
 import { say } from "./settle.ts";
 
 export interface Size {
@@ -37,16 +37,13 @@ const looksOf = (kit: Kit) => kit.components.flatMap((part) => part.variants.map
 
 /** The drawn looks, by key, on whichever page they are. A look counts only where it belongs: in its part's set. */
 async function drawnLooks() {
-  const found = new Map<string, ComponentNode>();
-  const own = (p: PageNode) => (keyOf(p) === "page" ? 0 : 1);
-  for (const page of [...figma.root.children].sort((a, b) => own(a) - own(b))) {
+  const found: ComponentNode[] = [];
+  const first = (p: PageNode) => (keyOf(p) === "page" ? 0 : 1);
+  for (const page of [...figma.root.children].sort((a, b) => first(a) - first(b))) {
     await page.loadAsync();
-    for (const node of page.findAllWithCriteria({ types: ["COMPONENT"] })) {
-      const key = keyOf(node);
-      if (key && !found.has(key) && node.parent?.type === "COMPONENT_SET") found.set(key, node);
-    }
+    found.push(...page.findAllWithCriteria({ types: ["COMPONENT"] }).filter((n) => n.parent?.type === "COMPONENT_SET"));
   }
-  return found;
+  return byKey(found);
 }
 
 export async function compareSizes(kit: Kit): Promise<Compared[]> {
@@ -68,7 +65,7 @@ export async function compareSizes(kit: Kit): Promise<Compared[]> {
 /** The paper of a theme, through any links to the colour itself. */
 function paperOf(kit: Kit, theme: string) {
   const byKey = new Map(kit.variables.map((v) => [v.key, v.value]));
-  let value = byKey.get(`Colour ${theme.toLowerCase()}/${kit.ground.paper}`);
+  let value = byKey.get(standsOn(kit, theme).paper);
   while (typeof value === "object" && "link" in value) value = byKey.get(value.link);
   return say(value as Rgba);
 }

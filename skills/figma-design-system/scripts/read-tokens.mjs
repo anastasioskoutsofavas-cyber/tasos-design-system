@@ -3,7 +3,8 @@
 // a Figma variable, a link to another where it names another, or a line in `skipped` with its reason.
 import { inPage } from "./measure.mjs";
 import { nodeOf, sessionOf, turn } from "./browser.mjs";
-import { ROUND, toColour, translate } from "./translate.mjs";
+import { OFFERED, webs } from "./kit-format.mjs";
+import { ROUND, asWritten, toColour, translate } from "./translate.mjs";
 
 /** @typedef {import("playwright").Page} Page */
 /** @typedef {import("./kit-format.mjs").Variable} Variable */
@@ -13,10 +14,13 @@ import { ROUND, toColour, translate } from "./translate.mjs";
 /** @typedef {{ code: string, text: string, value?: Rgba | number | string, reason?: string }} Read */
 /** @typedef {"Light" | "Dark"} Theme */
 
+const ONLY_DARK = "It is set only in the dark theme";
+
 export const COLOUR = ["FRAME_FILL", "SHAPE_FILL", "TEXT_FILL", "STROKE_COLOR"];
 
-/** Where Figma offers a number or words, by what the name says it is for. The first that fits. */
+/** Where Figma offers a number or words, by what the name says it is for. The first that fits, and takes its kind. */
 const PLACES = /** @type {[RegExp, string[]][]} */ ([
+  [/opacity/, ["OPACITY"]],
   [/radius|corner|round/, ["CORNER_RADIUS"]],
   [/weight/, ["FONT_WEIGHT"]],
   [/leading|line/, ["LINE_HEIGHT"]],
@@ -32,13 +36,20 @@ const PLACES = /** @type {[RegExp, string[]][]} */ ([
 function edges() {
   /** @type {Set<number>} */
   const found = new Set();
-  const px = (/** @type {string} */ n, /** @type {string} */ unit) => Number(n) * (unit === "px" ? 1 : 16);
+  const probe = document.createElement("i");
+  document.documentElement.append(probe);
+  /** A length in pixels, a sum or in any unit. A rem in a media query is the browser's own 16px, whatever the page's is. */
+  const px = (/** @type {string} */ v) => {
+    probe.style.cssText = `position:absolute;font-size:16px;width:${v.replace(/rem\b/g, "em")}`;
+    return parseFloat(getComputedStyle(probe).width);
+  };
+  const LENGTH = "((?:[^()<>=]|\\((?:[^()]|\\([^()]*\\))*\\))+)";
   const read = (/** @type {string} */ media) => {
     // From a width on, or above it: "min-width: 48em", "width >= 768px", "768px <= width".
-    for (const [, n, unit] of media.matchAll(/min-width:\s*([\d.]+)(px|r?em)/g)) found.add(Math.ceil(px(n, unit)));
-    for (const [, n, unit] of media.matchAll(/max-width:\s*([\d.]+)(px|r?em)/g)) found.add(Math.floor(px(n, unit)) + 1);
-    const sides = [...media.matchAll(/width\s*([<>]=?)\s*([\d.]+)(px|r?em)/g)].map(([, is, n, unit]) => ({ is, at: px(n, unit) }));
-    for (const [, n, unit, is] of media.matchAll(/([\d.]+)(px|r?em)\s*([<>]=?)\s*width/g)) sides.push({ is: is.replace(/[<>]/, (c) => (c === "<" ? ">" : "<")), at: px(n, unit) });
+    for (const [, v] of media.matchAll(new RegExp(`min-width:${LENGTH}`, "g"))) found.add(Math.ceil(px(v)));
+    for (const [, v] of media.matchAll(new RegExp(`max-width:${LENGTH}`, "g"))) found.add(Math.floor(px(v)) + 1);
+    const sides = [...media.matchAll(new RegExp(`width\\s*([<>]=?)${LENGTH}`, "g"))].map(([, is, v]) => ({ is, at: px(v) }));
+    for (const [, v, is] of media.matchAll(new RegExp(`${LENGTH}([<>]=?)\\s*width`, "g"))) sides.push({ is: is.replace(/[<>]/, (c) => (c === "<" ? ">" : "<")), at: px(v) });
     for (const { is, at } of sides) found.add(is === ">=" || is === "<" ? Math.ceil(at) : Math.floor(at) + 1);
   };
   const walk = (/** @type {CSSRuleList} */ rules) => {
@@ -52,12 +63,15 @@ function edges() {
   };
   const open = (/** @type {CSSStyleSheet | null} */ sheet) => {
     try {
-      if (sheet) walk(sheet.cssRules);
+      if (!sheet) return;
+      if (sheet.media.length && [...sheet.cssRules].some((r) => /--[\w-]+\s*:/.test(r.cssText))) read(sheet.media.mediaText);
+      walk(sheet.cssRules);
     } catch {
       // A stylesheet from another address keeps its rules to itself.
     }
   };
   for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets]) open(sheet);
+  probe.remove();
   return [...found].filter((n) => n > 0).sort((a, b) => a - b);
 }
 
@@ -148,6 +162,7 @@ async function readNow(page) {
     if (number !== undefined) return [name, { ...base, value: number }];
     try {
       const value = translate(text);
+      if (webs(value)) return [name, { ...base, reason: `${text} is a length in quotes, for a script to read.` }];
       return [name, Array.isArray(value) ? { ...base, reason: `${text} is several numbers, and a variable holds one.` } : { ...base, value }];
     } catch (e) {
       return [name, { ...base, reason: /** @type {Error} */ (e).message }];
@@ -161,15 +176,20 @@ async function readNow(page) {
  * @param {Awaited<ReturnType<typeof import("./browser.mjs").openBrowser>>} browser
  * @param {{ url: string, root: string }[]} examples each part's first, since a part may bring tokens of its own
  * @param {import("./browser.mjs").Dark} dark
+ * @param {Error[]} [lost] takes what each example that can't be shown says, and the others are read; without it, the first stops it
  * @returns {Promise<{ variables: Variable[], skipped: Skipped[] }>}
  */
-export async function readTokens(browser, examples, dark) {
+export async function readTokens(browser, examples, dark, lost) {
   /** Each name in each theme, by the width it was read from. @type {Map<string, Record<Theme, Map<number, Read>>>} */
   const all = new Map();
   /** @type {Set<number>} */
   const starts = new Set([0]);
   for (const { url, root } of examples) {
-    const page = await browser.sized(url, { root, dark });
+    const page = await browser.sized(url, { root, dark }).catch((e) => {
+      if (!lost) throw e;
+      lost.push(e);
+    });
+    if (!page) continue;
     const names = new Set((await declared(page)).keys());
     await turn(page, dark, true);
     for (const n of (await declared(page)).keys()) names.add(n);
@@ -189,7 +209,7 @@ export async function readTokens(browser, examples, dark) {
       }
     }
   }
-  if (!all.size) throw new Error("The examples set no CSS variables on the page's root (:root), so there are no tokens to draw. If they are kept another way, give the settings a tokens function.");
+  if (!all.size && !lost?.length) throw new Error("The examples set no CSS variables on the page's root (:root), so there are no tokens to draw. If they are kept another way, give the settings a tokens function.");
   return asVariables(all, [...starts].sort((a, b) => a - b));
 }
 
@@ -233,7 +253,7 @@ function asVariables(all, widths) {
       const side = (theme) => {
         const read = readAt(name, theme, width);
         const other = readAt(name, theme === "Light" ? "Dark" : "Light", width);
-        if (!read?.text && other?.text) return { reason: theme === "Light" ? "It is set only in the dark theme, so the light one would have nothing." : "It isn't set in the dark theme." };
+        if (!read?.text && other?.text) return { reason: theme === "Light" ? `${ONLY_DARK}, so the light one would have nothing.` : "It isn't set in the dark theme." };
         if (!read) return { reason: `It isn't set on a screen ${width || widths[1] - 1}px wide.` };
         const to = linkOf(read.code);
         // A link only when the page says so too: both come to the same.
@@ -276,6 +296,7 @@ function asVariables(all, widths) {
       const colour = typeof step.Light.value === "object";
       for (const [collection, { code, value, to }] of /** @type {[Variable["collection"], Side][]} */ (colour ? [["Colour light", step.Light], ["Colour dark", step.Dark]] : [["Size and type", step.Light]])) {
         const type = colour ? "COLOR" : typeof value === "number" ? "FLOAT" : "STRING";
+        const { written, chosen } = asWritten(code);
         variables.push({
           key: keyOf(collection, css, step.width),
           collection,
@@ -283,10 +304,10 @@ function asVariables(all, widths) {
           type,
           value: to ? { link: keyOf(collection, to, startOf(to, step.width)) } : value,
           css,
-          code,
+          code: written,
           from: css,
-          about: "",
-          scopes: colour ? COLOUR : (PLACES.find(([says]) => says.test(css))?.[1] ?? []),
+          about: chosen ? `Drawn in ${chosen}, chosen for this file: the code's own font comes with a computer.` : "",
+          scopes: type === "COLOR" ? COLOUR : (PLACES.find(([says, [place]]) => says.test(css) && OFFERED[type].includes(place))?.[1] ?? []),
         });
       }
     }
@@ -317,17 +338,27 @@ function namer(all) {
   };
 }
 
-/**
- * What is wrong when the dark theme changes no colour: its switch in the settings doesn't work here, and a kit made all
- * the same would call the light colours dark.
- * @param {readonly Variable[]} variables @param {import("./browser.mjs").Dark} dark @returns {string | undefined}
- */
-export function sameInBoth(variables, dark) {
+/** What each token is in the end, through any links to others, by its key. @param {readonly Variable[]} variables */
+export function endsOf(variables) {
   const byKey = new Map(variables.map((v) => [v.key, v.value]));
   /** @param {Variable["value"] | undefined} v @returns {unknown} */
   const real = (v) => (typeof v === "object" && "link" in v ? real(byKey.get(v.link)) : v);
-  const light = new Map(variables.filter((v) => v.collection === "Colour light").map((v) => [v.name, JSON.stringify(real(v.value))]));
-  if (variables.some((v) => v.collection === "Colour dark" && light.get(v.name) !== JSON.stringify(real(v.value)))) return;
-  const how = "class" in dark ? `class="${dark.class}"` : `${dark.attribute}="${dark.on}"`;
-  return `No colour changes when the dark theme is turned on with ${how} on the page's root. Check "dark" in the settings. A design system with no dark theme, or one that only follows the computer's own setting, can't be drawn yet.`;
+  return (/** @type {string} */ key) => JSON.stringify(real(byKey.get(key)));
+}
+
+/**
+ * What is wrong when the dark theme changes no colour: its switch in the settings doesn't work here, and a kit made all
+ * the same would call the light colours dark.
+ * @param {readonly Variable[]} variables @param {import("./browser.mjs").Dark} dark @param {readonly Skipped[]} [skipped] @returns {string | undefined}
+ */
+export function sameInBoth(variables, dark, skipped = []) {
+  const end = endsOf(variables);
+  if (variables.some((v) => v.collection === "Colour dark" && end(v.key) !== end(v.key.replace("Colour dark", "Colour light")))) return;
+  const half = skipped.filter((s) => s.reason.startsWith(ONLY_DARK)).map((s) => s.css);
+  if (half.length && dark !== "computer" && !("off" in dark)) {
+    const [attribute, on] = "class" in dark ? ["class", dark.class] : [dark.attribute, dark.on];
+    return `${half.slice(0, 3).join(", ")}${half.length > 3 ? ` and ${half.length - 3} more are` : half.length > 1 ? " are" : " is"} set only in the dark theme. If the light one has a value of its own on the page's root, add it to "dark" in the settings: { attribute: "${attribute}", on: "${on}", off: "light" }.`;
+  }
+  const how = dark === "computer" ? "when the computer is set to dark" : `when the dark theme is turned on with ${"class" in dark ? `class="${dark.class}"` : `${dark.attribute}="${dark.on}"`} on the page's root`;
+  return `No colour changes ${how}. Check "dark" in the settings: an attribute or a class on the page's root, or "computer" when only the computer's own setting turns it on. A design system with no dark theme can't be drawn yet.`;
 }

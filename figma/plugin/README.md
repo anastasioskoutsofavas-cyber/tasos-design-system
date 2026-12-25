@@ -19,9 +19,11 @@ It draws a design system in Figma from a kit: real variables, text styles, compo
 
 ## Drawing again
 
-Make a new kit when the code changes, and choose it in the same file. The plugin finds what it drew before, even if you renamed or moved it, and lists what differs. If you changed a value by hand, it says so before it writes the code's value over it. What is no longer in the code is listed and left for you to delete.
+Make a new kit when the code changes, and choose it in the same file. The plugin finds what it drew before, even if you renamed or moved it, and lists what differs. If you changed a value by hand, it says so before it writes the code's value over it. What is no longer in the code is listed and left for you to delete; a token's row in the Foundations says so too, and a renamed token keeps its row.
 
-What you add yourself stays: a layer in a part, another link in a slot, a copy. Check lists each one the code doesn't have. A layer of the plugin's that you moved or hid inside a part goes back to how the code has it. A whole part can stand anywhere, on any page.
+What you add yourself stays: a layer in a part, another link in a slot, a copy. Check lists each one the code doesn't have. A layer of the plugin's that you moved or hid inside a part goes back to how the code has it.
+
+On the page, what you moved stays where you put it: a look, a part, an example or a group of tokens. It goes back among the others only when something new would lie over it. The rest is laid out as in a new file, and makes room for what has grown. A note you put beside a part goes with it. A whole part can stand anywhere, on any page. One you left in its section goes to another when the code does that.
 
 If a Draw is stopped halfway, choose the kit again: the next one finishes it.
 
@@ -30,6 +32,7 @@ If a Draw is stopped halfway, choose the kit again: the next one finishes it.
 - Use one variable with a light and a dark mode. Figma's free plan has no modes, so there is a collection for each theme, and each part has a light and a dark look
 - Keep Figma up to date by itself, or bring changes made in Figma back to the code
 - Cut long words with dots where the part around them is a slot: Figma clips them
+- Tell you what you changed on a layer inside a copy, such as its colour. It stays as you made it, but if the code puts another kind of layer there, it goes, and the plan doesn't say so
 
 ## Nothing leaves your computer
 

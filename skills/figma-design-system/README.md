@@ -8,8 +8,8 @@ Every size and colour is measured in a browser from your own examples, and tied 
 
 - React components with a Storybook, built or running (version 7 or later)
 - Tokens as CSS variables, set on `:root`. They are read from the browser, so any colour format CSS has will do
-- A dark theme turned on by a class or an attribute on the page's root, such as `class="dark"` or `data-theme="dark"`
-- A font Figma can load, such as one from Google Fonts or one installed on your computer, named in your CSS. A list of system fonts alone (`system-ui, Arial`) can't be drawn
+- A dark theme turned on by a class or an attribute on the page's root, such as `class="dark"` or `data-theme="dark"`, or by the computer's own setting (`prefers-color-scheme`)
+- A font Figma can load, such as one from Google Fonts or one installed on your computer, named in your CSS. If your CSS names only the computer's own (`system-ui, Arial`), the agent asks which font to draw it in, such as Inter, and the drawing says which you chose
 - The project in git, because the kit names the commit it describes
 - Playwright in the project: `npm install --save-dev @playwright/test && npx playwright install chromium`
 - An agent that reads skills, such as Claude Code
@@ -29,9 +29,8 @@ When the code changes, make the kit again and draw again in the same file. The p
 
 - Read tokens that never become CSS variables, such as ones in a token file or in JavaScript, without a small reader of your own
 - Read components in anything but React
-- Follow a dark theme that only the computer's own setting turns on (`prefers-color-scheme`)
 - Draw a design system that has no dark theme
-- Draw shadows, gradients or pictures behind a part: it notes them instead
+- Draw a picture behind a part, a gradient that goes round or a shadow under words: it notes them instead
 - Keep Figma up to date by itself, or bring changes made in Figma back to the code
 
 ## Your code stays with you

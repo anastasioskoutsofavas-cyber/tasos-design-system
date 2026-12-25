@@ -38,3 +38,10 @@ for (const [where, css, w, h] of [
     expect(seen).toEqual(["page", "ring", "part", "part", "ring", "page"]);
   });
 }
+
+test("a picture the browser can't take is said in one line, without what its driver adds", async () => {
+  const page = await browser.show("data:text/html,<!doctype html><div class=it>Words</div>", { root: ".it", dark: { class: "dark" } });
+  const box = await boxOf(page, ".it");
+  page.setDefaultTimeout(1);
+  await expect(pictureOf(page, box)).rejects.toThrow(/^The browser took no picture of it: page\.screenshot: Timeout 1ms exceeded\.$/);
+});

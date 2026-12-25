@@ -3,7 +3,7 @@
 // read from there and not from the stylesheet. Every entry ends as a variable, or in `skipped` with its reason; a test
 // counts both, and holds each value to the one the stylesheet gives its name.
 import { COLOUR } from "../skills/figma-design-system/scripts/read-tokens.mjs";
-import { translate } from "../skills/figma-design-system/scripts/translate.mjs";
+import { fontFirst, translate } from "../skills/figma-design-system/scripts/translate.mjs";
 
 /** @typedef {import("@tasos/tokens").Tokens} Tokens */
 /** @typedef {import("../skills/figma-design-system/scripts/kit-format.mjs").Variable} Variable */
@@ -166,7 +166,8 @@ export function ownTokens(t) {
   const own = /** @type {const} */ ({ size: TEXT, line: LEADING, padX: GAP, padY: GAP, bar: BOX, radius: CORNER, inset: GAP, fold: NOWHERE });
   for (const k of /** @type {(keyof typeof own)[]} */ (Object.keys(own))) size(`terminal/window/${kebab(k)}`, `terminal.window.${k}`, w[k], [...own[k]], `--win-${kebab(k)}`);
   skip("terminal.window.size", "--win-field-scale", "Worked out from the window's text size, for a phone's text field only.");
-  size("terminal/window/font", "terminal.window.font", w.font, FONT, "--win-font", "JetBrains Mono here; a Mac's own Terminal font comes first in Safari.");
+  const loaded = [String(translate(t.font.mono)).toLowerCase()];
+  add(SIZE, "terminal/window/font", "terminal.window.font", w.font, { value: String(translate(fontFirst(w.font, { loaded }) ?? w.font)), scopes: FONT, css: "--win-font", about: "JetBrains Mono here; a Mac's own Terminal font comes first in Safari." });
   skip("terminal.window.titleFont", "--win-title-font", "It names the Mac's own font, which a file for everyone can't use.");
 
   for (const [k, v] of Object.entries(t.claude.glyph)) add(SIZE, `claude/glyph/${k}`, `claude.glyph.${k}`, v, { value: v, scopes: WORDS, css: `--glyph-${k}` });

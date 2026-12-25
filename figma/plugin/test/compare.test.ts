@@ -59,6 +59,10 @@ test("a part's picture comes with what is outside it, where it is, and its theme
   expect(focus!.x).toBeCloseTo(-4, 1);
   expect(focus!.width).toBeGreaterThan(117.6 + 7);
   expect(focus!.paper).toBe("#181818");
+  // Or a paper of the dark theme's own.
+  const own = { ...kit, ground: { ...kit.ground, dark: { paper: "color/ink", ink: "color/paper" } } };
+  const paper = async (look: string) => (await pictureOf(own, all.findIndex((c) => c.part === "Link" && c.look === look)))!.paper;
+  expect([await paper("Theme=Light, State=Rest") === focus!.paper, await paper("Theme=Dark, State=Rest")]).toEqual([false, "#e4e4e4"]);
   drawn("chip/Theme=Dark, Fill=Focus").remove();
   expect(await pictureOf(kit, all.findIndex((c) => c.look === "Theme=Dark, Fill=Focus"))).toBeNull();
 });
