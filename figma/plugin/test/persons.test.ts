@@ -91,6 +91,42 @@ test("a look someone deleted is made again, and its copies copy it again: no mor
   expect(await gone("title-bar", "Theme=Light")).toEqual(["Title bar, Theme=Light", "Nav, Theme=Light, title-bar: look was changed by hand from title-bar/Theme=Light to one that was deleted"]);
 });
 
+/** Types words of a person's own in a copy, by its property. */
+const typeIn = (copy: Any, words: string) => copy.setProperties({ [Object.keys(copy.componentProperties).find((p) => p.startsWith("Words#"))!]: words });
+
+test("what someone typed in an example stays there when they delete the look it shows, or the whole part", async () => {
+  const said = (key: string) => drawn(key).children[0].characters;
+  typeIn(drawn("example/chip-step/light"), "Mine");
+  drawn("chip").children[0].remove();
+  await again();
+  expect(said("example/chip-step/light")).toBe("Mine");
+  drawn("chip").remove();
+  await again();
+  expect(["example/chip-step/light", "example/chip-step/dark", "example/chip-focus/light"].map(said)).toEqual(["Mine", "Drafts the reply", "Checks the facts"]);
+  expect(await again()).toEqual([]);
+});
+
+test("words typed in a copy whose part someone deleted are said before the code's go over them", async () => {
+  const copy = () => drawn("nav-links/Theme=Light").children[0].children[1];
+  typeIn(copy(), "Mine");
+  drawn("nav-link").remove();
+  expect(await named()).toContain("Nav links, Theme=Light, links, work link: the code has Work");
+  expect(await again()).toContain("Nav links, Theme=Light, links, work link: Words was changed by hand from Work to Mine");
+  expect(copy().children[0].characters).toBe("Work");
+  expect(await again()).toEqual([]);
+});
+
+test("a copy someone swapped for a part of their own that has two looks alike stops nothing", async () => {
+  const mine = [figma.createComponent(), figma.createComponent()];
+  for (const m of mine) m.name = "Size=Small";
+  figma.combineAsVariants(mine, figma.currentPage);
+  const copy = drawn("nav-links/Theme=Light").children[0].children[1];
+  copy.swapComponent(mine[0]);
+  expect(await again()).toEqual(["Nav links, Theme=Light, links, work link: look was changed by hand from nav-link/Theme=Light, State=Rest to a part the code doesn't have"]);
+  expect(copy.children[0].characters).toBe("Work");
+  expect(await again()).toEqual([]);
+});
+
 test("Check names a look and a whole part that someone deleted", async () => {
   drawn("link").children[1].remove();
   drawn("theme-switch").remove();

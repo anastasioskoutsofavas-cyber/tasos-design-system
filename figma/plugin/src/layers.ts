@@ -583,6 +583,15 @@ function roomSettings(walk: Walk, fields: Fields, n: TextNode): Setting[] {
   return settings;
 }
 
+/** A copy's properties. Figma can't say them for one that someone swapped for a part of their own with two looks alike. */
+function propertiesOf(n: InstanceNode): InstanceNode["componentProperties"] {
+  try {
+    return n.componentProperties;
+  } catch {
+    return {};
+  }
+}
+
 /** The properties of the part a copy is of. */
 const propsOf = (walk: Walk, layer: Layer) => walk.kit.components.find((c) => c.key === layer.of)?.props ?? [];
 function copySettings(walk: Walk, layer: Layer, n: InstanceNode): Setting[] {
@@ -593,6 +602,14 @@ function copySettings(walk: Walk, layer: Layer, n: InstanceNode): Setting[] {
   const id = (name: string) => (set && propertyOf(walk, set, name)) ?? "";
   const field = (name: string) => `property ${numberIn(id(name))}`;
   const sets = { ...Object.fromEntries(propsOf(walk, layer).flatMap((p) => (p.kind === "TEXT" && field(p.name) in before ? [[p.name, p.default!]] : []))), ...layer.set };
+  // What someone typed in a copy whose part they deleted is under the old part's property, by the same name. In the
+  // examples it is theirs and stays; elsewhere it is said, as the code's words go over it.
+  const theirs = keyOf(n).startsWith("example/");
+  const typed = Object.keys(sets).flatMap((name) => {
+    const [old, is] = Object.entries(propertiesOf(n)).find(([p]) => p !== id(name) && p.split("#")[0] === name) ?? [];
+    const was = `property ${numberIn(old ?? "")}`;
+    return old && was in before && is!.value !== before[was] ? [{ name, field: was, was: before[was] as string, is: is!.value as string }] : [];
+  });
   const across = () => (layer.fields.layoutSizingHorizontal ? "FILL" : lookFor(walk, layer.of!, layer.look!)?.layoutSizingHorizontal ?? n.layoutSizingHorizontal);
   const sized = layer.place !== "own" && ["layoutSizingHorizontal", "distance from the right"].some((f) => f in before);
   return [
@@ -602,7 +619,7 @@ function copySettings(walk: Walk, layer: Layer, n: InstanceNode): Setting[] {
       now: async () => {
         const main = await n.getMainComponentAsync();
         if (!main || main.id === lookFor(walk, layer.of!, layer.look!)?.id) return main && want;
-        return keyOf(main) === want ? "one that was deleted" : keyOf(main);
+        return keyOf(main) === want ? "one that was deleted" : keyOf(main) || "a part the code doesn't have";
       },
       set: () => n.swapComponent(original(walk, layer.of!, layer.look!)),
     },
@@ -610,16 +627,17 @@ function copySettings(walk: Walk, layer: Layer, n: InstanceNode): Setting[] {
       if (across() === "FIXED") wide(n as unknown as Shaped, original(walk, layer.of!, layer.look!).width);
       n.layoutSizingHorizontal = across();
     } }] : []),
+    ...(theirs ? [] : typed).map((t): Setting => ({ field: t.field, called: t.name, want: t.was, now: () => t.is, set: () => {} })),
     ...Object.entries(sets).map(([name, words]): Setting => ({
       field: field(name),
       called: name,
       want: words,
       // In the examples a person may type their own. When their property was deleted that went with it: another has another number.
-      theirs: keyOf(n).startsWith("example/"),
+      theirs,
       // A copy whose look or property was deleted has none to read. That is said there, and the words come back with it.
       // A new one is given its words even where its part starts with the same: it keeps them when that changes.
-      now: () => ([n.id, id(name)].some((it) => walk.made.has(it)) ? null : (n.componentProperties[id(name)]?.value as string) ?? words),
-      set: () => n.setProperties({ [id(name)]: words }),
+      now: () => ([n.id, id(name)].some((it) => walk.made.has(it)) ? null : (propertiesOf(n)[id(name)]?.value as string) ?? words),
+      set: () => n.setProperties({ [id(name)]: (theirs && typed.find((t) => t.name === name)?.is) || words }),
     })),
   ];
 }
