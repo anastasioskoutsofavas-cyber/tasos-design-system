@@ -437,7 +437,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     get scaleFactor() { return this.type === "INSTANCE" ? this._scale : undefined; }
     resizeWithoutConstraints(w: number, h: number) {
       this.mine("resize");
-      Object.assign(this._raw, { width: f32(w), height: f32(h) });
+      Object.assign(this._raw, { width: f32(w), height: f32(h), ...(this.laid() ? { sizeH: "FIXED", sizeV: "FIXED" } : {}) });
     }
     sizing(axis: "sizeH" | "sizeV", v: string) {
       const name = axis === "sizeH" ? "layoutSizingHorizontal" : "layoutSizingVertical";

@@ -601,7 +601,8 @@ function copySettings(walk: Walk, layer: Layer, n: InstanceNode): Setting[] {
       // In the examples a person may type their own. When their property was deleted that went with it: another has another number.
       theirs: keyOf(n).startsWith("example/"),
       // A copy whose look or property was deleted has none to read. That is said there, and the words come back with it.
-      now: () => (n.componentProperties[id(name)]?.value as string) ?? words,
+      // A new one is given its words even where its part starts with the same: it keeps them when that changes.
+      now: () => ([n.id, id(name)].some((it) => walk.made.has(it)) ? null : (n.componentProperties[id(name)]?.value as string) ?? words),
       set: () => n.setProperties({ [id(name)]: words }),
     })),
   ];

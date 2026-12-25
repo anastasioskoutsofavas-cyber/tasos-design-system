@@ -2,8 +2,9 @@
 // the walk without writing, so what a person says yes to is what is done.
 import { checkKit, lookName, type Kit } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { keep, keyOf, mark, note, own, rowKey } from "./keys.ts";
+import { layOut } from "./layout.ts";
 import { readable, renameLooks } from "./looks.ts";
-import { drawExamples, drawFoundations, drawParts, drawSections, fitSections, readPage, stampOf } from "./sections.ts";
+import { drawExamples, drawFoundations, drawParts, drawSections, readPage, stampOf } from "./sections.ts";
 import { gone, learn, type Change, type Walk } from "./settle.ts";
 import { drawStyles, loadFonts, loadWritten, readStyles } from "./styles.ts";
 import { drawVariables, readVariables } from "./variables.ts";
@@ -43,12 +44,15 @@ export async function walkOver(kit: Kit, write: boolean, { today = "", tell = ()
     walk.page = [figma.currentPage, ...figma.root.children].find((p) => !p.children.length) ?? figma.createPage();
     walk.page.name = "Design system";
   }
+  // A Draw that was stopped came to an end nowhere, and may have left things larger than the room they stand in.
+  const half = page !== null && keyOf(page) === "page" && note(page, "laid") === "";
   if (walk.page) await figma.setCurrentPageAsync(walk.page);
   if (walk.page && write && keyOf(walk.page) !== "page") {
     // First of all, so that a file drawn halfway is known as this project's.
     mark(walk.page, "page");
     keep(walk.page, "project", kit.project);
   }
+  if (walk.page && write) keep(walk.page, "laid", "");
   await readVariables(walk);
   await readStyles(walk);
   await readPage(walk);
@@ -67,23 +71,37 @@ export async function walkOver(kit: Kit, write: boolean, { today = "", tell = ()
   await drawExamples(walk);
   sayGone(walk);
   walk.changes = brief(walk);
-  if (write && walk.changes.some((c) => c.what !== "gone")) {
-    fitSections(walk);
+  const toDo = () => walk.changes.some((c) => c.what !== "gone");
+  if (half && !toDo()) {
+    walk.changes.push({ key: "page", what: "change", says: "The page: what the last Draw left is put in its place" });
+    walk.unexplained.push({ layer: "The page", field: "place", value: "not laid out", reason: "the last Draw was stopped" });
+  }
+  if (!write) return walk;
+  if (toDo()) {
     const stamp = walk.tops.get("stamp") as TextNode;
     const words = stampOf(kit, today);
     if (stamp.characters !== words) {
       stamp.characters = words;
       learn(stamp, "characters", words);
     }
+    layOut(walk);
   }
+  keep(walk.page!, "laid", "yes");
   return walk;
 }
 
-/** The parts, looks and examples on the page that the kit no longer has. */
+/** The parts, looks and examples on the page that the kit no longer has, and what is left round one that is gone. */
 function sayGone(walk: Walk) {
   const { components, examples } = walk.kit;
   for (const [key, n] of walk.tops) {
     if (key.startsWith("example/") && !examples.some((e) => e.key === key)) gone(walk, key, `The example ${n.name}`);
+    const [part, what, ...look] = key.split("/");
+    if (/^(heading|about|link|ground|name)$/.test(what) && part !== "foundations" && part !== "examples") {
+      const over = what === "name" ? `${part}/${look.join("/")}` : part;
+      const set = walk.tops.get(part) as ComponentSetNode | undefined;
+      const stands = what === "name" ? set?.children.some((v) => keyOf(v) === over) : set;
+      if (!stands && !walk.looks.has(over) && !components.some((c) => c.key === over)) gone(walk, key, n.name);
+    }
     if (n.type !== "COMPONENT_SET") continue;
     const c = components.find((p) => p.key === key);
     if (!c) gone(walk, key, n.name);

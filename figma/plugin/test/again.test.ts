@@ -207,6 +207,21 @@ test("a part's link leads to its Storybook, whatever stopped the Draw that made 
   expect(await plan(next)).toEqual([]);
 });
 
+test("copies keep their own words when their part starts with others, also where both were the same", async () => {
+  const words = () => page().findAll((n: Any) => n.type === "TEXT" && n.parent.type !== "SECTION" && !keyOf(n).startsWith("foundations/")).map((n: Any) => n.characters);
+  const others = later((k) => {
+    for (const c of k.components) for (const p of c.props) if (p.kind === "TEXT") p.default = "Few";
+  });
+  await draw(others);
+  const fresh = words();
+  expect(fresh).toContain(kit.examples[0].tree.set!.Words);
+  open();
+  await draw(kit);
+  await draw(others);
+  expect(words()).toEqual(fresh);
+  expect(await plan(others)).toEqual([]);
+});
+
 test("a renamed layer, part, section or variable is still found, and keeps its new name", async () => {
   await draw(kit);
   const count = page().findAll().length;

@@ -1,22 +1,14 @@
 // The page: five sections, each part on a light and a dark ground with its looks named, every variable shown, and the
-// parts in use. What is placed here is placed once: a person may move it, and drawing again leaves it where it is,
-// unless something new needs room.
+// parts in use. Where each thing stands is in layout.ts.
 import { heldIn, insideOut, lookName, standsOn, type Component, type Kit, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { isRow, keep, keyOf, mark, note, noted, own, rowKey } from "./keys.ts";
 import { drawLayer, mine, plainly, tiedTo, type Keyed } from "./layers.ts";
+import { APART, arrange, forget, given, placeGroups, SECTIONS, THEMES } from "./layout.ts";
 import { lookIn, nameOf, strayLook } from "./looks.ts";
 import { shownOf } from "./paint.ts";
 import { numberIn, propertyOf, reaches } from "./properties.ts";
 import { gone, learn, settle, type Walk } from "./settle.ts";
 import { offers } from "./slots.ts";
-
-export const SECTIONS = ["Foundations", "Atoms", "Molecules", "Organisms", "Examples"] as const;
-const THEMES = ["Light", "Dark"] as const;
-const EDGE = 48;
-const ROOM = 32;
-const APART = 96;
-/** Kept free over a set, where Figma writes its name, as large at any zoom. */
-const LABEL = 56;
 
 const paperOf = (walk: Walk, theme: string) => tiedTo(standsOn(walk.kit, theme).paper);
 const inkOf = (walk: Walk, theme: string) => tiedTo(standsOn(walk.kit, theme).ink);
@@ -79,16 +71,6 @@ export async function drawSections(walk: Walk) {
   }
 }
 
-/**
- * Whether what stands on this is still to be laid out: new, or left by a Draw that stopped before it came to that. What
- * is laid out is marked so, and is then a person's to move.
- */
-function toLay(walk: Walk, on: SectionNode | ComponentSetNode | undefined, key: string, label: string, made: boolean) {
-  const left = on !== undefined && !note(on, "laid");
-  if (left && !walk.changes.some((c) => c.key === key || c.key.startsWith(`${key}/`))) walk.changes.push({ key, what: "change", says: `${label}: put in its place` });
-  return walk.write && on !== undefined && (left || made);
-}
-
 /** One thing on the page that isn't a part: a heading, a ground, a name, an example. */
 async function top(walk: Walk, section: SectionNode | undefined, key: string, layer: Layer, label: string, quiet = false, behind = false) {
   const there = walk.tops.get(key) ?? null;
@@ -114,7 +96,6 @@ const heading = (walk: Walk, name: string, said: string, size = 28): Layer => {
   const bold = walk.kit.textStyles.reduce((a, b) => (Number(b.fields.fontWeight.value) > Number(a.fields.fontWeight.value) ? b : a)).fields;
   return { name, kind: "text", words: said, fills: [inkOf(walk, "Light")], fields: { fontFamily: plainly(bold.fontFamily.value), fontWeight: plainly(bold.fontWeight.value), fontSize: plainly(size) } };
 };
-const bottom = (section: SectionNode, but: readonly SceneNode[] = []) => section.children.reduce((y, n) => (but.includes(n) ? y : Math.max(y, n.y + n.height)), 0);
 
 /** The parts, those others are made of first. */
 export async function drawParts(walk: Walk) {
@@ -129,7 +110,6 @@ async function drawPart(walk: Walk, c: Component) {
   const section = walk.tops.get(`section/${c.level}`) as SectionNode | undefined;
   let set = walk.tops.get(c.key) as ComponentSetNode | undefined;
   const fresh = !set;
-  let moved = fresh;
   const missing = (layer: string) => walk.unexplained.push({ layer, field: "layer", value: "not there", reason: "the code has it" });
   if (fresh) {
     walk.changes.push({ key: c.key, what: "make", says: `${c.name}, in ${c.variants.length} looks` });
@@ -155,6 +135,7 @@ async function drawPart(walk: Walk, c: Component) {
     }
     if (!node && walk.write) {
       node = stray ?? figma.createComponent();
+      if (stray) forget(stray);
       if (made) {
         mark(node, key);
         if (v.tree.kind !== "shape") node.layoutMode = "HORIZONTAL";
@@ -170,7 +151,6 @@ async function drawPart(walk: Walk, c: Component) {
         set.name = c.name;
         walk.tops.set(c.key, set);
       }
-      moved = true;
     }
     // In a plan, one that goes on under another key has its old one still, and so has all it holds.
     const it = node ?? stray;
@@ -180,12 +160,9 @@ async function drawPart(walk: Walk, c: Component) {
     await properties(walk, c, set, fresh);
     await describe(walk, c, set, fresh);
   }
-  if (await surroundings(walk, c, set, section, fresh)) moved = true;
-  if (!set) return;
-  if (toLay(walk, set, c.key, c.name, moved)) {
-    arrange(walk, c, set, !note(set, "laid"));
-    keep(set, "laid", "yes");
-  }
+  await surroundings(walk, c, set, section, fresh);
+  // One that is new gets its place at once, for a person who looks on.
+  if (walk.write && set && !given(set)) arrange(walk, c, set);
 }
 
 /** Whether a property the part once had is gone from it: a person deleted it. */
@@ -292,16 +269,14 @@ async function describe(walk: Walk, c: Component, set: ComponentSetNode, fresh: 
   ], fresh);
 }
 
-/** What stands round a part: its heading, its description, its two grounds, and its looks' names. Says whether any is new. */
+/** What stands round a part: its heading, its description, its two grounds, and its looks' names. */
 async function surroundings(walk: Walk, c: Component, set: ComponentSetNode | undefined, section: SectionNode | undefined, quiet: boolean) {
-  const home = (set?.parent?.type === "SECTION" ? set.parent : section) as SectionNode;
-  let made = false;
+  const near = set && (set.parent?.type === "SECTION" || [...walk.tops].some(([key, n]) => key.startsWith(`${c.key}/`) && n.type !== "COMPONENT" && n.parent?.id === set.parent?.id));
+  const home = (near ? set.parent : section) as SectionNode;
   const put = async (key: string, layer: Layer, label: string, behind = false) => {
-    // In the plan of a part that isn't there, only what someone left of it has anything to say.
-    if (!set && !walk.tops.has(`${c.key}/${key}`)) return { node: null, made: false };
-    const t = await top(walk, home, `${c.key}/${key}`, layer, `${c.name}: ${label}`, quiet, behind);
-    made ||= t.made;
-    return t;
+    // Of a part that isn't there yet, or that someone took away from all this, only what they left has anything to say.
+    if (!near && !walk.tops.has(`${c.key}/${key}`)) return { node: null, made: false };
+    return top(walk, home, `${c.key}/${key}`, layer, `${c.name}: ${label}`, quiet, behind);
   };
   for (const theme of THEMES) await put(`ground/${theme}`, { name: `${c.name}, ${theme.toLowerCase()} ground`, kind: "frame", fields: {}, fills: [paperOf(walk, theme)] }, `its ${theme.toLowerCase()} ground`, true);
   await put("heading", heading(walk, `${c.name}, heading`, c.name), "its heading");
@@ -322,54 +297,6 @@ async function surroundings(walk: Walk, c: Component, set: ComponentSetNode | un
     const { Theme, ...rest } = v.look;
     await put(`name/${lookName(v.look)}`, words(walk, `${c.name}, name of ${lookName(v.look)}`, Object.values(rest).join(", ") || Theme, Theme), `the name of ${lookName(v.look)}`);
   }
-  return made;
-}
-
-/** Lays a part's looks out, a row for each theme, on their grounds. */
-function arrange(walk: Walk, c: Component, set: ComponentSetNode, fresh: boolean) {
-  const at = (key: string) => walk.tops.get(`${c.key}/${key}`) as (SceneNode & LayoutMixin) | undefined;
-  const rows = THEMES.map((theme) => c.variants.filter((v) => v.look.Theme === theme).map((v) => ({
-    node: lookIn(walk, set, `${c.key}/${lookName(v.look)}`)!,
-    name: at(`name/${lookName(v.look)}`),
-  })));
-  const wide: number[] = [];
-  for (const row of rows) row.forEach(({ node, name }, i) => void (wide[i] = Math.max(wide[i] ?? 0, node.width, name?.width ?? 0)));
-  const width = wide.reduce((x, w) => x + w + ROOM * 1.5, ROOM * 0.5);
-  const above = ROOM + 22 + 16;
-  const tall = rows.map((row) => above + Math.max(0, ...row.map(({ node }) => node.height)) + ROOM * 1.5);
-  const headings = ["heading", "about", "link"].map(at).filter((n) => n !== undefined);
-  if (fresh) {
-    const under = bottom(set.parent as SectionNode, [set, ...headings, ...THEMES.map((t) => at(`ground/${t}`)!), ...rows.flat().map((r) => r.name!)]);
-    set.x = EDGE;
-    set.y = (under ? under + APART : EDGE) + headings.reduce((h, n) => h + n.height + 12, LABEL - 12);
-  }
-  let y = set.y - LABEL + 12;
-  for (const n of [...headings].reverse()) {
-    y -= n.height + 12;
-    n.x = set.x;
-    n.y = y;
-  }
-  let down = 0;
-  rows.forEach((row, r) => {
-    let across = ROOM;
-    row.forEach(({ node, name }, i) => {
-      node.x = across;
-      node.y = down + above;
-      if (name) {
-        name.x = set.x + across;
-        name.y = set.y + down + ROOM;
-      }
-      across += wide[i] + ROOM * 1.5;
-    });
-    const ground = at(`ground/${THEMES[r]}`);
-    if (ground) {
-      ground.resize(width, tall[r]);
-      ground.x = set.x;
-      ground.y = set.y + down;
-    }
-    down += tall[r];
-  });
-  set.resizeWithoutConstraints(width, down);
 }
 
 /** What the stamp says: which code the file shows, in which fonts if a person chose them, and the day it was drawn. */
@@ -383,9 +310,7 @@ export async function drawFoundations(walk: Walk, today: string) {
   const said = walk.tops.get("stamp") as TextNode | undefined;
   // The day is no change by itself: it is written when something else was drawn.
   const kept = said?.characters.startsWith(stampOf(kit, "")) ? said.characters : stampOf(kit, today);
-  // Where all of it stood, before the first row is drawn.
-  const had = new Map([...(said ? [said] : []), ...groupsOf(walk).values()].map((n) => [n as Box & BaseNode, boxOf(n)]));
-  const placed = [await top(walk, section, "stamp", words(walk, "stamp", kept), "The stamp: version, commit and date")];
+  await top(walk, section, "stamp", words(walk, "stamp", kept), "The stamp: version, commit and date");
 
   const groups = new Map<string, Keyed[]>();
   const add = (group: string, row: Keyed) => void groups.set(group, [...(groups.get(group) ?? []), row]);
@@ -401,23 +326,11 @@ export async function drawFoundations(walk: Walk, today: string) {
   leaveLast(walk, groups);
   for (const [name, rows] of groups) {
     const column: Layer = { name, kind: "frame", fields: { layoutMode: plainly("VERTICAL"), itemSpacing: plainly(8) }, layers: [heading(walk, "heading", name, 20), ...rows] };
-    placed.push(await top(walk, section, `foundations/${name}`, column, `Foundations: ${name}`));
+    await top(walk, section, `foundations/${name}`, column, `Foundations: ${name}`);
   }
   leaveLast(walk, groups);
   sayLeft(walk, groups);
-  if (!toLay(walk, section, "foundations", "The Foundations", placed.some((p) => p.made))) return walk.write ? makeRoom(had) : undefined;
-  keep(section!, "laid", "yes");
-  // Those the code no longer has come after the rest.
-  const left = [...groupsOf(walk)].filter(([name, n]) => !groups.has(name) && n.parent?.id === section!.id).map(([, n]) => n);
-  let [x, y, right] = [EDGE, EDGE, 0];
-  [...placed.map((p) => p.node as FrameNode), ...left].forEach((n, i) => {
-    if (i && y > EDGE * 2.5 && y + n.height > 1600) [x, y] = [x + right + APART, EDGE * 2.5];
-    if (y === EDGE * 2.5) right = 0;
-    n.x = x;
-    n.y = y;
-    if (i) right = Math.max(right, n.width);
-    y = i ? y + n.height + 48 : EDGE * 2.5;
-  });
+  if (walk.write) placeGroups(walk);
 }
 
 /** The groups that are on the page, by name. */
@@ -478,66 +391,6 @@ export async function drawExamples(walk: Walk) {
   const section = walk.tops.get("section/Examples") as SectionNode | undefined;
   const { examples } = walk.kit;
   if (!examples.length) return;
-  let made = false;
-  for (const theme of THEMES) made = (await top(walk, section, `examples/ground/${theme}`, { name: `${theme.toLowerCase()} ground`, kind: "frame", fields: {}, fills: [paperOf(walk, theme)] }, `Examples: the ${theme.toLowerCase()} ground`, false, true)).made || made;
-  for (const e of examples) made = (await top(walk, section, e.key, { ...e.tree, name: e.name }, `The example ${e.name}, ${e.theme.toLowerCase()}`)).made || made;
-  if (!toLay(walk, section, "examples", "The Examples", made)) return;
-  keep(section!, "laid", "yes");
-  const at = (theme: string) => examples.filter((e) => e.theme === theme).map((e) => walk.tops.get(e.key) as InstanceNode);
-  let x = EDGE;
-  for (const theme of THEMES) {
-    let y = EDGE + ROOM;
-    const nodes = at(theme);
-    for (const n of nodes) {
-      n.x = x + ROOM;
-      n.y = y;
-      y += n.height + ROOM;
-    }
-    const ground = walk.tops.get(`examples/ground/${theme}`) as RectangleNode;
-    const width = Math.max(200, ...nodes.map((n) => n.width)) + 2 * ROOM;
-    ground.resize(width, Math.max(y - EDGE, 2 * ROOM));
-    ground.x = x;
-    ground.y = EDGE;
-    x += width;
-  }
-}
-
-interface Box { x: number; y: number; width: number; height: number }
-const boxOf = ({ x, y, width, height }: Box): Box => ({ x, y, width, height });
-
-/** Grows each section round what it holds. */
-export function fitSections(walk: Walk) {
-  const all = SECTIONS.flatMap((name) => (walk.tops.get(`section/${name}`) as SectionNode | undefined) ?? []);
-  const had = new Map(all.map((s) => [s as Box & BaseNode, boxOf(s)]));
-  for (const s of all) {
-    const fitted = note(s, "fitted") !== "";
-    const right = s.children.reduce((x, n) => Math.max(x, n.x + n.width), 320);
-    s.resizeWithoutConstraints(Math.max(right + EDGE, fitted ? s.width : 0), Math.max(bottom(s) + EDGE, fitted ? s.height : 0));
-    keep(s, "fitted", "yes");
-  }
-  makeRoom(had);
-}
-
-/**
- * Moves on, right or down, what was beside or under another that has grown and is now in its way. It keeps the room it had,
- * up to what the plugin gives. The rest stay: a person may have put them anywhere.
- */
-function makeRoom(had: Map<Box & BaseNode, Box>) {
-  const all = [...had].map(([node, was]) => ({ node, was, is: boxOf(node), home: node.parent?.id }));
-  // Who was beside whom is asked of where they were, so no two can push each other on. One that moves down can come beside
-  // another, so it is gone through again, once for each at most.
-  for (let round = 0, moved = true; moved && round < all.length; round++) {
-    moved = false;
-    for (const [at, size, side, breadth] of [["x", "width", "y", "height"], ["y", "height", "x", "width"]] as const) {
-      for (const o of [...all].sort((a, b) => a.was[at] - b.was[at])) for (const s of all) {
-        const gap = o.was[at] - s.was[at] - s.was[size];
-        const next = s.is[at] + s.is[size] + Math.min(gap, APART);
-        const facing = o.is[side] < s.is[side] + s.is[breadth] && s.is[side] < o.is[side] + o.is[breadth];
-        if (o === s || o.home !== s.home || gap < 0 || !facing || next <= o.is[at] + 0.01) continue;
-        o.is[at] = next;
-        moved = true;
-      }
-    }
-  }
-  for (const { node, is } of all) for (const at of ["x", "y"] as const) if (Math.abs(node[at] - is[at]) > 0.01) node[at] = is[at];
+  for (const theme of THEMES) await top(walk, section, `examples/ground/${theme}`, { name: `${theme.toLowerCase()} ground`, kind: "frame", fields: {}, fills: [paperOf(walk, theme)] }, `Examples: the ${theme.toLowerCase()} ground`, false, true);
+  for (const e of examples) await top(walk, section, e.key, { ...e.tree, name: e.name }, `The example ${e.name}, ${e.theme.toLowerCase()}`);
 }

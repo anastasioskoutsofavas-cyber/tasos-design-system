@@ -18,11 +18,11 @@ export const keyOf = (thing: Thing): string => thing.getSharedPluginData(SPACE, 
 export const rowKey = (token: string) => `foundations/row/${token.replace(/^Colour dark\//, "Colour light/").replace(/\//g, "|")}`;
 export const isRow = (key: string) => /^foundations\/row\/[^/]+$/.test(key);
 
-/** Names a new thing, and notes which it is. A copy starts with its original's data, so what was last drawn starts again too. */
+/** Names a new thing, and notes which it is. A copy starts with its original's data, so what was last drawn, and where, starts again too. */
 export function mark(thing: Thing, key: string) {
   thing.setSharedPluginData(SPACE, "key", key);
   thing.setSharedPluginData(SPACE, "id", thing.id);
-  thing.setSharedPluginData(SPACE, "last", "");
+  for (const was of ["last", "at"]) thing.setSharedPluginData(SPACE, was, "");
 }
 
 /** A value kept on a thing, beside its key. */
