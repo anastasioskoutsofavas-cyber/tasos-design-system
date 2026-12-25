@@ -96,15 +96,24 @@ describe("a kit is refused", () => {
     expect(said).toEqual([expect.stringMatching(/card fills Content.*Theme=Light/)]);
   });
 
-  test("a slot that sits in the slot of another copy is there all the same", () => {
-    const said = spoiled((k) => {
-      const card = k.components.find((c) => c.key === "card")!;
-      const slot: Layer = { name: "inner", kind: "slot", prop: "Inner", fields: {}, fills: [], layers: [] };
-      const variants = card.variants.map((v) => ({ ...v, tree: { name: "panel", kind: "frame" as const, fields: {}, fills: [], layers: [{ name: "shell", kind: "copy" as const, fields: {}, of: "card", look: v.look, slots: { Content: [slot] } }] } }));
-      k.components.push({ ...card, key: "panel", name: "Panel", props: [{ name: "Inner", kind: "SLOT" }], variants });
-      k.examples[0].tree = { name: "panel", kind: "copy", fields: {}, of: "panel", look: card.variants[0].look, slots: { Inner: [] } };
-    });
-    expect(said).toEqual([]);
+  test("when a part has a slot inside a slot, however deep, or one that no property reaches: Figma has no such slot to fill", () => {
+    const slot = (more: Partial<Layer> = {}): Layer => ({ name: "inner", kind: "slot", prop: "Inner", fields: {}, fills: [], layers: [], ...more });
+    const box = (...layers: Layer[]): Layer => ({ name: "box", kind: "frame", fields: {}, fills: [], layers });
+    const panel = (...holds: Layer[]) =>
+      spoiled((k) => {
+        const card = k.components.find((c) => c.key === "card")!;
+        const props = [{ name: "Inner", kind: "SLOT" as const }, { name: "Outer", kind: "SLOT" as const }];
+        k.components.push({ ...card, key: "panel", name: "Panel", props, variants: card.variants.map((v) => ({ ...v, tree: { ...box(...holds), name: "panel" } })) });
+        // What fills it is told nothing: the part is what is wrong.
+        k.examples[0].tree = { name: "panel", kind: "copy", fields: {}, of: "panel", look: card.variants[0].look, slots: { Inner: [] } };
+      });
+    const shell = (...layers: Layer[]): Layer => ({ name: "shell", kind: "copy", fields: {}, of: "card", look: { Theme: "Light" }, slots: { Content: layers } });
+    const inCopy = /^Panel: inner is a slot inside shell's slot Content.*plain box.*into Content.*Inner.*shell a "frame"/;
+    expect([panel(slot()), panel(box(slot()))]).toEqual([[], []]);
+    expect(panel(shell(slot()))).toEqual([expect.stringMatching(inCopy)]);
+    expect(panel(box(shell(box(slot()))))).toEqual([expect.stringMatching(inCopy)]);
+    expect(panel(slot({ name: "outer", prop: "Outer", layers: [box(slot())] }))).toEqual([expect.stringMatching(/^Panel: inner is a slot inside the slot Outer.*"frame"/)]);
+    expect(panel(slot(), slot({ name: "more", prop: undefined }))).toEqual([expect.stringMatching(/^Panel: more is a slot and names no property.*prop/)]);
   });
 
   test("when a part is made, through a slot of a copy, of itself", () => {

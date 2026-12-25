@@ -125,6 +125,28 @@ export function wrongKey({ key, name }) {
   return wrong ? [`${name}'s key is ${wrong}. Give it another, such as "${other}": its name can stay.`] : [];
 }
 
+/** A layer, in a kit or in the map a kit is made from, for its slots. @typedef {{ name: string, kind: string, prop?: string, layers?: Slotted[], slots?: Record<string, Slotted[]> }} Slotted */
+/**
+ * What is wrong with a part's slots, each in a sentence: one that no property reaches, or one inside another. Figma
+ * takes a slot into a copy's, and makes a plain box of it without a word.
+ * @param {string} part @param {Slotted} tree @returns {string[]}
+ */
+export function wrongSlots(part, tree) {
+  /** @param {Slotted} l @param {(slot: Slotted) => string} [inside] what is to be said of a slot in here @returns {string[]} */
+  const walk = (l, inside) => {
+    const it = l.kind === "slot";
+    const says = it && inside ? inside(l) : it && !l.prop ? `names no property. Give it one ("prop"), and list that in the part's "props" as a SLOT.` : "";
+    const own = (/** @type {Slotted} */ s) => `inside the slot ${l.prop}: whoever fills that puts something else in its place. Make ${s.name} a "frame".`;
+    const copys = (/** @type {string} */ name) => (/** @type {Slotted} */ s) => `inside ${l.name}'s slot ${name}, and Figma makes a plain box of a slot put there, which nobody can fill. Put what it holds straight into ${name}: people can fill that in every copy. Or, where something else has to fill ${s.prop}, make ${l.name} a "frame" with its layers.`;
+    return [
+      ...(says ? [`${part}: ${l.name} is a slot ${inside ? "" : "and "}${says}`] : []),
+      ...(l.layers ?? []).flatMap((c) => walk(c, it ? own : inside)),
+      ...Object.entries(l.slots ?? {}).flatMap(([name, held]) => held.flatMap((c) => walk(c, copys(name)))),
+    ];
+  };
+  return walk(tree);
+}
+
 /** Whether a layer has this slot in it. @param {Layer} layer @param {string} name @returns {boolean} */
 const hasSlot = (layer, name) => (layer.kind === "slot" && layer.prop === name) || [layer.layers ?? [], ...Object.values(layer.slots ?? {})].flat().some((l) => hasSlot(l, name));
 
@@ -246,6 +268,8 @@ export function checkKit(given, project) {
     problems.push(...wrongKey(c));
     const odd = c.variants.find((v) => gives(v) !== gives(c.variants[0]));
     if (odd) problems.push(`${c.name}'s looks don't all give the same properties: one is ${lookName(odd.look)}, another ${lookName(c.variants[0].look)}. Figma can't read such a part.`);
+    // The same in each look, and said once.
+    problems.push(...new Set(c.variants.flatMap((v) => wrongSlots(c.name, v.tree))));
     for (const p of c.props) for (const o of p.offers ?? []) if (!parts.has(o)) problems.push(`${c.name}'s ${p.name} offers ${o}, which isn't in the kit.`);
     for (const v of c.variants) {
       const look = lookName(v.look);

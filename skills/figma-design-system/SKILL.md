@@ -107,7 +107,7 @@ Tokens that never become CSS variables, such as ones kept in JavaScript, need a 
 | `prop` | the part's property that reaches it |
 | `style` | its text style. Two that differ in size, line, weight, font, capitals or the space between letters need two names |
 | `of`, `look`, `set` | for a copy: which part, in which look (one value for every look that part has), with which words |
-| `slots` | for a copy: what it holds in its part's slots, `{ Body: [layers] }` |
+| `slots` | for a copy: what it holds in its part's slots, `{ Body: [layers] }`. Never a `slot`: Figma makes a plain box of one put there. Put what it starts with there instead, which people can change in every copy. Where something else has to fill it, make the copy a `frame` |
 | `layers` | what is inside, in order. For a slot, what it holds at first |
 | `place` | only to put right what was measured. A layer its CSS takes out of the row (`position: absolute`), or moves (`translate`) in a box of its own size, keeps its distance from the sides, or from the middle, by itself. `"centred"` holds one over the middle, `"row"` keeps one in the row |
 | `wide`, `fill` | `wide`: the part fills its page. `fill`: the layer takes what is left of its row. That is measured, so say it only for a slot without `at`, or to put right what was measured |

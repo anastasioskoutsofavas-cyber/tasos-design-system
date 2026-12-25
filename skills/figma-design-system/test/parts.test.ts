@@ -129,6 +129,18 @@ test("a property has a name of its own and a layer that is what it is: words, or
   expect(checkMaps([map])).toEqual([expect.stringMatching(/^Label: body is a slot, and its property Words is words/)]);
 });
 
+test("a slot is never inside another, a copy's or the part's own, and names its property: said before anything is measured", () => {
+  const panel = (...layers: object[]) => {
+    const props = [{ name: "Body", kind: "SLOT" as const }];
+    const shell = { ...label(), key: "shell", name: "Shell", props, tree: { name: "shell", kind: "frame", layers: [{ name: "body", kind: "slot", prop: "Body" }] } } as PartMap;
+    return checkMaps([shell, { ...label(), name: "Panel", key: "panel", props: [{ name: "Inside", kind: "SLOT" }], tree: { name: "panel", kind: "frame", layers } } as PartMap]);
+  };
+  const slot = { name: "inside", kind: "slot", prop: "Inside" };
+  expect(panel(slot)).toEqual([]);
+  expect(panel({ name: "shell", kind: "copy", of: "shell", slots: { Body: [slot] } })).toEqual([expect.stringMatching(/^Panel: inside is a slot inside shell's slot Body.*"frame"/)]);
+  expect(panel(slot, { name: "other", kind: "slot", at: ".other" })).toEqual([expect.stringMatching(/^Panel: other is a slot and names no property.*prop/)]);
+});
+
 test("a look's name holds no comma and no equals sign: those part the looks in the name Figma gives a variant", () => {
   for (const name of ["Loud, clear", "Loud=2"]) {
     const says = [expect.stringMatching(new RegExp(`^Label's look "${name}".*comma`))];

@@ -2,7 +2,7 @@
 // are copies of which other part. The skill proposes it and a person confirms it. It never holds a size or a colour:
 // those are measured, so a part in Figma can't be a drawing by hand.
 import { MARKED, otherFont, otherWeight } from "./browser.mjs";
-import { circles, heldIn, lookName, wrongKey, coloursOf } from "./kit-format.mjs";
+import { circles, heldIn, lookName, wrongKey, wrongSlots, coloursOf } from "./kit-format.mjs";
 import { measure } from "./measure.mjs";
 import { inOrder, placeOf, sizesOf } from "./places.mjs";
 import { alike, tiesOf } from "./ties.mjs";
@@ -130,6 +130,7 @@ export function checkMaps(maps) {
     };
     if (["text", "copy", "slot"].includes(m.tree.kind)) problems.push(`${m.name} is only ${{ text: "words", copy: "a copy", slot: "a slot" }[/** @type {"text"} */ (m.tree.kind)]} (kind "${m.tree.kind}"). Make it a "frame" with that as its layer.`);
     walk(m.tree);
+    problems.push(...wrongSlots(m.name, m.tree));
     for (const p of m.props) if (["TEXT", "SLOT"].includes(p.kind) && !reached.has(p.name)) problems.push(`${m.name}'s ${p.name} reaches no layer: name it as the "prop" of one.`);
   }
   // Only when each copy has a part to be of: a circle is one of those.
