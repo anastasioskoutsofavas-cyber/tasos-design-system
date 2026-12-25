@@ -205,6 +205,24 @@ test("the copies of a look that is out of its part are still copies of it", asyn
   expect(await again()).toEqual(["by hand: Chip, Theme=Dark, Fill=Focus: its place was changed by hand"]);
 });
 
+test("what the copies of a look hold in their slots is there while it is out of its part, or deleted, and after", async () => {
+  const look = one("title-bar/Theme=Light");
+  const bar = () => one("nav/Theme=Light").findOne((n: Any) => n.type === "INSTANCE");
+  const mine = figma.createFrame() as Any;
+  mine.name = "My search box";
+  slotIn(bar(), "End").appendChild(mine);
+  const had = [names(slotIn(bar(), "Title")), names(slotIn(bar(), "End"))];
+  expect(had[1]).toContain("My search box");
+  figma.currentPage.appendChild(look);
+  expect(await planned()).toEqual(["by hand: Title bar, Theme=Light: its place was changed by hand"]);
+  await again();
+  expect([names(slotIn(bar(), "Title")), names(slotIn(bar(), "End"))]).toEqual(had);
+  one("title-bar/Theme=Light").remove();
+  expect(await planned()).toEqual(["make: Title bar, Theme=Light", "by hand: Nav, Theme=Light, title-bar: look was changed by hand from title-bar/Theme=Light to one that was deleted"]);
+  await again();
+  expect([names(slotIn(bar(), "Title")), names(slotIn(bar(), "End")), await planned()]).toEqual([...had, []]);
+});
+
 test("what a person did to a look outside its part is said before it is put right", async () => {
   const look = one(CHIP);
   look.fills = [red];

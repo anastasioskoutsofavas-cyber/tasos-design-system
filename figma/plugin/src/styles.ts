@@ -29,8 +29,19 @@ function beside(has: Map<number, string>, weight: number): number[] {
   return weight > 500 || (weight >= 400 && bolder[0] <= 500) ? [...bolder, ...lighter] : [...lighter, ...bolder];
 }
 
-/** A weight as a number, where the style's name or how it is varied says it. */
-const numberOf = (f: FontName) => f.variationSettings?.wght ?? Number(Object.keys(NAMES).find((w) => [...NAMES[Number(w)], `w${Number(w) / 100}`].includes(bare(f.style))) ?? NaN);
+/** A style's weight as a number, where its name says it. */
+const weightOf = (style: string) => Number(Object.keys(NAMES).find((w) => [...NAMES[Number(w)], `w${Number(w) / 100}`].includes(bare(style))) ?? NaN);
+/** A font's weight as a number, where how it is varied or its style's name says it. */
+const numberOf = (f: FontName) => f.variationSettings?.wght ?? weightOf(f.style);
+
+/**
+ * What a font is called to a person: by its style, or by its weight where that isn't the style's own. Figma says how a font
+ * is varied of each of its styles, also of those nobody varied.
+ */
+export function calledFont({ family, style, variationSettings }: FontName): string {
+  const [weight, own] = [variationSettings?.wght, weightOf(style)];
+  return `${family} ${weight && own && weight !== own ? weight : style}`;
+}
 
 /**
  * Loads every font the kit's text styles need, or says which is missing. A weight between the named ones is drawn as it is

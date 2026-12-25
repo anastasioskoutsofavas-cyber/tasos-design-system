@@ -301,6 +301,30 @@ test("a title is one line, cut short where it has no room", async () => {
   expect([path.textTruncation, path.maxLines, status.textTruncation, status.characters]).toEqual(["ENDING", 1, "DISABLED", " — zsh"]);
 });
 
+test.each<[string, Record<string, unknown>, Partial<Layer>]>([
+  ["that fill their row", { layoutSizingHorizontal: "FILL" }, {}],
+  ["with a width", { width: 60 }, {}],
+  ["kept to both sides of their box", { left: 10, right: 20, top: 0 }, { place: "own" }],
+])("words %s are cut short there, at as many lines as the code has, and drawn again they still are", async (_, room, as) => {
+  const k = structuredClone(kit);
+  const fields = (of: Record<string, unknown>) => Object.fromEntries(Object.entries(of).map(([f, value]) => [f, { value, plain: "the code's" }])) as Layer["fields"];
+  for (const { tree } of k.components.find((c) => c.key === "path-title")!.variants) {
+    Object.assign(tree.fields, fields({ width: 120 }));
+    const [path] = tree.layers!;
+    Object.assign(path, as);
+    Object.assign(path.fields, fields({ ...room, maxLines: 2 }));
+  }
+  await draw(k);
+  const says = () => drawn("path-title").children.map((look: Any) => look.children[0]).map((n: Any) => [n.textAutoResize, n.textTruncation, n.maxLines]);
+  const right = [["HEIGHT", "ENDING", 2], ["HEIGHT", "ENDING", 2]];
+  expect([says(), await plan(k)]).toEqual([right, []]);
+  // Someone gives them another size, and has them whole.
+  for (const look of drawn("path-title").children) look.children[0].resize(33, 50);
+  drawn("path-title").children[0].children[0].textTruncation = "DISABLED";
+  await draw(k);
+  expect([says(), await plan(k)]).toEqual([right, []]);
+});
+
 test("the page's own words are in the kit's small style, whatever its name, and stay in it when the code adds one", async () => {
   const called = (key: string) => figma.getLocalTextStylesAsync().then((all) => all.find((s) => s.id === drawn(key).textStyleId)?.name);
   const styled = (name: string, size: number, on: number) => {
@@ -402,7 +426,8 @@ const nothing = async () => {
 };
 
 test("without the font in bold nothing is drawn, and it says which font and what to do", async () => {
-  open({ fonts: ["Inter Regular", "JetBrains Mono Regular"] });
+  // One that can be varied has them all.
+  open({ fonts: ["Inter Regular", "JetBrains Mono Regular"], axes: { "JetBrains Mono": null } });
   await expect(draw(kit)).rejects.toThrow(/JetBrains Mono.*bold.*[Ii]nstall/s);
   await nothing();
 });

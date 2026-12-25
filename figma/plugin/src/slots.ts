@@ -50,8 +50,22 @@ export function slotSetting(walk: Walk, slot: SlotNode, name: string): Setting {
   };
 }
 
-/** A copy's slot, by the property it has on the part that was copied. */
-export const slotIn = (copy: InstanceNode, property: string): SlotNode | null => slotsIn(copy).find((s) => reaches(s) === property) ?? null;
+/** The copy a layer is in. */
+function copyOf(n: SceneNode): InstanceNode {
+  let up = n.parent!;
+  while (up.type !== "INSTANCE") up = up.parent!;
+  return up;
+}
+
+/**
+ * A copy's slot, by the property it has on the part that was copied. A look that was deleted, or is out of its part, has
+ * properties of its own, with other numbers: in its copies the slot is the one of that name.
+ */
+export function slotIn(copy: InstanceNode, property: string): SlotNode | null {
+  const all = slotsIn(copy);
+  const called = (id: string | null) => id?.slice(0, id.lastIndexOf("#"));
+  return all.find((s) => reaches(s) === property) ?? all.find((s) => called(reaches(s)) === called(property) && copyOf(s).id === copy.id) ?? null;
+}
 
 /**
  * What a copy's slot starts with: what its part has in it. That goes, and the kit's own is drawn there. What a person

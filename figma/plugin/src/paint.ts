@@ -84,7 +84,9 @@ export function shadowSetting(walk: Walk, n: SceneNode & BlendMixin, list: reado
         const tie = (e: Effect, field: VariableBindableEffectField, v: Value<unknown>) => (v.tie ? figma.variables.setBoundVariableForEffect(e, field, walk.variables.get(v.tie)!) : e);
         // A browser never shows a shadow through what casts it. Figma does unless it is told.
         const first: Effect = s.inside ? { type: "INNER_SHADOW", ...cast } : { type: "DROP_SHADOW", ...cast, showShadowBehindNode: false };
-        return SIZES.reduce((e, [f, bound]) => tie(e, bound, s[f]), tie(first, "color", s.colour));
+        const tied = SIZES.reduce((e, [f, bound]) => tie(e, bound, s[f]), tie(first, "color", s.colour));
+        // As it ties anything else, Figma takes away a spread that isn't tied.
+        return s.spread.tie ? tied : { ...tied, spread: s.spread.value } as Effect;
       });
     },
   };

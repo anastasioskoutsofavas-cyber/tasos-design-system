@@ -71,6 +71,24 @@ test("in a font that can't be varied it is the nearest the font has, as in a bro
   expect((await check(k)).plain).toContainEqual({ layer: "The text style Chip", field: "font weight", value: "700", reason: "Fern Sans has no weight 550 in Figma, so its Bold, the nearest, is used" });
 });
 
+test("a heading put in another font is said by what Figma calls that: by its style, and by its weight only where no style has it", async () => {
+  open({ fonts: ["Inter Italic", "Inter/Semi Bold"] });
+  await draw(kit);
+  expect(await plan(kit)).toEqual([]);
+  const heading = figma.currentPage.findOne((n) => keyOf(n) === "chip/heading") as Any;
+  await figma.loadFontAsync({ family: "Inter", style: "Semi Bold" });
+  await figma.loadFontAsync({ family: "Inter", style: "Italic" });
+  const to = async (fontName: FontName) => {
+    heading.fontName = fontName;
+    return (await said(kit)).filter((s) => s.startsWith("Chip: its heading"));
+  };
+  expect(await to({ family: "Inter", style: "Semi Bold" })).toEqual(["Chip: its heading: font was changed by hand from JetBrains Mono Bold to Inter Semi Bold"]);
+  expect(await to({ family: "Inter", style: "Italic" })).toEqual(["Chip: its heading: font was changed by hand from JetBrains Mono Bold to Inter Italic"]);
+  expect(await to({ family: "JetBrains Mono", style: "Bold", variationSettings: { wght: 650 } })).toEqual(["Chip: its heading: font was changed by hand from JetBrains Mono Bold to JetBrains Mono 650"]);
+  await draw(kit);
+  expect([heading.fontName.style, heading.fontName.variationSettings, await plan(kit)]).toEqual(["Bold", { wght: 700 }, []]);
+});
+
 test("a named weight the font lacks stops the drawing before anything is made, with its name; so does a font that isn't there", async () => {
   open({ fonts: ["Fern Sans/Regular"] });
   await expect(plan(weighs(600, { family: "Fern Sans" }))).rejects.toThrow("Figma can't find Fern Sans in semibold. Install the font on this computer, start Figma again and draw again. Nothing was drawn.");

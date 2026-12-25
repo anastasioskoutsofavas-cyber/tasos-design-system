@@ -487,8 +487,8 @@ test("words that are cut short, resized by hand, are as wide as they are again, 
   await figma.loadFontAsync(words.fontName);
   words.resize(55, 10);
   file.again();
-  expect((await plan(kit)).map((c) => `${c.what}: ${c.says}`)).toEqual(["by hand: Title text, Theme=Dark, words: resizing was changed by hand from auto width to fixed size"]);
+  expect((await plan(kit)).map((c) => `${c.what}: ${c.says}`)).toEqual(["by hand: Title text, Theme=Dark, words: resizing was changed by hand from auto width to auto height"]);
   file.again();
   await draw(kit);
-  expect([words.width, words.height]).toEqual(size);
+  expect([words.width, words.height, words.textTruncation, words.maxLines]).toEqual([...size, "ENDING", 1]);
 });

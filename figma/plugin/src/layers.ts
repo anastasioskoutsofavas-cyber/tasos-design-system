@@ -7,6 +7,7 @@ import { paintSetting, shadowSetting, shownOf } from "./paint.ts";
 import { numberIn, propertyOf } from "./properties.ts";
 import { gone, had, reason, same, sayTheirs, settle, single, type Held, type Setting, type Walk } from "./settle.ts";
 import { filledByHand, isBare, isStart, slotIn, slotSetting, start } from "./slots.ts";
+import { calledFont } from "./styles.ts";
 
 type Fields = Layer["fields"];
 /** A layer that may have a key of its own, by which it is found wherever it stands, in place of one made of its place. */
@@ -467,7 +468,9 @@ function placeSettings(layer: Layer, n: Frame): Setting[] {
     const set = () => {
       if (a !== undefined && b !== undefined) {
         resize(n, (n.parent as Frame)[size] - a - b);
-        if (n.type as string === "TEXT") (n as unknown as TextNode).textAutoResize = "HEIGHT";
+        // Words that are cut short keep their height to themselves as they are resized, and would be whole if they were told to.
+        const words = n as unknown as TextNode;
+        if (words.type === "TEXT" && words.textAutoResize !== "HEIGHT") words.textAutoResize = "HEIGHT";
       }
       n[at] = a ?? (b === undefined ? left() / 2 + c! : left() - b);
     };
@@ -567,6 +570,8 @@ function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
   const underline = underlineSettings(n, { ...styled, ...fields } as Fields, fields).map((s, i): Setting => (its ? { ...s, now: () => (n.textStyleId !== its.id || same(s.now() as Held, styles[i].now() as Held) ? s.want : s.now()) } : s));
   // Figma keeps the underline of words that come from a property with the property, so it is put right there.
   settings.push(...(layer.prop === undefined ? underline : underline.map((s) => ({ ...s, set: () => void walk.underlined.add(n.id) }))));
+  // Their room first: Figma stops cutting words short when it is told how they take it.
+  settings.push(...roomSettings(walk, fields, n));
   const cut = fields.textTruncation ? "ENDING" : "DISABLED";
   const lines = fields.textTruncation ? Number(fields.maxLines?.value ?? 1) : null;
   const short: Setting[] = [
@@ -574,9 +579,7 @@ function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
     { field: "maxLines", want: lines, now: () => n.maxLines, set: () => void (n.maxLines = lines) },
   ];
   // Only a text that is cut short has a number of lines.
-  settings.push(...(lines ? short : short.reverse()));
-  settings.push(...roomSettings(walk, fields, n));
-  return settings;
+  return [...settings, ...(lines ? short : short.reverse())];
 }
 
 /** The kit's text style with the boldest font. */
@@ -585,12 +588,11 @@ export const boldest = ({ textStyles }: Kit) => textStyles.reduce((a, b) => (Num
 /** Words in no text style are the page's own headings, in the kit's boldest font. It changes with that style, which is said there. */
 function fontSetting(walk: Walk, { fontFamily, fontWeight }: Fields, n: TextNode): Setting {
   const { font } = walk.font(String(fontFamily.value), Number(fontWeight.value));
-  const name = (f: FontName) => [f.family, f.variationSettings?.wght ?? f.style].join(" ");
   return {
     field: "fontName",
-    want: name(font),
+    want: calledFont(font),
     goes: { key: boldest(walk.kit).key, label: "The page's headings" },
-    now: () => (typeof n.fontName === "symbol" ? single(n.fontName) : name(n.fontName)),
+    now: () => (typeof n.fontName === "symbol" ? single(n.fontName) : calledFont(n.fontName)),
     set: () => void (n.fontName = font),
   };
 }

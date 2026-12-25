@@ -19,6 +19,9 @@ const SCOPES: Record<string, string[]> = {
 const FILLS = ["FRAME_FILL", "SHAPE_FILL", "TEXT_FILL"];
 /** The weight each style's name stands for, as fonts write it. */
 const STYLES: Record<string, number> = { Thin: 100, Light: 300, Regular: 400, Book: 400, Medium: 500, SemiBold: 600, "Semi Bold": 600, Semibold: 600, Demi: 600, Bold: 700, "Extra Bold": 800, Heavy: 800, Black: 900, "Ultra Light": 200, W6: 600 };
+const weightOf = (style: string) => STYLES[style.replace(/ ?Italic$/, "") || "Regular"];
+/** The ways the fonts Figma has itself can be varied. */
+const AXES: Record<string, string[]> = { Inter: ["slnt", "wght"], "JetBrains Mono": ["wght"] };
 /** Numbers that may be none. */
 const NONE = ["maxLines", "minWidth", "maxWidth", "minHeight", "maxHeight"];
 /** What a copy made smaller has less of. */
@@ -32,19 +35,20 @@ const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 /**
  * `fonts`: each family with one of its styles, which stands behind a slash where it has a space. `axes`: the ways a family can
- * be varied. `through`: a copy whose note was emptied reads its original's again. Which of the two Figma does isn't known.
+ * be varied, where that isn't as with Figma's own.
  */
-export interface Options { fonts?: string[]; axes?: Record<string, string[]>; through?: boolean }
+export interface Options { fonts?: string[]; axes?: Record<string, string[] | null> }
 
 /** A new, empty file open in Figma. `again()` is the plugin started anew on it. `stopAfter(n)` makes the n-th thing made or waited for from then on fail, as a plugin closed halfway. */
-export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mono Regular", "JetBrains Mono Bold"], axes = {}, through = false }: Options = {}) {
+export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mono Regular", "JetBrains Mono Bold"], axes: more = {} }: Options = {}) {
+  const axes = { ...AXES, ...more };
   const known = fonts.map((f) => (f.includes("/") ? f.split("/") : [f.slice(0, f.lastIndexOf(" ")), f.slice(f.lastIndexOf(" ") + 1)])).map(([family, style]) => ({ family, style }));
   const stylesOf = (family: string) => known.filter((f) => f.family === family).map((f) => f.style);
   /** A font as Figma says it back: one that can be varied says by how much, in each way it can be. */
-  const fontName = (f: Any, weight = STYLES[f.style]) => {
+  const fontName = (f: Any, weight = weightOf(f.style)) => {
     const ways = axes[f.family];
     for (const way of Object.keys(f.variationSettings ?? {})) if (!ways?.includes(way)) throw new Error(`in set_fontName: "${way}" is not a valid variation setting. Font "${f.family}" ${ways ? `has ${ways.join(", ")}` : "has no variation axes"}.`);
-    return { family: f.family, style: f.style, ...(ways && { variationSettings: { ...Object.fromEntries(ways.map((way) => [way, way === "wght" ? weight : 0])), ...f.variationSettings } }) };
+    return { family: f.family, style: f.style, ...(ways && { variationSettings: { ...Object.fromEntries(ways.map((way) => [way, { wght: weight, wdth: 100, slnt: /Italic/.test(f.style) ? -10 : 0 }[way] ?? 0])), ...f.variationSettings } }) };
   };
   let ids = 1;
   let left = Infinity;
@@ -74,9 +78,10 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
   class Data {
     _shared: Record<string, string> = {};
     id = id();
-    getSharedPluginData(space: string, key: string) {
+    /** What was never noted on a copy it says as its original does by now. */
+    getSharedPluginData(space: string, key: string): string {
       const it = this as Any;
-      return this._shared[`${space}/${key}`] || ((through && it.type === "INSTANCE" && it.original?._shared[`${space}/${key}`]) || "");
+      return this._shared[`${space}/${key}`] ?? (it.type === "INSTANCE" ? it.original.getSharedPluginData(space, key) : "");
     }
     setSharedPluginData(space: string, key: string, value: string) {
       if (!/^\w{3,}$/.test(space)) throw new Error("The namespace must be at least 3 letters, numbers or underscores");
@@ -84,8 +89,10 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (value.length > 100_000) throw new Error("in setSharedPluginData: This pluginData entry exceeds 100 kB per entry limit.");
       this._shared[`${space}/${key}`] = value;
     }
-    getSharedPluginDataKeys(space: string) {
-      return Object.keys(this._shared).filter((k) => k.startsWith(`${space}/`) && this._shared[k]).map((k) => k.slice(space.length + 1));
+    getSharedPluginDataKeys(space: string): string[] {
+      const it = this as Any;
+      const own = Object.keys(this._shared).filter((k) => k.startsWith(`${space}/`)).map((k) => k.slice(space.length + 1));
+      return [...new Set([...own, ...(it.type === "INSTANCE" ? it.original.getSharedPluginDataKeys(space) : [])])].filter((k) => this.getSharedPluginData(space, k));
     }
   }
 
@@ -124,7 +131,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     constructor(type: string) {
       super();
       this.type = type;
-      this._name = { FRAME: "Frame", RECTANGLE: "Rectangle", TEXT: "Text", VECTOR: "Vector", GROUP: "Group", SECTION: "Section", COMPONENT: "Component" }[type] ?? type;
+      this._name = { FRAME: "Frame", RECTANGLE: "Rectangle", TEXT: "Text", VECTOR: "Vector", GROUP: "Group", SECTION: "Section", COMPONENT: "Component", SLOT: "Slot" }[type] ?? type;
       if (["FRAME", "COMPONENT", "COMPONENT_SET", "SECTION", "PAGE", "SLOT", "GROUP"].includes(type)) this._children = [];
       this._raw = { x: 0, y: 0, width: 100, height: 100, visible: true };
       if (type !== "PAGE" && type !== "SECTION") Object.assign(this._raw, { opacity: 1, isMask: false, effects: [], layoutPositioning: "AUTO", constraints: { horizontal: "MIN", vertical: "MIN" }, endX: 0, endY: 0 });
@@ -227,15 +234,82 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       n.mine("parent");
       if (this.type === "COMPONENT_SET" && n.type !== "COMPONENT") throw new Error("in appendChild: Cannot move node. New parent is a component set, which only holds components");
       this.touch();
-      if (n._parent) n._parent.drop(n);
+      const from = n._parent;
+      if (from) from.drop(n);
       if (i < 0 || i > this._children.length) throw new Error("in insertChild: index out of range");
-      this._children.splice(i, 0, n);
+      if (this.copied()) n = this.flat(n, i);
+      else this._children.splice(i, 0, n);
       n._parent = this;
+      if (n.type === "COMPONENT" && from !== this) {
+        if (from?.type === "COMPONENT_SET") n.leave(from);
+        if (this.type === "COMPONENT_SET") n.join(this);
+      }
       if (!this.laid()) {
         n._raw.layoutPositioning = "AUTO";
         if (n._raw.sizeH === "FILL") n._raw.sizeH = "FIXED";
         if (n._raw.sizeV === "FILL") n._raw.sizeV = "FIXED";
       }
+    }
+    /** Puts something in a copy's slot. It can have no slot of its own there: each is a plain box from then on, and one that was put there itself is two. */
+    flat(n: Node, i: number): Node {
+      const plain = (m: Node) => {
+        if (m.type === "INSTANCE") return m;
+        if (m.type === "SLOT") Object.assign(m, { type: "FRAME", _refs: null });
+        m._children?.forEach(plain);
+        return m;
+      };
+      const all = n.type === "SLOT" ? [n.twin(), n.twin()].map((twin) => Object.assign(plain(twin), { _parent: this })) : [plain(n)];
+      if (n.type === "SLOT") Object.assign(n, { _parent: null, removed: true });
+      this._children!.splice(i, 0, ...all);
+      return all[0];
+    }
+    /** Every copy there is of a look, wherever it stands. */
+    copies(): Node[] {
+      const below = (n: Node): Node[] => [n, ...(n._children ?? []).flatMap(below), ...[...n._slots.values()].flatMap((slot) => (slot._own ? below(slot) : []))];
+      return pages.flatMap(below).filter((n) => n.type === "INSTANCE" && n._main === this);
+    }
+    /** Its words and slots go from properties of one part to those of another, and what its copies hold in them goes too. */
+    onto(give: (key: string) => string) {
+      const now = new Map<string, string>();
+      const its = (n: Node): Node[] => (n._children ?? []).flatMap((c) => [c, ...its(c)]);
+      for (const n of its(this)) for (const [k, key] of Object.entries(n._refs ?? {}) as [string, string][]) {
+        if (!now.has(key)) now.set(key, give(key));
+        n._refs[k] = now.get(key);
+      }
+      for (const c of this.copies()) for (const [was, is] of [...now].map((keys) => keys.map((k) => k.split("#")[1]))) {
+        if (was === is) continue;
+        if (was in c._props) c._props[is] = c._props[was];
+        delete c._props[was];
+        if (c._slots.has(was)) c._slots.set(is, c._slots.get(was)!);
+        c._slots.delete(was);
+      }
+    }
+    /** A look that goes out of its part is called by that and by its values, and has properties of its own, under new numbers. */
+    leave(set: Node) {
+      this._name = [set._name, ...this._name.split(", ").map((p) => p.split("=")[1] ?? p)].join("/");
+      this._defs = {};
+      this.onto((key) => {
+        const own = `${key.split("#")[0]}#${ids++}:0`;
+        this._defs![own] = copy(set._defs![key]);
+        return own;
+      });
+    }
+    /** One that goes into a part has its properties of the same names, and adds those it lacks. Its values are taken for that part's, in their order. */
+    join(set: Node) {
+      if (this._name.includes("/") && !this._name.includes("=")) {
+        const values = this._name.split("/");
+        if (values[0] === set._name) values.shift();
+        const props = (set._children!.find((c) => c !== this)?._name ?? "").split(", ").map((p) => p.split("=")[0]);
+        this._name = values.map((v, i) => `${props[i] || `Property ${i + 1}`}=${v}`).join(", ");
+      }
+      const its = this._defs ?? {};
+      this._defs = {};
+      this.onto((key) => {
+        const same = Object.keys(set._defs!).find((k) => k.split("#")[0] === key.split("#")[0] && set._defs![k].type === its[key]?.type);
+        if (!same && its[key]) set._defs![key] = its[key];
+        return same ?? key;
+      });
+      for (const [key, def] of Object.entries(its)) if (!Object.keys(set._defs!).some((k) => k.split("#")[0] === key.split("#")[0] && set._defs![k].type === def.type)) set._defs![key] = def;
     }
     /** What a slot in a copy holds becomes the copy's own as soon as it changes. */
     touch() {
@@ -275,11 +349,13 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       this.removed = true;
       if (this._children) for (const c of [...this._children]) c.remove();
     }
-    /** A part's look that is deleted lives on for its copies, in no place and under another name, with all it had. */
+    /** A part's look that is deleted lives on for its copies with all it had: in no place and under another name, or in its part when all of that went. */
     haunt(set: Node | null) {
       const ghost = new Node("COMPONENT");
-      const values = this._name.split(", ").map((p) => p.split("=")[1] ?? p);
-      Object.assign(ghost, { id: this.id, _name: set?.type === "COMPONENT_SET" ? [set._name, ...values].join("/") : this._name, _bound: this._bound, _refs: this._refs, _shared: this._shared, _defs: copy((set?.type === "COMPONENT_SET" ? set : this)._defs), _children: this._children });
+      if (set?.type === "COMPONENT_SET" && !set.removed) this.leave(set);
+      if (set?.removed) set._ghost ??= Object.assign(new Node("COMPONENT_SET"), { id: set.id, _name: set._name, _shared: set._shared, _defs: copy(set._defs), _children: [] });
+      Object.assign(ghost, { id: this.id, _name: this._name, _bound: this._bound, _refs: this._refs, _shared: this._shared, _defs: copy(this._defs), _children: this._children, _parent: set?._ghost ?? null });
+      set?._ghost?._children!.push(ghost);
       Object.assign(ghost._raw, this._raw);
       for (const c of ghost._children!) c._parent = ghost;
       this._children = [];
@@ -326,7 +402,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       const row = up.kids();
       const least = (n: Node) => (n.laid() ? n.edges(a) + n.edges(b) : 0);
       const fill = row.filter((c) => c._raw[h ? "sizeH" : "sizeV"] === "FILL");
-      const taken = row.reduce((n, c) => n + (fill.includes(c) ? least(c) : c.axis(h)), (row.length - 1) * up.get("itemSpacing"));
+      const taken = row.reduce((n, c) => n + (fill.includes(c) ? least(c) : c.axis(h)), (row.length - 1) * (up._raw.primaryAxisAlignItems === "SPACE_BETWEEN" ? 0 : up.get("itemSpacing")));
       return least(this) + Math.max(0, room - taken) / fill.length;
     }
     /** Where it stands in its row, one way: after the side's padding and all before it, with the room that is left before, between or after them. */
@@ -400,11 +476,14 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (this._raw.textTruncation === "ENDING" && this._raw.maxLines) count = Math.min(count, this._raw.maxLines);
       return Math.ceil(f32(count * (typeof line === "number" ? line : line.unit === "PIXELS" ? line.value : size * 1.2)));
     }
-    /** Does something that changes its words. Out of the row they stay where they start, whatever they are held to. */
+    /** Does something that changes its words. Out of the row they grow away from the side they are lined up with, whatever they are held to. */
     rewording(change: () => void) {
-      const at = this.type === "TEXT" && this.pinned(true) ? (this as Any).x : null;
+      const held = this.type === "TEXT" ? { MIN: 0, CENTER: 0.5, MAX: 1 }[this.pinned(true)!] : undefined;
+      const was = held === undefined ? 0 : this.axis(true);
       change();
-      if (at !== null) this.stand(true, at, this.axis(true));
+      if (held === undefined) return;
+      const lined = { CENTER: 0.5, RIGHT: 1 }[this._raw.textAlignHorizontal as string] ?? 0;
+      this._raw.x = f32(this._raw.x + (held - lined) * (this.axis(true) - was));
     }
     typeOf(field: string) { return this._bound[field] ? resolve(variables.get(this._bound[field].id)) : this._raw[field]; }
     get width() { return this.type === "SECTION" || this.type === "PAGE" ? this._raw.width : this.axis(true); }
@@ -421,7 +500,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       Object.assign(this._raw, { width: f32(w), height: f32(h), sizeH: "FIXED", sizeV: "FIXED" });
       this.stand(true, x, w);
       this.stand(false, y, h);
-      if (this.type === "TEXT") this._raw.textAutoResize = "NONE";
+      if (this.type === "TEXT") this._raw.textAutoResize = this._raw.textTruncation === "ENDING" ? "HEIGHT" : "NONE";
       this.keep("width", "height", "sizeH", "sizeV");
     }
     /** What is pinned to a share of its frame, as a drawing's pieces are, grows with it, in groups too. Lines keep their width. */
@@ -441,7 +520,9 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     get scaleFactor() { return this.type === "INSTANCE" ? this._scale : undefined; }
     resizeWithoutConstraints(w: number, h: number) {
       this.mine("resize");
-      Object.assign(this._raw, { width: f32(w), height: f32(h), ...(this.laid() ? { sizeH: "FIXED", sizeV: "FIXED" } : {}) });
+      // One that is as big as what it holds stays so.
+      if (!this.laid() || this._raw.sizeH !== "HUG") this._raw.width = f32(w);
+      if (!this.laid() || this._raw.sizeV !== "HUG") this._raw.height = f32(h);
     }
     sizing(axis: "sizeH" | "sizeV", v: string) {
       const name = axis === "sizeH" ? "layoutSizingHorizontal" : "layoutSizingVertical";
@@ -576,7 +657,9 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       n._raw.fills = paints([{ type: "SOLID", color: { r: 1, g: 1, b: 1 } }]);
       this.appendChild(n);
       const owner = this._parent?.type === "COMPONENT_SET" ? this._parent : this;
-      const key = `Slot#${ids++}:0`;
+      const taken = Object.keys(owner._defs!).map((k) => k.split("#")[0]);
+      for (let i = 2; taken.includes(n._name); i++) n._name = `Slot ${i}`;
+      const key = `${n._name}#${ids++}:0`;
       owner._defs![key] = { type: "SLOT", description: null, preferredValues: [] };
       n._refs = { slotContentId: key };
       return n;
@@ -616,7 +699,6 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       const i = new Node("INSTANCE");
       i._main = this;
       i._name = this._parent?.type === "COMPONENT_SET" ? this._parent._name : this._name;
-      i._shared = { ...this._shared };
       page.appendChild(i);
       return i;
     }
@@ -627,8 +709,20 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (c.type !== "COMPONENT") throw new Error("in swapComponent: expected a component");
       const was = this.original;
       for (const [h, size] of [[true, "width"], [false, "height"]] as const) if (this._mine.has(size) && was.axis(h) !== c.axis(h)) this._raw[size] = f32(c.axis(h));
+      const from = this.owner();
       this._main = c;
       this._drawn = null;
+      const to = this.owner();
+      // What it holds in a property goes to the other part's of that name.
+      for (const [key, { type }] of from === to ? [] : Object.entries(from._defs ?? {})) {
+        const [name, number] = key.split("#");
+        const other = Object.keys(to._defs ?? {}).find((k) => k.split("#")[0] === name && to._defs![k].type === type)?.split("#")[1];
+        if (other === number) continue;
+        if (other && number in this._props) this._props[other] = this._props[number];
+        delete this._props[number];
+        if (other && this._slots.has(number)) this._slots.set(other, this._slots.get(number)!);
+        this._slots.delete(number);
+      }
     }
     owner() { return this.original._parent?.type === "COMPONENT_SET" ? this.original._parent! : this.original; }
     get componentProperties() {
@@ -662,7 +756,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         Object.assign(c._raw, n._raw);
         for (const f of SCALED) if (typeof c._raw[f] === "number") c._raw[f] = f32(c._raw[f] * this._scale);
         const words = n._refs?.characters && this._props[n._refs.characters.split("#")[1]];
-        if (words !== undefined && words !== null) c._raw.characters = words;
+        if (words !== undefined && words !== null) c.rewording(() => void (c._raw.characters = words));
         c._slots = n._slots;
         if (n._children) c._children = n._children.map((k) => same(k, c));
         if (n.type !== "SLOT" || !up.inCopy()) return c;
@@ -704,15 +798,22 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
 
     /** A second one on the page, with all that is written on it. A person's own, made with cmd+D, lies beside the first. */
     clone(): Node {
-      const twin = (n: Node): Node => {
-        const c = new Node(n.type);
-        Object.assign(c, { _name: n._name, _bound: { ...n._bound }, _refs: n._refs && { ...n._refs }, _main: n._main, _props: { ...n._props }, _shared: { ...n._shared }, _mine: new Set(n._mine), _scale: n._scale, _defs: n._defs && copy(n._defs) });
-        Object.assign(c._raw, n._raw);
-        if (n._children) c._children = n._children.map((k) => Object.assign(twin(k), { _parent: c }));
-        return c;
-      };
-      const c = twin(this);
+      const c = this.twin();
       page.appendChild(c);
+      return c;
+    }
+    twin(): Node {
+      const c = new Node(this.type);
+      Object.assign(c, { _name: this._name, _bound: { ...this._bound }, _refs: this._refs && { ...this._refs }, _main: this._main, _props: { ...this._props }, _shared: { ...this._shared }, _mine: new Set(this._mine), _scale: this._scale, _defs: this._defs && copy(this._defs) });
+      Object.assign(c._raw, this._raw);
+      if (this._children) c._children = this._children.map((k) => Object.assign(k.twin(), { _parent: c }));
+      // What a copy holds in its slots its double holds too, known at once by the double and the slot.
+      for (const [which, slot] of this.type === "INSTANCE" ? this._slots : []) {
+        if (!slot._own) continue;
+        const its = Object.assign(slot.twin(), { _own: true, _parent: c });
+        for (const k of its._children!) anew(k, `I${c.id.replace(/^I/, "")};${slot.id}`);
+        c._slots.set(which, its);
+      }
       return c;
     }
     getRangeAllFontNames() { return [copy(this._raw.fontName)]; }
@@ -724,7 +825,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       else this._several.add(f);
     }
     get hasMissingFont() { return this.type === "TEXT" && !stylesOf(this._raw.fontName.family).includes(this._raw.fontName.style); }
-    get fontWeight() { return this.type === "TEXT" ? (this._raw.fontName.variationSettings?.wght ?? STYLES[this._raw.fontName.style]) : undefined; }
+    get fontWeight() { return this.type === "TEXT" ? (this._raw.fontName.variationSettings?.wght ?? weightOf(this._raw.fontName.style)) : undefined; }
   }
 
   /** Refuses a number from 0 to 1 that isn't, in Figma's words. */
@@ -830,7 +931,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (c.type === "TEXT" && c._raw.sizeV === "FILL") c._raw.textAutoResize = "NONE";
     }
     // It counts the room its line takes from the moment it is a row or a column.
-    if (was === "NONE" && v !== "NONE") Object.assign(n._raw, { sizeH: "HUG", sizeV: "HUG", strokesIncludedInLayout: true });
+    if (was === "NONE" && v !== "NONE") Object.assign(n._raw, { sizeH: "HUG", sizeV: "HUG", strokesIncludedInLayout: true, ...(n.type === "COMPONENT_SET" && { [v === "HORIZONTAL" ? "sizeV" : "sizeH"]: "FIXED" }) });
     n.put("layoutMode", v);
   });
   field("layoutPositioning", (n, v) => {
@@ -853,10 +954,17 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (n.type !== "TEXT") throw new TypeError(`no such property ${f} on ${n.type} node`);
       needFont(f === "fontName" ? v : n._raw.fontName);
       n._several.delete(f);
+      // Words that come from a property are written there, for all that show them.
+      if (f === "characters" && n._refs?.characters && !n.copied()) {
+        n.mine(f);
+        let up = n._parent!;
+        while (up.type !== "COMPONENT") up = up._parent!;
+        return void (up._parent?.type === "COMPONENT_SET" ? up._parent : up).editComponentProperty(n._refs.characters, { defaultValue: v });
+      }
       if (f === "textAutoResize" && v !== "WIDTH_AND_HEIGHT") n._raw.width = n.width;
       n.rewording(() => n.put(f, f === "fontName" ? fontName(v) : v));
       // Words on one line are as wide as they are, so they can't fill a row.
-      if (f === "textAutoResize") Object.assign(n._raw, v === "WIDTH_AND_HEIGHT" ? { sizeH: "HUG", sizeV: "HUG" } : v === "HEIGHT" ? { sizeV: "HUG" } : {});
+      if (f === "textAutoResize") Object.assign(n._raw, v === "WIDTH_AND_HEIGHT" ? { sizeH: "HUG", sizeV: "HUG" } : v === "HEIGHT" ? { sizeV: "HUG" } : {}, { textTruncation: "DISABLED", maxLines: null });
       if (f === "textTruncation" && v === "ENDING" && n._raw.textAutoResize !== "NONE") n._raw.maxLines ??= 1;
       if (["fontName", "fontSize", "lineHeight", "letterSpacing"].includes(f)) n._raw.textStyleId = "";
     }, (n) => {
@@ -923,8 +1031,8 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       const was = this._values[mode];
       this._values[mode] = type === "object" ? { r: f32(v.r), g: f32(v.g), b: f32(v.b), a: f32(v.a ?? 1) } : type === "number" ? f32(v) : v;
       try {
-        // What is written in the font it names is written in the new one from here on.
-        if (type === "string") for (const s of textStyles.values()) if (s._bound.fontFamily) needFont(s.font);
+        // What is written in the font it names, or in its weight, is written in the new one from here on.
+        for (const s of textStyles.values()) if (s._bound.fontFamily || s._bound.fontWeight) needFont(s.font);
       } catch (e) {
         this._values[mode] = was;
         throw e;
@@ -969,13 +1077,13 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     }
     /**
      * Its font as its variables have it by now. A weight no style of the font stands for keeps the last one's name in a
-     * font that can be varied, and in any other is the closest it has, by Figma's documentation.
+     * font that can be varied, and in any other is the closest it has, the bolder of two as close.
      */
     get font(): Any {
       const family = this._bound.fontFamily ? resolve(variables.get(this._bound.fontFamily.id)) : this._raw.fontName.family;
       const weight = this._bound.fontWeight && resolve(variables.get(this._bound.fontWeight.id));
-      const off = (s: string) => Math.abs(STYLES[s] - weight);
-      const named = weight && (stylesOf(family).find((s) => !off(s)) ?? (axes[family]?.includes("wght") ? undefined : stylesOf(family).sort((a, b) => off(a) - off(b))[0]));
+      const off = (s: string) => Math.abs(weightOf(s) - weight);
+      const named = weight && (stylesOf(family).find((s) => !off(s)) ?? (axes[family]?.includes("wght") ? undefined : stylesOf(family).sort((a, b) => off(a) - off(b) || weightOf(b) - weightOf(a))[0]));
       if (named) this._raw.fontName = { ...this._raw.fontName, style: named };
       const { style, variationSettings } = this._raw.fontName;
       return fontName({ family, style, ...(!weight && family === this._raw.fontName.family && variationSettings && { variationSettings }) }, weight || undefined);
@@ -1124,10 +1232,11 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       set._defs = {};
       set._raw.fills = [];
       parent.insertChild(index ?? parent.children.length, set);
-      for (const n of nodes) {
-        if (Object.keys(n._defs!).length) Object.assign(set._defs, n._defs);
-        set.appendChild(n);
-      }
+      for (const n of nodes) set.appendChild(n);
+      // As large as they are together, where they were.
+      const [x, y] = [Math.min(...nodes.map((n) => n._raw.x)), Math.min(...nodes.map((n) => n._raw.y))];
+      for (const n of nodes) Object.assign(n._raw, { x: n._raw.x - x, y: n._raw.y - y });
+      Object.assign(set._raw, { x, y, width: Math.max(...nodes.map((n) => n._raw.x + n.width)), height: Math.max(...nodes.map((n) => n._raw.y + n.height)) });
       return set;
     },
     async listAvailableFontsAsync() { return known.map((f) => ({ fontName: { ...f } })); },
@@ -1183,16 +1292,24 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       setBoundVariableForEffect(e: Any, f: string, v: Any) {
         const type = f === "color" ? "COLOR" : ["radius", "spread", "offsetX", "offsetY"].includes(f) ? "FLOAT" : null;
         if (!type || v?.resolvedType !== type) throw new Error(`in setBoundVariableForEffect: ${f} needs a ${type} variable`);
-        return { ...copy(e), boundVariables: { ...e.boundVariables, [f]: alias(v) } };
+        // It gives back a shadow without the spread it had, but for one that is tied itself.
+        return { ...copy(e), ...(f !== "spread" && !e.boundVariables?.spread && { spread: 0 }), boundVariables: { ...e.boundVariables, [f]: alias(v) } };
       },
     },
     viewport: { scrollAndZoomIntoView() {} },
     commitUndo() {},
   };
+  /** What stands in a copy's slot is known by the copy, the slot and a new number. */
+  const anew = (n: Node, within = ""): void => {
+    if (within) n.id = `${within};${id()}`;
+    for (const c of n._children ?? []) anew(c, within);
+    if (n.type === "INSTANCE") for (const slot of n._slots.values()) if (slot._own) for (const c of slot._children!) anew(c, `I${n.id.replace(/^I/, "")};${slot.id}`);
+  };
   /** The plugin started anew on the same file: no font is loaded and no page, not even the one that is open. */
   const again = () => {
     loaded.clear();
     open.clear();
+    for (const p of pages) anew(p);
   };
   return { figma: figma as unknown as PluginAPI, stopAfter: (n: number) => void (left = n), again };
 }

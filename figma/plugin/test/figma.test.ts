@@ -273,12 +273,22 @@ test.each(["Mine", "Theme=Light"])("nothing can be read of a part with a look ca
 });
 
 test("a slot whose property is deleted stays a slot, with what it holds and no property", async () => {
-  const { set, looks } = await twoLooks(true);
-  const slot = looks[0].children[1];
+  const { set, looks } = await twoLooks();
+  const [slot, second] = looks.map((c) => c.createSlot());
+  const names = () => Object.keys(set.componentPropertyDefinitions).map((k) => k.split("#")[0]).filter((k) => k.startsWith("Slot"));
+  expect(names()).toEqual(["Slot", "Slot 2"]);
+  const { slotContentId } = slot.componentPropertyReferences;
+  second.componentPropertyReferences = { slotContentId };
+  expect(second.name).toBe("Slot");
   slot.appendChild(make("Rectangle"));
-  set.deleteComponentProperty(slot.componentPropertyReferences.slotContentId);
-  expect([slot.type, slot.componentPropertyReferences, slot.children.length]).toEqual(["SLOT", {}, 1]);
-  expect(Object.keys(set.componentPropertyDefinitions).filter((k) => /^Slot/.test(k))).toHaveLength(1);
+  set.deleteComponentProperty(slotContentId);
+  expect([slot.type, slot.componentPropertyReferences, slot.children.length, names()]).toEqual(["SLOT", {}, 1, ["Slot 2"]]);
+});
+
+test("slots of one name in parts that are made looks of one are one property from then on", async () => {
+  const { set, looks } = await twoLooks(true);
+  const keys = Object.keys(set.componentPropertyDefinitions).filter((k) => k.startsWith("Slot"));
+  expect([keys.length, looks.map((c) => c.children[1].componentPropertyReferences.slotContentId)]).toEqual([1, [keys[0], keys[0]]]);
 });
 
 test("a text shows its style's numbers, those a variable gives it too", async () => {
@@ -721,19 +731,26 @@ test("a copy that fills stays as wide as its box in another look, and one with a
   expect([copy.width, copy.layoutSizingHorizontal, copy.minWidth]).toEqual([120, "HUG", 120]);
 });
 
-test.each(["MAX", "CENTER"])("words out of the row, held %s, stay where they start when they change", async (horizontal) => {
+test.each([["LEFT", "MAX"], ["LEFT", "CENTER"], ["RIGHT", "MAX"], ["CENTER", "CENTER"]])("words out of the row, lined up %s and held %s, grow away from the side they are lined up with, in copies too", async (textAlignHorizontal, horizontal) => {
   await figma.loadFontAsync({ family: "Inter", style: "Regular" });
   const c = make("Component");
   c.layoutMode = "HORIZONTAL";
   c.resize(200, 40);
-  const text = Object.assign(make("Text"), { characters: "3" });
+  const text = Object.assign(make("Text"), { characters: "3", textAlignHorizontal });
   c.appendChild(text);
   Object.assign(text, { layoutPositioning: "ABSOLUTE", constraints: { horizontal, vertical: "MIN" } });
   text.x = 150;
+  const key = c.addComponentProperty("Words", "TEXT", "3");
+  text.componentPropertyReferences = { characters: key };
+  const copy = c.createInstance();
+  const at = (n: Any) => ({ LEFT: n.x, RIGHT: n.x + n.width, CENTER: n.x + n.width / 2 })[textAlignHorizontal] as number;
+  const was = at(text);
+  copy.setProperties({ [key]: "99 and more" });
+  expect(at(copy.children[0])).toBeCloseTo(was, 3);
   text.characters = "99 and more";
-  expect(text.x).toBe(150);
+  expect(at(text)).toBeCloseTo(was, 3);
   c.resize(300, 40);
-  expect(text.x).toBe(horizontal === "MAX" ? 250 : 200);
+  expect(at(text)).toBeCloseTo(was + (horizontal === "MAX" ? 100 : 50), 3);
 });
 
 test("a copy held to the right keeps its side when its part grows, and one held to both sides its width", () => {
@@ -837,6 +854,246 @@ test("a copy of a part whose words are in a font that isn't loaded can say somet
   const style = figma.createTextStyle();
   await text.setTextStyleIdAsync(style.id);
   expect(text.fontName).toMatchObject({ family: "Inter", style: "Regular" });
+});
+
+test("a font that can be varied says so of each of its styles, in a text and in a text style; one that can't doesn't", async () => {
+  Object.assign(globalThis, { figma: standIn({ fonts: ["Inter Regular", "Inter/Semi Bold", "Inter Italic", "JetBrains Mono Bold", "Arial Bold"] }).figma });
+  const says = async (family: string, style: string) => {
+    await figma.loadFontAsync({ family, style });
+    const [text, named] = [make("Text"), figma.createTextStyle() as Any];
+    text.fontName = { family, style };
+    named.fontName = { family, style };
+    expect(named.fontName).toEqual(text.fontName);
+    expect(text.fontName).toMatchObject({ family, style });
+    return [text.fontName.variationSettings, text.fontWeight];
+  };
+  expect(await says("Inter", "Regular")).toEqual([{ slnt: 0, wght: 400 }, 400]);
+  expect(await says("Inter", "Semi Bold")).toEqual([{ slnt: 0, wght: 600 }, 600]);
+  expect(await says("Inter", "Italic")).toEqual([{ slnt: -10, wght: 400 }, 400]);
+  expect(await says("JetBrains Mono", "Bold")).toEqual([{ wght: 700 }, 700]);
+  expect(await says("Arial", "Bold")).toEqual([undefined, 700]);
+});
+
+test("a weight tied in a font that can't be varied is the nearest it has, the bolder of two as near, and has to be loaded first", async () => {
+  Object.assign(globalThis, { figma: standIn({ fonts: ["Poppins Regular", "Poppins SemiBold", "Poppins Bold"] }).figma });
+  await figma.loadFontAsync({ family: "Poppins" });
+  const c = figma.variables.createVariableCollection("Type");
+  const weight = figma.variables.createVariable("weight", c, "FLOAT");
+  const to = (n: number) => weight.setValueForMode(c.modes[0].modeId, n);
+  to(650);
+  const style = figma.createTextStyle() as Any;
+  style.fontName = { family: "Poppins", style: "Regular" };
+  style.setBoundVariable("fontWeight", weight);
+  expect(style.fontName).toEqual({ family: "Poppins", style: "Bold" });
+  Object.assign(globalThis, { figma: standIn({ fonts: ["Helvetica Neue/Regular", "Helvetica Neue/Medium"] }).figma });
+  await figma.loadFontAsync({ family: "Helvetica Neue", style: "Regular" });
+  const [d, other] = [figma.variables.createVariableCollection("Type"), figma.createTextStyle() as Any];
+  const its = figma.variables.createVariable("weight", d, "FLOAT");
+  its.setValueForMode(d.modes[0].modeId, 400);
+  other.fontName = { family: "Helvetica Neue", style: "Regular" };
+  other.setBoundVariable("fontWeight", its);
+  expect(() => its.setValueForMode(d.modes[0].modeId, 500)).toThrow('unloaded font "Helvetica Neue Medium"');
+  expect(other.fontName.style).toBe("Regular");
+});
+
+test.each(["DROP_SHADOW", "INNER_SHADOW"])("a %s loses a spread of its own when anything else of it is tied, until it is given again", (type) => {
+  const [ink, collection] = [colour(0, 0, 0, 0.6), figma.variables.createVariableCollection("Sizes")];
+  const size = figma.variables.createVariable("size", collection, "FLOAT");
+  size.setValueForMode(collection.modes[0].modeId, 3);
+  const cast: Any = { type, offset: { x: 1, y: 2 }, radius: 1, spread: 4, color: { r: 0, g: 0, b: 0, a: 1 }, visible: true, blendMode: "NORMAL" };
+  const tie = (e: Any, field: Any) => figma.variables.setBoundVariableForEffect(e, field, field === "color" ? ink.v : size) as Any;
+  const reads = (e: Any) => {
+    const f = make("Frame");
+    f.effects = [e];
+    return [f.effects[0].offset.x, f.effects[0].radius, f.effects[0].spread];
+  };
+  expect([reads(cast), reads(tie(cast, "color")), reads(tie(cast, "radius")), reads(tie(cast, "offsetX"))]).toEqual([[1, 1, 4], [1, 1, 0], [1, 3, 0], [3, 1, 0]]);
+  expect([reads({ ...tie(cast, "color"), spread: 4 }), reads(tie(cast, "spread")), reads(tie(tie(cast, "color"), "spread")), reads(tie(tie(cast, "spread"), "color"))]).toEqual([[1, 1, 4], [1, 1, 3], [1, 1, 3], [1, 1, 3]]);
+});
+
+/** A part with a slot, and another part that has a copy of it. */
+const shelled = () => {
+  const shell = row(make("Component"), "HORIZONTAL", 4);
+  shell.name = "Shell";
+  shell.createSlot().name = "Body";
+  const card = row(make("Component"), "HORIZONTAL", 4);
+  card.name = "Card";
+  const inner = shell.createInstance();
+  card.appendChild(inner);
+  return { shell, card, body: () => inner.children[0] };
+};
+const tree = (n: Any): Any => [n.type, n.name, ...(n.children?.length ? [n.children.map(tree)] : [])];
+
+test("a part's own slot that goes into the slot of a copy is lost without a word: two plain boxes stand there, and its property holds nothing", () => {
+  const { card, body } = shelled();
+  const own = card.createSlot();
+  own.name = "Content";
+  block(own, 30, 10);
+  body().appendChild(own);
+  const plain = ["FRAME", "Content", [["RECTANGLE", "Rectangle"]]];
+  expect(tree(body())).toEqual(["SLOT", "Body", [plain, plain]]);
+  expect([own.removed, body().children.map((n: Any) => n.componentPropertyReferences), Object.keys(card.componentPropertyDefinitions).map((k) => k.split("#")[0])]).toEqual([true, [null, null], ["Content"]]);
+  // In a box that goes there it is a plain box too.
+  const other = shelled();
+  const held = make("Frame");
+  held.name = "box";
+  other.card.appendChild(held);
+  const slot = other.card.createSlot();
+  slot.name = "Content";
+  held.appendChild(slot);
+  other.body().appendChild(held);
+  expect(tree(other.body())).toEqual(["SLOT", "Body", [["FRAME", "box", [["FRAME", "Content"]]]]]);
+});
+
+test("what stands in a copy's slot has other ids the next time a plugin runs, with all that is written on it", () => {
+  const file = standIn();
+  Object.assign(globalThis, { figma: file.figma });
+  const { shell } = shelled();
+  const copy = shell.createInstance();
+  const mine = make("Frame");
+  mine.setSharedPluginData("probe", "id", mine.id);
+  copy.children[0].appendChild(mine);
+  expect(copy.children[0].children[0].id).toBe(mine.id);
+  file.again();
+  const [is, was] = [copy.children[0].children[0].id, mine.getSharedPluginData("probe", "id")];
+  expect([is === was, is.startsWith(`I${copy.id};`), copy.children[0].children[0].getSharedPluginData("probe", "id")]).toEqual([false, true, was]);
+});
+
+test("a look that leaves its part is called by its part and its values, and has its words as a property of its own; back in, it has the part's again", async () => {
+  const { set, looks, words } = await twoLooks(true);
+  const copy = looks[1].createInstance();
+  copy.setProperties({ [words]: "Mine" });
+  figma.currentPage.appendChild(looks[1]);
+  const its = Object.keys(looks[1].componentPropertyDefinitions);
+  expect([looks[1].name, its.map((k) => k.split("#")[0]).sort(), its.includes(words)]).toEqual(["Set/Dark/One", ["Slot", "Words"], false]);
+  expect([looks[1].children[0].componentPropertyReferences.characters, copy.children[0].characters, copy.componentProperties[its.find((k) => k.startsWith("Words"))!].value]).toEqual([its.find((k) => k.startsWith("Words")), "Mine", "Mine"]);
+  expect(Object.keys(set.componentPropertyDefinitions)).toContain(words);
+  set.appendChild(looks[1]);
+  expect([looks[1].name, looks[1].children[0].componentPropertyReferences.characters, copy.children[0].characters]).toEqual(["Theme=Dark, Fill=One", words, "Mine"]);
+  expect(Object.keys(set.componentPropertyDefinitions).filter((k) => k.startsWith("Words"))).toEqual([words]);
+});
+
+test("a look whose value has a slash comes back with a name the part can't be read by, until it is named again", () => {
+  const looks = ["Size=1/2", "Size=1/4"].map((name) => Object.assign(make("Component"), { name }));
+  const set = figma.combineAsVariants(looks, figma.currentPage) as Any;
+  set.name = "Chip";
+  figma.currentPage.appendChild(looks[1]);
+  expect(looks[1].name).toBe("Chip/1/4");
+  set.appendChild(looks[1]);
+  expect(looks[1].name).toBe("Size=1, Property 2=4");
+  expect(() => set.componentPropertyDefinitions).toThrow(/existing errors/);
+  looks[1].name = "Size=1/4";
+  expect(Object.keys(set.componentPropertyDefinitions)).toEqual(["Size"]);
+});
+
+test("words written on a text that has them from a property are the property's from then on, for every look and copy without words of its own", async () => {
+  const { looks, words } = await twoLooks();
+  const [own, never] = [looks[1].createInstance(), looks[1].createInstance()];
+  own.setProperties({ [words]: "Own" });
+  looks[0].children[0].characters = "Written";
+  expect([...looks, own, never].map((n) => n.children[0].characters)).toEqual(["Written", "Written", "Own", "Written"]);
+  looks[1].children[0].componentPropertyReferences = {};
+  expect([own, never].map((n) => n.children[0].characters)).toEqual(["Written", "Written"]);
+});
+
+test("words cut short that are given a size keep their height to themselves, and are cut no longer once how they take their room is written, the same or not", async () => {
+  await figma.loadFontAsync({ family: "Inter", style: "Regular" });
+  for (const [fills, lines] of [[true, 1], [true, 2], [false, 1]] as const) {
+    const f = make("Frame");
+    f.layoutMode = "HORIZONTAL";
+    f.resize(120, 40);
+    const t = Object.assign(make("Text"), { characters: "Words that are a good deal too long for this box" });
+    f.appendChild(t);
+    const says = () => [t.textAutoResize, t.textTruncation, t.maxLines, t.layoutSizingHorizontal, t.width];
+    t.textTruncation = "ENDING";
+    t.maxLines = lines;
+    if (fills) t.layoutSizingHorizontal = "FILL";
+    else t.maxWidth = 80;
+    expect(says()).toEqual(fills ? ["HEIGHT", "ENDING", lines, "FILL", 120] : ["WIDTH_AND_HEIGHT", "ENDING", 1, "HUG", 80]);
+    t.resize(60, t.height);
+    expect(says()).toEqual(["HEIGHT", "ENDING", lines, "FIXED", 60]);
+    t.textAutoResize = fills ? "HEIGHT" : "WIDTH_AND_HEIGHT";
+    expect(says()).toEqual(fills ? ["HEIGHT", "DISABLED", null, "FIXED", 60] : ["WIDTH_AND_HEIGHT", "DISABLED", null, "HUG", 80]);
+    // The other way round it is taken.
+    t.textTruncation = "ENDING";
+    expect(says().slice(0, 3)).toEqual([fills ? "HEIGHT" : "WIDTH_AND_HEIGHT", "ENDING", 1]);
+  }
+});
+
+test("a row that spreads what it holds has no gap left once something in it fills", () => {
+  const f = make("Frame");
+  f.layoutMode = "HORIZONTAL";
+  f.itemSpacing = 10;
+  f.resize(200, 100);
+  const [first, last] = [block(f, 30, 10), block(f, 20, 10)];
+  last.layoutSizingHorizontal = "FILL";
+  expect([box(first), box(last)]).toEqual([[0, 0, 30, 10], [40, 0, 160, 10]]);
+  f.primaryAxisAlignItems = "SPACE_BETWEEN";
+  expect([box(first), box(last), f.itemSpacing]).toEqual([[0, 0, 30, 10], [30, 0, 170, 10], 10]);
+});
+
+test("a part is as large as its looks at first; one that lays them out itself keeps to them along the row, whatever size it is given", () => {
+  const looks = ["Is=One", "Is=Two"].map((name) => {
+    const c = Object.assign(make("Component"), { name });
+    c.resize(50, 25);
+    return c;
+  });
+  const set = figma.combineAsVariants(looks, figma.currentPage) as Any;
+  const says = () => [set.layoutMode, set.layoutSizingHorizontal, set.layoutSizingVertical, set.width, set.height];
+  expect(says()).toEqual(["NONE", "FIXED", "FIXED", 50, 25]);
+  set.layoutMode = "HORIZONTAL";
+  expect(says()).toEqual(["HORIZONTAL", "HUG", "FIXED", 100, 25]);
+  set.resizeWithoutConstraints(400, 200);
+  expect(says()).toEqual(["HORIZONTAL", "HUG", "FIXED", 100, 200]);
+  set.layoutSizingVertical = "HUG";
+  set.resizeWithoutConstraints(400, 200);
+  expect(says()).toEqual(["HORIZONTAL", "HUG", "HUG", 100, 25]);
+});
+
+test("a copy says what is noted on its part, as it is by now, but for what was noted on the copy; what was emptied there stays empty", () => {
+  const c = make("Component");
+  for (const key of ["one", "two"]) c.setSharedPluginData("probe", key, "the part's");
+  const copy = c.createInstance();
+  const says = () => [["one", "two", "three"].map((key) => copy.getSharedPluginData("probe", key)), [...copy.getSharedPluginDataKeys("probe")].sort()];
+  expect(says()).toEqual([["the part's", "the part's", ""], ["one", "two"]]);
+  copy.setSharedPluginData("probe", "one", "");
+  expect(says()).toEqual([["", "the part's", ""], ["two"]]);
+  c.setSharedPluginData("probe", "two", "the part's, later");
+  c.setSharedPluginData("probe", "three", "new");
+  expect(says()).toEqual([["", "the part's, later", "new"], ["three", "two"]]);
+});
+
+test("words typed in a copy go with it to another part, under its property of that name", async () => {
+  const [one, other] = [await twoLooks(), await twoLooks()];
+  const copy = one.looks[0].createInstance();
+  copy.setProperties({ [one.words]: "Typed" });
+  one.set.remove();
+  expect([copy.children[0].characters, copy.componentProperties[one.words].value]).toEqual(["Typed", "Typed"]);
+  copy.swapComponent(other.looks[0]);
+  expect([copy.children[0].characters, copy.componentProperties[other.words].value]).toEqual(["Typed", "Typed"]);
+});
+
+test("what a copy copies lives on when it is deleted: in its part when all of that went, alone and by another name when only the look did", async () => {
+  const [whole, look] = [await twoLooks(), await twoLooks()];
+  const copies = [whole, look].map((s) => s.looks[0].createInstance());
+  whole.set.remove();
+  look.looks[0].remove();
+  const mains = await Promise.all(copies.map((c) => c.getMainComponentAsync()));
+  expect(mains.map((m) => [m.name, m.removed, m.parent?.type ?? null])).toEqual([["Theme=Light, Fill=One", false, "COMPONENT_SET"], ["Set/Light/One", false, null]]);
+  expect(copies.map((c) => Object.keys(c.componentProperties).find((k) => k.startsWith("Words#")) === (c === copies[0] ? whole : look).words)).toEqual([true, false]);
+});
+
+test("a double of a copy holds what the copy's slots do, known at once by the double and the slot", async () => {
+  const { looks } = await twoLooks(true);
+  const copy = looks[0].createInstance();
+  const mine = make("Rectangle");
+  mine.name = "Mine";
+  copy.children[1].appendChild(mine);
+  const double = copy.clone();
+  const [held] = double.children[1].children;
+  expect([held.name, held.id.startsWith(`I${double.id};${copy.children[1].id.split(";").at(-1)};`), copy.children[1].children[0].id === mine.id]).toEqual(["Mine", true, true]);
+  double.children[1].children[0].name = "Theirs";
+  expect([copy.children[1].children[0].name, double.children[1].children[0].name]).toEqual(["Mine", "Theirs"]);
 });
 
 /** A file with a font that can be varied, Inter, and one that can't, Poppins, all loaded, and a variable for a family and a weight. */

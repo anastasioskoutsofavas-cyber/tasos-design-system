@@ -22,12 +22,14 @@ export function withKey(set: Set, key: string): ComponentNode | undefined {
 export const lookIn = (walk: Walk, set: Set, key: string): ComponentNode | undefined => walk.went.get(key) ?? withKey(set, key);
 
 /**
- * A look that is outside its set, after a stop or by hand. One that a person gave another name is theirs: a double they
- * made of it, when it was deleted, is no reason to take that.
+ * A look that is outside its set, after a stop or by hand. Figma then calls it by its part and its values, as in
+ * Chip/Light/Step. One that a person gave another name is theirs: a double they made of it, when it was deleted, is no
+ * reason to take that.
  */
 export function strayLook(walk: Walk, key: string, name: string): ComponentNode | undefined {
   const n = walk.tops.get(key);
-  return n?.type === "COMPONENT" && (n.name === name || n.name.endsWith(`/${name}`)) ? n : undefined;
+  const values = name.split(", ").map((p) => p.split("=")[1]).join("/");
+  return n?.type === "COMPONENT" && (n.name === name || n.name.endsWith(`/${values}`)) ? n : undefined;
 }
 
 /** What a look's name says, property by property. None when it isn't a look's name. */
