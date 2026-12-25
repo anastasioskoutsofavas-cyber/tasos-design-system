@@ -24,6 +24,8 @@ export interface Setting {
   theirs?: boolean;
   /** Said in place of the two values, when they are too long to read. */
   says?: string;
+  /** What else that does in the file. */
+  and?: string;
   /** Figma changed it, not a person. */
   figmas?: boolean;
   /** Only written beside a value: when the code changes it, that goes without saying where something else of the thing is said. */
@@ -206,7 +208,7 @@ export async function settle(walk: Walk, thing: Thing, label: string, key: strin
       if (!quiet) {
         const goes = byHand ? undefined : s.goes;
         const what = s.field ? `${goes?.label ?? label}: ${word}` : label;
-        walk.changes.push({ key: goes?.key ?? key, what: byHand ? "by hand" : "change", ...(s.aside || goes ? { aside: true } : {}), says: byHand ? byThem(label, s, last[s.field], now) : says ? `${what} ${says}` : `${what} ${many(word) ? "go" : "goes"} from ${is} to ${to}` });
+        walk.changes.push({ key: goes?.key ?? key, what: byHand ? "by hand" : "change", ...(s.aside || goes ? { aside: true } : {}), says: byHand ? byThem(label, s, last[s.field], now) : says ? `${what} ${says}` : `${what} ${many(word) ? "go" : "goes"} from ${is} to ${to}${s.and ? `, and ${s.and}` : ""}` });
       }
       if (walk.write) await s.set();
     }

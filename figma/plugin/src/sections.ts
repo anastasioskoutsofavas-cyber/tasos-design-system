@@ -195,12 +195,12 @@ function renameProperties(walk: Walk, c: Component, set: ComponentSetNode) {
       }
     }
     if (note(set, `property/${p.name}`)) continue;
-    const on = c.variants.flatMap((v) => {
+    const its = c.variants.flatMap((v) => {
       const look = lookIn(walk, set, `${c.key}/${lookName(v.look)}`);
-      return look ? reached(v.tree, look, p.name, "").flatMap(({ node }) => reaches(node) ?? []) : [];
+      return look ? reached(v.tree, look, on(p.name), "").flatMap(({ node }) => reaches(node) ?? []) : [];
     });
     const old = noted(set, "property/").filter((name) => !c.props.some((o) => o.name === name));
-    const was = old.find((name) => on.some((id) => numberIn(id) === note(set, `property/${name}`)));
+    const was = old.find((name) => its.some((id) => numberIn(id) === note(set, `property/${name}`)));
     const id = was && propertyOf(walk, set, was);
     if (!id) continue;
     const theirs = !id.startsWith(`${was}#`);
@@ -220,6 +220,30 @@ function renameProperties(walk: Walk, c: Component, set: ComponentSetNode) {
 
 /** The part's properties, and which layer each reaches in every look. `quiet` is for a part just made. */
 async function properties(walk: Walk, c: Component, set: ComponentSetNode, quiet: boolean) {
+  // Words that are a property no longer are taken off it: copies would go on showing what it holds.
+  const numbers = new Map(noted(set, "property/").map((name) => [note(set, `property/${name}`), name]));
+  for (const v of c.variants) {
+    const look = lookIn(walk, set, `${c.key}/${lookName(v.look)}`);
+    const fixed = look ? reached(v.tree, look, (l) => l.kind === "text" && l.prop === undefined, `${c.name}, ${lookName(v.look)}`) : [];
+    for (const { layer, node, label } of fixed) {
+      const text = node as TextNode;
+      const was = () => numbers.get(numberIn(reaches(text) ?? "#")) ?? null;
+      const name = was();
+      await settle(walk, text, label, keyOf(text), [{
+        field: "property",
+        want: null,
+        now: was,
+        set: () => {
+          const by = { ...text.componentPropertyReferences };
+          delete by.characters;
+          text.componentPropertyReferences = by;
+          text.characters = layer.words ?? "";
+        },
+        and: "the words typed in copies go",
+        ...(name && !c.props.some((p) => p.name === name) ? { goes: { key: `${c.key}/off/${name}`, label: c.name } } : {}),
+      }], quiet || walk.made.has(text.id));
+    }
+  }
   for (const p of c.props) {
     if (p.kind !== "TEXT") continue;
     const first = p.default ?? "";
@@ -239,14 +263,14 @@ async function properties(walk: Walk, c: Component, set: ComponentSetNode, quiet
     const property = id;
     const reach = c.variants.flatMap((v) => {
       const look = lookIn(walk, set, `${c.key}/${lookName(v.look)}`);
-      return look ? (reached(v.tree, look, p.name, `${c.name}, ${lookName(v.look)}`) as { node: TextNode; label: string }[]) : [];
+      return look ? (reached(v.tree, look, on(p.name), `${c.name}, ${lookName(v.look)}`) as { node: TextNode; label: string }[]) : [];
     });
     for (const { node: text, label } of reach) {
       await settle(walk, text, label, keyOf(text), [{
         field: "property",
         want: p.name,
         // Words someone took off it and wrote anew are written over, so they are named.
-        now: () => (text.componentPropertyReferences?.characters === property ? p.name : text.characters === set.componentPropertyDefinitions[property].defaultValue ? null : `"${text.characters}"`),
+        now: () => (reaches(text) === property ? p.name : [had(text).characters, set.componentPropertyDefinitions[property].defaultValue].includes(text.characters) ? null : `"${text.characters}"`),
         set: () => void (text.componentPropertyReferences = { ...text.componentPropertyReferences, characters: property }),
       }], fresh || walk.made.has(text.id));
     }
@@ -258,13 +282,14 @@ async function properties(walk: Walk, c: Component, set: ComponentSetNode, quiet
   }
 }
 
-/** The texts, or the slots, of a look that a property reaches, and what each is called to a person. */
-function reached(layer: Layer, node: SceneNode, prop: string, label: string): { node: TextNode | SlotNode; label: string }[] {
-  if (layer.prop !== undefined && layer.prop === prop) return [{ node: node as TextNode | SlotNode, label }];
+const on = (prop: string) => (layer: Layer) => layer.prop === prop;
+/** The texts, or the slots, of a look that are on a property, or on none, and what each is called to a person. */
+function reached(layer: Layer, node: SceneNode, is: (layer: Layer) => boolean, label: string): { layer: Layer; node: TextNode | SlotNode; label: string }[] {
+  if (is(layer)) return [{ layer, node: node as TextNode | SlotNode, label }];
   if (!layer.layers || !("children" in node)) return [];
   return layer.layers.flatMap((l) => {
     const child = mine(node, `${keyOf(node)}/${l.name}`, l);
-    return child ? reached(l, child, prop, `${label}, ${l.name}`) : [];
+    return child ? reached(l, child, is, `${label}, ${l.name}`) : [];
   });
 }
 

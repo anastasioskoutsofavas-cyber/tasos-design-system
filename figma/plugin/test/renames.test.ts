@@ -126,6 +126,57 @@ test("words the code calls something else are the same property, so copies keep 
   expect([wordsIn(copy), wordsIn(example)]).toEqual([["Our terms"], ["Our terms"]]);
 });
 
+/** The kit where the words of Chip, or of one look of it, are written in the code. */
+const wordsFixed = (words: string, all = true) => later((k) => {
+  const chip = partOf(k, "chip");
+  for (const v of all ? chip.variants : chip.variants.slice(0, 1)) {
+    const text = v.tree.layers![0];
+    delete text.prop;
+    text.words = words;
+  }
+  if (!all) return;
+  chip.props = [];
+  for (const l of allLayers(k)) if (l.of === "chip") delete l.set;
+});
+
+test("words that are a property no longer are the code's in every copy, and what goes with that is said", async () => {
+  const chip = drawn("chip");
+  const example = drawn("example/chip-step/light");
+  const id = Object.keys(chip.componentPropertyDefinitions).find((p) => p.startsWith("Words"))!;
+  example.setProperties({ [Object.keys(example.componentProperties).find((p) => p.startsWith("Words"))!]: "Typed" });
+  const next = wordsFixed("Sent");
+  const says = await again(next);
+  expect(says).toContain("Chip: property goes from Words to nothing, and the words typed in copies go");
+  expect(says).toContain("Chip, Theme=Light, Fill=Step, words: words go from Drafts the reply to Sent");
+  expect(says).toContain("Chip: its property Words is no longer in the code. It stays until you delete it");
+  expect([chip.children.map(wordsIn), wordsIn(example)]).toEqual([chip.children.map(() => ["Sent"]), ["Sent"]]);
+  // It is only told what is left over, until someone deletes that.
+  file.again();
+  expect((await plan(next)).map((c) => c.says)).toEqual(["Chip: its property Words is no longer in the code. It stays until you delete it"]);
+  chip.deleteComponentProperty(id);
+  expect(await again(next)).toEqual([]);
+  // And back.
+  expect(await again(kit)).toContain("Chip: a property for its words, Words");
+  expect([chip.children.map(wordsIn), wordsIn(example)]).toEqual([chip.children.map(() => ["Drafts the reply"]), ["Drafts the reply"]]);
+});
+
+test("one look's words that are a property no longer leave the others on it", async () => {
+  const chip = drawn("chip");
+  const says = await again(wordsFixed("Drafts the reply", false));
+  expect(says).toEqual(["Chip, Theme=Light, Fill=Step, words: property goes from Words to nothing, and the words typed in copies go"]);
+  expect(chip.children.map((look: Any) => Boolean(look.children[0].componentPropertyReferences?.characters))).toEqual(chip.children.map((_: Any, i: number) => i > 0));
+  // Words a person put on it, that the code has as they are.
+  const text = chip.children[0].children[0];
+  text.componentPropertyReferences = { characters: Object.keys(chip.componentPropertyDefinitions).find((p) => p.startsWith("Words"))! };
+  expect(await again(wordsFixed("Drafts the reply", false))).toEqual(["Chip, Theme=Light, Fill=Step, words: property was changed by hand from nothing to Words"]);
+  // The code's own words, that it makes the property's again, are nobody's change. Words someone typed there are.
+  await again(wordsFixed("Sent", false));
+  expect(await again(kit)).toEqual(["Chip, Theme=Light, Fill=Step, words: property goes from nothing to Words"]);
+  await again(wordsFixed("Sent", false));
+  text.characters = "Typed";
+  expect(await again(kit)).toEqual(['Chip, Theme=Light, Fill=Step, words: property was changed by hand from nothing to "Typed"']);
+});
+
 test("a property a person gave a name of their own keeps it, whatever the code calls it", async () => {
   const chip = drawn("chip");
   const id = Object.keys(chip.componentPropertyDefinitions).find((p) => p.startsWith("Words"))!;

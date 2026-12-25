@@ -1,9 +1,10 @@
 // Draws a kit in the file that is open, or says what drawing it would do. Both are one walk over the kit: the plan is
 // the walk without writing, so what a person says yes to is what is done.
 import { checkKit, lookName, type Kit } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
-import { keep, keyOf, mark, note, own, rowKey } from "./keys.ts";
+import { keep, keyOf, mark, note, noted, own, rowKey } from "./keys.ts";
 import { layOut } from "./layout.ts";
 import { readable, renameLooks, withKey } from "./looks.ts";
+import { anyPropertyOf } from "./properties.ts";
 import { drawExamples, drawFoundations, drawParts, drawSections, readPage, stampOf } from "./sections.ts";
 import { forgetUnasked, gone, learn, type Change, type Walk } from "./settle.ts";
 import { drawStyles, loadFonts, loadWritten, readStyles } from "./styles.ts";
@@ -105,8 +106,18 @@ function sayGone(walk: Walk) {
     }
     if (n.type !== "COMPONENT_SET") continue;
     const c = components.find((p) => p.key === key);
-    if (!c) gone(walk, key, n.name);
-    else for (const v of n.children) {
+    if (!c) {
+      gone(walk, key, n.name);
+      continue;
+    }
+    const used = c.props.map((p) => anyPropertyOf(walk, n, p.name));
+    for (const name of noted(n, "property/")) {
+      const id = anyPropertyOf(walk, n, name);
+      if (id && !used.includes(id) && n.componentPropertyDefinitions[id].type === "TEXT") gone(walk, `${key}/property/${name}`, `${c.name}: its property ${id.slice(0, id.lastIndexOf("#"))}`);
+      // Deleted since, as it was told: nobody's change of the code's when the code has it again.
+      if (!id && walk.write && !c.props.some((p) => p.name === name)) keep(n, `property/${name}`, "");
+    }
+    for (const v of n.children) {
       const look = keyOf(v).slice(key.length + 1);
       if ([...walk.went.values()].some((w) => w.id === v.id)) continue;
       if (withKey(n, keyOf(v))?.id !== v.id) walk.unexplained.push({ layer: `${c.name}, ${v.name}`, field: "layer", value: "there", reason: "the code doesn't have it" });
