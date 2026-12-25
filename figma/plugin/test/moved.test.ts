@@ -153,11 +153,15 @@ test("what a person did to a layer the code makes another kind of, and to what g
   await draw(last("box"));
   const extra = () => one("nav/Theme=Light").children.at(-1);
   const [note, icon, chip] = extra().children;
+  extra().paddingLeft = 12;
+  extra().itemSpacing = 6;
   note.fills = [red];
   icon.findOne((n: Any) => n.type === "VECTOR").strokes = [red];
   chip.setProperties({ [Object.keys(chip.componentProperties).find((p) => p.startsWith("Words#"))!]: "Mine" });
   expect((await again(last("words"))).filter((s) => s.includes("Light"))).toEqual([
     "change: Nav, Theme=Light, extra is now text",
+    "by hand: Nav, Theme=Light, extra: left padding was changed by hand from 0 to 12",
+    "by hand: Nav, Theme=Light, extra: gap was changed by hand from 0 to 6",
     "by hand: Nav, Theme=Light, extra, note: fill was changed by hand from color/ink to #ff0000",
     expect.stringMatching(/^by hand: Nav, Theme=Light, extra, icon: line was changed by hand from .* to #ff0000$/),
     "by hand: Nav, Theme=Light, extra, chip: Words was changed by hand from One to Mine",

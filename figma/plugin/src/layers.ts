@@ -78,22 +78,27 @@ function holdsTheirs(walk: Walk, n: SceneNode, key: string, over: readonly Scene
   return (n as Parent).children.some((c) => !over.some((o) => o.id === c.id) && (!keyOf(c).startsWith(`${key}/`) || holdsTheirs(walk, c, key)));
 }
 
-/** What a person sees of a layer and can change there, told from the layer alone: for one the code has no more. */
+/** Everything the plugin noted of a layer, read from the layer alone: for one the code has no more. */
 function seenOf(walk: Walk, n: SceneNode): Setting[] {
   const as = (field: string, now: Setting["now"], called?: string): Setting => ({ field, ...(called && { called }), want: null, now, set: () => {} });
   const read = (field: string, into: readonly string[] = [field]) => as(field, () => heldBy(walk, n, into));
-  const all = [...("fills" in n ? [paintSetting(walk, n, "fills", [])] : []), ...("strokes" in n ? [paintSetting(walk, n as Shaped, "strokes", [])] : []), shown(n), read("opacity")];
+  const own = [shown(n)];
+  if ("fills" in n) own.push(paintSetting(walk, n, "fills", []));
+  if ("strokes" in n) own.push(paintSetting(walk, n as Shaped, "strokes", []));
+  if ("effects" in n) own.push(shadowSetting(walk, n, []));
+  if (n.type === "TEXT") own.push(as("textStyle", () => ({ tie: walk.keys.get(String(n.textStyleId)) ?? "none of the kit's" })));
+  else if (n.type !== "VECTOR") own.push(read("cornerRadius", CORNERS), read("strokeWeight", SIDES));
   if (n.type === "INSTANCE") {
     const words = Object.entries(propertiesOf(n)).filter(([, p]) => p.type === "TEXT");
     const look = async () => {
       const main = await n.getMainComponentAsync();
       return (main && keyOf(main)) || "a part the code doesn't have";
     };
-    return [shown(n), as("look", look), ...words.map(([id, p]) => as(`property ${numberIn(id)}`, () => p.value as string, id.slice(0, id.lastIndexOf("#"))))];
+    own.push(as("look", look), ...words.map(([id, p]) => as(`property ${numberIn(id)}`, () => p.value as string, id.slice(0, id.lastIndexOf("#")))));
   }
-  if (n.type === "TEXT") return [...all, as("characters", () => n.characters), as("textStyle", () => ({ tie: walk.keys.get(String(n.textStyleId)) ?? "none of the kit's" }))];
-  if (n.type === "VECTOR") return [...all, read("strokeWeight")];
-  return [...all, ...("effects" in n ? [shadowSetting(walk, n, [])] : []), read("cornerRadius", CORNERS), ...CORNERS.map((c) => read(c)), read("strokeWeight", SIDES), ...SIDES.map((s) => read(s))];
+  // The rest is noted as Figma has it, but for what it keeps in a form of its own. A layer's name is anyone's.
+  const rest = Object.keys(had(n)).filter((f) => f in n && !own.some((s) => s.field === f) && !["constraints", "fontName", "name"].includes(f));
+  return [...own, ...rest.map((f) => read(f))];
 }
 
 /** Says what a person did to a layer that goes, for the code has another in its place, and to those that go with it. */
