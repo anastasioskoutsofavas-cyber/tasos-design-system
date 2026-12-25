@@ -130,5 +130,5 @@ test("one word of the plugin's in another size, or underlined, is said as a chan
   await draw(kit);
   expect([heading.fontSize, await plan(kit)]).toEqual([size, []]);
   heading.setRangeTextDecoration(0, 2, "UNDERLINE");
-  expect(await said(kit)).toEqual(["Chip: its heading: underline was changed by hand from NONE to different values"]);
+  expect(await said(kit)).toEqual(["Chip: its heading: decoration was changed by hand from none to different values"]);
 });

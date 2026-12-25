@@ -206,6 +206,9 @@ test("tokens may be read by a function that waits for something, such as a file"
     const variables = kit.variables.map((v) => (v.css === "--quiet" ? { ...v, value: Number(v.value) / 100 } : v));
     const { kit: own } = await generate({ ...settings, tokens: async () => ({ variables, skipped }), folder, storybook: site.address } as unknown as Parameters<typeof generate>[0]);
     expect(own).toEqual(kit);
+    // One that gives only the list is told what is missing.
+    const list = { ...settings, tokens: async () => variables, folder, storybook: site.address } as unknown as Parameters<typeof generate>[0];
+    await expect(generate(list)).rejects.toThrow(/^"tokens" in the settings has to give \{ variables, skipped \}, each a list\.$/);
   } finally {
     site.close();
   }

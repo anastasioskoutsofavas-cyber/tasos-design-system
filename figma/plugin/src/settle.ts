@@ -144,12 +144,28 @@ export function say(v: Held): string {
 
 const WORDS: Record<string, string> = {
   fills: "fill", strokes: "line", effects: "shadow", fontName: "font", cornerSmoothing: "corners' smoothing", characters: "words", itemSpacing: "gap", cornerRadius: "corners", strokeWeight: "line's width", strokeAlign: "line's side", textStyle: "text style",
-  paddingLeft: "left padding", paddingRight: "right padding", paddingTop: "top padding", paddingBottom: "bottom padding", textDecoration: "underline", visible: "visibility",
+  paddingLeft: "left padding", paddingRight: "right padding", paddingTop: "top padding", paddingBottom: "bottom padding", visible: "visibility",
+  layoutMode: "direction", primaryAxisAlignItems: "alignment along its direction", counterAxisAlignItems: "alignment across its direction", layoutSizingHorizontal: "horizontal resizing", layoutSizingVertical: "vertical resizing",
+  clipsContent: "clip content", strokesIncludedInLayout: "line in the layout", insetX: "distance from its part, across", insetY: "distance from its part, down",
+  textAutoResize: "resizing", textTruncation: "truncation", textAlignHorizontal: "text alignment", textCase: "case", textDecoration: "decoration",
 };
 const wordFor = (field: string) => WORDS[field] ?? (field.includes(" ") ? field : field.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`));
 
+/** What Figma's panel calls its constants, where that isn't the same in small letters. */
+const CHOICES: Record<string, string> = {
+  MIN: "start", MAX: "end", HUG: "hug contents", FILL: "fill container", WIDTH_AND_HEIGHT: "auto width", HEIGHT: "auto height", "textAutoResize NONE": "fixed size", DISABLED: "off", ENDING: "on", ORIGINAL: "as typed", true: "on", false: "off",
+};
+const PINNED: Record<string, string>[] = [{ MIN: "left", MAX: "right", STRETCH: "left and right" }, { MIN: "top", MAX: "bottom", STRETCH: "top and bottom" }];
+const CHOSEN = /^(layoutMode|layoutSizing.*|(primary|counter)AxisAlignItems|clipsContent|strokesIncludedInLayout|strokeAlign|constraints|text(AutoResize|Truncation|AlignHorizontal|Case|Decoration)|lineHeight)$/;
+/** A field's value as a person reads it. */
+function told({ field }: Setting, v: Held): string {
+  if ((typeof v !== "string" && typeof v !== "boolean") || !CHOSEN.test(field)) return say(v);
+  return String(v).replace(/\b([A-Z_]+|true|false)\b/g, (c, _, at) => (field === "constraints" ? `${PINNED[at ? 1 : 0][c] ?? c.toLowerCase()}${at ? "" : ","}` : CHOICES[`${field} ${c}`] ?? CHOICES[c] ?? c.toLowerCase().replace(/_/g, " ")));
+}
+
+const many = (word: string) => /^(words|corners|constraints|max lines)$/.test(word);
 /** A field someone changed, as it is said to them. */
-const byThem = (label: string, s: Setting, was: Held, now: Held) => `${s.field ? `${label}: ${s.called ?? wordFor(s.field)}` : label} was changed by hand${s.says || say(was) === say(now) ? "" : ` from ${say(was)} to ${say(now)}`}`;
+const byThem = (label: string, s: Setting, was: Held, now: Held, word = s.called ?? wordFor(s.field)) => `${s.field ? `${label}: ${word}` : label} ${many(word) ? "were" : "was"} changed by hand${s.says || told(s, was) === told(s, now) ? "" : ` from ${told(s, was)} to ${told(s, now)}`}`;
 
 /** What someone did to a thing that is made again in another kind, which has the code's values: said, for it goes with the old one. */
 export async function sayTheirs(walk: Walk, thing: Thing, label: string, key: string, settings: Setting[]) {
@@ -178,18 +194,19 @@ export async function settle(walk: Walk, thing: Thing, label: string, key: strin
     if (right) {
       for (const { value, why } of s.each ?? [s.want].flat().map((value) => ({ value, why: s.why }))) {
         if (isTie(value)) walk.tied++;
-        else if (why) walk.plain.push({ layer: label, field: word, value: say(value), reason: why });
+        else if (why) walk.plain.push({ layer: label, field: word, value: told(s, value), reason: why });
       }
     }
     const byHand = !s.figmas && s.field in last && !same(now, last[s.field]);
     if (!right && !(s.theirs && byHand)) {
       // Two gradients of the same colours read alike: then it is said only that they differ.
-      const says = s.says ?? (say(now) === say(s.want) ? "changes" : undefined);
-      walk.unexplained.push({ layer: label, field: word, ...(says ? { value: "not the code's", reason: "the code has another" } : { value: say(now), reason: `the code has ${say(s.want)}` }) });
+      const [is, to] = [told(s, now), told(s, s.want)];
+      const says = s.says ?? (is === to ? (many(word) ? "change" : "changes") : undefined);
+      walk.unexplained.push({ layer: label, field: word, ...(says ? { value: "not the code's", reason: "the code has another" } : { value: is, reason: `the code has ${to}` }) });
       if (!quiet) {
         const goes = byHand ? undefined : s.goes;
         const what = s.field ? `${goes?.label ?? label}: ${word}` : label;
-        walk.changes.push({ key: goes?.key ?? key, what: byHand ? "by hand" : "change", ...(s.aside || goes ? { aside: true } : {}), says: byHand ? byThem(label, s, last[s.field], now) : says ? `${what} ${says}` : `${what} goes from ${say(now)} to ${say(s.want)}` });
+        walk.changes.push({ key: goes?.key ?? key, what: byHand ? "by hand" : "change", ...(s.aside || goes ? { aside: true } : {}), says: byHand ? byThem(label, s, last[s.field], now) : says ? `${what} ${says}` : `${what} ${many(word) ? "go" : "goes"} from ${is} to ${to}` });
       }
       if (walk.write) await s.set();
     }

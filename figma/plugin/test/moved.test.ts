@@ -67,7 +67,7 @@ test("a token's row that goes to a new group brings what a person did to it, and
   await type(row.children.find((n: Any) => n.name === "value"), "Only between cards");
   row.fills = [red];
   const said = await planned(later((k) => void (k.variables.find((v) => v.key === "Size and type/space/3")!.name = "gap/3")));
-  expect(said).toContain("by hand: Foundations: Gap, gap/3, value: words was changed by hand from 0.75rem to Only between cards");
+  expect(said).toContain("by hand: Foundations: Gap, gap/3, value: words were changed by hand from 0.75rem to Only between cards");
   expect(said).toContain("by hand: Foundations: Gap, gap/3: fill was changed by hand from nothing to #ff0000");
   expect(said).toContain("make: Foundations: Gap");
 });
@@ -78,7 +78,7 @@ test("a part someone deleted is made again round its heading and its grounds, an
   one("chip").remove();
   const said = await planned();
   expect(said).toContain("make: Chip, in 8 looks");
-  expect(said).toContain("by hand: Chip: its heading: words was changed by hand from Chip to Chip, for diagrams only");
+  expect(said).toContain("by hand: Chip: its heading: words were changed by hand from Chip to Chip, for diagrams only");
   expect(said).toContain("by hand: Chip: its light ground: fill was changed by hand from color/paper to #ff0000");
   expect(said.filter((s) => s.startsWith("make: Chip"))).toEqual(["make: Chip, in 8 looks"]);
   await again();

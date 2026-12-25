@@ -6,6 +6,7 @@ import { accessSync, constants, createReadStream, existsSync, mkdirSync, mkdtemp
 import { createServer } from "node:http";
 import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 import { openBrowser, sessionOf } from "./browser.mjs";
 import { FORMAT, checkKit, lookName, coloursOf } from "./kit-format.mjs";
 import { endsOf, readTokens, sameInBoth } from "./read-tokens.mjs";
@@ -134,7 +135,9 @@ export async function generate(settings, { check = false } = {}) {
     const first = settings.parts.map((map) => ({ map, look: looksOf(map)[0] }));
     /** The examples that show nothing: each part says so itself, by its name. @type {Error[]} */
     const lost = [];
-    tokens = (await settings.tokens?.()) ?? (await readTokens(browser, first.map(({ map, look }) => ({ url: site.example(forLook(map.story, look)), root: forLook(map.root, look) })), settings.dark, lost));
+    const own = await settings.tokens?.();
+    if (own && ![own.variables, own.skipped].every(Array.isArray)) throw new Error('"tokens" in the settings has to give { variables, skipped }, each a list.');
+    tokens = own ?? (await readTokens(browser, first.map(({ map, look }) => ({ url: site.example(forLook(map.story, look)), root: forLook(map.root, look) })), settings.dark, lost));
     const { variables } = tokens;
     const ground = [settings.ground.paper, settings.ground.ink].flatMap((name) => variables.find((v) => v.key === `Colour light/${name}`)?.css ?? []);
     /** @type {{ part: string, says: string, why: string }[]} */
@@ -287,7 +290,11 @@ export function reportOf({ variables, skipped, components, commit, chosenFonts }
  * a browser takes no picture of what is over the edge.
  * @param {import("playwright").Page} page @param {{ x: number, y: number, width: number, height: number }} box @returns {Promise<Buffer>}
  */
-export async function pictureOf(page, box) {
+export const pictureOf = (page, box) => taken(page, box).catch((e) => {
+  throw new Error(`The browser took no picture of it: ${stripVTControlCharacters(e.message).split("\n")[0]}`, { cause: e });
+});
+/** @param {import("playwright").Page} page @param {{ x: number, y: number, width: number, height: number }} box @returns {Promise<Buffer>} */
+async function taken(page, box) {
   const clip = { x: box.x - ROOM, y: box.y - ROOM, width: box.width + 2 * ROOM, height: box.height + 2 * ROOM };
   const seen = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
   if (clip.x >= 0 && clip.y >= 0 && clip.x + clip.width <= seen.width && clip.y + clip.height <= seen.height) return page.screenshot({ clip, scale: "device" });

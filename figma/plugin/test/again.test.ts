@@ -236,6 +236,21 @@ test("a renamed layer, part, section or variable is still found, and keeps its n
   expect(page().findAll()).toHaveLength(count);
 });
 
+test("what Figma has a constant for is said as its panel has it, and what someone typed as they typed it", async () => {
+  await draw(kit);
+  const look = drawn("chip/Theme=Light, Fill=Step");
+  Object.assign(look, { layoutMode: "VERTICAL", counterAxisAlignItems: "MAX", clipsContent: true });
+  drawn("title-bar/Theme=Light/title").constraints = { horizontal: "MIN", vertical: "STRETCH" };
+  drawn("chip/heading").characters = "HUG";
+  expect((await said()).sort()).toEqual([
+    "Chip, Theme=Light, Fill=Step: alignment across its direction was changed by hand from center to end",
+    "Chip, Theme=Light, Fill=Step: clip content was changed by hand from off to on",
+    "Chip, Theme=Light, Fill=Step: direction was changed by hand from horizontal to vertical",
+    "Chip: its heading: words were changed by hand from Chip to HUG",
+    "Title bar, Theme=Light, title: constraints were changed by hand from center, center to left, top and bottom",
+  ]);
+});
+
 test("a variable's name follows the code's, and its key keeps it the same variable", async () => {
   await draw(kit);
   const space = await variable("Size and type/space/3");
@@ -261,7 +276,7 @@ test("a text style with no line height of its own has Figma's", async () => {
 test("capitals and the space between letters are the text style's, and go when the code drops them", async () => {
   const wide = later((k) => void Object.assign(k.textStyles.find((s) => s.name === "Chip")!.fields, { textCase: { value: "UPPER", plain: "text-transform: uppercase" }, letterSpacing: { value: 1.5, plain: "letter-spacing: 1.5px" } }));
   await draw(kit);
-  expect(await said(wide)).toEqual(["The text style Chip: letter spacing goes from 0 to 1.5", "The text style Chip: text case goes from ORIGINAL to UPPER"]);
+  expect(await said(wide)).toEqual(["The text style Chip: letter spacing goes from 0 to 1.5", "The text style Chip: case goes from as typed to upper"]);
   await draw(wide);
   const style = (await figma.getLocalTextStylesAsync()).find((s) => s.name === "Chip")!;
   expect([style.textCase, style.letterSpacing]).toEqual(["UPPER", { unit: "PIXELS", value: 1.5 }]);
@@ -458,7 +473,7 @@ test("what the code no longer gives a copy is its part's own again: its words an
   const says = (await said(next)).filter((s) => s.includes("Light")).sort();
   expect(says).toEqual([
     "Nav links, Theme=Light, links, about link: Words goes from About to Work",
-    "Nav, Theme=Light, title-bar, nav-links: layout sizing horizontal goes from FILL to HUG",
+    "Nav, Theme=Light, title-bar, nav-links: horizontal resizing goes from fill container to hug contents",
     "Nav, Theme=Light, title-bar, path-title is no longer in the code. It stays until you delete it",
   ]);
   await draw(next);
