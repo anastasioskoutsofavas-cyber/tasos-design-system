@@ -117,7 +117,7 @@ organism.
 
 | Approach | Trade-off | Verdict |
 | --- | --- | --- |
-| This repository becomes the design system, with its own Astro website and Storybook on GitHub Pages; the portfolio installs its releases | A public project a recruiter can find on its own; the site's deploy stays as it is. A component change takes two pull requests, one for the release and one for the site to take it up, which releases can batch | **Chosen** by the owner, 19 Dec 2026 |
+| This repository becomes the design system, with its own Astro website and Storybook on GitHub Pages; the portfolio installs its releases | A public project anyone can find on its own; the site's deploy stays as it is. A component change takes two pull requests, one for the release and one for the site to take it up, which releases can batch | **Chosen** by the owner, 19 Dec 2026 |
 | The same, but the website and the Storybooks are served from the portfolio's own address | One domain for visitors. But five Storybooks would add thousands of files to every one of the site's deploys | Dropped |
 | One repository for the site and the system together | A component and the page using it change in one pull request. But it restructures the live site's code, checks and deploy, which is the riskiest option. The checks get slower, and the system isn't a project anyone can find on its own | Dropped |
 
@@ -140,7 +140,7 @@ organism.
 - **Storybook:** one per framework, joined into one front door.
 - **The website:** the atomic map as home, Terminal-session pages for components. Each page's framework switch
   shows that framework's real component.
-- **The repository's name:** `tasos-design-system`, beside `tasos-portfolio`.
+- **The repository's name:** `tasos-design-system`.
 - **Hosting:** the portfolio's domain (GitHub Pages until 23 Dec 2026); releases on GitHub; the portfolio pins versions.
 
 ## How interactive parts are built (my call)
