@@ -268,8 +268,15 @@ export function placeGroups(walk: Walk) {
 
 /** One of the plugin's own: where it was, where it is now, and whether it is only words. */
 interface Own { was: Box; now: () => Box; words?: boolean }
-/** What stands together, as one thing: what is in it, where it was, what of it a person put there, and by what of the plugin's. */
-interface Thing { nodes: SceneNode[]; was: Box | null; theirs: SceneNode[]; own: Own[] }
+/**
+ * What stands together, as one thing: what is in it, where that was, with what is written over a part and without, what of
+ * it a person put there, and by what of the plugin's.
+ */
+interface Thing { nodes: SceneNode[]; was: Box | null; bare: Box | null; theirs: SceneNode[]; own: Own[] }
+
+/** All of a thing but what is written over a part: its heading, what it is for, and its link. */
+const isWords = (n: SceneNode) => n.type === "TEXT" && /\/(heading|about|link)$/.test(keyOf(n));
+const bareOf = (nodes: readonly SceneNode[]) => (nodes.every(isWords) ? nodes : nodes.filter((n) => !isWords(n)));
 
 /** The plugin's own that stand together. Of a part each look is one, and each row of them. */
 function its(whole: SceneNode, nodes: readonly SceneNode[], was: (n: SceneNode) => Box | null): Own[] {
@@ -279,7 +286,7 @@ function its(whole: SceneNode, nodes: readonly SceneNode[], was: (n: SceneNode) 
     const box = was(n);
     // A ground ends where its part does, also where someone made that larger: only where it starts says something.
     const size = /\/ground\//.test(keyOf(n)) ? { width: 0, height: 0 } : {};
-    return box ? [{ was: { ...box, ...size }, now: () => ({ ...boxOf(n), ...size }), words: n.type === "TEXT" && !/\/name\//.test(keyOf(n)) }] : [];
+    return box ? [{ was: { ...box, ...size }, now: () => ({ ...boxOf(n), ...size }), words: isWords(n) }] : [];
   });
   if (whole.type !== "COMPONENT_SET") return own;
   const looks = () => whole.children.filter((n) => given(n) && ours(n));
@@ -309,7 +316,8 @@ function standing(walk: Walk, home: Home, holding: ReadonlySet<string>): Thing[]
   const was = (n: SceneNode): Box | null => {
     const [at, whole] = [given(n), by(n)];
     if (!at) return made(n) && !["SECTION", "PAGE"].includes(n.type) ? null : boxOf(n);
-    const from = whole && given(whole);
+    // One the code no longer has isn't laid out: all of it is where it is.
+    const from = whole && (whole.type !== "COMPONENT_SET" || walk.kit.components.some((c) => c.key === keyOf(whole))) && given(whole);
     const { width, height } = sized(n) ? n : at;
     // As it stands to what it belongs to, which someone may have moved without it.
     return { x: from ? whole.x + at.x - from.x : n.x, y: from ? whole.y + at.y - from.y : n.y, width, height };
@@ -343,7 +351,8 @@ function standing(walk: Walk, home: Home, holding: ReadonlySet<string>): Thing[]
   const taken = new Set([...theirs.values()].flat().map((n) => n.id));
   return [...things].filter(([id]) => !taken.has(id)).map(([id, nodes]) => {
     const [at, whole] = [theirs.get(id) ?? [], wholes.find((n) => n.id === id)];
-    return { nodes: [...nodes, ...at], was: spots.get(id) ?? null, theirs: at, own: whole && at.length ? its(whole, nodes, was) : [] };
+    const bare = [...bareOf(nodes), ...at].flatMap((n) => was(n) ?? []);
+    return { nodes: [...nodes, ...at], was: spots.get(id) ?? null, bare: bare.length ? around(bare) : null, theirs: at, own: whole && at.length ? its(whole, nodes, was) : [] };
   });
 }
 
@@ -368,33 +377,38 @@ function follow({ theirs, own }: Thing) {
 
 /**
  * Moves on, right or down, what was beside or under another that has grown and is now in its way. It keeps the room it had,
- * up to what the plugin gives. The rest stay: a person may have put them anywhere.
+ * up to what the plugin gives. The rest stay: a person may have put them anywhere. Where only what is written over a part
+ * lay on another, the two themselves still make room.
  */
 function makeRoom(home: Home, things: readonly Thing[]) {
-  const all = things.map(({ nodes, was }) => {
-    const box = around(nodes.map(boxOf));
-    return { nodes, was: was ?? box, is: boxOf(box), box };
+  const all = things.map(({ nodes, was, bare }) => {
+    const [box, core] = [around(nodes.map(boxOf)), around(bareOf(nodes).map(boxOf))];
+    return { nodes, box, whole: { was: was ?? box, is: boxOf(box) }, bare: { was: bare ?? core, is: core } };
   });
   // Nothing grows out of the top of what holds it.
-  const wall = { x: -Infinity, y: -1, width: Infinity, height: 1 };
-  const walls = home.type === "SECTION" || home.type === "FRAME" ? [{ was: wall, is: wall }] : [];
+  const top = { x: -Infinity, y: -1, width: Infinity, height: 1 };
+  const wall = { whole: { was: top, is: top }, bare: { was: top, is: top } };
+  const walls = home.type === "SECTION" || home.type === "FRAME" ? [wall] : [];
   // Who was beside whom is asked of where they were, so no two can push each other on. One that moves down can come beside
   // another, so it is gone through again, once for each at most.
   for (let turn = 0, moved = true; moved && turn <= all.length; turn++) {
     moved = false;
     for (const [at, size, side, breadth] of [["x", "width", "y", "height"], ["y", "height", "x", "width"]] as const) {
-      for (const o of [...all].sort((a, b) => a.was[at] - b.was[at])) for (const s of [...(at === "y" ? walls : []), ...all]) {
-        const gap = o.was[at] - s.was[at] - s.was[size];
-        const next = s.is[at] + s.is[size] + Math.min(gap, APART);
-        const facing = s.was === wall || (o.is[side] < s.is[side] + s.is[breadth] && s.is[side] < o.is[side] + o.is[breadth]);
-        if (o === s || gap < 0 || !facing || next <= o.is[at] + 0.01) continue;
-        o.is[at] = next;
+      for (const o of [...all].sort((a, b) => a.whole.was[at] - b.whole.was[at])) for (const s of [...(at === "y" ? walls : []), ...all]) {
+        const by = meet(o.whole.was, s.whole.was) ? "bare" : "whole";
+        const [a, b] = [o[by], s[by]];
+        const gap = a.was[at] - b.was[at] - b.was[size];
+        const on = b.is[at] + b.is[size] + Math.min(gap, APART) - a.is[at];
+        const facing = s === wall || (a.is[side] < b.is[side] + b.is[breadth] && b.is[side] < a.is[side] + a.is[breadth]);
+        if (o === s || gap < 0 || !facing || on <= 0.01) continue;
+        o.whole.is[at] += on;
+        o.bare.is[at] += on;
         moved = true;
       }
     }
   }
   // What has grown has its room now, and has not grown again next time.
-  for (const { nodes, is, box } of all) for (const n of nodes) move(n, is.x - box.x, is.y - box.y, sized(n) ? given(n) : n);
+  for (const { nodes, whole: { is }, box } of all) for (const n of nodes) move(n, is.x - box.x, is.y - box.y, sized(n) ? given(n) : n);
 }
 
 /** Gives one of the kit's sections its size. One that a person made larger stays as large. */

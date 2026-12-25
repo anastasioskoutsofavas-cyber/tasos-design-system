@@ -189,6 +189,30 @@ test("a part that grows moves on what is under it, with all that stands round th
   expect(outside(one("section/Atoms"))).toEqual([]);
 });
 
+test("a part someone put closer to another than its heading needs isn't covered when that one grows, and stands as close", async () => {
+  const [above, part] = [one("chip"), one("path-title")];
+  // Its heading and its description come over the part above, and the part itself doesn't.
+  part.y = above.y + above.height + 20;
+  await again(taller("chip", 44));
+  const bottom = () => above.y + above.height;
+  expect([over([above, part]), over([above, one("path-title/heading")]), round(part.y - bottom())]).toEqual([[], ["Chip and Path title, heading"], 20]);
+  await again(taller("chip", 260));
+  expect([over([above, part]), over([above, one("path-title/heading")]), round(part.y - bottom())]).toEqual([[], ["Chip and Path title, heading"], 20]);
+  // Someone's own section with a part in it, that lies partly on what stands round the next one, is as clear of that.
+  const home = figma.createSection() as Any;
+  part.parent.appendChild(home);
+  Object.assign(home, { name: "Theirs", x: 40, y: above.y - 200 });
+  home.resizeWithoutConstraints(above.width + 100, above.height + 210);
+  for (const n of [above, ...starting("chip/").filter((n) => n.parent.id === part.parent.id)]) {
+    const [x, y] = [n.x, n.y];
+    home.appendChild(n);
+    Object.assign(n, { x: x - home.x, y: y - home.y });
+  }
+  const off = part.y - home.y - home.height;
+  await again(taller("chip", 400));
+  expect([over([home, part]), round(part.y - home.y - home.height)]).toEqual([[], round(off)]);
+});
+
 test("a longer description moves its part down, not up into the one above", async () => {
   const [top, last] = [one("lights/heading").y, one("theme-switch/heading").y];
   const next = later((k) => void (partOf(k, "lights").about = "Three lights in the corner of a window. ".repeat(12)));
@@ -306,6 +330,21 @@ test("a part with another level in the code goes to that section, with all that 
   Object.assign(one("chip"), { x: 60, y: 9000 });
   await again(kit);
   expect([keyOf(one("chip").parent), place(one("chip")), keyOf(one("link").parent)]).toEqual(["section/Organisms", [60, 9000], "section/Atoms"]);
+});
+
+test("a part the code no longer has stays where someone put it, and what stood round it where that was", async () => {
+  const set = one("chip");
+  Object.assign(set, { x: set.x + 77, y: set.y + 78 });
+  const next = later((k) => {
+    k.components = k.components.filter((c) => c.key !== "chip");
+    k.examples = k.examples.filter((e) => !e.key.startsWith("example/chip"));
+  });
+  const all = () => [set, ...starting("chip/")].map((n) => [n.name, ...place(n)]);
+  const were = all();
+  for (const height of [60, 90]) {
+    await again(taller("link", height, next));
+    expect(all()).toEqual(were);
+  }
 });
 
 test("a part someone took out of its section leaves what stood round it as it was, and nothing more is made for it there", async () => {
