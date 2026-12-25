@@ -368,6 +368,47 @@ test("what the code no longer has is said and left, and nothing is ever deleted"
   expect(await variable("Size and type/terminal/typing/hold")).toBeDefined();
 });
 
+test("what only the code changed is never said to be a person's doing, also when it changes back", async () => {
+  const partOf = (k: Kit, key: string) => k.components.find((c) => c.key === key)!;
+  const p = (value: number) => ({ value, plain: "a number of its own" });
+  // A slot that offers one part less.
+  await draw(kit);
+  const fewer = later((k) => void (partOf(k, "title-bar").props[1].offers = ["theme-switch"]));
+  expect(await plan(fewer)).toEqual([{ key: "title-bar", what: "change", says: "Title bar: End: what End offers goes from nav-links and theme-switch to theme-switch" }]);
+  // Something kept to the top, then to the bottom, then to the top again.
+  const dot = (side: "top" | "bottom") => later((k) => partOf(k, "nav").variants.forEach(({ tree }) => tree.layers!.push({ name: "dot", kind: "frame", place: "own", fields: { width: p(6), height: p(6), left: p(4), [side]: p(4) }, layers: [] })));
+  for (const side of ["top", "bottom"] as const) await draw(dot(side));
+  const back = await plan(dot("top"));
+  expect([back.length > 0, back.filter((c) => c.what !== "change")]).toEqual([true, []]);
+  // What a person did to it since is still theirs.
+  drawn("nav/Theme=Light").children.at(-1).x = 40;
+  expect((await plan(dot("top"))).filter((c) => c.what !== "change").map((c) => c.says)).toEqual(["Nav, Theme=Light, dot: distance from the left was changed by hand from 4 to 40"]);
+});
+
+test("what goes into a slot that is new, or that someone deleted, is in the plan", async () => {
+  await draw(kit);
+  const next = later((k) => {
+    const bar = k.components.find((c) => c.key === "title-bar")!;
+    bar.props.push({ name: "Start", kind: "SLOT", offers: [] });
+    for (const { tree } of bar.variants) tree.layers!.push({ name: "start", kind: "slot", prop: "Start", fields: { layoutMode: { value: "HORIZONTAL", plain: "a row" } }, layers: [] });
+    for (const { tree } of k.components.find((c) => c.key === "nav")!.variants) {
+      const { slots } = tree.layers![0];
+      slots!.Start = [{ ...structuredClone(slots!.End[1]), name: "second switch" }];
+    }
+  });
+  const holds = ["Light", "Dark"].flatMap((t) => [`Nav, Theme=${t}, title-bar, second switch`]);
+  expect((await plan(next)).filter((c) => c.key.startsWith("nav/"))).toEqual(holds.map((says) => ({ key: expect.any(String), what: "make", says })));
+  await draw(next);
+  expect(await plan(next)).toEqual([]);
+  // A slot someone deleted takes along what every copy had in it.
+  open();
+  await draw(kit);
+  for (const look of drawn("title-bar").children) look.findOne((n: Any) => n.type === "SLOT" && n.name === "End").remove();
+  expect((await plan(kit)).filter((c) => c.key.startsWith("nav/")).map((c) => `${c.what}: ${c.says}`)).toEqual(["Light", "Dark"].flatMap((t) => ["nav-links", "theme-switch"].map((n) => `make: Nav, Theme=${t}, title-bar, ${n}`)));
+  await draw(kit);
+  expect(await plan(kit)).toEqual([]);
+});
+
 test("words typed into a copy in the Examples stay", async () => {
   await draw(kit);
   const chip = drawn(kit.examples[0].key);

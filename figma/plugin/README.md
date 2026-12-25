@@ -23,7 +23,7 @@ Make a new kit when the code changes, and choose it in the same file. The plugin
 
 What you add yourself stays: a layer in a part, another link in a slot, a copy. Check lists each one the code doesn't have. A layer of the plugin's that you moved or hid inside a part goes back to how the code has it.
 
-On the page, what you moved stays where you put it: a look, a part, an example or a group of tokens. It goes back among the others only when something new would lie over it. The rest is laid out as in a new file, and makes room for what has grown. A whole part can stand anywhere, on any page.
+On the page, what you moved stays where you put it: a look, a part, an example or a group of tokens. It goes back among the others only when something new would lie over it. The rest is laid out as in a new file, and makes room for what has grown. A whole part can stand anywhere, on any page. One you left in its section goes to another when the code does that.
 
 If a Draw is stopped halfway, choose the kit again: the next one finishes it.
 

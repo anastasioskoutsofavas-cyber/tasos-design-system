@@ -5,7 +5,7 @@ import { keep, keyOf, mark, note, own, rowKey } from "./keys.ts";
 import { layOut } from "./layout.ts";
 import { readable, renameLooks } from "./looks.ts";
 import { drawExamples, drawFoundations, drawParts, drawSections, readPage, stampOf } from "./sections.ts";
-import { gone, learn, type Change, type Walk } from "./settle.ts";
+import { forgetUnasked, gone, learn, type Change, type Walk } from "./settle.ts";
 import { drawStyles, loadFonts, loadWritten, readStyles } from "./styles.ts";
 import { drawVariables, readVariables } from "./variables.ts";
 
@@ -38,7 +38,7 @@ export async function walkOver(kit: Kit, write: boolean, { today = "", tell = ()
   if (problems.length) throw new Error(`This kit can't be drawn. ${problems.join(" ")}`);
   if (!page && !ours.length && !(await isEmpty())) throw new Error("This file has other work in it. Open a new, empty design file and draw there. Nothing was drawn.");
   const { font, styles } = await loadFonts(kit);
-  const walk: Walk = { kit, write, tell, font, page, changes: [], tied: 0, plain: [], unexplained: [], variables: new Map(), styles: new Map(), keys: new Map(), tops: new Map(), made: new Set(), away: new Set(), underlined: new Set(), looks: new Set(kit.components.flatMap((c) => c.variants.map((v) => `${c.key}/${lookName(v.look)}`))), went: new Map(), theirs: new Map(), called: new Map() };
+  const walk: Walk = { kit, write, tell, font, page, changes: [], tied: 0, plain: [], unexplained: [], variables: new Map(), styles: new Map(), keys: new Map(), tops: new Map(), made: new Set(), away: new Set(), asked: new Map(), underlined: new Set(), looks: new Set(kit.components.flatMap((c) => c.variants.map((v) => `${c.key}/${lookName(v.look)}`))), went: new Map(), theirs: new Map(), called: new Map() };
 
   if (!page && write) {
     walk.page = [figma.currentPage, ...figma.root.children].find((p) => !p.children.length) ?? figma.createPage();
@@ -86,6 +86,7 @@ export async function walkOver(kit: Kit, write: boolean, { today = "", tell = ()
     }
     layOut(walk);
   }
+  forgetUnasked(walk);
   keep(walk.page!, "laid", "yes");
   return walk;
 }

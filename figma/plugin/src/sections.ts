@@ -2,12 +2,12 @@
 // parts in use. Where each thing stands is in layout.ts.
 import { heldIn, insideOut, lookName, standsOn, type Component, type Kit, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { isRow, keep, keyOf, mark, note, noted, own, rowKey } from "./keys.ts";
-import { drawLayer, mine, plainly, tiedTo, type Keyed } from "./layers.ts";
-import { APART, arrange, forget, given, placeGroups, SECTIONS, THEMES } from "./layout.ts";
+import { boldest, drawLayer, mine, plainly, tiedTo, type Keyed } from "./layers.ts";
+import { APART, arrange, forget, given, placeGroups, SECTIONS, takeTo, THEMES } from "./layout.ts";
 import { lookIn, nameOf, strayLook } from "./looks.ts";
 import { shownOf } from "./paint.ts";
 import { numberIn, propertyOf, reaches } from "./properties.ts";
-import { gone, learn, settle, type Walk } from "./settle.ts";
+import { gone, had, learn, settle, type Walk } from "./settle.ts";
 import { offers } from "./slots.ts";
 
 const paperOf = (walk: Walk, theme: string) => tiedTo(standsOn(walk.kit, theme).paper);
@@ -93,8 +93,8 @@ function smallStyle(walk: Walk): string {
 const words = (walk: Walk, name: string, said: string, theme = "Light"): Layer => ({ name, kind: "text", fields: {}, words: said, style: smallStyle(walk), fills: [inkOf(walk, theme)] });
 /** Headings are in the kit's boldest. */
 const heading = (walk: Walk, name: string, said: string, size = 28): Layer => {
-  const bold = walk.kit.textStyles.reduce((a, b) => (Number(b.fields.fontWeight.value) > Number(a.fields.fontWeight.value) ? b : a)).fields;
-  return { name, kind: "text", words: said, fills: [inkOf(walk, "Light")], fields: { fontFamily: plainly(bold.fontFamily.value), fontWeight: plainly(bold.fontWeight.value), fontSize: plainly(size) } };
+  const { fontFamily, fontWeight } = boldest(walk.kit).fields;
+  return { name, kind: "text", words: said, fills: [inkOf(walk, "Light")], fields: { fontFamily: plainly(fontFamily.value), fontWeight: plainly(fontWeight.value), fontSize: plainly(size) } };
 };
 
 /** The parts, those others are made of first. */
@@ -158,7 +158,7 @@ async function drawPart(walk: Walk, c: Component) {
   }
   if (set) {
     await properties(walk, c, set, fresh);
-    await describe(walk, c, set, fresh);
+    await describe(walk, c, set, section, fresh);
   }
   await surroundings(walk, c, set, section, fresh);
   // One that is new gets its place at once, for a person who looks on.
@@ -252,7 +252,7 @@ function reached(layer: Layer, node: SceneNode, prop: string, label: string): { 
   });
 }
 
-async function describe(walk: Walk, c: Component, set: ComponentSetNode, fresh: boolean) {
+async function describe(walk: Walk, c: Component, set: ComponentSetNode, section: SectionNode | undefined, fresh: boolean) {
   const notes = new Set<string>();
   const read = (l: Layer) => {
     if (l.note) notes.add(l.note);
@@ -261,7 +261,10 @@ async function describe(walk: Walk, c: Component, set: ComponentSetNode, fresh: 
   c.variants.forEach((v) => read(v.tree));
   const about = [c.about, ...notes].join("\n");
   const link = /^https?:/.test(c.story) ? c.story : "";
+  // Where the plugin put it. One that a person has somewhere else stays there, whatever the code calls it.
+  const { level } = had(set);
   await settle(walk, set, c.name, c.key, [
+    { field: "level", called: "section", want: c.level, now: () => (level && set.parent && keyOf(set.parent) === `section/${level}` ? level : c.level), set: () => takeTo(walk, c, set, section!) },
     { field: "name", want: c.name, theirs: true, now: () => set.name, set: () => void (set.name = c.name) },
     { field: "description", want: about, now: () => set.description, set: () => void (set.description = about), says: "is new" },
     { field: "link", want: link, now: () => set.documentationLinks[0]?.uri ?? "", set: () => void (set.documentationLinks = link ? [{ uri: link }] : []) },

@@ -88,11 +88,9 @@ export async function offers(walk: Walk, c: Component) {
   for (const p of c.props) {
     const id = p.kind === "SLOT" ? propertyOf(walk, set, p.name) : null;
     if (!id) continue;
-    const sets = new Map((p.offers ?? []).flatMap((o) => {
-      const part = walk.tops.get(o) as ComponentSetNode | undefined;
-      return part ? [[part.key, o] as const] : [];
-    }));
-    const now = () => (set.componentPropertyDefinitions[id].preferredValues ?? []).map((v) => sets.get(v.key) ?? "another part");
+    // Every part the plugin drew, so that one the code no longer offers here is still known.
+    const parts = new Map([...walk.tops].flatMap(([key, n]) => (n.type === "COMPONENT_SET" ? [[n.key, key] as const] : [])));
+    const now = () => (set.componentPropertyDefinitions[id].preferredValues ?? []).map((v) => parts.get(v.key) ?? "another part");
     // In a copied or imported file every part has a new key, and the slots still hold the old ones.
     const offered = (set.componentPropertyDefinitions[id].preferredValues ?? []).map((v) => v.key);
     const copied = offered.length > 0 && !partsHere().some((k) => offered.includes(k));
@@ -103,7 +101,7 @@ export async function offers(walk: Walk, c: Component) {
         ...(copied ? { figmas: true, says: "points at parts that aren't in this file, as in a copied one" } : {}),
         want: p.offers ?? [],
         now,
-        set: () => void set.editComponentProperty(id, { preferredValues: [...sets.keys()].map((key) => ({ type: "COMPONENT_SET" as const, key })) }),
+        set: () => void set.editComponentProperty(id, { preferredValues: (p.offers ?? []).flatMap((o) => [...parts].filter(([, part]) => part === o)).map(([key]) => ({ type: "COMPONENT_SET" as const, key })) }),
       },
     ], fresh);
   }

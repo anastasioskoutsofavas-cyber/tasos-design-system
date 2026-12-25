@@ -80,7 +80,8 @@ test("a named weight the font lacks stops the drawing before anything is made, w
 test("a weight the code changes is said as one number to another, and leaves the style's font tied", async () => {
   open();
   await draw(weighs(700));
-  expect(await said(weighs(400))).toEqual(["The text style Chip: font weight goes from 700 to 400"]);
+  // It was the boldest, which the page's headings are in.
+  expect(await said(weighs(400))).toEqual(["The text style Chip: font weight goes from 700 to 400", "The page's headings: font goes from JetBrains Mono Bold to JetBrains Mono Regular"]);
   await draw(weighs(400));
   expect([(await chip()).fontName.style, ties(await chip()), await plan(weighs(400))]).toEqual(["Regular", ["fontFamily"], []]);
 });
@@ -98,6 +99,25 @@ test("a text style may get another font and another weight at once, from a new t
   for (const s of all.textStyles) s.fields.fontWeight = { value: 400, tie: "Size and type/weight/regular" };
   await draw(all);
   expect([(await chip()).fontName, ties(await chip()), await plan(all)]).toEqual([{ family: "Fern Sans", style: "Regular" }, ["fontFamily", "fontWeight"], []]);
+});
+
+test("the page's headings are in the kit's boldest, also when the code goes to another font, or a person did", async () => {
+  open({ fonts: ["Fern Sans/Regular", "Fern Sans/Semibold", "Inter/Regular"] });
+  await draw(kit);
+  const headings = () => (figma.currentPage as Any).findAll((n: Any) => n.type === "TEXT" && /(^|\/)heading$/.test(keyOf(n)));
+  const fonts = () => [...new Set(headings().map((n: Any) => `${n.fontName.family} ${n.fontName.style}`))];
+  expect(fonts()).toEqual(["JetBrains Mono Bold"]);
+  const other: Kit = JSON.parse(JSON.stringify(kit).replaceAll("JetBrains Mono", "Fern Sans").replaceAll('"value":700', '"value":600'));
+  expect((await said(other)).filter((says) => says.includes("heading"))).toEqual(["The page's headings: font goes from JetBrains Mono Bold to Fern Sans Semibold"]);
+  await draw(other);
+  expect([fonts(), await plan(other)]).toEqual([["Fern Sans Semibold"], []]);
+  await figma.loadFontAsync({ family: "Inter", style: "Regular" });
+  headings()[0].fontName = { family: "Inter", style: "Regular" };
+  const [{ what, says }, ...more] = await plan(other);
+  expect([what, more]).toEqual(["by hand", []]);
+  expect(says).toMatch(/: font was changed by hand from Fern Sans Semibold to Inter Regular$/);
+  await draw(other);
+  expect([fonts(), await plan(other)]).toEqual([["Fern Sans Semibold"], []]);
 });
 
 test("one word of the plugin's in another size, or underlined, is said as a change by hand and put right", async () => {

@@ -28,6 +28,8 @@ export interface Setting {
   figmas?: boolean;
   /** Only written beside a value: when the code changes it, that goes without saying where something else of the thing is said. */
   aside?: boolean;
+  /** What it goes with, and what all that goes with that is called: a change in the code is said once, there. */
+  goes?: { key: string; label: string };
 }
 
 export interface Change {
@@ -72,6 +74,8 @@ export interface Walk {
   made: Set<string>;
   /** The ids of the layers found out of their place, which was said where they belong. */
   away: Set<string>;
+  /** In a Draw, the fields the code has something to say of, by the id of their thing. */
+  asked: Map<string, { thing: Thing; fields: Set<string> }>;
   /** Texts with an underline that is not their style's, whose words come from a property. */
   underlined: Set<string>;
   page: PageNode | null;
@@ -87,8 +91,20 @@ export const single = (v: unknown): Held => (typeof v === "symbol" ? "different 
 /** The code's reason for a value that only says how its row is laid out needs no line in Check. */
 export const reason = (v?: Value<unknown>) => (v?.plain && !v.plain.startsWith("layout") ? v.plain : undefined);
 
+/** What the plugin has given a thing before, by its field. */
+export const had = (thing: Thing): Record<string, Held> => JSON.parse(note(thing, "last") || "{}");
 /** Notes a value given to a field outside `settle`, so that it isn't taken for a person's later. */
-export const learn = (thing: Thing, field: string, value: Held) => keep(thing, "last", JSON.stringify({ ...JSON.parse(note(thing, "last") || "{}"), [field]: value }));
+export const learn = (thing: Thing, field: string, value: Held) => keep(thing, "last", JSON.stringify({ ...had(thing), [field]: value }));
+
+/** Forgets what the code no longer says anything of. When it does again, what is there is nobody's change of the code's. */
+export function forgetUnasked(walk: Walk) {
+  for (const { thing, fields } of walk.asked.values()) {
+    if ("removed" in thing && thing.removed) continue;
+    const last = Object.entries(had(thing));
+    const kept = last.filter(([field]) => fields.has(field));
+    if (kept.length < last.length) keep(thing, "last", JSON.stringify(Object.fromEntries(kept)));
+  }
+}
 
 /** What the file has and the code no longer does: said, and left for a person to delete. */
 export function gone(walk: Walk, key: string, label: string) {
@@ -127,7 +143,7 @@ export function say(v: Held): string {
 }
 
 const WORDS: Record<string, string> = {
-  fills: "fill", strokes: "line", effects: "shadow", cornerSmoothing: "corners' smoothing", characters: "words", itemSpacing: "gap", cornerRadius: "corners", strokeWeight: "line's width", strokeAlign: "line's side", textStyle: "text style",
+  fills: "fill", strokes: "line", effects: "shadow", fontName: "font", cornerSmoothing: "corners' smoothing", characters: "words", itemSpacing: "gap", cornerRadius: "corners", strokeWeight: "line's width", strokeAlign: "line's side", textStyle: "text style",
   paddingLeft: "left padding", paddingRight: "right padding", paddingTop: "top padding", paddingBottom: "bottom padding", textDecoration: "underline", visible: "visibility",
 };
 const wordFor = (field: string) => WORDS[field] ?? (field.includes(" ") ? field : field.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`));
@@ -137,7 +153,7 @@ const byThem = (label: string, s: Setting, was: Held, now: Held) => `${s.field ?
 
 /** What someone did to a thing that is made again in another kind, which has the code's values: said, for it goes with the old one. */
 export async function sayTheirs(walk: Walk, thing: Thing, label: string, key: string, settings: Setting[]) {
-  const last: Record<string, Held> = JSON.parse(note(thing, "last") || "{}");
+  const last = had(thing);
   for (const s of settings) {
     if (s.figmas || !(s.field in last)) continue;
     const now = await s.now();
@@ -150,9 +166,9 @@ export async function sayTheirs(walk: Walk, thing: Thing, label: string, key: st
  * making was said already.
  */
 export async function settle(walk: Walk, thing: Thing, label: string, key: string, settings: Setting[], quiet = false) {
-  const kept = note(thing, "last");
-  const last: Record<string, Held> = kept ? JSON.parse(kept) : {};
+  const last = had(thing);
   let learnt = false;
+  if (walk.write) walk.asked.set(thing.id, { thing, fields: new Set([...(walk.asked.get(thing.id)?.fields ?? []), ...settings.map((s) => s.field)]) });
   // What came from another file has new ids. The one that is taken for ours from then on is ours.
   if (walk.write && note(thing, "id") !== thing.id) keep(thing, "id", thing.id);
   for (const s of settings) {
@@ -171,8 +187,9 @@ export async function settle(walk: Walk, thing: Thing, label: string, key: strin
       const says = s.says ?? (say(now) === say(s.want) ? "changes" : undefined);
       walk.unexplained.push({ layer: label, field: word, ...(says ? { value: "not the code's", reason: "the code has another" } : { value: say(now), reason: `the code has ${say(s.want)}` }) });
       if (!quiet) {
-        const what = s.field ? `${label}: ${word}` : label;
-        walk.changes.push({ key, what: byHand ? "by hand" : "change", ...(s.aside ? { aside: true } : {}), says: byHand ? byThem(label, s, last[s.field], now) : says ? `${what} ${says}` : `${what} goes from ${say(now)} to ${say(s.want)}` });
+        const goes = byHand ? undefined : s.goes;
+        const what = s.field ? `${goes?.label ?? label}: ${word}` : label;
+        walk.changes.push({ key: goes?.key ?? key, what: byHand ? "by hand" : "change", ...(s.aside || goes ? { aside: true } : {}), says: byHand ? byThem(label, s, last[s.field], now) : says ? `${what} ${says}` : `${what} goes from ${say(now)} to ${say(s.want)}` });
       }
       if (walk.write) await s.set();
     }

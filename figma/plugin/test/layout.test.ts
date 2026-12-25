@@ -226,6 +226,26 @@ test("a part moved with all that stands round it is laid out there, and one move
   for (const key of ["link", "lights"]) expect(inPart(key), key).toEqual(await inNew(next, () => inPart(key)));
 });
 
+test("a part with another level in the code goes to that section, with all that stands round it as it stood", async () => {
+  // One heading someone put beside its part.
+  Object.assign(one("chip/heading"), { x: one("chip").x + 500, y: one("chip").y - 200 });
+  const as = inPart("chip");
+  const next = later((k) => ["chip", "link"].forEach((key) => void (partOf(k, key).level = key === "chip" ? "Atoms" : "Organisms")));
+  file.again();
+  expect((await plan(next)).map((c) => `${c.what}: ${c.says}`).sort()).toEqual(["change: Chip: section goes from Molecules to Atoms", "change: Link: section goes from Atoms to Organisms"]);
+  expect((await check(next)).unexplained).toHaveLength(2);
+  await again(next);
+  expect([one("chip"), ...starting("chip/")].map((n) => keyOf(n.parent)).filter((k) => k !== "section/Atoms" && k !== "chip")).toEqual([]);
+  expect([keyOf(one("link").parent), keyOf(one("link/heading").parent)]).toEqual(["section/Organisms", "section/Organisms"]);
+  expect(inPart("chip")).toEqual(as);
+  for (const name of ["Atoms", "Molecules", "Organisms"]) expect([over(one(`section/${name}`).children.filter((n: Any) => !/ground|name/.test(keyOf(n)))), outside(one(`section/${name}`))], name).toEqual([[], []]);
+  // One that a person keeps elsewhere stays there.
+  one("section/Organisms").appendChild(one("chip"));
+  Object.assign(one("chip"), { x: 60, y: 9000 });
+  await again(kit);
+  expect([keyOf(one("chip").parent), place(one("chip")), keyOf(one("link").parent)]).toEqual(["section/Organisms", [60, 9000], "section/Atoms"]);
+});
+
 test("a part someone took out of its section leaves what stood round it as it was, and nothing more is made for it there", async () => {
   const box = figma.createFrame() as Any;
   page().appendChild(box);

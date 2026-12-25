@@ -160,8 +160,10 @@ test("a slot's property someone deleted is said once, and made again in every lo
   const [was, copied] = [bar.children.map(slots), slots(nav)];
   const ids = () => Object.entries(bar.componentPropertyDefinitions as Any).flatMap(([id, d]: Any) => (d.type === "SLOT" ? [id] : []));
   for (const id of ids()) bar.deleteComponentProperty(id);
-  expect((await named()).filter((s) => !/Mine/.test(s))).toEqual(["Title bar: the code has Title", "Title bar: the code has End"]);
-  expect(await again()).toEqual(["Title bar: its property Title was deleted by hand", "Title bar: its property End was deleted by hand"]);
+  // What its copies held there went with it, and comes back.
+  const back = ["Light", "Dark"].flatMap((t) => ["path-title", "nav-links", "theme-switch"].map((n) => `Nav, Theme=${t}, title-bar, ${n}`));
+  expect((await named()).filter((s) => !/Mine/.test(s))).toEqual(["Title bar: the code has Title", "Title bar: the code has End", ...back.map((s) => `${s}: the code has it`)]);
+  expect(await again()).toEqual(["Title bar: its property Title was deleted by hand", "Title bar: its property End was deleted by hand", ...back]);
   expect([bar.children.map(slots), slots(nav), ids().map((id) => id.split("#")[0])]).toEqual([was, copied, ["Title", "End"]]);
   for (const look of bar.children) expect(look.findAll((n: Any) => n.type === "SLOT").map((n: Any) => n.componentPropertyReferences.slotContentId)).toEqual(ids());
   expect(await again()).toEqual([]);

@@ -1,11 +1,11 @@
 // A layer of the kit as a layer in Figma: made if it isn't there, then brought to what the kit says, then its own layers.
-import { lookName, type Layer, type Look, type Rgba, type Value } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
+import { lookName, type Kit, type Layer, type Look, type Rgba, type Value } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { digest, drawnFrom, imported, painted, piecesOf, redraw, strangersIn } from "./drawings.ts";
 import { isRow, keep, keyOf, mark, note, own } from "./keys.ts";
 import { lookIn, nameOf, strayLook } from "./looks.ts";
 import { paintSetting, shadowSetting, shownOf } from "./paint.ts";
 import { numberIn, propertyOf } from "./properties.ts";
-import { gone, reason, same, sayTheirs, settle, single, type Held, type Setting, type Walk } from "./settle.ts";
+import { gone, had, reason, same, sayTheirs, settle, single, type Held, type Setting, type Walk } from "./settle.ts";
 import { filledByHand, isBare, isStart, slotIn, slotSetting, start } from "./slots.ts";
 
 type Fields = Layer["fields"];
@@ -127,6 +127,8 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
     const slot = property ? slotIn(node as InstanceNode, property) : null;
     if (!property || !slot) {
       if (walk.write) throw new Error(`${at.label} has no slot ${name} to fill. Draw again to put it back.`);
+      // It is made with its part, and what goes in it comes with that.
+      for (const l of held) await drawLayer(walk, null, l, { ...inside, key: `${at.key}/${l.name}`, label: `${at.label}, ${l.name}` });
       continue;
     }
     await settle(walk, node, at.label, at.key, [start(walk, slot, name, layer.of!, quiet)], quiet);
@@ -521,6 +523,7 @@ function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
   }
   if (layer.prop === undefined) settings.push({ field: "characters", want: layer.words ?? "", now: () => n.characters, set: () => void (n.characters = layer.words ?? "") });
   settings.push(paintSetting(walk, n, "fills", layer.fills ?? []), tieable(walk, n, "opacity", fields.opacity, 1, (v) => void (n.opacity = v ?? 1)));
+  if (!layer.style) settings.push(fontSetting(walk, fields, n));
   if (fields.fontSize) settings.push({ field: "fontSize", want: fields.fontSize.value, now: () => single(n.fontSize), set: () => void (n.fontSize = Number(fields.fontSize.value)) });
   const styled = walk.kit.textStyles.find((s) => s.key === layer.style)?.fields;
   const its = layer.style && !fields.textDecoration ? walk.styles.get(layer.style) : undefined;
@@ -540,6 +543,22 @@ function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
   settings.push(...(lines ? short : short.reverse()));
   settings.push(...roomSettings(walk, fields, n));
   return settings;
+}
+
+/** The kit's text style with the boldest font. */
+export const boldest = ({ textStyles }: Kit) => textStyles.reduce((a, b) => (Number(b.fields.fontWeight.value) > Number(a.fields.fontWeight.value) ? b : a));
+
+/** Words in no text style are the page's own headings, in the kit's boldest font. It changes with that style, which is said there. */
+function fontSetting(walk: Walk, { fontFamily, fontWeight }: Fields, n: TextNode): Setting {
+  const { font } = walk.font(String(fontFamily.value), Number(fontWeight.value));
+  const name = (f: FontName) => [f.family, f.variationSettings?.wght ?? f.style].join(" ");
+  return {
+    field: "fontName",
+    want: name(font),
+    goes: { key: boldest(walk.kit).key, label: "The page's headings" },
+    now: () => (typeof n.fontName === "symbol" ? single(n.fontName) : name(n.fontName)),
+    set: () => void (n.fontName = font),
+  };
 }
 
 /** The room words have: as wide as they are, or a width, given or the row's, where they break into lines. */
@@ -566,9 +585,6 @@ function roomSettings(walk: Walk, fields: Fields, n: TextNode): Setting[] {
 
 /** The properties of the part a copy is of. */
 const propsOf = (walk: Walk, layer: Layer) => walk.kit.components.find((c) => c.key === layer.of)?.props ?? [];
-/** What the plugin has given a thing before, by its field. */
-const had = (n: SceneNode): Record<string, Held> => JSON.parse(note(n, "last") || "{}");
-
 function copySettings(walk: Walk, layer: Layer, n: InstanceNode): Setting[] {
   const want = `${layer.of}/${lookName(layer.look!)}`;
   const set = walk.tops.get(layer.of!) as ComponentSetNode | undefined;

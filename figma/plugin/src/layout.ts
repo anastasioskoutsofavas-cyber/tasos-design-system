@@ -102,9 +102,28 @@ function lay(own: readonly SceneNode[], rest: readonly SceneNode[], by: SceneNod
   }
 }
 
+/** What stands round a part, by what it is: its heading, its grounds, its looks' names. */
+const besides = (walk: Walk, c: Component, set: ComponentSetNode) =>
+  new Map([...walk.tops].flatMap(([key, n]) => (key.startsWith(`${c.key}/`) && n.type !== "COMPONENT" && n.parent?.id === set.parent?.id ? [[key.slice(c.key.length + 1), n] as const] : [])));
+
+/** Takes a part to another section, under what stands there, with all that stands round it as it stood. */
+export function takeTo(walk: Walk, c: Component, set: ComponentSetNode, to: SectionNode) {
+  const its = new Set([set, ...besides(walk, c, set).values()].map((n) => n.id));
+  const all = (set.parent as SectionNode).children.filter((n) => its.has(n.id));
+  const [{ x, y }, under] = [around(all.map(boxOf)), bottom(to.children)];
+  const [dx, dy] = [EDGE - x, (under ? under + APART : EDGE) - y];
+  for (const n of all) {
+    const [at, was] = [given(n), boxOf(n)];
+    to.appendChild(n);
+    n.x = was.x + dx;
+    n.y = was.y + dy;
+    if (at) remember(n, { ...at, x: at.x + dx, y: at.y + dy });
+  }
+}
+
 /** Lays a part out: its looks in a row for each theme, each under its name, on their grounds, with its heading over it. */
 export function arrange(walk: Walk, c: Component, set: ComponentSetNode) {
-  const beside = new Map([...walk.tops].flatMap(([key, n]) => (key.startsWith(`${c.key}/`) && n.type !== "COMPONENT" && n.parent?.id === set.parent?.id ? [[key.slice(c.key.length + 1), n] as const] : [])));
+  const beside = besides(walk, c, set);
   // A set that a person gave auto layout lays itself out, and what they put round it is theirs.
   const itself = set.layoutMode !== "NONE";
   const free = new Set([...beside].filter(([key, n]) => ours(n, set) && !(itself && given(n) && /^(name|ground)\//.test(key))).map(([, n]) => n.id));
