@@ -146,7 +146,7 @@ const WORDS: Record<string, string> = {
   fills: "fill", strokes: "line", effects: "shadow", fontName: "font", cornerSmoothing: "corners' smoothing", characters: "words", itemSpacing: "gap", cornerRadius: "corners", strokeWeight: "line's width", strokeAlign: "line's side", textStyle: "text style",
   paddingLeft: "left padding", paddingRight: "right padding", paddingTop: "top padding", paddingBottom: "bottom padding", visible: "visibility",
   layoutMode: "direction", primaryAxisAlignItems: "alignment along its direction", counterAxisAlignItems: "alignment across its direction", layoutSizingHorizontal: "horizontal resizing", layoutSizingVertical: "vertical resizing",
-  clipsContent: "clip content", strokesIncludedInLayout: "line in the layout", insetX: "distance from its part, across", insetY: "distance from its part, down",
+  clipsContent: "clip content", strokesIncludedInLayout: "line in the layout", insetX: "distance left and right", insetY: "distance above and below",
   textAutoResize: "resizing", textTruncation: "truncation", textAlignHorizontal: "text alignment", textCase: "case", textDecoration: "decoration",
 };
 const wordFor = (field: string) => WORDS[field] ?? (field.includes(" ") ? field : field.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`));

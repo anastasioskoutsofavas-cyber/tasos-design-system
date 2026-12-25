@@ -242,11 +242,15 @@ test("what Figma has a constant for is said as its panel has it, and what someon
   Object.assign(look, { layoutMode: "VERTICAL", counterAxisAlignItems: "MAX", clipsContent: true });
   drawn("title-bar/Theme=Light/title").constraints = { horizontal: "MIN", vertical: "STRETCH" };
   drawn("chip/heading").characters = "HUG";
+  const ring = drawn("theme-switch/Theme=Light, State=Focus/focus-ring");
+  ring.resize(ring.width + 28, ring.height + 8);
   expect((await said()).sort()).toEqual([
     "Chip, Theme=Light, Fill=Step: alignment across its direction was changed by hand from center to end",
     "Chip, Theme=Light, Fill=Step: clip content was changed by hand from off to on",
     "Chip, Theme=Light, Fill=Step: direction was changed by hand from horizontal to vertical",
     "Chip: its heading: words were changed by hand from Chip to HUG",
+    "Theme switch, Theme=Light, State=Focus, focus-ring: distance above and below was changed by hand from 2 to 2 and 10",
+    "Theme switch, Theme=Light, State=Focus, focus-ring: distance left and right was changed by hand from 2 to 2 and 30",
     "Title bar, Theme=Light, title: constraints were changed by hand from center, center to left, top and bottom",
   ]);
 });
