@@ -1,14 +1,25 @@
 // A part's looks: found by their keys, and named so that Figma can read them. It reads a part only when all its looks give
 // the same properties, and no two are called the same.
 import { lookName, type Component, type Look } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
-import { keep, keyOf, own } from "./keys.ts";
+import { isItself, keep, keyOf } from "./keys.ts";
 import type { Walk } from "./settle.ts";
 
 type Set = ComponentSetNode;
 const looksOf = (set: Set) => set.children as readonly ComponentNode[];
 
+/**
+ * The look of a part that has a key. A double says another's id: once the one it was made from is deleted it is that look
+ * only if it still has its name, or if the whole part says another's, as one pasted from another file does.
+ */
+export function withKey(set: Set, key: string): ComponentNode | undefined {
+  const all = looksOf(set).filter((v) => keyOf(v) === key);
+  const is = Object.entries(read(key.slice(keyOf(set).length + 1)) ?? {});
+  const named = (v: ComponentNode) => is.every(([p, value]) => read(v.name)?.[p] === value);
+  return all.find(isItself) ?? all.find((v) => named(v) || !isItself(set));
+}
+
 /** A look of a part, by the key the kit gives it: the one that has it, or in a plan the one that is to go on under it. */
-export const lookIn = (walk: Walk, set: Set, key: string): ComponentNode | undefined => walk.went.get(key) ?? own(looksOf(set).filter((v) => keyOf(v) === key));
+export const lookIn = (walk: Walk, set: Set, key: string): ComponentNode | undefined => walk.went.get(key) ?? withKey(set, key);
 
 /**
  * A look that is outside its set, after a stop or by hand. One that a person gave another name is theirs: a double they
@@ -97,7 +108,7 @@ function newNames(walk: Walk, c: Component, set: Set) {
   const looks = c.variants.map(({ look, size }) => ({ look, size, name: nameOf(walk, c.key, look), key: `${c.key}/${lookName(look)}` }));
   const there = new Map(looks.map((l) => [l.key, lookIn(walk, set, l.key)]));
   const others = here.filter((n) => ![...there.values()].includes(n));
-  const dropped = others.filter((n) => keyOf(n).startsWith(`${c.key}/`) && !walk.looks.has(keyOf(n)) && own(others.filter((o) => keyOf(o) === keyOf(n))) === n);
+  const dropped = others.filter((n) => keyOf(n).startsWith(`${c.key}/`) && !walk.looks.has(keyOf(n)) && withKey(set, keyOf(n))?.id === n.id);
 
   const pairs = looks.filter((l) => !there.get(l.key)).flatMap((l) => dropped.flatMap((n) => {
     const was = lookOf(n);

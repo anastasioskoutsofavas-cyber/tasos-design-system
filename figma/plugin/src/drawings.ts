@@ -1,6 +1,6 @@
 // An icon or another drawing: imported from its svg, and known again by its pieces, wherever a person put them.
 import type { Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
-import { keep, keyOf, mark, note } from "./keys.ts";
+import { byKey, keep, keyOf, mark, note } from "./keys.ts";
 
 /** A drawing in several colours has each piece's in its markup. */
 export const painted = (layer: Layer) => !layer.fills && !layer.strokes;
@@ -28,11 +28,8 @@ const inside = (n: SceneNode) => ("children" in n && n.type !== "INSTANCE" ? (n.
 const all = (n: SceneNode): SceneNode[] => inside(n).flatMap((c) => [c, ...all(c)]);
 /** What paints: not the groups, nor what only masks the rest. */
 const shown = (n: SceneNode): SceneNode[] => inside(n).flatMap((c) => ("isMask" in c && c.isMask ? [] : "children" in c ? shown(c) : [c]));
-/** Those of the plugin's own. Of two with one key the second is a person's double. */
-function ours(nodes: SceneNode[], key: string) {
-  const known = new Set<string>();
-  return nodes.filter((n) => keyOf(n).startsWith(`${key}/drawing/`) && !known.has(keyOf(n)) && known.add(keyOf(n)));
-}
+/** Those of the plugin's own, and not a person's double of one. */
+const ours = (nodes: SceneNode[], key: string) => [...byKey(nodes.filter((n) => keyOf(n).startsWith(`${key}/drawing/`))).values()];
 
 /** The pieces of a drawing that the code's colours go on. */
 export const piecesOf = (n: SceneNode, key: string) => ours(shown(n), key) as VectorNode[];
@@ -67,6 +64,9 @@ export function redraw(n: FrameNode, layer: Layer, key: string) {
   for (const v of old) if (!v.removed) v.remove();
   const pieces = Number(note(fresh, "pieces"));
   for (const [i, v] of fresh.children.slice().entries()) n.insertChild(at + i, v);
+  // One the kit gives no size is as large as its svg.
+  const { width, height } = layer.fields;
+  if (!width || !height) n.resizeWithoutConstraints(width ? n.width : fresh.width, height ? n.height : fresh.height);
   fresh.remove();
   remember(n, layer, pieces);
 }

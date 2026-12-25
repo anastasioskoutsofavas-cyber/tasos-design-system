@@ -34,11 +34,10 @@ export const keep = (thing: Thing, name: string, value: string) => thing.setShar
 /** What is kept on a thing under names that start like this: the rest of each name. */
 export const noted = (thing: Thing, start: string): string[] => thing.getSharedPluginDataKeys(SPACE).flatMap((k) => (k.startsWith(start) ? k.slice(start.length) : []));
 
-/**
- * Of several things with one key, the plugin's own. A double that a person made has its original's data, so it says
- * another's id. Where none says its own, as in what was pasted from another file, it is the first.
- */
-export const own = <T extends Thing>(all: readonly T[]): T | undefined => all.find((t) => note(t, "id") === t.id) ?? all[0];
+/** Whether a thing is the one its data was written on. A double that a person made has its original's, so it says another's id. */
+export const isItself = (thing: Thing) => note(thing, "id") === thing.id;
+/** Of several things with one key, the plugin's own. Where none is itself, as in what was pasted from another file, it is the first. */
+export const own = <T extends Thing>(all: readonly T[]): T | undefined => all.find(isItself) ?? all[0];
 /** Things by their key: of several with one, the plugin's own. */
 export function byKey<T extends Thing>(all: readonly T[]): Map<string, T> {
   const found = new Map<string, T[]>();

@@ -53,6 +53,17 @@ test("an icon that is another size in the code is drawn at that size, and its fr
   expect([drawn().width, ...pieces().map((v) => v.width)]).toEqual([24, 24]);
 });
 
+test("so is one that has no size but its svg's", async () => {
+  const own = (size: number) => {
+    const k = icon(PATH, size);
+    for (const { tree } of switches(k)) for (const f of ["width", "height"]) delete iconOf(tree).fields[f];
+    return k;
+  };
+  await draw(own(16));
+  await draw(own(24));
+  expect([drawn().width, drawn().height, ...pieces().map((v) => v.width)]).toEqual([24, 24, 24]);
+});
+
 test("an icon whose svg draws nothing, such as one kept elsewhere in the page, isn't said to be changed by hand", async () => {
   const k = icon('<use href="#moon"></use>');
   await draw(k);
@@ -76,6 +87,18 @@ test("what a person adds to an icon stays as they made it, on top, when the code
   expect([await plan(kit), await unexplained(kit)]).toEqual([[], ["Theme switch, Theme=Light, State=Rest, moon, My dot: layer there"]]);
   await draw(icon(PATH));
   expect([drawn().children.map((n: Any) => n.name), dot.fills[0].color, keyOf(dot)]).toEqual([["drawing", "My dot"], RED.color, ""]);
+});
+
+test("a piece of an icon that a person doubled is theirs, under or over the code's", async () => {
+  await draw(icon(PATH));
+  const [ours] = pieces();
+  const twin = ours.clone();
+  drawn().insertChild(0, twin);
+  twin.fills = [RED];
+  expect(await said(icon(PATH))).toEqual([]);
+  ours.fills = [RED];
+  await draw(icon(PATH));
+  expect([twin, ours].map((v) => v.fills[0].color.r)).toEqual([1, expect.not.closeTo(1)]);
 });
 
 test("a drawing too long for one of Figma's notes is drawn, and known again", async () => {

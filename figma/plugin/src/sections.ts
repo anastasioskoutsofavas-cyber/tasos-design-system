@@ -1,12 +1,12 @@
 // The page: five sections, each part on a light and a dark ground with its looks named, every variable shown, and the
 // parts in use. Where each thing stands is in layout.ts.
 import { heldIn, insideOut, lookName, standsOn, type Component, type Kit, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
-import { isRow, keep, keyOf, mark, note, noted, own, rowKey } from "./keys.ts";
+import { isItself, isRow, keep, keyOf, mark, note, noted, rowKey } from "./keys.ts";
 import { boldest, drawLayer, mine, plainly, tiedTo, type Keyed } from "./layers.ts";
 import { APART, arrange, forget, given, placeGroups, SECTIONS, takeTo, THEMES } from "./layout.ts";
 import { lookIn, nameOf, strayLook } from "./looks.ts";
 import { shownOf } from "./paint.ts";
-import { numberIn, propertyOf, reaches } from "./properties.ts";
+import { anyPropertyOf, numberIn, propertyOf, reaches } from "./properties.ts";
 import { gone, had, learn, settle, type Walk } from "./settle.ts";
 import { offers } from "./slots.ts";
 
@@ -37,9 +37,14 @@ export async function readPage(walk: Walk) {
     await p.loadAsync();
     look(p.children);
   }
+  // In what was pasted from another file nothing is itself, and the first is ours. Elsewhere a double whose original was
+  // deleted takes its place only while it is what that was: a part under its name, an example in its section.
+  const pasted = ![...found.values()].flat().some(isItself);
+  const still = (key: string, n: SceneNode) => (parts.has(key) ? n.name === parts.get(key) : !key.startsWith("example/") || n.parent?.type === "SECTION");
   for (const [key, all] of found) {
-    walk.tops.set(key, own(all)!);
-    if (parts.has(key)) for (const n of all) if (n !== own(all)) walk.unexplained.push({ layer: `A second ${parts.get(key)}`, field: "layer", value: "there", reason: "the code has one" });
+    const it = all.find(isItself) ?? all.find((n) => pasted || still(key, n));
+    if (it) walk.tops.set(key, it);
+    if (parts.has(key)) for (const n of all) if (n !== it) walk.unexplained.push({ layer: `A second ${parts.get(key)}`, field: "layer", value: "there", reason: "the code has one" });
   }
 }
 
@@ -166,7 +171,7 @@ async function drawPart(walk: Walk, c: Component) {
 }
 
 /** Whether a property the part once had is gone from it: a person deleted it. */
-const isLost = (walk: Walk, set: ComponentSetNode, name: string) => note(set, `property/${name}`) !== "" && !propertyOf(walk, set, name);
+const isLost = (walk: Walk, set: ComponentSetNode, name: string) => note(set, `property/${name}`) !== "" && !anyPropertyOf(walk, set, name);
 function sayLost(walk: Walk, c: Component, name: string) {
   walk.changes.push({ key: `${c.key}/property/${name}`, what: "by hand", says: `${c.name}: its property ${name} was deleted by hand` });
   walk.unexplained.push({ layer: c.name, field: "property", value: "not there", reason: `the code has ${name}` });
@@ -174,10 +179,21 @@ function sayLost(walk: Walk, c: Component, name: string) {
 
 /**
  * A property that the code calls something else is the same one: its layers are on it, and the kit no longer has the name
- * it was made under. So copies keep what they hold. One that a person gave a name of their own keeps that.
+ * it was made under. So copies keep what they hold. One that a person gave a name of their own keeps that. Under the same
+ * name words and a slot are two: neither can hold what the other does, so it is said, and the old one goes.
  */
 function renameProperties(walk: Walk, c: Component, set: ComponentSetNode) {
   for (const p of c.props) {
+    const other = propertyOf(walk, set, p.name) ? null : anyPropertyOf(walk, set, p.name);
+    if (other) {
+      const [is, was, goes] = p.kind === "SLOT" ? ["takes anything", "is words", "the words typed in copies go"] : ["is words", "takes anything", "what copies hold in it goes"];
+      walk.changes.push({ key: `${c.key}/property/${p.name}`, what: "change", says: `${c.name}: its property ${p.name} ${is} now, and ${goes}` });
+      walk.unexplained.push({ layer: c.name, field: "property", value: `${p.name} ${was}`, reason: `in the code it ${is}` });
+      if (walk.write) {
+        set.deleteComponentProperty(other);
+        keep(set, `property/${p.name}`, "");
+      }
+    }
     if (note(set, `property/${p.name}`)) continue;
     const on = c.variants.flatMap((v) => {
       const look = lookIn(walk, set, `${c.key}/${lookName(v.look)}`);

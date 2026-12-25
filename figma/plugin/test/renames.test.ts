@@ -135,6 +135,29 @@ test("a property a person gave a name of their own keeps it, whatever the code c
   expect(Object.keys(chip.componentPropertyDefinitions).map((p) => p.split("#")[0])).toEqual(["Caption", "Theme", "Fill"]);
 });
 
+/** The kit with one part more, whose one layer is words, or a slot with words in it, under a property of one name. */
+const tag = (kind: "TEXT" | "SLOT") => later((k) => {
+  const chip = partOf(k, "chip");
+  const words = structuredClone(chip.variants[0].tree.layers![0]);
+  delete words.prop;
+  const label: Layer = kind === "TEXT" ? { ...words, name: "label", prop: "Label" } : { name: "label", kind: "slot", prop: "Label", fields: {}, fills: [], layers: [{ ...words, name: "words", words: "Save" }] };
+  const variants = ["Light", "Dark"].map((Theme) => ({ look: { Theme }, size: { width: 60, height: 24 }, texts: 1, picture: `pictures/tag-${Theme}.png`, tree: { name: "tag", kind: "frame" as const, fields: {}, fills: [], layers: [structuredClone(label)] } }));
+  k.components.push({ ...structuredClone(chip), key: "tag", name: "Tag", props: [kind === "TEXT" ? { name: "Label", kind, default: "Save" } : { name: "Label", kind, offers: ["chip"] }], variants });
+});
+const properties = (n: Any) => Object.entries(n.componentPropertyDefinitions as Any).filter(([, d]: Any) => d.type !== "VARIANT").map(([p, d]: Any) => `${p.split("#")[0]} ${d.type}`);
+
+test("words the code makes a slot, or a slot it makes words, are another property of that name, and what goes with the old one is said first", async () => {
+  await draw(tag("SLOT"));
+  const copy = drawn("tag").children[0].createInstance();
+  page().appendChild(copy);
+  copy.findOne((n: Any) => n.type === "SLOT").appendChild(figma.createRectangle());
+  expect(await again(tag("TEXT"))).toEqual(expect.arrayContaining(["Tag: its property Label is words now, and what copies hold in it goes", "Tag, Theme=Light, label is now text"]));
+  expect([properties(drawn("tag")), wordsIn(copy), copy.findAll((n: Any) => n.type === "SLOT")]).toEqual([["Label TEXT"], ["Save"], []]);
+  copy.setProperties({ [Object.keys(copy.componentProperties).find((p) => p.startsWith("Label"))!]: "Our terms" });
+  expect(await again(tag("SLOT"))).toEqual(expect.arrayContaining(["Tag: its property Label takes anything now, and the words typed in copies go", "Tag, Theme=Light, label is now a slot"]));
+  expect([properties(drawn("tag")), names(copy.findOne((n: Any) => n.type === "SLOT")), wordsIn(copy)]).toEqual([["Label SLOT"], ["words"], ["Save"]]);
+});
+
 test("a property of a person's own isn't taken for the code's new one", async () => {
   const chip = drawn("chip");
   const theirs = chip.addComponentProperty("Mine", "TEXT", "Mine");

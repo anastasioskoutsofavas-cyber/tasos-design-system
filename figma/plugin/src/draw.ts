@@ -3,7 +3,7 @@
 import { checkKit, lookName, type Kit } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { keep, keyOf, mark, note, own, rowKey } from "./keys.ts";
 import { layOut } from "./layout.ts";
-import { readable, renameLooks } from "./looks.ts";
+import { readable, renameLooks, withKey } from "./looks.ts";
 import { drawExamples, drawFoundations, drawParts, drawSections, readPage, stampOf } from "./sections.ts";
 import { forgetUnasked, gone, learn, type Change, type Walk } from "./settle.ts";
 import { drawStyles, loadFonts, loadWritten, readStyles } from "./styles.ts";
@@ -109,7 +109,7 @@ function sayGone(walk: Walk) {
     else for (const v of n.children) {
       const look = keyOf(v).slice(key.length + 1);
       if ([...walk.went.values()].some((w) => w.id === v.id)) continue;
-      if (own(n.children.filter((o) => keyOf(o) === keyOf(v))) !== v) walk.unexplained.push({ layer: `${c.name}, ${v.name}`, field: "layer", value: "there", reason: "the code doesn't have it" });
+      if (withKey(n, keyOf(v))?.id !== v.id) walk.unexplained.push({ layer: `${c.name}, ${v.name}`, field: "layer", value: "there", reason: "the code doesn't have it" });
       if (look && !c.variants.some((k) => lookName(k.look) === look)) gone(walk, keyOf(v), `${c.name}, ${look}`);
     }
   }

@@ -187,6 +187,51 @@ test("a double of a look that a person made their own stays theirs when the look
   expect(one("chip").children.map((n: Any) => n.name)).toContain("Theme=Light, Fill=Step");
 });
 
+test("a double of a look that a person keeps in its part, under a name of its own, stays theirs too", async () => {
+  const [chip, first] = [one("chip"), one(CHIP)];
+  const mine = first.clone();
+  chip.appendChild(mine);
+  Object.assign(mine, { name: "Theme=Light, Fill=Promo", fills: [red], x: 40, y: chip.height + 60 });
+  first.remove();
+  expect(await again()).toContain("make: Chip, Theme=Light, Fill=Step");
+  expect([mine.name, isRed(mine), names(chip).filter((n) => n === "Theme=Light, Fill=Step").length]).toEqual(["Theme=Light, Fill=Promo", true, 1]);
+  // One that has the code's name is put in its place, and what was done to it is said.
+  const step = chip.children.find((n: Any) => n.name === "Theme=Light, Fill=Step");
+  const next = step.clone();
+  step.remove();
+  next.fills = [red];
+  chip.appendChild(next);
+  expect(await again()).toContain("by hand: Chip, Theme=Light, Fill=Step: fill was changed by hand from color/white to #ff0000");
+  expect([isRed(next), next.removed, isRed(mine)]).toEqual([false, false, true]);
+  // Nor is it one of the code's when none of those is left.
+  for (const look of chip.children.slice()) if (look !== mine) look.remove();
+  await again();
+  expect([mine.name, isRed(mine), chip.children.length]).toEqual(["Theme=Light, Fill=Promo", true, 9]);
+});
+
+test("a double of a whole part that a person gave a name of its own stays theirs when the part is deleted", async () => {
+  const chip = one("chip");
+  const mine = chip.clone();
+  one("section/Molecules").appendChild(mine);
+  Object.assign(mine, { name: "Promo chip", x: 40, y: 4000 });
+  for (const look of mine.children) look.fills = [red];
+  chip.remove();
+  expect(await again()).toContain("make: Chip, in 8 looks");
+  expect([mine.name, mine.children.every(isRed), every("chip").filter((n) => n.type === "COMPONENT_SET").length]).toEqual(["Promo chip", true, 2]);
+});
+
+test("a copy a person made of an example, for a page of their own, stays theirs when the example is deleted", async () => {
+  const first = one("example/chip-step/light");
+  const theirs = figma.createPage();
+  await theirs.loadAsync();
+  const mine = first.clone();
+  theirs.appendChild(mine);
+  mine.swapComponent(one("chip/Theme=Light, Fill=Focus"));
+  first.remove();
+  expect(await again()).toEqual([expect.stringMatching(/^make: The example /)]);
+  expect([(await mine.getMainComponentAsync()).name, mine.parent.id, every("example/chip-step/light").length]).toEqual(["Theme=Light, Fill=Focus", theirs.id, 2]);
+});
+
 test("a double of a whole part that comes first on the page is a person's: ours is the one that is drawn, checked and compared", async () => {
   const chip = one("chip");
   const twin = chip.clone();
