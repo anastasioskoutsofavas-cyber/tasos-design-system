@@ -86,6 +86,16 @@ describe("a kit is refused", () => {
     expect(filled({}, { set: { Title: "One" } })).toEqual([expect.stringMatching(/card.*Title/)]);
   });
 
+  test("when a copy fills a slot of its part's that the look it copies doesn't have", () => {
+    const without = (l: Layer): Layer => (l.layers ? { ...l, layers: l.layers.filter((x) => x.kind !== "slot").map(without) } : l);
+    const said = spoiled((k) => {
+      const [light] = k.components.find((c) => c.key === "card")!.variants;
+      light.tree = without(light.tree);
+      k.examples[0].tree = { name: "card", kind: "copy", fields: {}, of: "card", look: light.look, slots: { Content: [] } };
+    });
+    expect(said).toEqual([expect.stringMatching(/card fills Content.*Theme=Light/)]);
+  });
+
   test("when a part is made, through a slot of a copy, of itself", () => {
     expect(spoiled((k) => void (k.components[0].variants[0].tree.layers = [{ name: "card", kind: "copy", fields: {}, of: "card", look: { Theme: "Light" }, slots: { Content: [{ name: "me", kind: "copy", fields: {}, of: "label", look: { Theme: "Light" } }] } }]))).not.toEqual([]);
   });

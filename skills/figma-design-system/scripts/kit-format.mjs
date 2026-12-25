@@ -125,6 +125,9 @@ export function wrongKey({ key, name }) {
   return wrong ? [`${name}'s key is ${wrong}. Give it another, such as "${other}": its name can stay.`] : [];
 }
 
+/** Whether a layer has this slot in it. @param {Layer} layer @param {string} name @returns {boolean} */
+const hasSlot = (layer, name) => (layer.kind === "slot" && layer.prop === name) || (layer.layers ?? []).some((l) => hasSlot(l, name));
+
 /**
  * What is wrong with a kit, each in a sentence that names it: none when it can be drawn.
  * @param {unknown} given
@@ -220,8 +223,12 @@ export function checkKit(given, project) {
       const look = lookName(layer.look ?? {});
       if (!of) problems.push(`${where}: ${layer.name} is a copy of ${layer.of}, which isn't in the kit.`);
       else if (!of.variants.some((v) => lookName(v.look) === look)) problems.push(`${where}: ${layer.name} is a copy of ${of.name} in a look it doesn't have (${look}). It has ${of.variants.map((v) => `(${lookName(v.look)})`).join(", ")}.`);
+      const tree = of?.variants.find((v) => lookName(v.look) === look)?.tree;
       for (const [kind, names] of /** @type {const} */ ([["TEXT", Object.keys(layer.set ?? {})], ["SLOT", Object.keys(layer.slots ?? {})]])) {
-        for (const n of names) if (of && !of.props.some((p) => p.kind === kind && p.name === n)) problems.push(`${where}: ${layer.name} sets ${n}, which isn't ${kind === "TEXT" ? "words" : "a slot"} of ${of.name}.`);
+        for (const n of names) {
+          if (of && !of.props.some((p) => p.kind === kind && p.name === n)) problems.push(`${where}: ${layer.name} sets ${n}, which isn't ${kind === "TEXT" ? "words" : "a slot"} of ${of.name}.`);
+          else if (of && tree && kind === "SLOT" && !hasSlot(tree, n)) problems.push(`${where}: ${layer.name} fills ${n}, and ${of.name} has no such slot in the look it copies (${look}).`);
+        }
       }
     }
     for (const list of [layer.layers ?? [], ...Object.values(layer.slots ?? {})]) {
