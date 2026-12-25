@@ -63,6 +63,7 @@ const more = (from = kit) => later((k) => {
   const space = k.variables.find((v) => v.key === "Size and type/space/3")!;
   k.variables.push({ ...space, key: "Size and type/shade/3", name: "shade/3", css: "--shade-3" });
 }, from);
+const taller = (key: string, height: number, from = kit) => later((k) => partOf(k, key).variants.forEach((v) => void (v.tree.fields.height = plain(height))), from);
 const other = (width: number, height: number, x: number, y: number, into: Any = page()): Any => {
   const n = figma.createRectangle();
   n.name = "Mine";
@@ -216,6 +217,67 @@ test("what a person moved stays where they put it when the code has a look, an e
   expect(place(one("chip/name/Theme=Light, Fill=Step"))).toEqual([one("chip").x + things[0].x, one("chip").y + things[0].y - 38].map(round));
 });
 
+test("what someone put at a part goes with it when what is over it grows, and the rest stays", async () => {
+  const [set, section] = [one("lights"), one("section/Atoms")];
+  const right = set.x + set.width;
+  const at = {
+    on: other(40, 20, set.x + 10, set.y + set.height - 30, section),
+    over: other(60, 20, right - 30, set.y + 10, section),
+    beside: other(90, 40, right + 24, set.y + 60, section),
+    under: other(90, 20, right + 24, set.y + 110, section),
+    heading: Object.assign(one("lights/heading"), { x: right + 24, y: set.y - 40 }),
+  };
+  const far = other(60, 20, Math.max(...section.children.map((n: Any) => n.x + n.width)) + 150, set.y + 60, section);
+  const [molecules, was] = [one("section/Molecules"), place(far)];
+  const mockup = other(150, 200, molecules.x + molecules.width - 100, molecules.y + 30);
+  const all = () => [...Object.values(at).map((n) => [n.x - set.x, n.y - set.y].map(round)), [mockup.x - molecules.x, mockup.y - molecules.y].map(round)];
+  const [were, x, y] = [all(), molecules.x, set.y];
+  await again(taller("link", 200));
+  expect([molecules.x > x + 100, set.y > y + 100]).toEqual([true, true]);
+  expect(all()).toEqual(were);
+  expect(place(far)).toEqual(was);
+});
+
+test("what someone put between the looks of a part, or beside them, keeps its place by them", async () => {
+  const [set, section] = [one("chip"), one("section/Molecules")];
+  const look = (name: string) => { const n = one(`chip/Theme=${name}`); return { x: set.x + n.x, y: set.y + n.y, right: set.x + n.x + n.width, bottom: set.y + n.y + n.height }; };
+  const end = () => Math.max(...set.children.filter((n: Any) => n.name.includes("Theme=Light")).map((n: Any) => set.y + n.y + n.height));
+  const dark = look("Dark, Fill=Outcome");
+  const under = other(set.width, 14, set.x, end() + 12, section);
+  const after = other(20, 14, dark.right + 6, dark.y + 4, section);
+  const beside = other(90, 40, set.x + set.width + 24, dark.y, section);
+  const below = other(90, 20, set.x, set.y + set.height + 10, section);
+  const next = more(taller("chip", 90));
+  // The first look alone is taller than the rest.
+  partOf(next, "chip").variants[0].tree.fields.height = plain(130);
+  await again(next);
+  const [tall, last] = [look("Light, Fill=Step"), look("Dark, Fill=Extra")];
+  expect(tall.bottom - tall.y).toBe(130);
+  expect([under.y - end(), after.x - last.right, after.y - last.y, beside.x - set.x - set.width, beside.y - last.y, below.y - set.y - set.height].map(round)).toEqual([12, 6, 4, 24, 0, 10]);
+  expect(set.children.filter((n: Any) => [under, after].some((m) => meet({ x: set.x + n.x, y: set.y + n.y, width: n.width, height: n.height }, m))).map((n: Any) => n.name)).toEqual([]);
+});
+
+test("what someone put in the room they gave a part stays there when the ground comes under it", async () => {
+  const set = one("chip");
+  const [right, bottom] = [set.x + set.width, set.y + set.height];
+  set.resizeWithoutConstraints(set.width + 300, set.height + 40);
+  const mine = [other(100, 20, right + 60, set.y + 80, one("section/Molecules")), other(100, 10, set.x + 20, bottom + 15, one("section/Molecules"))];
+  const were = mine.map(place);
+  await again(taller("lights", 60));
+  expect([one("chip/ground/Dark").width, mine.map(place)]).toEqual([set.width, were]);
+});
+
+test("what someone put on the ground of the examples goes with it when the light ones grow", async () => {
+  const [section, ground] = [one("section/Examples"), one("examples/ground/Dark")];
+  const [mine, apart] = [other(20, 20, ground.x + 6, ground.y + 40, section), other(20, 20, ground.x - 26, ground.y + 40, section)];
+  const [from, was] = [ground.x, place(apart)];
+  const wide = later((k) => void partOf(k, "nav").variants.filter((v) => v.look.Theme === "Light").forEach((v) => void (v.tree.fields.width = plain(1400))));
+  await again(wide);
+  expect(ground.x).toBeGreaterThan(from + 100);
+  expect([mine.x - ground.x, mine.y - ground.y]).toEqual([6, 40]);
+  expect(place(apart)).toEqual(was);
+});
+
 test("a part moved with all that stands round it is laid out there, and one moved alone is followed", async () => {
   const [link, lights] = ["link", "lights"].map((key) => [one(key), ...starting(`${key}/`)]);
   for (const n of link) n.x += 3000;
@@ -280,6 +342,32 @@ test("a look of a person's own stays, unless one of the code's comes where it is
   for (const key of ["chip/Theme=Light, Fill=Extra", "chip/Theme=Dark, Fill=Extra"]) expect(place(one(key))).toEqual(await inNew(more(), () => place(one(key))));
 });
 
+test("looks someone put closer together than the plugin does don't come to lie over one another", async () => {
+  const set = one("chip");
+  const mine = (of: string, name: string, x: number, y: number) => {
+    const n = one(`chip/${of}`).clone();
+    set.appendChild(n);
+    return Object.assign(n, { name, x, y });
+  };
+  const [light, dark] = ["Light", "Dark"].map((theme) => one(`chip/Theme=${theme}, Fill=Outcome`));
+  // Where the next look comes, one a little under it, and one a little under a look of the code's.
+  const all = [
+    mine("Theme=Light, Fill=Step", "Theme=Light, Fill=Mine 1", light.x + light.width + 48, light.y),
+    mine("Theme=Light, Fill=Step", "Theme=Light, Fill=Mine 2", light.x + light.width + 48, light.y + light.height + 20),
+    mine("Theme=Dark, Fill=Step", "Theme=Dark, Fill=Mine 3", dark.x, dark.y + dark.height + 20),
+  ];
+  set.resizeWithoutConstraints(set.width + 300, set.height + 100);
+  await again(kit);
+  expect(all.map(place)).toEqual([[light.x + light.width + 48, light.y], [light.x + light.width + 48, light.y + light.height + 20], [dark.x, dark.y + dark.height + 20]].map((at) => at.map(round)));
+  await again(more(taller("chip", 90)));
+  expect([over([...set.children]), outside(set)]).toEqual([[], []]);
+  // Two that lay over one another did so on purpose.
+  Object.assign(all[0], { x: light.x + 10, y: light.y + 10 });
+  const was = place(all[0]);
+  await again(more(taller("chip", 60)));
+  expect(place(all[0])).toEqual(was);
+});
+
 test("a set that a person gave auto layout lays itself out", async () => {
   const set = one("chip");
   Object.assign(set, { layoutMode: "HORIZONTAL", itemSpacing: 24, layoutSizingHorizontal: "HUG", layoutSizingVertical: "HUG" });
@@ -297,6 +385,50 @@ test("a section that grows moves on what a person put beside it on the page", as
   expect([atoms.width > size[0] + 100, atoms.height > size[1] + 100]).toEqual([true, true]);
   expect([mine.x, theirs.y]).toEqual([atoms.x + atoms.width + 10, atoms.y + atoms.height + 40]);
   expect(over([...page().children])).toEqual([]);
+});
+
+test("parts in a frame or a section of someone's own make room for one another there, and it grows with them", async () => {
+  const [section, link, lights, theme] = [one("section/Atoms"), one("link"), one("lights"), one("theme-switch")];
+  const box = (into: Any, make: () => Any, at: Box, name: string) => {
+    const n = make();
+    into.appendChild(n);
+    n.resizeWithoutConstraints(at.width, at.height);
+    return Object.assign(n, { name, x: at.x, y: at.y });
+  };
+  const put = (into: Any, all: Any[], dx = 0, dy = 0) => all.forEach((n) => { const { x, y } = n; into.appendChild(n); Object.assign(n, { x: x - dx, y: y - dy }); });
+  const whole = (key: string) => [one(key), ...starting(`${key}/`)];
+  // Two in a frame in their section, over a third.
+  const frame = box(section, () => figma.createFrame(), { x: 10, y: 10, width: section.width - 20, height: lights.y + lights.height + 20 }, "Links and lights");
+  put(frame, [...whole("link"), ...whole("lights")], 10, 10);
+  // One in a section in a section on a page of their own, each with something beside it.
+  const own = figma.createPage() as Any;
+  await own.loadAsync();
+  const outer = box(own, () => figma.createSection(), { x: 0, y: 0, width: 1400, height: 900 }, "Outer");
+  const inner = box(outer, () => figma.createSection(), { x: 40, y: 40, width: 1100, height: 600 }, "Inner");
+  put(inner, whole("chip"));
+  const [beside, under] = [other(100, 100, 1160, 60, outer), other(400, 200, 0, 940, own)];
+  // And one nearly as wide as the words over a part, which go with it where someone moved it alone.
+  const small = box(own, () => figma.createSection(), { x: 0, y: 1400, width: 900, height: 500 }, "Small");
+  put(small, whole("title-text"), 0, one("title-text/heading").y - 40);
+  const [chip, title, about] = [one("chip"), one("title-text"), one("title-text/about")];
+  small.resizeWithoutConstraints(about.x + about.width + 10, small.height);
+  const first = taller("title-text", 40);
+  await again(first);
+  title.x += 20;
+  expect([outside(inner), outside(small), about.width > title.width]).toEqual([[], [], true]);
+  const next = taller("link", 200, taller("chip", 300, more(first)));
+  await again(next);
+  expect([over([...frame.children].filter((n: Any) => !/ground|name/.test(keyOf(n)))), outside(frame), over(section.children.filter((n: Any) => !/ground|name/.test(keyOf(n)))), outside(section)]).toEqual([[], [], [], []]);
+  expect(link.y + link.height).toBeLessThan(lights.y);
+  expect(theme.y).toBeGreaterThan(frame.y + frame.height);
+  expect(about.x).toBe(title.x);
+  expect([outside(inner), outside(small), outside(outer), over([...outer.children]), over([...own.children])]).toEqual([[], [], [], [], []]);
+  expect([beside.y, under.x]).toEqual([60, 0]);
+  // Nor does any of it change again.
+  const all = () => [frame, outer, inner, small, beside, under, link, lights, theme, chip].map((n) => [n.x, n.y, n.width, n.height].map(round));
+  const is = all();
+  await again(taller("nav-link", 60, next));
+  expect(all()).toEqual(is);
 });
 
 test("a Draw of new code that is stopped anywhere leaves nothing out of its place once it is drawn again", async () => {
