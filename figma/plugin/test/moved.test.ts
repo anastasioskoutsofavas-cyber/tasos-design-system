@@ -137,6 +137,39 @@ test("what a person did to a box that the code makes a slot, or gives its first 
   expect((await again(next)).filter((s) => s.startsWith("by hand"))).toEqual([expect.stringMatching(/^by hand: Lights, Theme=Light, close: fill was changed by hand from .* to #ff0000$/)]);
 });
 
+test("what a person did to a layer the code makes another kind of, and to what goes with it, is said first", async () => {
+  // The last layer of a nav: a box with words, a drawing and a copy in it, words alone, or a copy.
+  const last = (kind: "box" | "words" | "copy") => later((k) => {
+    for (const v of partOf(k, "nav").variants) {
+      const Theme = v.look.Theme;
+      const words: Layer = { name: "extra", kind: "text", fields: {}, words: "New", style: k.textStyles[0].key, fills: [{ value: { r: 0, g: 0, b: 0, a: 1 }, tie: `Colour ${Theme.toLowerCase()}/color/ink` }] };
+      const drawing = structuredClone(partOf(k, "theme-switch").variants[0].tree.layers!.find((l) => l.kind === "shape")!);
+      const chip: Layer = { name: "chip", kind: "copy", fields: {}, of: "chip", look: { Theme, Fill: "Step" }, set: { Words: "One" } };
+      const box: Layer = { name: "extra", kind: "frame", fields: {}, fills: [], layers: [{ ...words, name: "note" }, { ...drawing, name: "icon" }, chip] };
+      v.tree.layers!.push({ box, words, copy: { ...chip, name: "extra" } }[kind]);
+    }
+  });
+  await started();
+  await draw(last("box"));
+  const extra = () => one("nav/Theme=Light").children.at(-1);
+  const [note, icon, chip] = extra().children;
+  note.fills = [red];
+  icon.findOne((n: Any) => n.type === "VECTOR").strokes = [red];
+  chip.setProperties({ [Object.keys(chip.componentProperties).find((p) => p.startsWith("Words#"))!]: "Mine" });
+  expect((await again(last("words"))).filter((s) => s.includes("Light"))).toEqual([
+    "change: Nav, Theme=Light, extra is now text",
+    "by hand: Nav, Theme=Light, extra, note: fill was changed by hand from color/ink to #ff0000",
+    expect.stringMatching(/^by hand: Nav, Theme=Light, extra, icon: line was changed by hand from .* to #ff0000$/),
+    "by hand: Nav, Theme=Light, extra, chip: Words was changed by hand from One to Mine",
+  ]);
+  extra().fills = [red];
+  expect((await again(last("copy"))).filter((s) => s.includes("Light"))).toEqual(["change: Nav, Theme=Light, extra is now a copy", "by hand: Nav, Theme=Light, extra: fill was changed by hand from color/ink to #ff0000"]);
+  extra().setProperties({ [Object.keys(extra().componentProperties).find((p) => p.startsWith("Words#"))!]: "Mine" });
+  expect((await again(last("box"))).filter((s) => s.includes("Light"))).toEqual(["change: Nav, Theme=Light, extra is now a frame", "by hand: Nav, Theme=Light, extra: Words was changed by hand from One to Mine"]);
+  // Nothing was done to these.
+  for (const kind of ["words", "copy", "box"] as const) expect((await again(last(kind))).filter((s) => s.startsWith("by hand"))).toEqual([]);
+});
+
 test("a copy with something of a person's in it stays when the code no longer has it in that box", async () => {
   await started();
   await draw(boxed("frame"));

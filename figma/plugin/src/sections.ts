@@ -277,7 +277,7 @@ async function properties(walk: Walk, c: Component, set: ComponentSetNode, quiet
     // New first words take away an underline someone put on, in every look at once: each then has its style's.
     if (reach.some(({ node }) => walk.underlined.has(node.id))) for (const words of [`${first} `, first]) set.editComponentProperty(property, { defaultValue: words });
     await settle(walk, set, `${c.name}: ${p.name}`, c.key, [
-      { field: `first ${numberIn(property)}`, called: `first ${p.name}`, want: first, now: () => String(set.componentPropertyDefinitions[property].defaultValue), set: () => void set.editComponentProperty(property, { defaultValue: first }) },
+      { field: `first ${numberIn(property)}`, called: "what it starts with", want: first, now: () => String(set.componentPropertyDefinitions[property].defaultValue), set: () => void set.editComponentProperty(property, { defaultValue: first }) },
     ], fresh);
   }
 }

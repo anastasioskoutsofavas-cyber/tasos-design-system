@@ -46,7 +46,7 @@ const twice = (n: Any): Any => {
 };
 /** What the Foundations showed of a token stays, as everything the code no longer has does. */
 const left = (said: string[]) => said.filter((s) => !/^Foundations: .* is no longer in the code/.test(s));
-const named = async () => (await check(kit)).unexplained.map((f) => `${f.layer}: ${f.reason}`);
+const named = async (k = kit) => (await check(k)).unexplained.map((f) => `${f.layer}: ${f.reason}`);
 const CHIP = `chip/${lookName(kit.components.find((c) => c.key === "chip")!.variants[0].look)}`;
 const slotOf = (nav: Any) => nav.findAll((n: Any) => n.type === "SLOT" && n.children.length > 1)[0];
 
@@ -92,7 +92,7 @@ test("a look someone deleted is made again, and its copies copy it again: no mor
 });
 
 /** Types words of a person's own in a copy, by its property. */
-const typeIn = (copy: Any, words: string) => copy.setProperties({ [Object.keys(copy.componentProperties).find((p) => p.startsWith("Words#"))!]: words });
+const typeIn = (copy: Any, words: string, prop = "Words") => copy.setProperties({ [Object.keys(copy.componentProperties).find((p) => p.startsWith(`${prop}#`))!]: words });
 
 test("what someone typed in an example stays there when they delete the look it shows, or the whole part", async () => {
   const said = (key: string) => drawn(key).children[0].characters;
@@ -114,6 +114,30 @@ test("words typed in a copy whose part someone deleted are said before the code'
   expect(await again()).toContain("Nav links, Theme=Light, links, work link: Words was changed by hand from Work to Mine");
   expect(copy().children[0].characters).toBe("Work");
   expect(await again()).toEqual([]);
+});
+
+test("words typed in a copy where the code leaves them to its part are said and put back, and in an example they stay", async () => {
+  const next = later((k) => void k.examples.push({ key: "example/path/light", name: "Path title", theme: "Light", tree: { name: "Path title", kind: "copy", fields: {}, of: "path-title", look: { Theme: "Light" } } }));
+  await again(next);
+  const copy = () => drawn("nav/Theme=Light").findOne((n: Any) => n.type === "INSTANCE" && n.name === "path-title");
+  const status = () => [copy(), drawn("example/path/light")].map((n) => (Object.entries(n.componentProperties).find(([p]) => p.startsWith("Status#"))![1] as Any).value);
+  const type = () => {
+    typeIn(copy(), "Mine", "Status");
+    typeIn(drawn("example/path/light"), "Theirs", "Status");
+  };
+  type();
+  expect(await named(next)).toEqual(["Nav, Theme=Light, title-bar, path-title: the code has  — zsh"]);
+  expect(await again(next)).toEqual(["Nav, Theme=Light, title-bar, path-title: Status was changed by hand from  — zsh to Mine"]);
+  expect(status()).toEqual([" — zsh", "Theirs"]);
+  // The part's new first words reach them too, which is said of the part.
+  const other = structuredClone(next);
+  other.components.find((c) => c.key === "path-title")!.props.find((p) => p.name === "Status")!.default = " — bash";
+  expect(await again(other)).toEqual(["Path title: Status: what it starts with goes from  — zsh to  — bash"]);
+  expect(status()).toEqual([" — bash", "Theirs"]);
+  type();
+  drawn("path-title").remove();
+  expect(await again(other)).toContain("Nav, Theme=Light, title-bar, path-title: Status was changed by hand from  — bash to Mine");
+  expect(status()).toEqual([" — bash", "Theirs"]);
 });
 
 test("a copy someone swapped for a part of their own that has two looks alike stops nothing", async () => {

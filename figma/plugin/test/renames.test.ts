@@ -205,7 +205,8 @@ test("words the code makes a slot, or a slot it makes words, are another propert
   expect(await again(tag("TEXT"))).toEqual(expect.arrayContaining(["Tag: its property Label is words now, and what copies hold in it goes", "Tag, Theme=Light, label is now text"]));
   expect([properties(drawn("tag")), wordsIn(copy), copy.findAll((n: Any) => n.type === "SLOT")]).toEqual([["Label TEXT"], ["Save"], []]);
   copy.setProperties({ [Object.keys(copy.componentProperties).find((p) => p.startsWith("Label"))!]: "Our terms" });
-  expect(await again(tag("SLOT"))).toEqual(expect.arrayContaining(["Tag: its property Label takes anything now, and the words typed in copies go", "Tag, Theme=Light, label is now a slot"]));
+  drawn("tag").children[0].children[0].fills = [{ type: "SOLID", color: { r: 1, g: 0, b: 0 } }];
+  expect(await again(tag("SLOT"))).toEqual(expect.arrayContaining(["Tag: its property Label takes anything now, and the words typed in copies go", "Tag, Theme=Light, label is now a slot", expect.stringMatching(/^Tag, Theme=Light, label: fill was changed by hand from .* to #ff0000$/)]));
   expect([properties(drawn("tag")), names(copy.findOne((n: Any) => n.type === "SLOT")), wordsIn(copy)]).toEqual([["Label SLOT"], ["words"], ["Save"]]);
 });
 

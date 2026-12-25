@@ -78,6 +78,34 @@ function holdsTheirs(walk: Walk, n: SceneNode, key: string, over: readonly Scene
   return (n as Parent).children.some((c) => !over.some((o) => o.id === c.id) && (!keyOf(c).startsWith(`${key}/`) || holdsTheirs(walk, c, key)));
 }
 
+/** What a person sees of a layer and can change there, told from the layer alone: for one the code has no more. */
+function seenOf(walk: Walk, n: SceneNode): Setting[] {
+  const as = (field: string, now: Setting["now"], called?: string): Setting => ({ field, ...(called && { called }), want: null, now, set: () => {} });
+  const read = (field: string, into: readonly string[] = [field]) => as(field, () => heldBy(walk, n, into));
+  const all = [...("fills" in n ? [paintSetting(walk, n, "fills", [])] : []), ...("strokes" in n ? [paintSetting(walk, n as Shaped, "strokes", [])] : []), shown(n), read("opacity")];
+  if (n.type === "INSTANCE") {
+    const words = Object.entries(propertiesOf(n)).filter(([, p]) => p.type === "TEXT");
+    const look = async () => {
+      const main = await n.getMainComponentAsync();
+      return (main && keyOf(main)) || "a part the code doesn't have";
+    };
+    return [shown(n), as("look", look), ...words.map(([id, p]) => as(`property ${numberIn(id)}`, () => p.value as string, id.slice(0, id.lastIndexOf("#"))))];
+  }
+  if (n.type === "TEXT") return [...all, as("characters", () => n.characters), as("textStyle", () => ({ tie: walk.keys.get(String(n.textStyleId)) ?? "none of the kit's" }))];
+  if (n.type === "VECTOR") return [...all, read("strokeWeight")];
+  return [...all, ...("effects" in n ? [shadowSetting(walk, n, [])] : []), read("cornerRadius", CORNERS), ...CORNERS.map((c) => read(c)), read("strokeWeight", SIDES), ...SIDES.map((s) => read(s))];
+}
+
+/** Says what a person did to a layer that goes, for the code has another in its place, and to those that go with it. */
+async function sayGoing(walk: Walk, n: SceneNode, label: string, key: string, over: readonly SceneNode[], settings = seenOf(walk, n)) {
+  await sayTheirs(walk, n, label, key, settings);
+  if (isDrawing(n)) for (const v of piecesOf(n, key)) await sayTheirs(walk, v, label, key, seenOf(walk, v));
+  else if (HOLDS.includes(n.type)) for (const c of (n as Parent).children) {
+    const its = keyOf(c);
+    if (its.startsWith(`${key}/`) && !over.some((o) => o.id === c.id)) await sayGoing(walk, c, `${label}, ${its.slice(key.length + 1)}`, its, over);
+  }
+}
+
 /** Draws a layer and all it holds, or says what it would do. Without `write`, a layer that isn't there is null. */
 export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer, at: At): Promise<SceneNode | null> {
   let quiet = at.quiet ?? false;
@@ -95,7 +123,8 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
     const stays = old ? holdsTheirs(walk, old, at.key, [...over.values()]) : false;
     if (old) {
       walk.changes.push({ key: at.key, what: "change", says: `${at.label} is now ${KINDS[layer.kind]}${stays ? ". What was there holds something of yours, so it stays beside it" : ""}` });
-      if (!stays && isBox(old) && (layer.kind === "frame" || layer.kind === "slot")) await sayTheirs(walk, old, at.label, at.key, settingsOf(walk, { ...layer, kind: "frame" }, old, at.key));
+      const boxes = isBox(old) && (layer.kind === "frame" || layer.kind === "slot");
+      if (!stays) await sayGoing(walk, old, at.label, at.key, [...over.values()], boxes ? settingsOf(walk, { ...layer, kind: "frame" }, old, at.key) : undefined);
     } else if (!quiet) walk.changes.push({ key: at.key, what: "make", says: at.label });
     if (!walk.write) {
       walk.unexplained.push({ layer: at.label, field: "layer", value: old ? "of another kind" : "not there", reason: "the code has it" });
@@ -597,11 +626,12 @@ const propsOf = (walk: Walk, layer: Layer) => walk.kit.components.find((c) => c.
 function copySettings(walk: Walk, layer: Layer, n: InstanceNode): Setting[] {
   const want = `${layer.of}/${lookName(layer.look!)}`;
   const set = walk.tops.get(layer.of!) as ComponentSetNode | undefined;
-  // What an older kit gave it and this one leaves out is its part's own again.
   const before = had(n);
   const id = (name: string) => (set && propertyOf(walk, set, name)) ?? "";
   const field = (name: string) => `property ${numberIn(id(name))}`;
-  const sets = { ...Object.fromEntries(propsOf(walk, layer).flatMap((p) => (p.kind === "TEXT" && field(p.name) in before ? [[p.name, p.default!]] : []))), ...layer.set };
+  // Words the kit leaves out are the part's own, and follow it.
+  const sets = { ...Object.fromEntries(propsOf(walk, layer).flatMap((p) => (p.kind === "TEXT" ? [[p.name, p.default!]] : []))), ...layer.set };
+  const follows = (name: string, is: unknown) => layer.set?.[name] === undefined && is === set?.componentPropertyDefinitions[id(name)]?.defaultValue;
   // What someone typed in a copy whose part they deleted is under the old part's property, by the same name. In the
   // examples it is theirs and stays; elsewhere it is said, as the code's words go over it.
   const theirs = keyOf(n).startsWith("example/");
@@ -636,7 +666,12 @@ function copySettings(walk: Walk, layer: Layer, n: InstanceNode): Setting[] {
       theirs,
       // A copy whose look or property was deleted has none to read. That is said there, and the words come back with it.
       // A new one is given its words even where its part starts with the same: it keeps them when that changes.
-      now: () => ([n.id, id(name)].some((it) => walk.made.has(it)) ? null : (propertiesOf(n)[id(name)]?.value as string) ?? words),
+      now: () => {
+        const is = propertiesOf(n)[id(name)]?.value as string | undefined;
+        const anew = [n.id, id(name)].some((it) => walk.made.has(it));
+        if (follows(name, is)) return anew && theirs && typed.some((t) => t.name === name) ? null : words;
+        return anew ? null : is ?? words;
+      },
       set: () => n.setProperties({ [id(name)]: (theirs && typed.find((t) => t.name === name)?.is) || words }),
     })),
   ];

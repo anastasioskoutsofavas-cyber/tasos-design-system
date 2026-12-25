@@ -63,8 +63,8 @@ test("a colour changed by hand is said before the yes, and the code's is written
 test("new first words in the code are one change: the copies that had the old ones as their own keep them", async () => {
   await draw(kit);
   const next = later((k) => void (k.components.find((c) => c.key === "nav-link")!.props[0].default = "About"));
-  expect(await said(next)).toEqual(["Nav link: Words: first Words goes from Work to About"]);
-  expect((await draw(next)).map((c) => c.says)).toEqual(["Nav link: Words: first Words goes from Work to About"]);
+  expect(await said(next)).toEqual(["Nav link: Words: what it starts with goes from Work to About"]);
+  expect((await draw(next)).map((c) => c.says)).toEqual(["Nav link: Words: what it starts with goes from Work to About"]);
   expect(await said(next)).toEqual([]);
   const words = drawn("nav-links").children[0].children[0].children.map((n: Any) => n.children[0].characters);
   expect(words).toEqual(["notes:", "Work", "About", "Index"]);
