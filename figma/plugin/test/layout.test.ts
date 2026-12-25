@@ -429,6 +429,13 @@ test("parts in a frame or a section of someone's own make room for one another t
   const is = all();
   await again(taller("nav-link", 60, next));
   expect(all()).toEqual(is);
+  // What is written there anew has its room as well.
+  about.remove();
+  const edge = title.x + title.width + 40;
+  small.resizeWithoutConstraints(edge, small.height);
+  expect(outside(small)).toEqual([]);
+  await again(next);
+  expect([outside(small), one("title-text/about").x + 640 > edge]).toEqual([[], true]);
 });
 
 test("a Draw of new code that is stopped anywhere leaves nothing out of its place once it is drawn again", async () => {

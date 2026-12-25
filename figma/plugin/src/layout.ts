@@ -405,15 +405,18 @@ function fit(s: SectionNode) {
   keep(s, "fitted", "yes");
 }
 
-/** What is in a frame or a section of a person's own, and how far each was from its right and its lower side. */
-const within = (home: Home) => home.type === "PAGE" || home.type === "GROUP" ? [] : home.children.map((n) => {
+/** How far each thing in a frame or a section is from its right and its lower side, but for what has no place yet. */
+const sides = (home: Home) => new Map(home.type === "PAGE" || home.type === "GROUP" ? [] : home.children.filter((n) => !made(n) || given(n)).map((n) => {
   const { width, height } = (!sized(n) && given(n)) || n;
-  return { n, right: home.width - n.x - width, under: home.height - n.y - height };
-});
-/** Makes it larger where something that was in it would come out now, up to the side it had there. */
-function widen(home: SectionNode | FrameNode, had: ReturnType<typeof within>) {
-  const width = Math.max(home.width, ...had.flatMap(({ n, right }) => (right < 0 ? [] : [n.x + n.width + Math.min(right, EDGE)])));
-  const height = Math.max(home.height, ...had.flatMap(({ n, under }) => (under < 0 ? [] : [n.y + n.height + Math.min(under, EDGE)])));
+  return [n.id, { x: home.width - n.x - width, y: home.height - n.y - height }] as const;
+}));
+/** Makes one of a person's own larger where what was in it, or is new there, would come out: each keeps the side it had. */
+function widen(home: SectionNode | FrameNode, had: ReturnType<typeof sides>) {
+  const need = (at: "x" | "y", size: "width" | "height") => Math.max(home[size], ...home.children.flatMap((n) => {
+    const side = had.get(n.id)?.[at] ?? EDGE;
+    return side < 0 ? [] : [n[at] + n[size] + Math.min(side, EDGE)];
+  }));
+  const [width, height] = [need("x", "width"), need("y", "height")];
   if (!near(width, home.width) || !near(height, home.height)) home.resizeWithoutConstraints(width, height);
 }
 
@@ -431,7 +434,7 @@ export function layOut(walk: Walk) {
   const homes = [...new Map(over.filter(isHome).map((n) => [n.id, n])).values()].sort((a, b) => up(b).length - up(a).length);
   const holding = new Set(over.map((n) => n.id));
   const had = new Map(homes.map((home) => [home.id, standing(walk, home, holding)]));
-  const sides = new Map(homes.map((home) => [home.id, within(home)]));
+  const room = new Map(homes.map((home) => [home.id, sides(home)]));
 
   for (const { c, set } of parts) arrange(walk, c, set);
   arrangeExamples(walk, [...had.values()].flat());
@@ -440,6 +443,6 @@ export function layOut(walk: Walk) {
   for (const home of homes) {
     makeRoom(home, had.get(home.id)!);
     if (sections.some((s) => s.id === home.id)) fit(home as SectionNode);
-    else if (home.type === "SECTION" || home.type === "FRAME") widen(home, sides.get(home.id)!);
+    else if (home.type === "SECTION" || home.type === "FRAME") widen(home, room.get(home.id)!);
   }
 }
