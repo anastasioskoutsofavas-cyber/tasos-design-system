@@ -256,8 +256,10 @@ export async function layersOf({ page, map, look, variables, styles, parts, lack
   /** The elements other layers have: those of the map's, and those copies are found by. */
   const mapped = () => flat(map.tree).flatMap((l) => (l.at !== undefined ? [within(l.at)] : l.kind === "copy" ? parts.filter((p) => p.key === l.of).map((p) => `${MARKED} ${rootOf(p, l.look?.(look))}`) : []));
 
-  /** The elements whose layers show all that is in them: words, copies, drawings and slots. @type {string[]} */
+  /** The elements whose layers show all that is in them: copies, drawings and slots. @type {string[]} */
   const shown = map.tree.kind === "frame" ? [] : [MARKED];
+  /** Those whose layers show the words in them. @type {string[]} */
+  const told = [];
 
   /**
    * @param {MapLayer} l @param {Layer} [row] the layer it is in
@@ -313,8 +315,8 @@ export async function layersOf({ page, map, look, variables, styles, parts, lack
         else {
           if (m.wears?.length) said(made, [`Their element has ${m.wears.join(" and ")}, which isn't drawn round words. Map it as a frame with its words in it.`]);
           if (!made.fields.width && m.its?.width) made.fields.width = m.its.width;
-          else if (!made.fields.width && room) made.fields.width = { value: room, plain: "as wide as their element is drawn" };
         }
+        if (!made.fields.width && room) made.fields.width = { value: room, plain: "as wide as their element is drawn" };
         const family = String(made.fields.fontFamily?.value);
         const other = await otherFont(page, selector, family);
         if (other && !lacks?.(family)) {
@@ -417,7 +419,7 @@ export async function layersOf({ page, map, look, variables, styles, parts, lack
       found.push({ l, ...(find ? await placeOf(page, { find, box: box ?? null, root: MARKED, words: l.kind === "text" }) : { paint: 0 }) });
       // A slot with no place of its own is wherever its row has things.
       const at = l.kind === "slot" && l.at === undefined ? box : (found.at(-1)?.path ?? within(l.at));
-      if (l.kind !== "frame" && at) shown.push(at);
+      if (l.kind !== "frame" && at) (l.kind === "text" ? told : shown).push(at);
     }
     const { width, left, right, height, top, bottom, layoutSizingHorizontal } = row?.fields ?? {};
     const sized = (width || (left && right)) && (height || (top && bottom));
@@ -427,8 +429,8 @@ export async function layersOf({ page, map, look, variables, styles, parts, lack
     const sharing = inRow.filter((f) => f.share && f.share < 1);
     const even = Math.abs(sharing.reduce((n, f) => n + Number(f.share), 0) - 1) < 0.03 && sharing.every((f) => Math.abs(Number(f.wide) - Number(sharing[0].wide)) < 0.5);
     const between = [...new Set(found.flatMap((f) => f.between ?? []))];
-    if (row && between.length) said(row, [`Its map leaves out ${between.join(" and ")}, which has room, paint or a row of its own: that isn't drawn.`]);
-    for (const { l, paint, faded, share = 0, out, moved, fields, ...there } of found) {
+    if (row && between.length) said(row, [`Its map has no frame for ${between.join(" and ")}, which ${between.length > 1 ? "have" : "has"} room, paint or a layout of ${between.length > 1 ? "their" : "its"} own: that isn't drawn.`]);
+    for (const { l, paint, faded, altered, share = 0, out, moved, fields, ...there } of found) {
       // Moved, it can leave the row only when no other layer, and not the box, would take the room it leaves.
       const own = l.place || !(out || (sized && inRow.length === 1)) ? undefined : fields;
       // A box as wide as what it holds has no width to give.
@@ -437,6 +439,7 @@ export async function layersOf({ page, map, look, variables, styles, parts, lack
       const fills = l.fill ? gives || !row : gives && (share === 1 || (share > 0 && even)) && l.kind !== "shape";
       const made = await layer(l, row, { ...there, own, fills, same: box === within(l.at) });
       if (faded !== undefined) said(made, [`What is round it is partly seen through (opacity: ${Math.round(faded * 100) / 100}), which isn't drawn. Give that element a layer.`]);
+      if (altered) said(made, [`What is round it changes how it looks (${altered.join(", ")}), which isn't drawn.`]);
       if (l.fill && !fills) said(made, ["Its map has it fill its row (fill), which is as wide as what it holds: there is nothing left to fill."]);
       if (!l.place && !own) said(made, out ? ["Its CSS gives it a place of its own; it is drawn in the row."] : moved ? [`Its CSS moves it (${moved}); it is drawn where it was before that.`] : []);
       inside.push({ layer: made, paint, own: Boolean(own) });
@@ -521,7 +524,7 @@ export async function layersOf({ page, map, look, variables, styles, parts, lack
   };
 
   const tree = await layer(map.tree);
-  const left = await leftOut(page, shown, flat(map.tree).map((l) => within(l.at)));
+  const left = await leftOut(page, { shown, told, mapped: flat(map.tree).map((l) => within(l.at)) });
   if (left.length) said(tree, [`Its map leaves out ${left.join(", ").replace(/, (?=[^,]*$)/, " and ")}: no layer draws that.`]);
   return tree;
 }

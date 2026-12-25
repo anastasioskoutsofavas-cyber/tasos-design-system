@@ -520,6 +520,20 @@ test("words cut short have the room their block has, so that Figma cuts them whe
   expect(await title(".it{display:inline-flex;width:auto;max-width:100px}", "One")).toEqual(["ENDING", undefined, undefined]);
 });
 
+test("words are cut short by the block they stand in, whichever element has them", async () => {
+  const cut = async (css: string, html: string, at?: string) => {
+    const { fields } = (await drawn(`${font()} .it{width:100px;font:700 10px/12px "Fern Sans"} .cut{overflow:hidden;white-space:nowrap;text-overflow:ellipsis} i{width:16px;height:12px;flex:none} ${css}`, html, [{ name: "title", kind: "text", at, style: "Small" }, ...(html.includes("<i>") ? [{ name: "icon", kind: "frame" as const, at: "i" }] : [])])).layer("title");
+    return values(fields, "textTruncation", "maxLines", "layoutSizingHorizontal", "width");
+  };
+  const words = "Words that are cut short";
+  expect(await cut(".it{display:flex;gap:4px}", `<div class="it"><b class="cut"><u>${words}</u></b><i></i></div>`, "u")).toEqual(["ENDING", undefined, "FILL", undefined]);
+  expect(await cut("", `<div class="it cut"><u>${words}</u></div>`, "u")).toEqual(["ENDING", undefined, "FILL", undefined]);
+  expect(await cut("", `<div class="it cut">${words}</div>`)).toEqual(["ENDING", undefined, "FILL", undefined]);
+  expect(await cut("b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}", `<div class="it"><b><u>${words}, and once more after that</u></b></div>`, "u")).toEqual(["ENDING", 2, "FILL", undefined]);
+  // A box round that block that cuts what runs over its edge isn't theirs.
+  expect(await cut("", `<div class="it cut"><p><u>${words}</u></p></div>`, "u")).toEqual([undefined, undefined, undefined, undefined]);
+});
+
 test("what the code hides is hidden in Figma: words nobody sees keep their room, and what isn't drawn takes none", async () => {
   const hidden = async (css: string) => {
     const { layer } = await drawn(`${font()} .it{display:flex;font:700 10px/12px "Fern Sans"} i{width:8px;height:8px} b,i{${css}}`, '<div class="it"><b>Save</b><i></i></div>', [{ name: "label", kind: "text", at: "b", style: "Small" }, { name: "mark", kind: "frame", at: "i" }]);
@@ -567,6 +581,12 @@ test("a picture, and a control that the browser draws itself, are said", async (
   expect(await notes('<input class="it" type="checkbox">', ".it{appearance:none;border:1px solid var(--ink)}")).toEqual([]);
 });
 
+test("what CSS does to a drawing as a whole, and Figma isn't told of, is said", async () => {
+  const notes = async (css: string) => (await tiesOf(await show(`.it{${css}}`, '<svg class="it" width="8" height="8" viewBox="0 0 8 8"><path d="M0 0h8v8z"/></svg>'), ".it", "shape", variables, "Light")).notes;
+  for (const css of ["filter:invert(1)", "mask-image:linear-gradient(#000,transparent)", "clip-path:circle(2px)", "mix-blend-mode:multiply"]) expect(await notes(css), css).toEqual([`What ${css.split(":")[0]} does to it isn't drawn.`]);
+  expect(await notes("")).toEqual([]);
+});
+
 test("the words of a field are its value, or what stands there until it has one, in the middle of it", async () => {
   const field = async (html: string) => {
     const { tree, layer } = await drawn(`${font()} .it{width:120px;height:36px;padding:0 8px;border:0;font:700 10px/12px "Fern Sans";color:var(--ink)} .it::placeholder{color:var(--red)}`, html, [{ name: "value", kind: "text", style: "Small" }]);
@@ -575,6 +595,9 @@ test("the words of a field are its value, or what stands there until it has one,
   expect(await field('<input class="it" value="Ada">')).toEqual(["Ada", "Colour light/ink", "CENTER"]);
   expect(await field('<input class="it" placeholder="Your name">')).toEqual(["Your name", "Colour light/red", "CENTER"]);
   expect(await field('<select class="it"><option>Fern</option><option>Moss</option></select>')).toEqual(["Fern", "Colour light/ink", "CENTER"]);
+  // Nobody sees the letters of a password.
+  expect(await field('<input class="it" type="password" value="fern">')).toEqual(["••••", "Colour light/ink", "CENTER"]);
+  expect(await field('<input class="it" type="password" placeholder="At least 8 letters">')).toEqual(["At least 8 letters", "Colour light/red", "CENTER"]);
 });
 
 test("a line break in words is one in Figma, and words in an element among them are said to be left out", async () => {
@@ -674,7 +697,7 @@ test("lines the code keeps are kept, and the room it is written with isn't", asy
 
 test("what CSS does to words that Figma isn't told of is said", async () => {
   const notes = async (css: string, words = "One") => (await tiesOf(await show(`.it{width:60px;font:10px/12px "Fern Sans";${css}}`, `<p class="it">${words}</p>`), ".it", "text", variables, "Light")).notes;
-  for (const css of ["font-variant-caps:small-caps", "word-spacing:8px", "text-indent:20px", "writing-mode:vertical-rl"]) expect(await notes(css), css).toEqual([expect.stringMatching(css.split(":")[0])]);
+  for (const css of ["font-variant-caps:small-caps", "word-spacing:8px", "text-indent:20px", "writing-mode:vertical-rl", "filter:blur(4px)", "mask-image:linear-gradient(#000,transparent)", "clip-path:circle(2px)", "mix-blend-mode:multiply", "-webkit-text-stroke-width:1px", "text-box-trim:trim-both"]) expect(await notes(css), css).toEqual([expect.stringMatching(css.split(":")[0])]);
   // Where lines break shows only in more than one.
   expect([await notes("text-wrap:balance"), await notes("text-wrap:balance", "Words on two lines")]).toEqual([[], [expect.stringMatching(/text-wrap/)]]);
   expect(await notes("", "Words on two lines")).toEqual([]);
@@ -743,10 +766,67 @@ test("an element that has no box of its own isn't measured as one, and that is s
   expect(layer("both").note).toMatch(/display: contents/);
 });
 
-test("an element the map leaves out, and that has room or a row of its own, is said", async () => {
+test("an element the map has no frame for, and that has room or a row of its own, is said", async () => {
   const note = async (css: string) => (await drawn(`b{display:block;width:8px;height:8px} ${css}`, '<div class="it"><div class="body"><b></b></div></div>', [{ name: "mark", kind: "frame", at: ".body b" }])).tree.note;
-  expect(await note(".body{padding:12px}")).toMatch(/leaves out .*body/);
-  expect(await note(".body{background:var(--red)}")).toMatch(/leaves out .*body/);
+  expect(await note(".body{padding:12px}")).toBe("Its map has no frame for <div body>, which has room, paint or a layout of its own: that isn't drawn.");
+  expect(await note(".body{background:var(--red)}")).toMatch(/no frame for <div body>/);
+  expect(await note("")).toBeUndefined();
+});
+
+/** What is said of a part whose map leaves its wrapper out: the layers are found in it by their classes. */
+const wrapped = async (css: string, inside: string, layers = [".a", ".b"], html = `<div class="it"><div class="in">${inside}</div></div>`) =>
+  (await drawn(`p,i{display:block} i{width:16px;height:16px} ${font()} .it{font:10px/12px "Fern Sans"} ${css}`, html, layers.map((at): MapLayer => (at === ".w" ? { name: "words", kind: "text", at, style: "Small" } : { name: at.slice(1), kind: "frame", at })))).tree.note;
+const NO_FRAME = /^Its map has no frame for <[a-z]+ in>, which has room, paint or a layout of its own: that isn't drawn\.$/;
+
+test("a wrapper left out of the map is said when it holds more than one thing, however they stand in it", async () => {
+  const [a, b] = ['<i class="a"></i>', '<i class="b"></i>'];
+  expect(await wrapped("", a + b)).toMatch(NO_FRAME);
+  expect(await wrapped(".in{display:flex}", a + b)).toMatch(NO_FRAME);
+  expect(await wrapped("i{display:inline-block}", a + b)).toMatch(NO_FRAME);
+  expect(await wrapped("", `Words ${a}`, [".a"])).toMatch(/no frame for <div in>.* leaves out "Words"/);
+  // One that has no box is no wrapper, and what takes no room in it, or is out of its row, is no other thing.
+  expect(await wrapped(".it{display:flex} .in{display:contents}", a + b)).toBeUndefined();
+  expect(await wrapped(".off{position:absolute;width:1px;height:1px;overflow:hidden}", `${a}<b></b><span class="off">Close</span>`, [".a"])).toBeUndefined();
+});
+
+test("a wrapper left out of the map is said when it makes other room than what it holds", async () => {
+  const beside = (css: string, inside = '<i class="a"></i>') => wrapped(css, "", [".a", ".b"], `<div class="it"><div class="in">${inside}</div><i class="b"></i></div>`);
+  expect(await beside(".it{display:flex} .in{width:32px}")).toMatch(NO_FRAME);
+  expect(await beside(".it{display:flex;width:200px} .in{flex:1}")).toMatch(NO_FRAME);
+  expect(await beside(".it{display:flex} .a{margin-right:4px}")).toMatch(NO_FRAME);
+  expect(await beside(".in{min-height:40px}")).toMatch(NO_FRAME);
+  expect(await wrapped(".in{min-height:40px}", '<i class="a"></i>', [".a"])).toMatch(NO_FRAME);
+  expect(await wrapped(".it{width:200px} .in{text-align:center} .a{display:inline-block}", '<i class="a"></i>', [".a"])).toMatch(NO_FRAME);
+  expect(await wrapped(".in{width:8px;overflow:hidden}", '<i class="a"></i>', [".a"])).toMatch(NO_FRAME);
+  // As large as that, or where nothing goes by it, it has none of its own; its margins are the row's.
+  expect(await beside(".it{display:flex}")).toBeUndefined();
+  expect(await beside(".it{display:flex;align-items:center;height:40px} .in{display:flex;align-items:center;height:24px}")).toBeUndefined();
+  expect(await beside(".it{display:flex;gap:4px} .in{margin-right:8px}")).toBeUndefined();
+  expect(await beside(".it{width:200px}")).toBeUndefined();
+  expect(await wrapped(".it{position:relative;width:80px;height:40px} .in{position:absolute;right:0;width:32px;height:32px}", '<i class="a"></i>', [".a"])).toBeUndefined();
+  // Words that take their row, stand in the middle of it, or are cut short after some lines, are drawn so.
+  expect(await wrapped(".it{width:60px} .in{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}", '<span class="w">Saved, and saved again, and once more</span>', [".w"])).toBeUndefined();
+  expect(await wrapped(".it{line-height:normal}", '<span class="w">Saved</span>', [".w"])).toBeUndefined();
+  for (const align of ["left", "center", "right"]) expect(await wrapped(`.it{width:200px} .in{text-align:${align}}`, '<span class="w">Saved</span>', [".w"]), align).toBeUndefined();
+});
+
+test("words in an element of an inline part, or of an inline box, are as wide as they are", async () => {
+  const words = async (css: string, html: string, layers: MapLayer[] = [{ name: "words", kind: "text", at: ".w", style: "Small" }]) => {
+    const { tree, layer } = await drawn(`${font()} .it{font:10px/12px "Fern Sans"} ${css}`, html, layers);
+    const { fields } = layer("words") ?? layer("box").layers![0];
+    return [tree.fields.width?.value, fields.width?.value, fields.layoutSizingHorizontal?.value];
+  };
+  expect(await words("", '<a class="it" href="#"><span class="w">Docs</span></a>')).toEqual([undefined, undefined, undefined]);
+  expect(await words(".it{padding:2px 8px;background:var(--red)}", '<span class="it"><span class="w">New</span></span>')).toEqual([undefined, undefined, undefined]);
+  expect(await words(".it{width:200px} .n{padding:0 4px;background:var(--red)}", '<div class="it"><span class="n"><span class="w">New</span></span></div>', [{ name: "box", kind: "frame", at: ".n", layers: [{ name: "words", kind: "text", at: ".w", style: "Small" }] }])).toEqual([200, undefined, undefined]);
+});
+
+test("what a wrapper left out of the map does to the look of what it holds is said of that", async () => {
+  const note = async (css: string) => (await drawn(`b{display:block;width:8px;height:8px} ${css}`, '<div class="it"><div class="in"><b></b></div></div>', [{ name: "mark", kind: "frame", at: "b" }])).layer("mark").note;
+  expect(await note(".in{transform:rotate(180deg)}")).toBe("What is round it changes how it looks (transform), which isn't drawn.");
+  for (const [css, by] of [["scale:.5", "scale"], ["rotate:45deg", "rotate"], ["filter:invert(1)", "filter"], ["clip-path:circle(2px)", "clip-path"], ["mask-image:linear-gradient(#000,transparent)", "mask-image"], ["mix-blend-mode:multiply", "mix-blend-mode"]]) expect(await note(`.in{${css}}`), css).toContain(`(${by})`);
+  // Only moved, it looks as it did.
+  expect(await note(".in{transform:translateX(4px)}")).not.toMatch(/changes how it looks/);
   expect(await note("")).toBeUndefined();
 });
 
@@ -756,6 +836,15 @@ test("what shows in a part and no layer draws is said: words, a field's too, dra
   expect(await note('<div class="it">Saved</div>')).toBe('Its map leaves out "Saved": no layer draws that.');
   expect(await note('<div class="it"><p class="one">One</p><p>Two <b>three</b></p><svg viewBox="0 0 8 8"><path d="M0 0h8v8z"/></svg></div>', [one])).toBe('Its map leaves out "Two three" and an <svg>: no layer draws that.');
   expect(await note('<input class="it" value="ada">')).toMatch(/leaves out "ada"/);
+  // Beside words that a layer has, too, and a box with nothing in it, that shows or only takes room.
+  const own: MapLayer = { name: "own", kind: "text", style: "Small" };
+  expect(await note('<div class="it" style="display:flex"><svg viewBox="0 0 8 8"><path d="M0 0h8v8z"/></svg>Save</div>', [own])).toBe("Its map leaves out an <svg>: no layer draws that.");
+  expect(await note('<div class="it" style="display:flex"><i class="dot on" style="width:8px;height:8px;background:var(--red)"></i>Live</div>', [own])).toBe("Its map leaves out <i dot on>: no layer draws that.");
+  expect(await note('<div class="it"><p class="one">One</p><hr></div>', [one])).toMatch(/leaves out <hr>:/);
+  expect(await note('<div class="it"><p class="one">One</p><u style="position:absolute;width:9px;height:2px;border-top:1px solid"></u></div>', [one])).toMatch(/leaves out <u>:/);
+  expect(await note('<style>.tick::after{content:"";display:block;width:4px;height:4px;background:var(--red)}</style><div class="it"><p class="one">One</p><u class="tick"></u></div>', [one])).toMatch(/leaves out <u tick>:/);
+  expect(await note('<div class="it" style="display:flex;width:90px"><p class="one">One</p><u style="flex:1"></u></div>', [one])).toMatch(/leaves out <u>:/);
+  for (const none of ["<u></u>", '<u style="display:none"></u>', '<u style="position:absolute;width:9px;height:9px"></u>', '<u style="display:block"></u>']) expect(await note(`<div class="it"><p class="one">One</p>${none}</div>`, [one]), none).toBeUndefined();
   // What nobody sees is none, nor what is in a copy, or in a slot: with a place of its own, or taking its row's.
   expect(await note('<div class="it"><p class="one">One</p><span class="off">Close</span><p style="visibility:hidden">Two</p></div>', [one])).toBeUndefined();
   for (const at of [".body", undefined]) expect(await note('<div class="it"><p class="one">One</p><div class="body"><p>Any</p></div></div>', [one, { name: "Content", kind: "slot", prop: "Content", at }]), at).toBeUndefined();

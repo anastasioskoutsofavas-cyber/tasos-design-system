@@ -15,12 +15,13 @@ import { declarations } from "./measure.mjs";
 /**
  * How a layer stands in the box that holds it. `path`: its element; `paint`: how late the browser paints it; `hidden`: it
  * isn't drawn, and takes no room; `clear`: it takes its room, and nobody sees it; `faded`: how much of it the elements
- * between them leave to see; `between`: those of them that draw something, or lay it out; `share`: it is in the row, `wide`,
+ * between them leave to see; `between`: those of them that draw something, or lay out what they hold; `altered`: the CSS of theirs
+ * that changes how it looks; `share`: it is in the row, `wide`,
  * and gets this much of the width its box gets, which shows; `room`: how wide its words' element is, where it cuts them short,
  * or is wider than they are, and not for the box's sake; `beyond`: how much of it a margin pulls out of the box, at which side; `out`: it
  * is out of the row.
  * @typedef {{
- *   paint: number, path?: string, hidden?: boolean, clear?: boolean, faded?: number, between?: string[], share?: number, wide?: number,
+ *   paint: number, path?: string, hidden?: boolean, clear?: boolean, faded?: number, between?: string[], altered?: string[], share?: number, wide?: number,
  *   room?: number, beyond?: Record<string, number>, out?: boolean,
  * }} Standing
  */
@@ -101,14 +102,31 @@ function standing({ find, box: at, root, words }) {
   });
   const px = (/** @type {Element} */ e, /** @type {string[]} */ ...names) => names.reduce((n, p) => n + parseFloat(getComputedStyle(e).getPropertyValue(p)), 0);
   const EDGES = { across: ["padding-left", "padding-right", "border-left-width", "border-right-width"], down: ["padding-top", "padding-bottom", "border-top-width", "border-bottom-width"] };
-  const between = (inside ? chain.slice(1) : []).filter((e) => {
+  /** How many things stand in an element's row, or its lines. @param {Element} e @returns {number} */
+  const holds = (e) =>
+    [...e.childNodes].reduce((n, c) => {
+      if (!(c instanceof Element)) return n + (c.nodeType === Node.TEXT_NODE && c.textContent?.trim() ? 1 : 0);
+      const { display, position } = getComputedStyle(c);
+      const { width, height } = c.getBoundingClientRect();
+      return n + (display === "contents" ? holds(c) : /absolute|fixed/.test(position) || !(width && height) ? 0 : 1);
+    }, 0);
+  // The elements between that have a box, the nearest first.
+  const wraps = (inside ? chain.slice(1) : []).filter((e) => getComputedStyle(e).display !== "contents");
+  const between = wraps.filter((e) => {
     const s = getComputedStyle(e);
     const shows = [s.backgroundColor, ...s.boxShadow.split(/,(?![^(]*\))/)].some((c) => !/^none$|rgba\(.*, 0\)|\/ 0\)/.test(c));
-    return shows || s.backgroundImage !== "none" || px(e, ...EDGES.across, ...EDGES.down) > 0 || (/flex|grid/.test(s.display) && e.childElementCount > 1);
+    return shows || s.backgroundImage !== "none" || px(e, ...EDGES.across, ...EDGES.down) > 0 || holds(e) > 1;
   });
+  const PLAIN = { rotate: "none", scale: "none", filter: "none", "clip-path": "none", "mask-image": "none", "mix-blend-mode": "normal" };
+  const altered = [...new Set(wraps.flatMap((e) => {
+    const s = getComputedStyle(e);
+    // One that is only moved looks as it did.
+    return [...(/^(none|matrix\(1, 0, 0, 1,.*)$/.test(s.transform) ? [] : ["transform"]), ...Object.entries(PLAIN).flatMap(([css, none]) => ([none, ""].includes(s.getPropertyValue(css)) ? [] : [css]))];
+  }))];
+  const named = (/** @type {Element} */ e) => `<${[e.localName, ...e.classList].join(" ")}>`;
   const how = {
     paint, path: pathOf(el), ...(clear ? { clear } : faded < 1 ? { faded } : {}), ...(out ? { out: true } : moves.length ? { moves } : {}),
-    ...(between.length ? { between: between.map((e) => `<${[e.localName, ...e.classList].join(" ")}>`) } : {}),
+    ...(between.length ? { between: between.map(named) } : {}), ...(altered.length ? { altered } : {}),
   };
   // A box that isn't drawn has no sides.
   if (!box?.getClientRects().length || !inside) return how;
@@ -128,6 +146,54 @@ function standing({ find, box: at, root, words }) {
   /** What is measured while the box is larger, for a moment. @template T @param {() => T} measure @param {string[]} [ways] @returns {T} */
   const grown = (measure, ways = larger) => given(box, { ...free, ...Object.fromEntries(ways.map((p) => [p, `${px(box, p) + MORE}px`])) }, measure);
 
+  /** A layer's edges in Figma, where words, and a box that stands in a line of them, are as tall as the line. @param {Element} e @param {Range} [range] */
+  const edges = (e, range) => {
+    const r = (range ?? e).getBoundingClientRect();
+    const s = getComputedStyle(e);
+    const letters = range ? range.getClientRects()[0].height : r.height - px(e, "padding-top", "padding-bottom", "border-top-width", "border-bottom-width");
+    const room = ((range || (s.display === "inline" && !e.matches("svg,img,video,canvas"))) && parseFloat(s.lineHeight) - letters) || 0;
+    // Half of the line's room is over the letters, down to a whole pixel of the screen.
+    const over = Math.floor((room / 2) * devicePixelRatio) / devicePixelRatio;
+    return { left: r.left, right: r.right, top: r.top - over, bottom: r.bottom + room - over };
+  };
+  /** The room a block has for its lines. @param {Element} e */
+  const within = (e) => {
+    const r = e.getBoundingClientRect();
+    const [left, right, top, bottom] = ["left", "right", "top", "bottom"].map((side) => px(e, `padding-${side}`, `border-${side}-width`));
+    return { left: r.left + left, right: r.right - right, top: r.top + top, bottom: r.bottom - bottom };
+  };
+
+  /**
+   * The element between that makes other room than the layer in it: as large as that for a moment, the outermost of them
+   * moves something, or the layer. One that hides what runs over its edge does so too.
+   * @param {Record<"left" | "right" | "top" | "bottom", number>} layer
+   */
+  const roomy = (layer) => {
+    const outer = wraps.at(-1);
+    if (!outer || /table/.test(getComputedStyle(outer).display)) return;
+    const differ = (/** @type {Element} */ e) => {
+      const r = edges(e);
+      return [Math.abs(r.left - layer.left) > 0.5 || Math.abs(r.right - layer.right) > 0.5, Math.abs(r.top - layer.top) > 0.5 || Math.abs(r.bottom - layer.bottom) > 0.5];
+    };
+    const cuts = (/** @type {Element} */ e) => {
+      const r = e.getBoundingClientRect();
+      return getComputedStyle(e).overflowX !== "visible" && (layer.left < r.left - 0.5 || layer.right > r.right + 0.5 || layer.top < r.top - 0.5 || layer.bottom > r.bottom + 0.5);
+    };
+    const [across, down] = differ(outer);
+    const others = [box, ...box.querySelectorAll("*")].filter((e) => !outer.contains(e) && (e === box || !e.contains(outer)));
+    const rects = () => others.flatMap((e) => Object.values(e.getBoundingClientRect().toJSON()).slice(0, 4));
+    const row = getComputedStyle(/** @type {Element} */ (outer.parentElement));
+    const stands = /flex/.test(row.display) && (row.flexDirection.startsWith("column") ? down : across);
+    const size = (/** @type {string} */ side, /** @type {number} */ n) => ({ [side]: `${n}px`, [`min-${side}`]: "0", [`max-${side}`]: "none" });
+    const as = {
+      ...(across ? size("width", layer.right - layer.left) : {}), ...(down ? size("height", layer.bottom - layer.top) : {}), ...(stands ? { flex: "none" } : {}),
+      ...(getComputedStyle(outer).display === "inline" ? { display: "inline-block", "vertical-align": "top" } : {}),
+    };
+    const was = [layer.left, layer.top, ...rects()];
+    const now = across || down ? given(outer, as, () => [outer.getBoundingClientRect().left, outer.getBoundingClientRect().top, ...rects()]) : was;
+    return now.some((n, i) => Math.abs(n - was[i]) > 0.5) ? (wraps.find((e) => differ(e).includes(true)) ?? outer) : wraps.find(cuts);
+  };
+
   if (!out) {
     const block = words ? blockOf(el) : el;
     const wide = () => block.getBoundingClientRect().width;
@@ -143,7 +209,7 @@ function standing({ find, box: at, root, words }) {
     const start = /^(-webkit-)?(left|justify|auto)$/.test(textAlign) || textAlign === (direction === "rtl" ? "end" : "start");
     // Words at the start of their block stand there however wide it is, unless they break or end where it does, or something stands after them.
     const cut = getComputedStyle(block).textOverflow === "ellipsis";
-    const shows = !words || (block !== box && (lines > 1 || cut || follows || (!start && spare > 1)));
+    const shows = !words || (cut && spare < -0.5) || (block !== box && (lines > 1 || cut || follows || (!start && spare > 1)));
     // Only across: one with a ratio would grow with the box's height.
     const share = Math.round(((grown(wide, larger.slice(0, 1)) - wide()) / MORE) * 100) / 100;
     // One the code gives a width, and squeezes, only seems to share.
@@ -152,7 +218,17 @@ function standing({ find, box: at, root, words }) {
     const there = box.getBoundingClientRect().width - px(box, ...EDGES.across) - chain.reduce((n, e) => n + px(e, "margin-left", "margin-right") + (e === el ? 0 : px(e, ...EDGES.across)), 0);
     const short = !words && !leads && !follows && there - wide() > 0.5;
     if (shows && share > 0 && !squeezed && !short) Object.assign(how, { share, wide: wide() });
-    if (words && block !== box && (cut && spare < -0.5 ? true : spare > 0.5 && share < 1)) Object.assign(how, { room });
+    // The block round a box in a line of text is none of its words'.
+    if (words && box.contains(block) && ((cut && spare < -0.5) || (block !== box && spare > 0.5 && share < 1))) Object.assign(how, { room });
+    if (!moves.length && !between.length) {
+      const layer = edges(el, words && own.length ? range : undefined);
+      const { left, right, top, bottom } = within(block);
+      if (words && ("share" in how || "room" in how || lines > 1)) Object.assign(layer, { left, right });
+      // How tall its lines are only the block says, where they have no height of their own, or some are cut off.
+      if (words && (getComputedStyle(el).lineHeight === "normal" || getComputedStyle(block).webkitLineClamp !== "none")) Object.assign(layer, { top, bottom });
+      const other = roomy(layer);
+      if (other) Object.assign(how, { between: [named(other)] });
+    }
     const [a, b] = [el.getBoundingClientRect(), box.getBoundingClientRect()];
     const past = { Left: b.left + px(box, "border-left-width") - a.left, Right: a.right - b.right + px(box, "border-right-width"), Top: b.top + px(box, "border-top-width") - a.top, Bottom: a.bottom - b.bottom + px(box, "border-bottom-width") };
     const beyond = Object.fromEntries(Object.entries(past).filter(([side, n]) => !moves.length && n > 0.5 && chain.some((e) => px(e, `margin-${side.toLowerCase()}`) < 0)));
@@ -160,16 +236,6 @@ function standing({ find, box: at, root, words }) {
     if (!moves.length) return how;
   }
   const set = ["left", "right", "top", "bottom"].filter((side) => out && !auto(out, side));
-  /** A layer's edges in Figma, where words, and a box that stands in a line of them, are as tall as the line. @param {Element} e @param {Range} [range] */
-  const edges = (e, range) => {
-    const r = (range ?? e).getBoundingClientRect();
-    const s = getComputedStyle(e);
-    const letters = range ? range.getClientRects()[0].height : r.height - px(e, "padding-top", "padding-bottom", "border-top-width", "border-bottom-width");
-    const room = ((range || (s.display === "inline" && !e.matches("svg,img,video,canvas"))) && parseFloat(s.lineHeight) - letters) || 0;
-    // Half of the line's room is over the letters, down to a whole pixel of the screen.
-    const over = Math.floor((room / 2) * devicePixelRatio) / devicePixelRatio;
-    return { left: r.left, right: r.right, top: r.top - over, bottom: r.bottom + room - over };
-  };
   const mine = () => {
     if (!own.length) return edges(el);
     const range = document.createRange();
@@ -179,9 +245,8 @@ function standing({ find, box: at, root, words }) {
     const lines = new Set([...range.getClientRects()].filter((r) => r.width).map((r) => Math.round(r.top)));
     if (lines.size < 2 && getComputedStyle(el).textOverflow !== "ellipsis") return e;
     // Words that break, or are cut short, do so at the edges of their block.
-    const block = blockOf(el);
-    const b = block.getBoundingClientRect();
-    return { ...e, left: b.left + px(block, "padding-left", "border-left-width"), right: b.right - px(block, "padding-right", "border-right-width") };
+    const { left, right } = within(blockOf(el));
+    return { ...e, left, right };
   };
   /** How far each of its edges is from the box's. @returns {Record<string, number>} */
   const now = () => {

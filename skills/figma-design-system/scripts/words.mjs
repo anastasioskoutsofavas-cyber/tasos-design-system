@@ -32,7 +32,7 @@ export const putWords = (page, selector, words) =>
  */
 export const wordsOf = (page, selector, what) =>
   page.locator(selector).first().evaluate((el, { mapped, whole }) => {
-    if (el instanceof HTMLInputElement || (el instanceof HTMLTextAreaElement && !el.value)) return { words: el.value || el.placeholder, says: [] };
+    if (el instanceof HTMLInputElement || (el instanceof HTMLTextAreaElement && !el.value)) return { words: (el.type === "password" ? "•".repeat(el.value.length) : el.value) || el.placeholder, says: [] };
     if (el instanceof HTMLSelectElement) return { words: el.selectedOptions[0]?.label ?? "", says: [] };
     const theirs = mapped.flatMap((m) => [...document.querySelectorAll(m)]).filter((e) => e !== el);
     const type = (/** @type {Element} */ e) => {
@@ -78,24 +78,40 @@ export const wordsOf = (page, selector, what) =>
   }, what);
 
 /**
- * What shows in a part and no layer draws: words, a field's too, drawings and pictures.
- * @param {Page} page @param {string[]} shown the elements whose layers show all that is in them @param {string[]} mapped every layer's
+ * What shows in a part, or takes room in it, and no layer draws: words, a field's too, drawings, pictures, and boxes with nothing
+ * in them.
+ * @param {Page} page
+ * @param {{ shown: string[], told: string[], mapped: string[] }} what `shown`: the elements whose layers show all that is in them;
+ *   `told`: those whose layers show the words in them; `mapped`: every layer's
  * @returns {Promise<string[]>}
  */
-export const leftOut = (page, shown, mapped) =>
+export const leftOut = (page, what) =>
   page.locator(MARKED).first().evaluate(
-    (part, [shown, mapped]) => {
-      const [theirs, own] = [shown, mapped].map((all) => all.map((at) => document.querySelector(at)));
+    (part, { shown, told: worded, mapped }) => {
+      const [theirs, texts, own] = [shown, worded, mapped].map((all) => all.map((at) => document.querySelector(at)));
       /** @type {string[]} */
       const left = [];
       const add = (/** @type {string} */ words) => {
         const all = words.replace(/\s+/g, " ").trim();
         if (all) left.push(`"${all.length > 40 ? `${all.slice(0, 40)}…` : all}"`);
       };
+      const paints = (/** @type {CSSStyleDeclaration} */ s) =>
+        [s.backgroundColor, ...s.boxShadow.split(/,(?![^(]*\))/)].some((c) => !/^none$|rgba\(.*, 0\)|\/ 0\)/.test(c)) || s.backgroundImage !== "none" ||
+        ["top", "right", "bottom", "left"].some((side) => !/none|hidden/.test(s.getPropertyValue(`border-${side}-style`)) && parseFloat(s.getPropertyValue(`border-${side}-width`)) && !/rgba\(.*, 0\)|\/ 0\)/.test(s.getPropertyValue(`border-${side}-color`)));
+      /** Whether a box with nothing in it is seen, by itself or by what its CSS puts in it, or takes room in its row. @param {Element} e */
+      const stands = (e) => {
+        const s = getComputedStyle(e);
+        const { width, height } = e.getBoundingClientRect();
+        const row = getComputedStyle(/** @type {Element} */ (e.parentElement));
+        const across = s.display.startsWith("inline") || (/flex/.test(row.display) && !row.flexDirection.startsWith("column"));
+        const put = ["::before", "::after"].map((which) => getComputedStyle(e, which)).filter((p) => !/^(none|normal)$/.test(p.content) && p.display !== "none");
+        return (width && height && paints(s)) || put.some((p) => p.content !== '""' || paints(p)) || (!/absolute|fixed/.test(s.position) && (across ? width : height) > 0.5);
+      };
       /** @param {Element} e @param {boolean} [told] whether the words round it, its own among them, are told already */
-      const look = (e, told = false) => {
+      const look = (e, told = texts.includes(e)) => {
         const { display, overflowX } = getComputedStyle(e);
         const { width, height } = e.getBoundingClientRect();
+        const found = left.length;
         if (theirs.includes(e) || (display !== "contents" && !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))) return;
         // Words for a screen reader alone are kept in a box of one point.
         if (overflowX !== "visible" && Math.min(width, height) <= 1) return;
@@ -107,11 +123,12 @@ export const leftOut = (page, shown, mapped) =>
           const words = [...e.childNodes].map((n) => (n.nodeType === Node.TEXT_NODE ? n.textContent : "")).join(" ");
           const whole = words.trim() !== "" && !theirs.some((t) => e.contains(t));
           if (!told) add(whole ? /** @type {HTMLElement} */ (e).innerText : words);
-          for (const c of e.children) look(c, told || whole);
+          for (const c of e.children) look(c, told || whole || texts.includes(c));
+          if (left.length === found && !words.trim() && !e.textContent?.trim() && ![...theirs, ...own].some((t) => e.contains(t)) && stands(e)) left.push(`<${[e.localName, ...e.classList].join(" ")}>`);
         }
       };
       look(part);
       return left.length > 5 ? [...left.slice(0, 4), `${left.length - 4} more`] : left;
     },
-    [shown, mapped],
+    what,
   );

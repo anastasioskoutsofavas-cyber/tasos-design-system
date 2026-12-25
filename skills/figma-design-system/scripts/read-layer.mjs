@@ -30,6 +30,8 @@ export function readLayer(el, kind, quick) {
   const { fields } = raw;
   const seen = (/** @type {string} */ c) => c !== "none" && c !== "transparent" && !/^rgba\(.*, 0\)$|\/ 0\)$/.test(c);
   const SIDES = ["top", "right", "bottom", "left"];
+  // What changes the look of a layer as a whole.
+  const WHOLE = ["filter", "mask-image", "clip-path", "mix-blend-mode"];
   /** How wide a line is at a side. The browser gives one that isn't drawn a width of its own, so its style is asked first. @param {CSSStyleDeclaration} d @param {string} side */
   const lineAt = (d, side) => (/none|hidden/.test(d.getPropertyValue(`border-${side}-style`)) ? 0 : parseFloat(d.getPropertyValue(`border-${side}-width`)));
   /** A colour as red, green and blue, whatever space it is written in: what a token is read as, too. */
@@ -55,7 +57,10 @@ export function readLayer(el, kind, quick) {
     if (cased) fields.textCase = { n: cased, css: "text-transform" };
     const align = { start: s.direction === "rtl" ? "RIGHT" : undefined, center: "CENTER", right: "RIGHT", end: s.direction === "rtl" ? "LEFT" : "RIGHT", justify: "JUSTIFIED" }[s.textAlign];
     if (align) fields.textAlignHorizontal = { n: align, css: "text-align" };
-    // Words on several lines break where their block ends.
+    // Words on several lines break where their block ends, and it is the block that cuts them short.
+    let block = el;
+    while (getComputedStyle(block).display === "inline" && block.parentElement) block = block.parentElement;
+    const b = getComputedStyle(block);
     const tops = new Set();
     for (const n of el.childNodes) {
       if (n.nodeType !== Node.TEXT_NODE || !n.textContent?.trim()) continue;
@@ -64,17 +69,15 @@ export function readLayer(el, kind, quick) {
       for (const r of range.getClientRects()) if (r.width) tops.add(Math.round(r.top));
     }
     if (tops.size > 1) {
-      let block = el;
-      while (getComputedStyle(block).display === "inline" && block.parentElement) block = block.parentElement;
-      const b = getComputedStyle(block);
       const sides = ["padding-left", "padding-right", "border-left-width", "border-right-width"].reduce((n, p) => n + parseFloat(b.getPropertyValue(p)), 0);
       fields.width = { n: block.getBoundingClientRect().width - sides, css: "", says: "where its lines end" };
     }
     if (s.fontStyle !== "normal") raw.notes.push("Its words are in italics; they are drawn upright.");
-    if (s.textOverflow === "ellipsis") fields.textTruncation = { n: "ENDING", css: "text-overflow" };
-    if (/^\d+$/.test(s.webkitLineClamp)) {
-      fields.textTruncation = { n: "ENDING", css: "-webkit-line-clamp" };
-      fields.maxLines = { n: Number(s.webkitLineClamp), css: "-webkit-line-clamp" };
+    const cuts = (/** @type {string} */ css) => (block === el ? { css } : { css: "", says: `the <${block.localName}> round it cuts it short (${css})` });
+    if (b.textOverflow === "ellipsis") fields.textTruncation = { n: "ENDING", ...cuts("text-overflow") };
+    if (/^\d+$/.test(b.webkitLineClamp)) {
+      fields.textTruncation = { n: "ENDING", ...cuts("-webkit-line-clamp") };
+      fields.maxLines = { n: Number(b.webkitLineClamp), ...cuts("-webkit-line-clamp") };
     }
     raw.wears = Object.entries({
       "a background": (seen(s.backgroundColor) || s.backgroundImage !== "none") && s.backgroundClip.split(", ").some((c) => c !== "text"),
@@ -83,7 +86,7 @@ export function readLayer(el, kind, quick) {
       "a turn or another size (transform)": [s.transform, s.rotate, s.scale].some((v) => v !== "none"),
     }).flatMap(([what, has]) => (has ? [what] : []));
     // What does nothing, a browser says in one of these ways.
-    const does = ["font-variant-caps", "word-spacing", "text-indent", "text-shadow", "writing-mode", ...(tops.size > 1 ? ["text-wrap-style"] : [])].filter((css) => !/^(|normal|none|0px|horizontal-tb|auto)$/.test(s.getPropertyValue(css)));
+    const does = ["font-variant-caps", "word-spacing", "text-indent", "text-shadow", "writing-mode", "-webkit-text-stroke-width", "text-box-trim", ...WHOLE, ...(tops.size > 1 ? ["text-wrap-style"] : [])].filter((css) => !/^(|normal|none|0px|horizontal-tb|auto)$/.test(s.getPropertyValue(css)));
     if (does.length) raw.notes.push(`What ${does.join(" and ")} does to its words isn't drawn.`);
     if (s.display !== "inline" && /^[\d.]+px$/.test(String(typed.get("width")))) raw.its = { width: { n: el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), css: "width" } };
     before("words");
@@ -274,6 +277,8 @@ export function readLayer(el, kind, quick) {
         }
       }
     }
+    const does = WHOLE.filter((css) => !/^(|none|normal)$/.test(s.getPropertyValue(css)));
+    if (does.length) raw.notes.push(`What ${does.join(" and ")} does to it isn't drawn.`);
     if (dashed) raw.notes.push("Its line is dashed (stroke-dasharray), and Figma cuts it elsewhere: a ring comes out in four pieces. Draw what shows of it as a path of its own.");
     if (copy.querySelector("use")) raw.notes.push("It shows a drawing kept elsewhere in the page (use), which isn't drawn.");
     raw.path = copy.outerHTML;
