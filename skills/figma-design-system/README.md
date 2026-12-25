@@ -30,7 +30,7 @@ When the code changes, make the kit again and draw again in the same file. The p
 - Read tokens that never become CSS variables, such as ones in a token file or in JavaScript, without a small reader of your own
 - Read components in anything but React
 - Draw a design system that has no dark theme
-- Draw shadows, gradients or pictures behind a part: it notes them instead
+- Draw a picture behind a part, a gradient that goes round or a shadow under words: it notes them instead
 - Keep Figma up to date by itself, or bring changes made in Figma back to the code
 
 ## Your code stays with you

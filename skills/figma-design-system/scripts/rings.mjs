@@ -72,6 +72,7 @@ export function withLines(m, flats) {
           strokeWeight: from ? { value: round(to - from), plain: `what shows of it past the shadow in front (${told(spread)})` } : spread,
           offset: { value: inset ? round(-edge - to) : from, plain: inset ? `it lies inside the box${edge ? "'s border" : ""}` : from ? "it starts where the shadow in front ends" : "it starts at the box's edge" },
           ...Object.fromEntries(corners),
+          ...(m.fields.cornerSmoothing ? { cornerSmoothing: m.fields.cornerSmoothing } : {}),
         },
         strokes: [colour],
       });

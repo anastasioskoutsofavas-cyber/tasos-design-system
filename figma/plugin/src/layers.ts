@@ -2,7 +2,8 @@
 import { lookName, type Layer, type Look, type Rgba, type Value } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { digest, drawnFrom, imported, painted, piecesOf, redraw, strangersIn } from "./drawings.ts";
 import { isRow, keep, keyOf, mark, note } from "./keys.ts";
-import { gone, same, settle, single, type Held, type Setting, type Walk } from "./settle.ts";
+import { paintSetting, shadowSetting, shownOf } from "./paint.ts";
+import { gone, reason, same, settle, single, type Held, type Setting, type Walk } from "./settle.ts";
 import { filledByHand, isBare, isStart, propertyOf, slotIn, slotSetting, start } from "./slots.ts";
 
 type Fields = Layer["fields"];
@@ -14,8 +15,6 @@ type Shaped = Frame | RectangleNode | VectorNode;
 
 const CORNERS = ["topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"] as const;
 const SIDES = ["strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight"] as const;
-/** The code's reason for a value that only says how its row is laid out needs no line in Check. */
-const reason = (v?: Value<unknown>) => (v?.plain && !v.plain.startsWith("layout") ? v.plain : undefined);
 
 /** A plain value, with why. */
 export const plainly = <T>(value: T, plain = "layout"): Value<T> => ({ value, plain });
@@ -335,37 +334,9 @@ function sizeSettings(walk: Walk, layer: Layer, n: Shaped): Setting[] {
   return settings;
 }
 
-/** The paints that show. Figma starts a new part with a white that is hidden, and a person can hide any. */
-export const shownOf = (paints: unknown) => (paints as readonly Paint[]).filter((p) => p.visible !== false);
-
-function paintSetting(walk: Walk, n: SceneNode & MinimalFillsMixin, field: "fills" | "strokes", list: Value<Rgba>[]): Setting {
-  const paints = n as unknown as Record<"fills" | "strokes", readonly Paint[] | symbol>;
-  return {
-    field,
-    want: list.map((v) => (v.tie ? { tie: v.tie } : v.value)),
-    why: list.length === 1 ? reason(list[0]) : undefined,
-    now: () => {
-      const now = paints[field];
-      if (typeof now === "symbol") return single(now);
-      return shownOf(now).map((p): Held => {
-        if (p.type !== "SOLID") return `a ${p.type.toLowerCase().replace(/_/g, " ")}`;
-        const id = p.boundVariables?.color?.id;
-        return id ? { tie: walk.keys.get(id) ?? "a variable that isn't the kit's" } : { ...p.color, a: p.opacity ?? 1 };
-      });
-    },
-    set: () => {
-      paints[field] = list.map((v): Paint => {
-        const { a, ...color } = v.value;
-        const paint: SolidPaint = { type: "SOLID", color, opacity: a };
-        return v.tie ? figma.variables.setBoundVariableForPaint({ type: "SOLID", color }, "color", walk.variables.get(v.tie)!) : paint;
-      });
-    },
-  };
-}
-
 function paintSettings(walk: Walk, layer: Layer, n: Frame | RectangleNode): Setting[] {
   const { fields } = layer;
-  const settings = [paintSetting(walk, n, "fills", layer.fills ?? []), paintSetting(walk, n, "strokes", layer.strokes ?? [])];
+  const settings = [paintSetting(walk, n, "fills", layer.fills ?? []), paintSetting(walk, n, "strokes", layer.strokes ?? []), shadowSetting(walk, n, layer.shadows ?? [])];
   if (layer.strokes?.length) {
     const side = (fields.strokeAlign?.value ?? "INSIDE") as "INSIDE" | "OUTSIDE";
     settings.push({ field: "strokeAlign", want: side, why: reason(fields.strokeAlign), now: () => n.strokeAlign, set: () => void (n.strokeAlign = side) });
@@ -374,6 +345,8 @@ function paintSettings(walk: Walk, layer: Layer, n: Frame | RectangleNode): Sett
   }
   if (CORNERS.some((c) => fields[c])) for (const c of CORNERS) settings.push(tieable(walk, n, c, fields[c], 0, (v) => void (n[c] = v ?? 0)));
   else settings.push(tieable(walk, n, "cornerRadius", fields.cornerRadius, 0, (v) => void (n.cornerRadius = v ?? 0), CORNERS));
+  const smooth = Number(fields.cornerSmoothing?.value ?? 0);
+  settings.push({ field: "cornerSmoothing", want: smooth, why: reason(fields.cornerSmoothing), now: () => n.cornerSmoothing, set: () => void (n.cornerSmoothing = smooth) });
   settings.push(tieable(walk, n, "opacity", fields.opacity, 1, (v) => void (n.opacity = v ?? 1)));
   return settings;
 }

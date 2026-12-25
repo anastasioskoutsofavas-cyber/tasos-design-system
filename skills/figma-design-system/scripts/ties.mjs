@@ -1,8 +1,7 @@
 // Which token each value comes from, found by asking the page: change one token, and see which values move. It works
 // through inherit, currentColor and sums, and tells two tokens of one value apart, which reading the CSS would not.
 import { heldIn } from "./kit-format.mjs";
-import { declarations, inPage, readRaw, shape } from "./measure.mjs";
-import { readLayer } from "./read-layer.mjs";
+import { declarations, inPage, READS, readRaw, shape } from "./measure.mjs";
 
 /** @typedef {import("playwright").Page} Page */
 /** @typedef {import("./kit-format.mjs").Variable} Variable */
@@ -13,7 +12,7 @@ import { readLayer } from "./read-layer.mjs";
  * Runs in the page: changes each name in turn, and gives the places in the layer's reading that moved. With no element
  * it only says which names it could change.
  * @param {Element | null} el @param {{ kind: Kind, names: { name: string, colour: boolean }[] }} what
- * @param {typeof readLayer} read
+ * @param {typeof import("./read-layer.mjs").readLayer} read
  */
 function probe(el, { kind, names }, read) {
   const root = document.documentElement;
@@ -51,7 +50,7 @@ function probe(el, { kind, names }, read) {
     }
     return out;
   };
-  const now = () => (el ? flat(read(el, kind), "", {}) : {});
+  const now = () => (el ? flat(read(el, kind, true), "", {}) : {});
   const before = now();
   /** @type {Record<string, string[]>} */
   const moved = {};
@@ -86,11 +85,11 @@ function probe(el, { kind, names }, read) {
 
 /** @param {readonly Variable[]} variables */
 const cssNames = (variables) => [...new Map(variables.flatMap((v) => (v.css ? [[v.css, { name: v.css, colour: v.type === "COLOR" }]] : []))).values()];
-const run = `return (${probe})(el, what, ${readLayer})`;
+const run = `${READS} return (${probe})(el, what, readLayer)`;
 
 /** Which tokens the page let be changed, and which not: a token nothing can change would be missing without a word. @param {Page} page @param {readonly Variable[]} variables */
 export async function probed(page, variables) {
-  const { changed, unchanged } = await page.locator(":root").evaluate(inPage(["el", "what"], `el = null; ${run}`), { kind: "frame", names: cssNames(variables) });
+  const { changed, unchanged } = await page.locator(":root").evaluate(inPage(["el", "what"], `${READS} return (${probe})(null, what, readLayer)`), { kind: "frame", names: cssNames(variables) });
   return /** @type {{ changed: string[], unchanged: string[] }} */ ({ changed, unchanged });
 }
 

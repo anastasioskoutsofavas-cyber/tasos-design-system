@@ -2,7 +2,9 @@
 // tokens behind them are ties.mjs's to find.
 import { nodeOf, sessionOf } from "./browser.mjs";
 import { readLayer } from "./read-layer.mjs";
+import { readGradients, readShadows } from "./read-paint.mjs";
 import { withLines } from "./rings.mjs";
+import { withShadows } from "./shadows.mjs";
 import { asWritten, translate } from "./translate.mjs";
 
 /** @typedef {import("playwright").Page} Page */
@@ -12,17 +14,19 @@ import { asWritten, translate } from "./translate.mjs";
 /** What an element is read as. `lines`: a box that holds nothing but its own words. @typedef {"frame" | "lines" | "text" | "shape"} Kind */
 /**
  * @typedef {{
- *   fields: Record<string, Value<number | string>>, fills: Value<Rgba>[], strokes: Value<Rgba>[], notes: string[],
+ *   fields: Record<string, Value<number | string>>, fills: (Value<Rgba> | import("./kit-format.mjs").Gradient)[], strokes: Value<Rgba>[], shadows?: import("./kit-format.mjs").Shadow[], notes: string[],
  *   path?: string, painted?: boolean, over?: number, wears?: string[], its?: Record<string, Value<number | string>>, ring?: import("./rings.mjs").Ring, rings?: import("./rings.mjs").Ring[],
  * }} Measured `ring`: its outline; `rings`: the lines round it or inside it that the code draws as shadows, the lowest first
  */
 
 /** A function sent to the page as words, since it carries another inside it. @param {string[]} names @param {string} body @returns {any} */
 export const inPage = (names, body) => new Function(...names, body);
+/** `readLayer` and those it calls. */
+export const READS = `${readGradients}\n${readShadows}\nconst readLayer = ${readLayer};`;
 
 /** An element as the page reads it. @param {Page} page @param {string} selector @param {Kind} kind @returns {Promise<Raw>} */
 export async function readRaw(page, selector, kind) {
-  return page.locator(selector).first().evaluate(inPage(["el", "kind"], `return (${readLayer})(el, kind)`), kind);
+  return page.locator(selector).first().evaluate(inPage(["el", "kind"], `${READS} return readLayer(el, kind)`), kind);
 }
 
 /** @param {Page} page @param {string} selector @param {Kind} kind @returns {Promise<Measured>} */
@@ -54,9 +58,23 @@ export function shape(raw, make) {
   const paints = (colours, at) => colours.map((c, i) => paint(c, `${at}${i}`));
   // Which of them can be seen is asked once each is tied: to find a tie, a token's colour is made another.
   const flats = Object.entries(raw.flats ?? {}).map(([i, { spread, colour, ...how }]) => ({ ...how, ...values({ spread }, `flats.${i}.`), colour: paint(colour, `flats.${i}.colour`) }));
-  return withLines({
+  /** One of a single colour is that colour, and one nobody sees is nothing. @param {[string, import("./read-paint.mjs").RawGradient]} gradient @returns {(Value<Rgba> | import("./kit-format.mjs").Gradient)[]} */
+  const gradient = ([i, { stops, mixed, ...way }]) => {
+    const own = Object.entries(stops).map(([k, { at, ...c }]) => ({ at, colour: paint(c, `gradients.${i}.stops.${k}`) }));
+    const [{ colour: one }] = own;
+    if (!own.some((s) => s.colour.value.a)) return [];
+    if (own.every((s) => JSON.stringify([s.colour.value, s.colour.tie]) === JSON.stringify([one.value, one.tie]))) return [one];
+    const between = mixed.map(({ at, c, says }) => ({ at, colour: { value: /** @type {Rgba} */ (translate(c)), plain: String(says) } }));
+    return [{ ...way, stops: [...own, ...between].sort((a, b) => a.at - b.at).map(({ at, colour }) => ({ at, ...colour })) }];
+  };
+  // The last lies on top in Figma, the first in the CSS.
+  const gradients = Object.entries(raw.gradients ?? {}).reverse().flatMap(gradient);
+  // Words the CSS cuts a background out of have it behind their own colour, which is most often none.
+  const fills = raw.cut ? [...paints(raw.cut, "cut."), ...gradients, ...paints(raw.fills, "fills.")].filter((f, _, all) => "stops" in f || f.value.a || all.length === 1) : [...paints(raw.fills, "fills."), ...gradients];
+  const shadows = Object.entries(raw.shadows ?? {}).map(([i, { colour, inside, ...sizes }]) => /** @type {import("./kit-format.mjs").Shadow} */ ({ ...values(sizes, `shadows.${i}.`), colour: paint(colour, `shadows.${i}.colour`), ...(inside ? { inside } : {}) }));
+  const lined = withLines({
     fields: values(raw.fields, "fields."),
-    fills: paints(raw.fills, "fills."),
+    fills,
     strokes: paints(raw.strokes, "strokes."),
     ...(raw.painted ? { painted: true } : {}),
     notes: raw.notes,
@@ -66,6 +84,7 @@ export function shape(raw, make) {
     ...(raw.path ? { path: raw.path } : {}),
     ...(raw.ring ? { ring: { fields: values(raw.ring.fields, "ring.fields."), strokes: paints(raw.ring.strokes, "ring.strokes."), ...(raw.ring.half ? { half: raw.ring.half } : {}) } } : {}),
   }, /** @type {import("./rings.mjs").Flat[]} */ (flats));
+  return withShadows(lined, shadows.filter((s) => s.colour.value.a), Boolean(raw.spills));
 }
 
 /** The shorthands that set a property, as well as itself. @param {string} css */

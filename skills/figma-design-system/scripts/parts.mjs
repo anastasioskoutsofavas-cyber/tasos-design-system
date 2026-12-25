@@ -2,7 +2,7 @@
 // are copies of which other part. The skill proposes it and a person confirms it. It never holds a size or a colour:
 // those are measured, so a part in Figma can't be a drawing by hand.
 import { MARKED, otherFont, otherWeight } from "./browser.mjs";
-import { circles, heldIn, lookName, wrongKey } from "./kit-format.mjs";
+import { circles, heldIn, lookName, wrongKey, coloursOf } from "./kit-format.mjs";
 import { measure } from "./measure.mjs";
 import { inOrder, placeOf, sizesOf } from "./places.mjs";
 import { alike, tiesOf } from "./ties.mjs";
@@ -163,10 +163,11 @@ export function besideTheirs(copies, components) {
     const own = part?.variants.find((v) => lookName(v.look) === lookName(/** @type {Look} */ (made.look)));
     if (!part || !own) continue;
     const off = (/** @type {"width" | "height"} */ way) => Math.abs(size[way] - own.size[way]) > 1;
-    const other = (/** @type {Layer["fills"]} */ a = [], /** @type {Layer["fills"]} */ b = []) => a.length !== b.length || a.some((v, i) => !alike(v.value, b[i].value));
+    const [here, there] = [coloursOf(m), coloursOf(own.tree)];
+    const other = here.length !== there.length || here.some((v, i) => !alike(v.value, there[i].value));
     const differs = [
       ...((off("width") && !fill && !made.set && !made.slots) || off("height") ? [`its size (${px(size)}, there ${px(own.size)})`] : []),
-      ...(other(m.fills, own.tree.fills) || other(m.strokes, own.tree.strokes) || (m.painted && m.path !== own.tree.path) ? ["its colours"] : []),
+      ...(other || (m.painted && m.path !== own.tree.path) ? ["its colours"] : []),
       ...((m.fields.opacity?.value ?? 1) !== (own.tree.fields.opacity?.value ?? 1) ? ["how much of it shows"] : []),
       ...(turned(m.notes.join()) !== turned(own.tree.note ?? "") ? ["its turn"] : []),
     ];
@@ -298,6 +299,7 @@ export async function layersOf({ page, map, look, variables, styles, parts, lack
       Object.assign(made.fields, m.fields);
       if (!m.painted && (l.kind !== "text" || m.fills.length)) made.fills = m.fills;
       if (!m.painted && l.kind !== "text") made.strokes = m.strokes;
+      if (m.shadows) made.shadows = m.shadows;
       if (m.path) made.path = m.path;
       ringed(made, m, l);
       said(made, [...m.notes, ...pulled(made, beyond, row)]);
@@ -457,7 +459,7 @@ export async function layersOf({ page, map, look, variables, styles, parts, lack
       const field = `padding${side}`;
       const has = made.fields[field];
       const left = Math.round((Number(has?.value ?? 0) - n) * 100) / 100;
-      const seen = !box?.fields.overflow && (made.fills?.length || made.strokes?.some((v) => v.value.a) || made.layers?.length);
+      const seen = !box?.fields.overflow && (made.fills?.length || made.shadows || made.strokes?.some((v) => v.value.a) || made.layers?.length);
       const by = Math.round(n * 100) / 100;
       if (!has || left < 0 || seen || made.fields[/Left|Right/.test(side) ? "width" : "height"]) return [`A margin puts ${by}px of it outside its box, which isn't drawn.`];
       if (left) made.fields[field] = { value: left, plain: `without the ${by}px outside its box: ${has.tie ? has.tie.replace("Size and type/", "") : has.plain}` };
@@ -502,7 +504,7 @@ export async function layersOf({ page, map, look, variables, styles, parts, lack
    */
   const styled = (made, base) => {
     const { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, textCase, textDecoration, textDecorationThickness: thick, textDecorationOffset, ...rest } = made.fields;
-    const set = [thick && !thick.plain?.includes("the browser's own") ? `${thick.value}px thick` : "", textDecorationOffset ? `${textDecorationOffset.value}px below` : ""].filter(Boolean).join(", ");
+    const set = [thick && !thick.plain?.includes("the browser's own") ? `${thick.value}px thick` : "", textDecorationOffset && !textDecorationOffset.plain?.includes("the browser's own") ? `${textDecorationOffset.value}px below` : ""].filter(Boolean).join(", ");
     const name = !textDecoration ? base : `${base}, ${textDecoration.value === "UNDERLINE" ? "underlined" : "struck through"}${set && ` ${set}`}`;
     const key = `style/${name}`;
     /** @type {TextStyle} */

@@ -3305,6 +3305,10 @@
     "textDecorationThickness": {
      "value": 1,
      "plain": "worked out from --type-body-size (the browser's own for letters of 14px)"
+    },
+    "textDecorationOffset": {
+     "value": 1,
+     "plain": "the browser's own for a line of 1px"
     }
    }
   },

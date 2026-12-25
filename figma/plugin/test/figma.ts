@@ -733,7 +733,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     if (!Array.isArray(v)) throw new Error("in set_fills: Expected array");
     return copy(v).map((p: Any, i: number) => {
       const base = { visible: true, opacity: 1, blendMode: "NORMAL" };
-      if (p.type === "GRADIENT_LINEAR") {
+      if (/^GRADIENT_(LINEAR|RADIAL|ANGULAR|DIAMOND)$/.test(p.type)) {
         if (p.gradientTransform?.length !== 2 || p.gradientTransform.some((r: Any) => r.length !== 3) || !p.gradientStops?.length) throw new Error(`in set_fills: Property "fills" failed validation: a gradient needs its transform and its stops at [${i}]`);
         p.gradientStops.forEach((s: Any, j: number) => {
           within("fills", s.position, ` at [${i}].gradientStops[${j}].position`);

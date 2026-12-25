@@ -3,7 +3,8 @@
 // unless something new needs room.
 import { heldIn, insideOut, lookName, standsOn, type Component, type Kit, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { isRow, keep, keyOf, mark, note, rowKey } from "./keys.ts";
-import { drawLayer, mine, plainly, shownOf, tiedTo, type Keyed } from "./layers.ts";
+import { drawLayer, mine, plainly, tiedTo, type Keyed } from "./layers.ts";
+import { shownOf } from "./paint.ts";
 import { gone, learn, settle, type Walk } from "./settle.ts";
 import { offers, propertyOf } from "./slots.ts";
 

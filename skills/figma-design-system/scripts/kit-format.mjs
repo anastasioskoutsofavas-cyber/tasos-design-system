@@ -13,6 +13,16 @@ export const FORMAT = 2;
  * @template T
  * @typedef {{ value: T, tie: string, plain?: undefined } | { value: T, plain: string, tie?: undefined }} Value
  */
+/**
+ * A gradient in a straight line. How far along it a point of the layer lies is across * x + down * y + start, with x and
+ * y from 0 to 1 over the layer; each stop is a colour at its place `at` along it, also from 0 to 1. Its colours are tied,
+ * each by itself, and not the whole.
+ * @typedef {{ across: number, down: number, start: number, stops: (Value<Rgba> & { at: number })[], tie?: undefined }} Gradient
+ */
+/**
+ * A shadow: how far it is moved, how soft it is and how much further than its box it reaches; `inside`: it falls into the box.
+ * @typedef {{ x: Value<number>, y: Value<number>, blur: Value<number>, spread: Value<number>, colour: Value<Rgba>, inside?: boolean }} Shadow
+ */
 /** @typedef {"Colour light" | "Colour dark" | "Size and type"} Collection */
 /**
  * A token as a Figma variable. `value` is what Figma takes, or a link to another variable; `code` is the value as the
@@ -41,10 +51,11 @@ export const FORMAT = 2;
  * (`middleX`, `middleY`). Kept to both sides, it is as large as they leave it.
  * `prop` names the part's property that reaches it, `style` its text style, `path` its drawing. A shape with neither fills
  * nor strokes has its colours in its `path`. Its line lies inside its edge and takes room, unless `fields.strokeAlign`
- * says which side it is on: the code then draws it as a shadow, which takes none.
+ * says which side it is on: the code then draws it as a shadow, which takes none. Of its `fills` the last lies on top,
+ * of its `shadows` the first.
  * @typedef {{
  *   name: string, kind: "frame" | "text" | "shape" | "copy" | "slot", hidden?: boolean, place?: "row" | "centred" | "outside" | "own",
- *   fields: Record<string, Value<number | string>>, fills?: Value<Rgba>[], strokes?: Value<Rgba>[],
+ *   fields: Record<string, Value<number | string>>, fills?: (Value<Rgba> | Gradient)[], strokes?: Value<Rgba>[], shadows?: Shadow[],
  *   words?: string, prop?: string, style?: string, path?: string, of?: string, look?: Look,
  *   set?: Record<string, string>, slots?: Record<string, Layer[]>, note?: string, layers?: Layer[],
  * }} Layer
@@ -95,6 +106,9 @@ const alone = (/** @type {string[]} */ scopes) =>
 /** Whether a value is still the web's: a number with a unit, or a sum or a reference Figma can't work out. */
 export const webs = (/** @type {unknown} */ v) =>
   typeof v === "string" && (/^-?(\d+\.?\d*|\.\d+)(px|r?em|%|ch|lh|v[wh]|vmin|vmax|m?s)$/.test(v.trim()) || /\b(calc|var)\(/.test(v));
+
+/** All the colours a layer is painted with, those of its gradients and shadows too. @param {Pick<Layer, "fills" | "strokes" | "shadows">} l */
+export const coloursOf = ({ fills = [], strokes = [], shadows = [] }) => [...fills.flatMap((f) => ("stops" in f ? f.stops : [f])), ...strokes, ...shadows.map((s) => s.colour)];
 
 /** A look in words: "Theme=Light, Fill=Step", as Figma names a variant. */
 export const lookName = (/** @type {Look} */ look) =>
@@ -173,7 +187,16 @@ export function checkKit(given, project) {
   /** @param {string} where @param {Layer} layer @param {Prop[]} props */
   const walk = (where, layer, props) => {
     for (const [f, v] of Object.entries(layer.fields)) value(where, `${layer.name}'s ${f}`, v);
-    for (const v of layer.fills ?? []) value(where, `${layer.name}'s fill`, v);
+    for (const v of layer.fills ?? []) {
+      if (!("stops" in v)) {
+        value(where, `${layer.name}'s fill`, v);
+        continue;
+      }
+      for (const [i, s] of v.stops.entries()) value(where, `${layer.name}'s fill, its colour ${i + 1},`, s);
+      const places = v.stops.map((s) => s.at);
+      if (places.length < 2 || places.some((at, i) => !(at >= (places[i - 1] ?? 0) && at <= 1))) problems.push(`${where}: ${layer.name}'s gradient has its colours at ${places.join(", ") || "no place"}. Figma takes two or more, in their order, from 0 to 1.`);
+    }
+    for (const { colour, inside, ...s } of layer.shadows ?? []) for (const [f, v] of Object.entries({ ...s, colour })) value(where, `${layer.name}'s ${inside ? "inner " : ""}shadow's ${f}`, v);
     for (const v of layer.strokes ?? []) value(where, `${layer.name}'s line`, v);
     const seen = layer.fields.opacity;
     const given = numberOf(seen?.tie);

@@ -1,5 +1,7 @@
-// Runs in the page: what one element looks like, in Figma's words. It is sent there whole, so it uses nothing outside
-// itself. Numbers are the browser's own, colours are as it writes them, and each value names the CSS property it is.
+// Runs in the page: what one element looks like, in Figma's words. It is sent there whole with read-paint.mjs's two, so
+// it uses nothing else outside itself. Numbers are the browser's own, colours are as it writes them, and each value names
+// the CSS property it is.
+import { readGradients, readShadows } from "./read-paint.mjs";
 
 /**
  * @typedef {{ n: number | string, css: string, says?: string }} RawValue
@@ -8,16 +10,19 @@
  *   fields: Record<string, RawValue>, fills: RawColour[], strokes: RawColour[], notes: string[], path?: string, painted?: boolean, over?: number,
  *   ring?: { fields: Record<string, RawValue>, strokes: RawColour[], half?: number[] }, wears?: string[], its?: Record<string, RawValue>,
  *   flats?: Record<string, { spread: RawValue, colour: RawColour, text: string, inset?: boolean, covers?: boolean }>,
+ *   gradients?: Record<string, import("./read-paint.mjs").RawGradient>, shadows?: Record<string, import("./read-paint.mjs").RawShadow>, spills?: boolean, cut?: RawColour[],
  * }} Raw `over`: standing in a line of text, how much further it reaches in Figma, above and below, where a box is as tall as its line. A drawing in several colours has them in its `path`, and `painted`.
- *   `flats`: its shadows that are neither soft nor moved, each by its place in the list, which stays when another comes or goes
+ *   `flats`: its shadows that are neither soft nor moved, `shadows` the others, each by its place in the list, which stays when another comes or goes;
+ *   `spills`: something it holds shows past its edge; `cut`: the CSS cuts its background to its words, and this is its colour
  */
 
 /**
  * @param {Element} el
  * @param {import("./measure.mjs").Kind} kind
+ * @param {boolean} [quick] without what no token can change
  * @returns {Raw}
  */
-export function readLayer(el, kind) {
+export function readLayer(el, kind, quick) {
   const s = getComputedStyle(el);
   const typed = el.computedStyleMap();
   /** @type {Raw} */
@@ -72,17 +77,36 @@ export function readLayer(el, kind) {
       fields.maxLines = { n: Number(s.webkitLineClamp), css: "-webkit-line-clamp" };
     }
     raw.wears = Object.entries({
-      "a background": seen(s.backgroundColor) || s.backgroundImage !== "none",
+      "a background": (seen(s.backgroundColor) || s.backgroundImage !== "none") && s.backgroundClip.split(", ").some((c) => c !== "text"),
       padding: SIDES.some((side) => parseFloat(s.getPropertyValue(`padding-${side}`))),
       "a line round it": SIDES.some((side) => lineAt(s, side)) || s.boxShadow !== "none",
       "a turn or another size (transform)": [s.transform, s.rotate, s.scale].some((v) => v !== "none"),
     }).flatMap(([what, has]) => (has ? [what] : []));
     // What does nothing, a browser says in one of these ways.
-    const does = ["font-variant-caps", "word-spacing", "text-indent", "writing-mode", ...(tops.size > 1 ? ["text-wrap-style"] : [])].filter((css) => !/^(|normal|0px|horizontal-tb|auto)$/.test(s.getPropertyValue(css)));
+    const does = ["font-variant-caps", "word-spacing", "text-indent", "text-shadow", "writing-mode", ...(tops.size > 1 ? ["text-wrap-style"] : [])].filter((css) => !/^(|normal|none|0px|horizontal-tb|auto)$/.test(s.getPropertyValue(css)));
     if (does.length) raw.notes.push(`What ${does.join(" and ")} does to its words isn't drawn.`);
     if (s.display !== "inline" && /^[\d.]+px$/.test(String(typed.get("width")))) raw.its = { width: { n: el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), css: "width" } };
     before("words");
-    raw.fills.push({ c: rgb(el.matches("input,textarea") && !(/** @type {HTMLInputElement} */ (el).value) ? getComputedStyle(el, "::placeholder").color : s.color), css: "color" });
+    const ink = el.matches("input,textarea") && !(/** @type {HTMLInputElement} */ (el).value) ? getComputedStyle(el, "::placeholder") : s;
+    raw.fills.push({ c: rgb(ink.webkitTextFillColor), css: ink.webkitTextFillColor === ink.color ? "color" : "-webkit-text-fill-color" });
+    if (s.backgroundClip.split(", ").includes("text")) {
+      raw.cut = s.backgroundClip.endsWith("text") && seen(s.backgroundColor) ? [{ c: rgb(s.backgroundColor), css: "background-color" }] : [];
+      // It lies behind their element from edge to edge, and their layer is only as large as they are, or as their lines are let.
+      const box = el.getBoundingClientRect();
+      const words = document.createRange();
+      words.selectNodeContents(el);
+      const { x, y, width, height } = words.getBoundingClientRect();
+      const tall = fields.lineHeight.n === "AUTO" ? height : Number(fields.lineHeight.n) * Math.max(1, tops.size);
+      const side = parseFloat(s.paddingLeft) + lineAt(s, "left");
+      const on = { ...(fields.width || raw.its ? { x: side, width: Number((fields.width ?? raw.its?.width)?.n) } : { x: x - box.x, width }), y: y - box.y - (tall - height) / 2, height: tall };
+      const { gradients, notes } = readGradients(s, { box, on, words: true, quick, rgb });
+      raw.gradients = gradients;
+      raw.notes.push(...notes);
+    } else if (!seen(ink.webkitTextFillColor)) {
+      let round = el.parentElement;
+      while (round && !getComputedStyle(round).backgroundClip.includes("text")) round = round.parentElement;
+      if (round) raw.notes.push(`Its words show the background of the <${round.localName}> round it (background-clip), which isn't drawn. Map that one as the text.`);
+    }
     return raw;
   }
 
@@ -126,10 +150,14 @@ export function readLayer(el, kind) {
     const own = [rgb(d.textDecorationColor) !== rgb(s.color) && "colour", d.textDecorationStyle !== "solid" && "pattern", !under && /^[\d.]/.test(thick) && "thickness"].filter(Boolean);
     if (own.length) raw.notes.push(`The line ${at[line]} its words has a ${own.join(" and a ")} of its own; it is drawn plain, in the words' colour.`);
     if (!under) return;
-    if (d.textUnderlineOffset.endsWith("px")) fields.textDecorationOffset = { n: parseFloat(d.textUnderlineOffset), ...from("text-underline-offset") };
+    const away = d.textUnderlineOffset;
+    if (/^-?[\d.]+(px|%)$/.test(away)) fields.textDecorationOffset = { n: away.endsWith("%") ? (parseFloat(away) * size) / 100 : parseFloat(away), ...from("text-underline-offset") };
     // Left to itself, the browser draws a tenth of the letters' size, in whole points of the screen. The font's own, Figma asks for too.
     if (thick === "auto") fields.textDecorationThickness = { n: Math.floor(Math.max(1, size / 10) * devicePixelRatio) / devicePixelRatio, css: "", says: `the browser's own for letters of ${size}px` };
     else if (/^[\d.]/.test(thick)) fields.textDecorationThickness = { n: thick.endsWith("%") ? (parseFloat(thick) * size) / 100 : parseFloat(thick), ...from("text-decoration-thickness") };
+    // And half as far below the words as the line is thick before that, where Figma would go by the font.
+    const whole = thick === "auto" ? Math.max(1, size / 10) : Number(fields.textDecorationThickness?.n);
+    if (away === "auto" && whole) fields.textDecorationOffset = { n: Math.max(1, Math.ceil((whole * devicePixelRatio) / 2)) / devicePixelRatio, css: "", says: `the browser's own for a line of ${fields.textDecorationThickness.n}px` };
   }
 
   const px = (/** @type {string[]} */ ...names) => names.reduce((n, p) => n + (parseFloat(s.getPropertyValue(p)) || 0), 0);
@@ -261,15 +289,30 @@ export function readLayer(el, kind) {
 
   const corners = ["top-left", "top-right", "bottom-left", "bottom-right"].map((c) => `border-${c}-radius`);
   const round = (/** @type {string} */ v) => (v.includes("%") ? (parseFloat(v) >= 50 ? 9999 : (parseFloat(v) / 100) * el.getBoundingClientRect().width) : parseFloat(v));
-  const radii = corners.map((c) => round(s.getPropertyValue(c)));
-  if (radii.every((r) => r === radii[0])) {
-    if (radii[0]) fields.cornerRadius = { n: radii[0], css: corners[0] };
-  } else corners.forEach((c, i) => void (fields[["topLeft", "topRight", "bottomLeft", "bottomRight"][i] + "Radius"] = { n: radii[i], css: c }));
   const drawnAs = el.getBoundingClientRect();
+  // How square a corner is: 1 is round, 2 a squircle. A browser that doesn't know the property says nothing of it.
+  const power = (/** @type {string} */ c) => {
+    const v = s.getPropertyValue(c.replace("border", "corner").replace("radius", "shape"));
+    const by = /^superellipse\((-?)(infinity|[\d.]+)\)$/.exec(v);
+    return by ? Number(`${by[1]}${by[2] === "infinity" ? "Infinity" : by[2]}`) : ({ squircle: 2, square: Infinity, bevel: 0, scoop: -1, notch: -Infinity }[v] ?? 1);
+  };
+  const own = corners.map((c) => round(s.getPropertyValue(c)));
+  const powers = [...new Set(corners.filter((_, i) => own[i]).map(power))];
+  const squarish = powers.length === 1 && powers[0] > 1 ? powers[0] : 0;
+  if (powers.some((p) => p !== 1) && !squarish) raw.notes.push("Its corners aren't round (corner-shape); they are drawn round.");
+  // Figma smooths a round corner into its sides. The one that goes through the same point halfway is smaller, and one that doesn't fit is made to first.
+  const by = squarish && (1 - 2 ** (-1 / 2 ** squarish)) / (1 - Math.SQRT1_2);
+  const fit = Math.min(1, ...[[0, 1, drawnAs.width], [2, 3, drawnAs.width], [0, 2, drawnAs.height], [1, 3, drawnAs.height]].map(([a, b, size]) => size / (own[a] + own[b] || size)));
+  const radii = squarish ? own.map((r) => r * fit * by) : own;
+  const squared = squarish ? { says: "squarish (corner-shape), which Figma draws from a smaller corner and smooths" } : {};
+  if (by) {
+    fields.cornerSmoothing = { n: Math.min(1, 1 / by - 1), css: "corner-shape" };
+    if (by < 0.5) raw.notes.push("Its corners are squarer (corner-shape) than Figma draws any; they come close.");
+  }
+  if (radii.every((r) => r === radii[0])) {
+    if (radii[0]) fields.cornerRadius = { n: radii[0], css: corners[0], ...squared };
+  } else corners.forEach((c, i) => void (fields[["topLeft", "topRight", "bottomLeft", "bottomRight"][i] + "Radius"] = { n: radii[i], css: c, ...squared }));
   if (corners.some((c) => / /.test(s.getPropertyValue(c)) || (/%/.test(s.getPropertyValue(c)) && Math.abs(drawnAs.width - drawnAs.height) > 1))) raw.notes.push("Its corners are ovals: they reach further one way than the other. Figma draws them round.");
-  // A browser that doesn't know the property says nothing of it.
-  const other = (/** @type {string} */ c) => !/^(round|superellipse\(1\))?$/.test(s.getPropertyValue(c.replace("border", "corner").replace("radius", "shape")));
-  if (corners.some((c, i) => radii[i] && other(c))) raw.notes.push("Its corners aren't round (corner-shape); they are drawn round.");
 
   const width = (/** @type {string} */ side) => ({ n: lineAt(s, side.toLowerCase()), css: `border-${side.toLowerCase()}-width` });
   const lines = ["Top", "Right", "Bottom", "Left"].filter((side) => width(side).n > 0);
@@ -290,30 +333,41 @@ export function readLayer(el, kind) {
   if (el.matches("img,picture,video,canvas,iframe,object,embed")) raw.notes.push("It is a picture, which isn't drawn.");
   if (s.appearance !== "none" && el.matches("progress,meter,input:is([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=date],[type=time],[type=month],[type=week],[type=datetime-local])")) raw.notes.push("The browser draws it itself, which isn't drawn here.");
   if (s.appearance !== "none" && el.matches("select")) raw.notes.push("The browser draws its arrow itself, and sets its words a little further in: neither is drawn here.");
-  if (seen(s.backgroundColor)) raw.fills.push({ c: rgb(s.backgroundColor), css: "background-color" });
-  if (s.backgroundImage !== "none") raw.notes.push("It has a picture or a gradient behind it, which isn't drawn.");
+  if (seen(s.backgroundColor) && !s.backgroundClip.endsWith("text")) raw.fills.push({ c: rgb(s.backgroundColor), css: "background-color" });
   const more = Object.entries({ "mask-image": "none", "clip-path": "none", filter: "none", "backdrop-filter": "none", "mix-blend-mode": "normal", "border-image-source": "none", "text-shadow": "none" }).filter(([css, none]) => ![none, ""].includes(s.getPropertyValue(css))).map(([css]) => css.replace("-source", ""));
-  if (s.backgroundClip !== "border-box" && (raw.fills.length || s.backgroundImage !== "none") && px("padding-left", "padding-right", "padding-top", "padding-bottom", "border-left-width", "border-right-width", "border-top-width", "border-bottom-width")) more.push("background-clip");
+  if (s.backgroundClip.split(", ").some((c) => !/^(border-box|text)$/.test(c)) && (raw.fills.length || s.backgroundImage !== "none") && px("padding-left", "padding-right", "padding-top", "padding-bottom", "border-left-width", "border-right-width", "border-top-width", "border-bottom-width")) more.push("background-clip");
   if (more.length) raw.notes.push(`What ${more.join(" and ")} does to it isn't drawn.`);
   const box = el.getBoundingClientRect();
   if (s.display === "inline" && s.lineHeight !== "normal") {
     const tall = ["line-height", "padding-top", "padding-bottom", "border-top-width", "border-bottom-width"].reduce((n, p) => n + parseFloat(s.getPropertyValue(p)), 0);
     if (tall !== box.height) raw.over = (tall - box.height) / 2;
   }
-  for (const [i, shadow] of s.boxShadow === "none" ? [] : s.boxShadow.split(/,(?![^(]*\))/).entries()) {
-    const text = shadow.trim();
-    const [, colour, x, y, blur, reach, inset] = /^([a-z-]+\([^)]*\))\s+(\S+) (\S+) (\S+) (\S+)( inset)?$/.exec(text) ?? [];
-    const flat = [x, y, blur].every((v) => v === "0px");
-    const spread = parseFloat(reach);
+  const { gradients, notes } = readGradients(s, { box, on: { x: 0, y: -(raw.over ?? 0), width: box.width, height: box.height + 2 * (raw.over ?? 0) }, words: false, quick, rgb });
+  raw.gradients = gradients;
+  raw.notes.push(...notes);
+  for (const [i, { text, colour, x, y, blur, spread, inset }] of readShadows(s).entries()) {
+    const flat = !x && !y && !blur;
     // One of nothing, as many a stylesheet keeps in case, is no shadow.
-    if (colour && (!seen(colour) || (flat && spread <= 0))) continue;
+    if (!seen(colour) || (flat && spread <= 0)) continue;
     if (!flat) {
-      raw.notes.push(`It has a shadow, which isn't drawn (${text}).`);
+      const size = (/** @type {number} */ n) => ({ n, css: "box-shadow" });
+      (raw.shadows ??= {})[i] = { x: size(x), y: size(y), blur: size(blur), spread: size(spread), colour: { c: rgb(colour), css: "box-shadow" }, ...(inset ? { inside: true } : {}) };
       continue;
     }
     // One inside, and deeper than the box, is a tint over it.
     const covers = Boolean(inset) && spread >= Math.max(box.width, box.height) / 2;
     (raw.flats ??= {})[i] = { spread: { n: spread, css: "box-shadow" }, colour: { c: rgb(colour), css: "box-shadow" }, text, ...(inset ? { inset: true } : {}), ...(covers ? { covers } : {}) };
+  }
+
+  // What a box that hides what runs over its edge would cut: its words, or something it holds with the ring and the shadow that has.
+  if (raw.shadows && !fields.overflow) {
+    raw.spills = el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1 || [...el.querySelectorAll("*")].some((e) => {
+      const [r, d] = [e.getBoundingClientRect(), getComputedStyle(e)];
+      if (!r.width || !r.height || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+      const ring = d.outlineStyle === "none" ? 0 : parseFloat(d.outlineWidth) + parseFloat(d.outlineOffset);
+      const out = Math.max(0, ring, ...readShadows(d).map((c) => (c.inset || !seen(c.colour) ? 0 : c.blur + c.spread + Math.max(Math.abs(c.x), Math.abs(c.y)))));
+      return r.left - out < box.left - 0.5 || r.top - out < box.top - 0.5 || r.right + out > box.right + 0.5 || r.bottom + out > box.bottom + 0.5;
+    });
   }
 
   if (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) && seen(s.outlineColor)) {
@@ -327,6 +381,7 @@ export function readLayer(el, kind) {
       const corner = fields[f];
       if (corner) raw.ring.fields[f] = !corner.n || Number(corner.n) >= 9999 || !out ? { ...corner } : { n: Math.max(0, Number(corner.n) + out), css: corner.css, says: "as the browser rounds an outline" };
     }
+    if (fields.cornerSmoothing) raw.ring.fields.cornerSmoothing = { ...fields.cornerSmoothing };
     if (s.outlineStyle !== "solid") raw.notes.push(`Its outline isn't solid (${s.outlineStyle}); it is drawn solid.`);
   }
   return raw;

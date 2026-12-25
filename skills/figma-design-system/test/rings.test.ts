@@ -1,6 +1,6 @@
 // Shadows that are lines in disguise: what each comes to in Figma, with no browser.
 import { expect, test } from "vitest";
-import type { Value } from "../scripts/kit-format.mjs";
+import { coloursOf, type Value } from "../scripts/kit-format.mjs";
 import type { Measured } from "../scripts/measure.mjs";
 import { cornerAt, withLines, type Flat } from "../scripts/rings.mjs";
 
@@ -63,7 +63,7 @@ test("a part in a line of text has its ring as a layer: its box in Figma is as t
 test("an inner shadow that covers the box is a tint: the first in the CSS lies on top, as the last fill does in Figma", () => {
   const paper = { value: grey(1), plain: "background" };
   const m = withLines(box({ fills: [paper] }), [flat(999, grey(0, 0.05), { inset: true, covers: true }), flat(999, grey(0, 0.2), { inset: true, covers: true })]);
-  expect(m.fills.map((f) => f.value)).toEqual([grey(1), grey(0, 0.2), grey(0, 0.05)]);
+  expect(coloursOf(m).map((f) => f.value)).toEqual([grey(1), grey(0, 0.2), grey(0, 0.05)]);
   expect([m.strokes, m.fields.strokeWeight]).toEqual([[], undefined]);
 });
 

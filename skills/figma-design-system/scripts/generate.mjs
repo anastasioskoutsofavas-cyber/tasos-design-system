@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { openBrowser, sessionOf } from "./browser.mjs";
-import { FORMAT, checkKit, lookName } from "./kit-format.mjs";
+import { FORMAT, checkKit, lookName, coloursOf } from "./kit-format.mjs";
 import { endsOf, readTokens, sameInBoth } from "./read-tokens.mjs";
 import { asPartHas, besideTheirs, boxOf, checkMaps, forLook, groundOf, inWords, layersOf, looksOf, lostIn, setWords } from "./parts.mjs";
 import { inHundredths } from "./ties.mjs";
@@ -78,7 +78,7 @@ function wrongSettings(settings) {
 /** Whether a part takes another colour token in the dark than in the light. @param {Kit["components"][number]} c */
 function differs(c) {
   /** @param {Layer} l @returns {(string | undefined)[]} */
-  const ties = (l) => [...[...(l.fills ?? []), ...(l.strokes ?? [])].map((v) => v.tie?.replace(/^Colour \w+\//, "")), ...(l.layers ?? []).flatMap(ties)];
+  const ties = (l) => [...coloursOf(l).map((v) => v.tie?.replace(/^Colour \w+\//, "")), ...(l.layers ?? []).flatMap(ties)];
   const [light, dark] = ["Light", "Dark"].map((theme) => c.variants.filter((v) => v.look.Theme === theme).flatMap((v) => ties(v.tree)));
   return dark.some((tie, i) => tie && light[i] && tie !== light[i]);
 }

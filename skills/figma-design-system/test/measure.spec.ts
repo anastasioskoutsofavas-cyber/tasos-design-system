@@ -74,14 +74,13 @@ test("words cut short, a box that hides what runs over, and a row pushed to its 
   expect((await sizes(".it{display:flex}")).fields.primaryAxisAlignItems.value).toBe("MIN");
 });
 
-test("a tint is a second fill over the first, and a real shadow is noted, not drawn", async () => {
+test("a tint is a second fill over the first", async () => {
   const m = await ties(".it{background:var(--paper);box-shadow:inset 0 0 0 100vmax var(--tint)}");
   expect(m.fills.map((f) => f.tie)).toEqual(["Colour light/paper", "Colour light/tint"]);
-  expect((await sizes(".it{box-shadow:0 2px 4px red}")).notes).toEqual([expect.stringContaining("shadow")]);
 });
 
 test("corners of another shape than round are said, where there are any", async () => {
-  expect((await sizes(".it{border-radius:8px;corner-shape:squircle}")).notes).toEqual([expect.stringMatching(/^Its corners aren't round \(corner-shape\)/)]);
+  expect((await sizes(".it{border-radius:8px;corner-shape:scoop}")).notes).toEqual([expect.stringMatching(/^Its corners aren't round \(corner-shape\)/)]);
   expect((await sizes(".it{border-radius:0 0 8px 0;corner-bottom-right-shape:bevel}")).notes).toHaveLength(1);
   for (const css of ["border-radius:8px", "border-radius:8px;corner-shape:round", "corner-shape:squircle", "border-radius:0 8px;corner-top-left-shape:notch"]) expect((await sizes(`.it{${css}}`)).notes, css).toEqual([]);
 });
@@ -93,7 +92,8 @@ test("a border or a ring written as a shadow is a line, tied to its tokens; one 
   expect(m.fields.strokeWeight.plain).toContain("--gap");
   const gap = await ties(`.it{box-shadow:0 0 0 2px var(--paper), 0 0 0 var(--gap) var(--ink), 0 4px 8px red}`);
   expect([gap.strokes[0].tie, gap.rings!.map((r) => [r.strokes[0].tie, r.fields.strokeWeight.value, r.fields.offset.value])]).toEqual(["Colour light/paper", [["Colour light/ink", 10, 2]]]);
-  expect(gap.notes).toEqual([expect.stringMatching(/0px 4px 8px/)]);
+  // The outer line is a layer, which the box can't hide, so how far its shadow spreads can't be shown.
+  expect([gap.shadows!.map((s) => [s.y.value, s.blur.value, s.spread.value]), gap.notes]).toEqual([[[4, 8, -2]], [expect.stringMatching(/^Its shadow reaches 2px further than in the browser: /)]]);
 });
 
 test("a layer whose words can't be drawn is named", async () => {

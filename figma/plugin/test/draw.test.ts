@@ -48,7 +48,7 @@ test("the text styles are tied to their size, line, weight and font", async () =
   expect(styles.map((s) => [s.name, s.fontName.style])).toEqual([["Bar title", "Regular"], ["Body", "Regular"], ["Body, underlined", "Regular"], ["Chip", "Bold"], ["Nav link", "Regular"], ["Nav link, underlined 4px below", "Regular"]]);
   expect(styles.map((s) => s.textDecoration)).toEqual(["NONE", "NONE", "UNDERLINE", "NONE", "NONE", "UNDERLINE"]);
   const px = (value: number) => ({ unit: "PIXELS", value });
-  expect(styles.map((s: Any) => [s.textDecorationThickness, s.textDecorationOffset]).filter(([thick]) => thick)).toEqual([[px(1), { unit: "AUTO" }], [px(1), px(4)]]);
+  expect(styles.map((s: Any) => [s.textDecorationThickness, s.textDecorationOffset]).filter(([thick]) => thick)).toEqual([[px(1), px(1)], [px(1), px(4)]]);
   const all = await variables();
   expect(styles[1].boundVariables).toMatchObject({ fontSize: { id: all.get("Size and type/type/body/size").id }, lineHeight: { id: all.get("Size and type/type/body/line").id }, fontWeight: {}, fontFamily: {} });
 });

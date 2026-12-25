@@ -19,7 +19,7 @@ const line = async (css: string, html?: string) => {
   return [fields.textDecoration?.value, fields.textDecorationThickness?.value, fields.textDecorationOffset?.value];
 };
 
-/** How thick the browser draws the red line under each `b`'s white words, and how thick it is read to be, by its id. */
+/** How thick the browser draws the red line under each `b`'s white words and how far below them, and what is read of both, by its id. */
 async function both(css: string, rows: string[]) {
   const page = await show(`.row{position:relative;height:40px;overflow:hidden} b{font-weight:400} body{color:#fff;line-height:30px} ${css}`, `<div class="it">${rows.map((r) => `<div class="row">${r}</div>`).join("")}</div>`);
   const shot = `data:image/png;base64,${(await page.screenshot({ fullPage: true })).toString("base64")}`;
@@ -34,19 +34,28 @@ async function both(css: string, rows: string[]) {
     return Object.fromEntries([...document.querySelectorAll("b")].map((b) => {
       const words = document.createRange();
       words.selectNodeContents(b);
+      // A box of nothing stands where the words do.
+      const foot = Object.assign(document.createElement("i"), { style: "display:inline-block;width:0;height:0" });
       const row = b.closest(".row")!.getBoundingClientRect();
       const { data } = all.getImageData((words.getBoundingClientRect().left + 12) * devicePixelRatio, row.top * devicePixelRatio, 1, row.height * devicePixelRatio);
       let red = 0;
       for (let i = 0; i < data.length; i += 4) red += (255 - data[i + 1]) / 255;
-      return [b.id, Math.round((red / devicePixelRatio) * 100) / 100];
+      const first = [...data].findIndex((v, i) => i % 4 === 1 && v < 128) >> 2;
+      b.append(foot);
+      const below = first / devicePixelRatio - (foot.getBoundingClientRect().bottom - row.top);
+      foot.remove();
+      return [b.id, { thick: Math.round((red / devicePixelRatio) * 100) / 100, below }];
     }));
   }, shot);
   const told: Record<string, unknown> = {};
+  const away: Record<string, unknown> = {};
   for (const id of Object.keys(drawn)) {
     const { fields } = await measure(page, `[id="${id}"]`, "text");
     told[id] = fields.textDecoration ? fields.textDecorationThickness.value : 0;
+    away[id] = fields.textDecorationOffset?.value;
   }
-  return { drawn, told };
+  const seen = (what: "thick" | "below") => Object.fromEntries(Object.entries(drawn).map(([id, d]) => [id, d[what]]));
+  return { drawn: seen("thick"), told, below: seen("below"), away };
 }
 
 test("it is as thick as the browser draws it", async () => {
@@ -54,6 +63,16 @@ test("it is as thick as the browser draws it", async () => {
   const { drawn, told } = await both("b{text-decoration:underline #f00}", sizes.flatMap((n) => ["auto", "1.5px", "2px", "3px"].map((t) => `<b id="${t} at ${n}" style="font-size:${n}px;text-decoration-thickness:${t}">nnnnnn</b>`)));
   expect(told).toEqual(drawn);
   expect(["auto at 12", "auto at 14", "auto at 16", "auto at 24"].map((id) => drawn[id])).toEqual([1, 1, 1.5, 2]);
+});
+
+test("it is as far below the words as the browser draws it", async () => {
+  const lines = ["auto 1px", "auto 1.5px", "auto 2px", "auto 3px", "auto auto", "2px 1px", "3px 2px", "20% 1px"];
+  const { below, away } = await both("b{text-decoration:underline #f00}", [12, 14, 16, 20, 24].flatMap((n) => lines.map((l) => `<b id="${l} at ${n}" style="font-size:${n}px;text-underline-offset:${l.split(" ")[0]};text-decoration-thickness:${l.split(" ")[1]}">nnnnnn</b>`)));
+  const off = Object.keys(below).filter((id) => Math.abs(Number(below[id]) - Number(away[id])) > 0.51).map((id) => `${id}: ${below[id]} there, ${away[id]} here`);
+  expect(off).toEqual([]);
+  // To the half point where the browser chooses itself.
+  const chosen = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([id]) => id.startsWith("auto")));
+  expect(chosen(away)).toEqual(chosen(below));
 });
 
 test("the line of the element round the words is theirs, wherever the browser draws it", async () => {
@@ -81,6 +100,10 @@ test("a thickness the CSS sets is told in its words, and the browser's own as th
   // The font says how thick it is, and Figma asks the font too.
   expect(await thickness("text-decoration-line:underline;text-decoration-thickness:from-font")).toBeUndefined();
   expect(await thickness("")).toBeUndefined();
+  const distance = async (css: string) => (await read(`.it{text-decoration-line:underline;${css}}`)).fields.textDecorationOffset;
+  expect(await distance("")).toEqual({ value: 1, plain: "the browser's own for a line of 1px" });
+  expect(await distance("text-underline-offset:25%")).toEqual({ value: 3.5, plain: "text-underline-offset: 25%" });
+  expect(await distance("text-decoration-thickness:from-font")).toBeUndefined();
 });
 
 test("a line through words has no thickness and no distance: Figma keeps those for an underline", async () => {
@@ -90,7 +113,7 @@ test("a line through words has no thickness and no distance: Figma keeps those f
 
 test("a line nobody sees is none, and what Figma can't draw of one is said, once", async () => {
   expect(await line(".it{text-decoration:underline transparent}")).toEqual([undefined, undefined, undefined]);
-  expect(await line("a{text-decoration:underline 2px} .it{text-decoration:underline rgb(0 0 0 / 0)}", '<a><span class="it">Words</span></a>')).toEqual(["UNDERLINE", 2, undefined]);
+  expect(await line("a{text-decoration:underline 2px} .it{text-decoration:underline rgb(0 0 0 / 0)}", '<a><span class="it">Words</span></a>')).toEqual(["UNDERLINE", 2, 1]);
   const notes = async (css: string, html?: string) => (await read(css, html)).notes;
   for (const css of ["color:#123;text-decoration:underline", "text-decoration:underline 3px", "text-decoration:line-through", "text-decoration:overline transparent"]) expect(await notes(`.it{${css}}`), css).toEqual([]);
   const own = (of: string) => [`The line under its words has a ${of} of its own; it is drawn plain, in the words' colour.`];
