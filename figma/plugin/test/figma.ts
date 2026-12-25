@@ -843,10 +843,13 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       page.appendChild(c);
       return c;
     }
-    /** A second one beside it, as a person makes with cmd+D: that of a look has all its part's properties. */
+    /** A second one beside it, as a person makes with cmd+D: that of a look has all its part's properties, and a name of its own where one property tells the looks apart. */
     double(): Node {
       const c = this.twin();
-      this._parent!.insertChild(this._parent!._children!.indexOf(this) + 1, c);
+      const up = this._parent!;
+      const property = this.type === "COMPONENT" && up.type === "COMPONENT_SET" && !this._name.includes(", ") && this._name.split("=")[0];
+      if (property) c._name = `${property}=${property}${up._children!.length + 1}`;
+      up.insertChild(up._children!.indexOf(this) + 1, c);
       return c;
     }
     twin(): Node {

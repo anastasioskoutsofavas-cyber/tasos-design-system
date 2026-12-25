@@ -1101,6 +1101,17 @@ test("a double a plugin makes of a look has none of its part's properties, and a
   expect([Object.keys(whole.componentPropertyDefinitions), refs(whole.children[0])]).toEqual([Object.keys(set.componentPropertyDefinitions), all]);
 });
 
+test("a double a person makes of a look comes right after it and keeps its properties; where one property tells the looks apart it has a name of its own, else its original's, and Figma can't read the part", async () => {
+  const { set, looks, words } = await twoLooks(true);
+  const twin = looks[0].double();
+  expect([set.children.indexOf(twin), twin.name, twin.children[0].componentPropertyReferences, twin.children[1].type]).toEqual([1, looks[0].name, { characters: words }, "SLOT"]);
+  expect(twin.children[1].componentPropertyReferences).toEqual(looks[0].children[1].componentPropertyReferences);
+  expect(() => set.componentPropertyDefinitions).toThrow();
+  const part = figma.combineAsVariants(["Theme=Light", "Theme=Dark"].map((name) => Object.assign(make("Component"), { name })), figma.currentPage) as Any;
+  part.children[1].double();
+  expect(part.children.map((c: Any) => c.name)).toEqual(["Theme=Light", "Theme=Dark", "Theme=Theme3"]);
+});
+
 test("a slot without its property is a plain box in every copy, new or not read before, and so is one put in its part's own slot", async () => {
   for (const how of ["deleted", "taken off", "put in a slot"]) {
     const { set, looks } = await twoLooks(true);
