@@ -1020,6 +1020,101 @@ test("words cut short that are given a size keep their height to themselves, and
   }
 });
 
+test("a description has no space and no empty line at its ends, and one kind of line end", async () => {
+  await figma.loadFontAsync({ family: "Inter", style: "Regular" });
+  const { set, looks } = await twoLooks();
+  const v = figma.variables.createVariable("size", figma.variables.createVariableCollection("Sizes"), "FLOAT");
+  for (const n of [set, looks[0], v, figma.createTextStyle()] as Any[]) {
+    for (const [given, kept] of [["Does it. ", "Does it."], ["\n Does it.\n", "Does it."], ["One.\r\nTwo.\rThree.\t", "One.\nTwo.\nThree."], ["One. \n\n\n  Two  words.", "One. \n\n\n  Two  words."], [" ", ""]]) {
+      n.description = given;
+      expect(n.description).toBe(kept);
+    }
+  }
+});
+
+test.each([
+  // As they were, given their own size, a width, another height, and both.
+  ["WIDTH_AND_HEIGHT", false, ["WIDTH_AND_HEIGHT", null], ["HEIGHT", null], ["NONE", null], ["NONE", null]],
+  ["WIDTH_AND_HEIGHT", true, ["WIDTH_AND_HEIGHT", 2], ["HEIGHT", 2], ["TRUNCATE", null], ["TRUNCATE", null]],
+  ["HEIGHT", false, ["HEIGHT", null], ["HEIGHT", null], ["NONE", null], ["NONE", null]],
+  ["HEIGHT", true, ["HEIGHT", 2], ["HEIGHT", 2], ["TRUNCATE", null], ["TRUNCATE", null]],
+  ["NONE", false, ["NONE", null], ["NONE", null], ["NONE", null], ["NONE", null]],
+  ["NONE", true, ["TRUNCATE", null], ["TRUNCATE", null], ["TRUNCATE", null], ["TRUNCATE", null]],
+] as const)("words that are %s, cut short or not (%s), given a size: only another height takes theirs from them", async (how, cut, ...wants) => {
+  await figma.loadFontAsync({ family: "Inter", style: "Regular" });
+  for (const [i, [wider, taller]] of [[0, 0], [-20, 0], [0, 9], [-20, 9]].entries()) {
+    const f = make("Frame");
+    f.layoutMode = "HORIZONTAL";
+    const t = Object.assign(make("Text"), { characters: "Some words that are long" });
+    f.appendChild(t);
+    t.textAutoResize = how;
+    if (how !== "WIDTH_AND_HEIGHT") t.resize(80, t.height);
+    if (cut) Object.assign(t, { textTruncation: "ENDING", maxLines: 2 });
+    t.resize(t.width + wider, t.height + taller);
+    expect([t.textAutoResize, t.maxLines, t.textTruncation]).toEqual([...wants[i], cut ? "ENDING" : "DISABLED"]);
+  }
+});
+
+test("words cut off and on again are one line, and those that filled a row keep their width out of it", async () => {
+  await figma.loadFontAsync({ family: "Inter", style: "Regular" });
+  const f = make("Frame");
+  f.layoutMode = "HORIZONTAL";
+  f.resize(120, 60);
+  const t = Object.assign(make("Text"), { characters: "Some words that are too long for where they are" });
+  f.appendChild(t);
+  t.layoutSizingHorizontal = "FILL";
+  Object.assign(t, { textTruncation: "ENDING", maxLines: 2 });
+  // Each line is a whole number of pixels tall.
+  expect([t.width, t.height]).toEqual([120, 30]);
+  t.layoutPositioning = "ABSOLUTE";
+  expect([t.width, t.height, t.textAutoResize, t.maxLines]).toEqual([120, 30, "HEIGHT", 2]);
+  t.textTruncation = "DISABLED";
+  expect(t.maxLines).toBe(null);
+  t.textTruncation = "ENDING";
+  expect([t.maxLines, t.height]).toEqual([1, 15]);
+});
+
+test("what a copy's slot holds comes along to another look under new numbers: whoever still has hold of it from before has nothing", async () => {
+  const { looks } = await twoLooks(true);
+  const copy = looks[0].createInstance();
+  const mine = make("Rectangle");
+  mine.name = "Mine";
+  copy.children[1].appendChild(mine);
+  mine.setSharedPluginData("probe", "key", "noted");
+  copy.swapComponent(looks[1]);
+  const [held] = copy.children[1].children;
+  expect([held.name, held.getSharedPluginData("probe", "key"), held.id.startsWith(`I${copy.id};`)]).toEqual(["Mine", "noted", true]);
+  expect(mine.removed).toBe(true);
+  expect(() => mine.name).toThrow(`in get_name: The node with id "${mine.id}" does not exist`);
+});
+
+test("a double a plugin makes of a look has none of its part's properties, and a plain box for its slot, in the part again too; one of a whole part has all", async () => {
+  const { set, looks } = await twoLooks(true);
+  const refs = (n: Any) => n.children.map((c: Any) => [c.type, Object.keys(c.componentPropertyReferences ?? {})]);
+  const twin = looks[0].clone();
+  const [all, none] = [[["TEXT", ["characters"]], ["SLOT", ["slotContentId"]]], [["TEXT", []], ["FRAME", []]]];
+  expect([refs(twin), Object.keys(twin.componentPropertyDefinitions), refs(looks[0])]).toEqual([none, [], all]);
+  twin.name = "Theme=Light, Fill=Two";
+  set.appendChild(twin);
+  expect(refs(twin)).toEqual(none);
+  const whole = set.clone();
+  expect([Object.keys(whole.componentPropertyDefinitions), refs(whole.children[0])]).toEqual([Object.keys(set.componentPropertyDefinitions), all]);
+});
+
+test("a slot without its property is a plain box in every copy, new or not read before, and so is one put in its part's own slot", async () => {
+  for (const how of ["deleted", "taken off", "put in a slot"]) {
+    const { set, looks } = await twoLooks(true);
+    const [look] = looks;
+    const slot = look.children[1];
+    const before = look.createInstance();
+    if (how === "deleted") set.deleteComponentProperty(slot.componentPropertyReferences.slotContentId);
+    else if (how === "taken off") slot.componentPropertyReferences = {};
+    else look.createSlot().appendChild(slot);
+    expect([slot.type, slot.componentPropertyReferences]).toEqual(["SLOT", {}]);
+    for (const copy of [before, look.createInstance()]) expect(copy.findAll((n: Any) => n.name === slot.name).map((n: Any) => n.type)).toEqual(["FRAME"]);
+  }
+});
+
 test("a row that spreads what it holds has no gap left once something in it fills", () => {
   const f = make("Frame");
   f.layoutMode = "HORIZONTAL";

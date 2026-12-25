@@ -35,6 +35,20 @@ const everything = () => page().findAll().map((n: Any) => `${keyOf(n)} ${n.type}
 
 beforeEach(() => void open());
 
+test("a description with spaces or empty lines at its ends, or line ends of another kind, isn't taken for someone's change", async () => {
+  const odd = later((k) => {
+    k.components[0].about = "\n Takes you elsewhere.\r\nUnderlined. ";
+    k.variables[0].about = " For words.\r";
+    k.variables[1].code = `${k.variables[1].code} `;
+  });
+  const file = open();
+  await draw(odd);
+  expect(drawn(odd.components[0].key).description).toMatch(/^Takes you elsewhere\.\nUnderlined\./);
+  file.again();
+  expect(await plan(odd)).toEqual([]);
+  expect((await check(odd)).unexplained).toEqual([]);
+});
+
 test("one token changed in the code is one change, and only its variable is written", async () => {
   await draw(kit);
   const key = "Size and type/space/3";

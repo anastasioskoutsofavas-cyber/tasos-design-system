@@ -7,7 +7,7 @@ import { APART, arrange, forget, given, placeGroups, SECTIONS, takeTo, THEMES } 
 import { lookIn, nameOf, strayLook } from "./looks.ts";
 import { shownOf } from "./paint.ts";
 import { anyPropertyOf, numberIn, propertyOf, reaches } from "./properties.ts";
-import { gone, had, learn, settle, type Walk } from "./settle.ts";
+import { asKept, gone, had, learn, settle, type Walk } from "./settle.ts";
 import { offers } from "./slots.ts";
 
 const paperOf = (walk: Walk, theme: string) => tiedTo(standsOn(walk.kit, theme).paper);
@@ -300,7 +300,7 @@ async function describe(walk: Walk, c: Component, set: ComponentSetNode, section
     heldIn(l).forEach(read);
   };
   c.variants.forEach((v) => read(v.tree));
-  const about = [c.about, ...notes].join("\n");
+  const about = asKept([c.about, ...notes].join("\n"));
   const link = /^https?:/.test(c.story) ? c.story : "";
   // Where the plugin put it. One that a person has somewhere else stays there, whatever the code calls it.
   const { level } = had(set);

@@ -47,12 +47,6 @@ const again = async (k = kit) => {
   expect((await planned(k)).filter((s) => !s.startsWith("gone"))).toEqual([]);
   return said;
 };
-/** A second one beside it, as cmd+D makes. */
-const twice = (n: Any): Any => {
-  const twin = n.clone();
-  n.parent.insertChild(n.parent.children.indexOf(n) + 1, twin);
-  return twin;
-};
 
 beforeEach(async () => {
   await started();
@@ -234,7 +228,8 @@ test("what a person did to a look outside its part is said before it is put righ
 
 test("a double of a look that a person made their own stays theirs when the look it was made from is deleted", async () => {
   const first = one(CHIP);
-  const mine = first.clone();
+  const mine = first.double();
+  figma.currentPage.appendChild(mine);
   Object.assign(mine, { name: "My chip", fills: [red], x: 5000, y: 5000 });
   first.remove();
   expect(await again()).toContain("make: Chip, Theme=Light, Fill=Step");
@@ -244,18 +239,16 @@ test("a double of a look that a person made their own stays theirs when the look
 
 test("a double of a look that a person keeps in its part, under a name of its own, stays theirs too", async () => {
   const [chip, first] = [one("chip"), one(CHIP)];
-  const mine = first.clone();
-  chip.appendChild(mine);
+  const mine = first.double();
   Object.assign(mine, { name: "Theme=Light, Fill=Promo", fills: [red], x: 40, y: chip.height + 60 });
   first.remove();
   expect(await again()).toContain("make: Chip, Theme=Light, Fill=Step");
   expect([mine.name, isRed(mine), names(chip).filter((n) => n === "Theme=Light, Fill=Step").length]).toEqual(["Theme=Light, Fill=Promo", true, 1]);
   // One that has the code's name is put in its place, and what was done to it is said.
   const step = chip.children.find((n: Any) => n.name === "Theme=Light, Fill=Step");
-  const next = step.clone();
+  const next = step.double();
   step.remove();
   next.fills = [red];
-  chip.appendChild(next);
   expect(await again()).toContain("by hand: Chip, Theme=Light, Fill=Step: fill was changed by hand from color/white to #ff0000");
   expect([isRed(next), next.removed, isRed(mine)]).toEqual([false, false, true]);
   // Nor is it one of the code's when none of those is left.
@@ -318,7 +311,7 @@ test("a double beside a layer of ours keeps its words and its place, whatever th
   await draw(card("left", "right"));
   const look = one("card/Theme=Light");
   const row = () => look.children.map((n: Any) => n.characters);
-  const mine = twice(look.children[0]);
+  const mine = look.children[0].double();
   await type(mine, "My own words");
   expect(await planned(card("left", "right"))).toEqual([]);
   await again(card("left", "right", "last"));
@@ -334,7 +327,7 @@ test("in a file whose layers came from another one, ours are known from a person
   expect(await again()).toEqual([]);
   const box = one("chip/Theme=Light, Fill=Step");
   const words = one("chip/Theme=Light, Fill=Step/words");
-  const twin = twice(words);
+  const twin = words.double();
   box.insertChild(0, twin);
   twin.fills = [red];
   expect(await again()).toEqual([]);
@@ -343,7 +336,7 @@ test("in a file whose layers came from another one, ours are known from a person
 
 test("a row of the Foundations that a person doubled keeps its words when the code has one size more", async () => {
   const row = one(ROW);
-  const twin = twice(row);
+  const twin = row.double();
   await type(twin.children.find((n: Any) => n.name === "value"), "A note of mine");
   const next = later((k) => {
     const at = k.variables.findIndex((v) => v.key === "Size and type/space/3");

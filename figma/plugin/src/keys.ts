@@ -25,7 +25,7 @@ export function mark(thing: Thing, key: string) {
   thing.setSharedPluginData(SPACE, "last", "");
   thing.setSharedPluginData(SPACE, "at", UNPLACED);
 }
-/** Where a thing stands that has not been put anywhere yet. In words, for a copy may read its original's place in an empty note. */
+/** Where a thing stands that has not been put anywhere yet. */
 export const UNPLACED = "nowhere yet";
 
 /** A value kept on a thing, beside its key. */

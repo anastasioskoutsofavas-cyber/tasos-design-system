@@ -119,14 +119,6 @@ test("a look or an example that has another name in the code takes its place, an
   expect([inPart("chip"), inExamples()]).toEqual(await inNew(last, () => [inPart("chip"), inExamples()]));
 });
 
-test("a new copy is put in its place, also where an empty note of it reads its original's", async () => {
-  const is = inExamples();
-  file = standIn({ through: true });
-  (globalThis as Any).figma = file.figma;
-  await draw(kit);
-  expect(inExamples()).toEqual(is);
-});
-
 test("what stood round a look or a part that is gone is said, once that is deleted as the plan says", async () => {
   const next = later((k) => {
     k.components = k.components.filter((c) => c.key !== "link");
@@ -364,8 +356,7 @@ test("a part someone took out of its section leaves what stood round it as it wa
 test("a look of a person's own stays, unless one of the code's comes where it is", async () => {
   const set = one("chip");
   const [apart, inWay] = ["Mine 1", "Mine 2"].map((name) => {
-    const n = one("chip/Theme=Light, Fill=Step").clone();
-    set.appendChild(n);
+    const n = one("chip/Theme=Light, Fill=Step").double();
     n.name = `Theme=Light, Fill=${name}`;
     return n;
   });
@@ -384,8 +375,7 @@ test("a look of a person's own stays, unless one of the code's comes where it is
 test("looks someone put closer together than the plugin does don't come to lie over one another", async () => {
   const set = one("chip");
   const mine = (of: string, name: string, x: number, y: number) => {
-    const n = one(`chip/${of}`).clone();
-    set.appendChild(n);
+    const n = one(`chip/${of}`).double();
     return Object.assign(n, { name, x, y });
   };
   const [light, dark] = ["Light", "Dark"].map((theme) => one(`chip/Theme=${theme}, Fill=Outcome`));

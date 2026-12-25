@@ -42,12 +42,6 @@ const again = async (k: Kit) => {
   expect((await plan(k)).filter((c) => c.what !== "gone")).toEqual([]);
   return said.map((c) => c.says);
 };
-/** A second one beside it, as cmd+D makes. */
-const twice = (n: Any): Any => {
-  const twin = n.clone();
-  n.parent.insertChild(n.parent.children.indexOf(n) + 1, twin);
-  return twin;
-};
 
 beforeEach(async () => {
   file = standIn();
@@ -271,7 +265,7 @@ test("looks that lose a property in the code: one goes on, and the rest stay, un
 
 test("what a person did in a look that goes on is said, and a look of their own gets a name that fits", async () => {
   const chip = drawn("chip");
-  const mine = twice(chip.children[0]);
+  const mine = chip.children[0].double();
   mine.name = "Theme=Light, Fill=Warning";
   chip.children[2].opacity = 0.5;
   const said = await again(sized);
@@ -307,7 +301,7 @@ test("a look of a person's own with the name of a new one in the code: Draw asks
     variants.push(...variants.filter((v) => v.look.Fill === "Step").map((v) => ({ ...structuredClone(v), look: { ...v.look, Fill: "Warning" } })));
   });
   const chip = drawn("chip");
-  const mine = twice(chip.children[0]);
+  const mine = chip.children[0].double();
   mine.name = "Theme=Light, Fill=Warning";
   const count = page().findAll().length;
   file.again();

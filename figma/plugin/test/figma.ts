@@ -6,6 +6,8 @@ type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 interface Paint { type: string; color: { r: number; g: number; b: number }; opacity?: number; visible?: boolean; boundVariables?: Any }
 
 const f32 = Math.fround;
+/** A description as Figma keeps it: nothing at either end, and one kind of line end. */
+const told = (v: string) => v.replace(/\r\n?/g, "\n").trim();
 const LETTER = 0.6;
 const NODE_FIELDS = ["height", "width", "itemSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius", "minWidth", "maxWidth", "minHeight", "maxHeight", "strokeWeight", "strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight", "opacity"];
 const TEXT_FIELDS = { fontFamily: "STRING", fontSize: "FLOAT", fontWeight: "FLOAT", lineHeight: "FLOAT", letterSpacing: "FLOAT" } as Record<string, string>;
@@ -156,7 +158,10 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       Object.seal(this);
     }
 
-    get name() { return this._name; }
+    get name() {
+      this.there("get_name");
+      return this._name;
+    }
     set name(v: string) {
       this.mine("name");
       // A slot and its property have one name, in every look.
@@ -194,15 +199,24 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       return new Uint8Array([137, 80, 78, 71]);
     }
     holds(): readonly Node[] {
+      this.there("get_children");
       // A page a plugin hasn't asked for keeps what it holds to itself.
       if (this.type === "PAGE" && !open.has(this)) throw new Error("in get_children: Cannot access children on a page that has not been explicitly loaded. Call page.loadAsync() first.");
       const seen = (all: Node[]) => (skipHidden && this.copied() ? all.filter((n) => n._raw.visible) : all);
       if (this.type === "INSTANCE") return seen(this.drawn());
       return Object.freeze([...seen(this._children!)]);
     }
+    /** What is gone has nothing to say but that. */
+    there(what: string) {
+      if (this.removed) throw new Error(`in ${what}: The node with id "${this.id}" does not exist`);
+    }
+    getSharedPluginData(space: string, key: string) {
+      this.there("getSharedPluginData");
+      return super.getSharedPluginData(space, key);
+    }
     /** Every write passes here: is it this node's, and does this kind of node have it. */
     mine(field: string) {
-      if (this.removed) throw new Error(`in set_${field}: The node with id "${this.id}" does not exist`);
+      if (this.removed) this.there(`set_${field}`);
     }
     get(field: string) {
       if (!(field in this._raw)) return undefined;
@@ -240,6 +254,9 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (this.copied()) n = this.flat(n, i);
       else this._children.splice(i, 0, n);
       n._parent = this;
+      // A slot in another of its part is off its property. The part keeps that, with nothing in it.
+      const below = (m: Node): Node[] => [m, ...(m._children ?? []).flatMap(below)];
+      if (this.inSlot()) for (const m of below(n)) if (m.type === "SLOT") m._refs = {};
       if (n.type === "COMPONENT" && from !== this) {
         if (from?.type === "COMPONENT_SET") n.leave(from);
         if (this.type === "COMPONENT_SET") n.join(this);
@@ -318,6 +335,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         this._own = true;
       } else if (this.inCopy()) throw new Error("in appendChild: Cannot move node. New parent is an instance or is inside of an instance");
     }
+    inSlot(): boolean { return this.type === "SLOT" || (this._parent?.inSlot() ?? false); }
     /** Whether it is a copy, or anything in one, slots too. */
     copied(): boolean { return this.type === "INSTANCE" || (this._parent?.copied() ?? false); }
     inCopy(): boolean { return this.type === "INSTANCE" || (this.type !== "SLOT" && (this._parent?.inCopy() ?? false)); }
@@ -348,6 +366,11 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       this._parent = null;
       this.removed = true;
       if (this._children) for (const c of [...this._children]) c.remove();
+    }
+    /** It isn't there any more, nor is what it holds: Figma has made others in their place. */
+    gone() {
+      Object.assign(this, { _parent: null, removed: true });
+      this._children?.forEach((c) => c.gone());
     }
     /** A part's look that is deleted lives on for its copies with all it had: in no place and under another name, or in its part when all of that went. */
     haunt(set: Node | null) {
@@ -474,7 +497,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         }
       }
       if (this._raw.textTruncation === "ENDING" && this._raw.maxLines) count = Math.min(count, this._raw.maxLines);
-      return Math.ceil(f32(count * (typeof line === "number" ? line : line.unit === "PIXELS" ? line.value : size * 1.2)));
+      return Math.ceil(f32(count * (typeof line === "number" ? line : line.unit === "PIXELS" ? line.value : Math.round(size * 1.21))));
     }
     /** Does something that changes its words. Out of the row they grow away from the side they are lined up with, whatever they are held to. */
     rewording(change: () => void) {
@@ -496,11 +519,15 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (f32(w) !== f32(this.width)) delete this._bound.width;
       if (f32(h) !== f32(this.height)) delete this._bound.height;
       const { x, y } = this as Any;
+      const words = this.type === "TEXT" && this._raw.textAutoResize !== "NONE";
+      const [across, down] = [f32(w) !== f32(this.width), f32(h) !== f32(this.height)];
+      if (words && !across && !down) return;
       if (!this.laid()) this.grow(w / this.width, h / this.height);
       Object.assign(this._raw, { width: f32(w), height: f32(h), sizeH: "FIXED", sizeV: "FIXED" });
       this.stand(true, x, w);
       this.stand(false, y, h);
-      if (this.type === "TEXT") this._raw.textAutoResize = this._raw.textTruncation === "ENDING" ? "HEIGHT" : "NONE";
+      // Words keep their height to themselves unless they are given another. They are then cut where that ends.
+      if (words) Object.assign(this._raw, down ? { textAutoResize: "NONE", maxLines: null } : { textAutoResize: "HEIGHT", sizeV: "HUG" });
       this.keep("width", "height", "sizeH", "sizeV");
     }
     /** What is pinned to a share of its frame, as a drawing's pieces are, grows with it, in groups too. Lines keep their width. */
@@ -723,6 +750,14 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         if (other && this._slots.has(number)) this._slots.set(other, this._slots.get(number)!);
         this._slots.delete(number);
       }
+      // What is its own in its slots comes along, made again under new numbers.
+      for (const slot of this._slots.values()) {
+        if (!slot._own) continue;
+        const were = slot._children!;
+        slot._children = were.map((k) => Object.assign(k.twin(), { _parent: slot }));
+        for (const k of slot._children) anew(k, `I${this.id.replace(/^I/, "")};${slot.id}`);
+        for (const k of were) k.gone();
+      }
     }
     owner() { return this.original._parent?.type === "COMPONENT_SET" ? this.original._parent! : this.original; }
     get componentProperties() {
@@ -759,14 +794,15 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         if (words !== undefined && words !== null) c.rewording(() => void (c._raw.characters = words));
         c._slots = n._slots;
         if (n._children) c._children = n._children.map((k) => same(k, c));
-        if (n.type !== "SLOT" || !up.inCopy()) return c;
+        if (n.type !== "SLOT") return c;
+        if (!up.inCopy()) return Object.assign(c, { type: "FRAME" });
         // A slot is the same one each time it is read, and what it holds stays its own once it is, in another look too.
         const property = n._refs?.slotContentId?.split("#")[1];
         const which = property ?? (n._lost || n);
         const slot = this._slots.get(which) ?? c;
         this._slots.set(which, slot);
-        // Without its property, what was its own is lost, and it is a plain box from then on.
-        if (!property && slot._own) Object.assign(slot, { _own: false, type: "FRAME" });
+        // Without its property it is a plain box, and what was its own is lost. One that was read before and has nothing of its own says it is a slot for as long as the plugin runs.
+        if (!property && (slot === c || slot._own)) Object.assign(slot, { _own: false, type: "FRAME" });
         if (slot !== c) {
           Object.assign(slot, { _bound: n._bound, _refs: n._refs, _name: n._name, _parent: up });
           Object.assign(slot._raw, n._raw);
@@ -796,10 +832,21 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     // What a page has.
     async loadAsync() { open.add(this); }
 
-    /** A second one on the page, with all that is written on it. A person's own, made with cmd+D, lies beside the first. */
+    /** A second one on the page, with all that is written on it. One of a look alone has none of its part's properties, and a plain box for each slot. */
     clone(): Node {
       const c = this.twin();
+      const bare = (n: Node) => {
+        Object.assign(n, { _refs: {} }, n.type === "SLOT" && { type: "FRAME" });
+        n._children?.forEach(bare);
+      };
+      if (this.type === "COMPONENT" && this._parent?.type === "COMPONENT_SET") bare(c);
       page.appendChild(c);
+      return c;
+    }
+    /** A second one beside it, as a person makes with cmd+D: that of a look has all its part's properties. */
+    double(): Node {
+      const c = this.twin();
+      this._parent!.insertChild(this._parent!._children!.indexOf(this) + 1, c);
       return c;
     }
     twin(): Node {
@@ -881,6 +928,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
   const field = (name: string, set: (n: Node, v: Any) => void = (n, v) => n.put(name, v), get: (n: Node) => Any = (n) => n.get(name)) =>
     Object.defineProperty(Node.prototype, name, {
       get() {
+        if (this.removed) this.there(`get_${name}`);
         this.follow();
         return get(this);
       },
@@ -900,7 +948,8 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     });
   }
   field("visible", (n, v) => (n._parent && n._parent.type !== "PAGE" ? n._parent.emptying(() => n.put("visible", v)) : n.put("visible", v)));
-  for (const f of ["opacity", "itemSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "primaryAxisAlignItems", "isMask", "strokesIncludedInLayout", "clipsContent", "minWidth", "maxWidth", "minHeight", "maxHeight", "description", "documentationLinks", "strokeAlign", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius", "strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight"]) field(f);
+  for (const f of ["opacity", "itemSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "primaryAxisAlignItems", "isMask", "strokesIncludedInLayout", "clipsContent", "minWidth", "maxWidth", "minHeight", "maxHeight", "documentationLinks", "strokeAlign", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius", "strokeTopWeight", "strokeRightWeight", "strokeBottomWeight", "strokeLeftWeight"]) field(f);
+  field("description", (n, v) => n.put("description", told(v)));
   field("constraints", (n, v) => {
     const { x, y, width, height } = n as Any;
     n.put("constraints", copy(v));
@@ -938,6 +987,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     if (v === "ABSOLUTE" && !n._parent?.laid()) throw new Error("in set_layoutPositioning: Can only set layoutPositioning = ABSOLUTE if the parent node has layoutMode !== NONE");
     const { x, y, width, height } = n as Any;
     n._parent?.emptying(() => n.put("layoutPositioning", v));
+    if (v === "ABSOLUTE") for (const [size, dim, was] of [["sizeH", "width", width], ["sizeV", "height", height]] as const) if (n._raw[size] === "FILL") Object.assign(n._raw, { [size]: "FIXED", [dim]: f32(was) });
     n.stand(true, x, width);
     n.stand(false, y, height);
   });
@@ -965,11 +1015,13 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       n.rewording(() => n.put(f, f === "fontName" ? fontName(v) : v));
       // Words on one line are as wide as they are, so they can't fill a row.
       if (f === "textAutoResize") Object.assign(n._raw, v === "WIDTH_AND_HEIGHT" ? { sizeH: "HUG", sizeV: "HUG" } : v === "HEIGHT" ? { sizeV: "HUG" } : {}, { textTruncation: "DISABLED", maxLines: null });
-      if (f === "textTruncation" && v === "ENDING" && n._raw.textAutoResize !== "NONE") n._raw.maxLines ??= 1;
+      if (f === "textTruncation") n._raw.maxLines = v === "ENDING" && n._raw.textAutoResize !== "NONE" ? (n._raw.maxLines ?? 1) : null;
+      if (f === "maxLines" && n._raw.textAutoResize === "NONE") n._raw.maxLines = null;
       if (["fontName", "fontSize", "lineHeight", "letterSpacing"].includes(f)) n._raw.textStyleId = "";
     }, (n) => {
       if (n.type !== "TEXT") return undefined;
       if (n._several.has(f)) return mixed;
+      if (f === "textAutoResize" && n._raw[f] === "NONE" && n._raw.textTruncation === "ENDING") return "TRUNCATE";
       const style = ["fontSize", "lineHeight", "letterSpacing"].includes(f) && textStyles.get(n._raw.textStyleId);
       return style ? style[f] : n._raw[f];
     });
@@ -990,7 +1042,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     _values: Record<string, Any> = {};
     _scopes: string[] = ["ALL_SCOPES"];
     _code: Record<string, string> = {};
-    description = "";
+    _about = "";
     _name: string;
     resolvedType: string;
     variableCollectionId: string;
@@ -1008,6 +1060,8 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (collections.get(this.variableCollectionId).variableIds.some((i: string) => i !== this.id && variables.get(i).name === v)) throw new Error("in set_name: duplicate variable name");
       this._name = v;
     }
+    get description() { return this._about; }
+    set description(v: string) { this._about = told(v); }
     get valuesByMode() { return deepFreeze(copy(this._values)); }
     get scopes() { return [...this._scopes]; }
     set scopes(v: string[]) {
@@ -1048,7 +1102,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
   class TextStyle extends Data {
     type = "TEXT";
     _name = "Text style";
-    description = "";
+    _about = "";
     _bound: Record<string, Any> = {};
     _raw: Record<string, Any> = { fontName: fontName({ family: "Inter", style: "Regular" }), fontSize: 12, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PERCENT", value: 0 }, textCase: "ORIGINAL", textDecoration: "NONE", textDecorationOffset: null, textDecorationThickness: null };
     constructor() {
@@ -1057,6 +1111,8 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     }
     get name() { return this._name; }
     set name(v: string) { this._name = v; }
+    get description() { return this._about; }
+    set description(v: string) { this._about = told(v); }
     typeOf(f: string) { return this._bound[f] ? resolve(variables.get(this._bound[f].id)) : this._raw[f]; }
     get boundVariables() { return deepFreeze(copy(this._bound)); }
     setBoundVariable(f: string, v: Any) {
@@ -1303,7 +1359,10 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
   const anew = (n: Node, within = ""): void => {
     if (within) n.id = `${within};${id()}`;
     for (const c of n._children ?? []) anew(c, within);
-    if (n.type === "INSTANCE") for (const slot of n._slots.values()) if (slot._own) for (const c of slot._children!) anew(c, `I${n.id.replace(/^I/, "")};${slot.id}`);
+    if (n.type === "INSTANCE") for (const [which, slot] of n._slots) {
+      if (slot._own) for (const c of slot._children!) anew(c, `I${n.id.replace(/^I/, "")};${slot.id}`);
+      else n._slots.delete(which);
+    }
   };
   /** The plugin started anew on the same file: no font is loaded and no page, not even the one that is open. */
   const again = () => {

@@ -144,6 +144,9 @@ export function say(v: Held): string {
   return typeof v === "number" ? String(Math.round(v * 100) / 100) : String(v);
 }
 
+/** A description as Figma keeps it: with nothing at either end, and one kind of line end. */
+export const asKept = (description: string) => description.replace(/\r\n?/g, "\n").trim();
+
 const WORDS: Record<string, string> = {
   fills: "fill", strokes: "line", effects: "shadow", fontName: "font", cornerSmoothing: "corners' smoothing", characters: "words", itemSpacing: "gap", cornerRadius: "corners", strokeWeight: "line's width", strokeAlign: "line's side", textStyle: "text style",
   paddingLeft: "left padding", paddingRight: "right padding", paddingTop: "top padding", paddingBottom: "bottom padding", visible: "visibility",
@@ -155,7 +158,7 @@ const wordFor = (field: string) => WORDS[field] ?? (field.includes(" ") ? field 
 
 /** What Figma's panel calls its constants, where that isn't the same in small letters. */
 const CHOICES: Record<string, string> = {
-  MIN: "start", MAX: "end", HUG: "hug contents", FILL: "fill container", WIDTH_AND_HEIGHT: "auto width", HEIGHT: "auto height", "textAutoResize NONE": "fixed size", DISABLED: "off", ENDING: "on", ORIGINAL: "as typed", true: "on", false: "off",
+  MIN: "start", MAX: "end", HUG: "hug contents", FILL: "fill container", WIDTH_AND_HEIGHT: "auto width", HEIGHT: "auto height", "textAutoResize NONE": "fixed size", TRUNCATE: "fixed size", DISABLED: "off", ENDING: "on", ORIGINAL: "as typed", true: "on", false: "off",
 };
 const PINNED: Record<string, string>[] = [{ MIN: "left", MAX: "right", STRETCH: "left and right" }, { MIN: "top", MAX: "bottom", STRETCH: "top and bottom" }];
 const CHOSEN = /^(layoutMode|layoutSizing.*|(primary|counter)AxisAlignItems|clipsContent|strokesIncludedInLayout|strokeAlign|constraints|text(AutoResize|Truncation|AlignHorizontal|Case|Decoration)|lineHeight)$/;

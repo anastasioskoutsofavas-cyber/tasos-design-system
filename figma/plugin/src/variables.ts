@@ -2,7 +2,7 @@
 // variable it names whatever their order.
 import type { Kit } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { byKey, keep, keyOf, mark, note } from "./keys.ts";
-import { gone, learn, settle, type Held, type Setting, type Walk } from "./settle.ts";
+import { asKept, gone, learn, settle, type Held, type Setting, type Walk } from "./settle.ts";
 
 type Token = Kit["variables"][number];
 const COLLECTIONS = ["Colour light", "Colour dark", "Size and type"] as const;
@@ -112,7 +112,7 @@ function settingsOf(walk: Walk, t: Token, v: Variable, name: string): Setting[] 
   const mode = Object.keys(v.valuesByMode)[0];
   const link = typeof t.value === "object" && "link" in t.value ? t.value.link : null;
   const css = t.css ? `var(${t.css})` : "";
-  const about = [t.about, `In code: ${t.code}`].filter(Boolean).join("\n");
+  const about = asKept([t.about, `In code: ${t.code}`].filter(Boolean).join("\n"));
   const settings: Setting[] = [
     {
       field: "",

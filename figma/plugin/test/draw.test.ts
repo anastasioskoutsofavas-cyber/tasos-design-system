@@ -323,6 +323,12 @@ test.each<[string, Record<string, unknown>, Partial<Layer>]>([
   drawn("path-title").children[0].children[0].textTruncation = "DISABLED";
   await draw(k);
   expect([says(), await plan(k)]).toEqual([right, []]);
+  // The code gives them more room.
+  const wide = () => drawn("path-title").children.map((look: Any) => look.children[0].width);
+  const was = wide();
+  for (const { tree } of k.components.find((c) => c.key === "path-title")!.variants) for (const { width } of [tree.fields, tree.layers![0].fields]) if (width) width.value = Number(width.value) + 30;
+  await draw(k);
+  expect([says(), wide(), await plan(k)]).toEqual([right, was.map((w: number) => w + 30), []]);
 });
 
 test("the page's own words are in the kit's small style, whatever its name, and stay in it when the code adds one", async () => {

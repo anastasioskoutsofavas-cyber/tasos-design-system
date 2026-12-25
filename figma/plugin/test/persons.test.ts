@@ -38,12 +38,6 @@ const again = async (k = kit) => {
   expect((await plan(k)).filter((c) => c.what !== "gone")).toEqual([]);
   return said;
 };
-/** A second one beside it, as cmd+D makes. A plugin's own duplicate lands on the page. */
-const twice = (n: Any): Any => {
-  const twin = n.clone();
-  n.parent.insertChild(n.parent.children.indexOf(n) + 1, twin);
-  return twin;
-};
 /** What the Foundations showed of a token stays, as everything the code no longer has does. */
 const left = (said: string[]) => said.filter((s) => !/^Foundations: .* is no longer in the code/.test(s));
 const named = async (k = kit) => (await check(k)).unexplained.map((f) => `${f.layer}: ${f.reason}`);
@@ -313,7 +307,7 @@ test("a layer put in a frame inside its part goes back to its place, and the fra
 test("what a person adds to a slot stays: a link made twice, a fresh copy, a plain layer. Check names each", async () => {
   const slot = slotOf(drawn("nav").children[0]);
   const count = slot.children.length;
-  twice(slot.children[0]);
+  slot.children[0].double();
   slot.appendChild((drawn("link").children[0] as Any).createInstance());
   const plain = figma.createRectangle() as Any;
   plain.name = "Mine";
@@ -339,14 +333,14 @@ test("our own links put in another order go back to it, round what a person adde
 
 test("a layer made twice in a part is one of ours and one of theirs", async () => {
   const words = drawn(CHIP).children.find((n: Any) => n.type === "TEXT");
-  const twin = twice(words);
+  const twin = words.double();
   expect(await again()).toEqual([]);
   expect([words.removed, twin.removed]).toEqual([false, false]);
   expect(await named()).toEqual([expect.stringMatching(/^Chip, .*the code doesn't have it/)]);
 });
 
 test("a look made twice stops the plugin with what to do: Figma can't read such a part", async () => {
-  twice(drawn(CHIP));
+  drawn(CHIP).double();
   file.again();
   await expect(plan(kit)).rejects.toThrow(/Chip has two looks with the same name.*Take one out/);
 });
@@ -484,11 +478,14 @@ test("a copied file's slots still offer the first file's parts: that isn't calle
 test("words that are cut short, resized by hand, are as wide as they are again, and that is said", async () => {
   const words = drawn("title-text").children[1].children[0];
   const size = [words.width, words.height];
-  await figma.loadFontAsync(words.fontName);
-  words.resize(55, 10);
-  file.again();
-  expect((await plan(kit)).map((c) => `${c.what}: ${c.says}`)).toEqual(["by hand: Title text, Theme=Dark, words: resizing was changed by hand from auto width to auto height"]);
-  file.again();
-  await draw(kit);
-  expect([words.width, words.height, words.textTruncation, words.maxLines]).toEqual([...size, "ENDING", 1]);
+  // By its side, and by its corner: Figma then drops the number of lines.
+  for (const [height, says] of [[size[1], ["resizing was changed by hand from auto width to auto height"]], [size[1] + 9, ["resizing was changed by hand from auto width to fixed size", "max lines were changed by hand from 1 to nothing"]]] as const) {
+    await figma.loadFontAsync(words.fontName);
+    words.resize(55, height);
+    file.again();
+    expect((await plan(kit)).map((c) => `${c.what}: ${c.says}`)).toEqual(says.map((s) => `by hand: Title text, Theme=Dark, words: ${s}`));
+    file.again();
+    await draw(kit);
+    expect([words.width, words.height, words.textTruncation, words.maxLines]).toEqual([...size, "ENDING", 1]);
+  }
 });
