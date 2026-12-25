@@ -583,7 +583,7 @@ test("a picture, and a control that the browser draws itself, are said", async (
 
 test("what CSS does to a drawing as a whole, and Figma isn't told of, is said", async () => {
   const notes = async (css: string) => (await tiesOf(await show(`.it{${css}}`, '<svg class="it" width="8" height="8" viewBox="0 0 8 8"><path d="M0 0h8v8z"/></svg>'), ".it", "shape", variables, "Light")).notes;
-  for (const css of ["filter:invert(1)", "mask-image:linear-gradient(#000,transparent)", "clip-path:circle(2px)", "mix-blend-mode:multiply"]) expect(await notes(css), css).toEqual([`What ${css.split(":")[0]} does to it isn't drawn.`]);
+  for (const css of ["filter:invert(1)", "mask-image:linear-gradient(#000,transparent)", "clip-path:circle(2px)", "mix-blend-mode:multiply", "zoom:2"]) expect(await notes(css), css).toEqual([`What ${css.split(":")[0]} does to it isn't drawn.`]);
   expect(await notes("")).toEqual([]);
 });
 
@@ -697,10 +697,20 @@ test("lines the code keeps are kept, and the room it is written with isn't", asy
 
 test("what CSS does to words that Figma isn't told of is said", async () => {
   const notes = async (css: string, words = "One") => (await tiesOf(await show(`.it{width:60px;font:10px/12px "Fern Sans";${css}}`, `<p class="it">${words}</p>`), ".it", "text", variables, "Light")).notes;
-  for (const css of ["font-variant-caps:small-caps", "word-spacing:8px", "text-indent:20px", "writing-mode:vertical-rl", "filter:blur(4px)", "mask-image:linear-gradient(#000,transparent)", "clip-path:circle(2px)", "mix-blend-mode:multiply", "-webkit-text-stroke-width:1px", "text-box-trim:trim-both"]) expect(await notes(css), css).toEqual([expect.stringMatching(css.split(":")[0])]);
+  for (const css of ["font-variant:small-caps", "font-variant:tabular-nums", 'font-feature-settings:"ss01"', 'font-variation-settings:"wght" 650', "font-stretch:75%", "zoom:2", "word-spacing:8px", "text-indent:20px", "writing-mode:vertical-rl", "filter:blur(4px)", "mask-image:linear-gradient(#000,transparent)", "clip-path:circle(2px)", "mix-blend-mode:multiply", "-webkit-text-stroke-width:1px", "text-box-trim:trim-both"]) expect(await notes(css), css).toEqual([expect.stringMatching(css.split(":")[0])]);
   // Where lines break shows only in more than one.
   expect([await notes("text-wrap:balance"), await notes("text-wrap:balance", "Words on two lines")]).toEqual([[], [expect.stringMatching(/text-wrap/)]]);
   expect(await notes("", "Words on two lines")).toEqual([]);
+});
+
+test("a first letter, or a first line, that looks otherwise is said, of the words that start with it", async () => {
+  const notes = async (css: string, html = '<p class="it">One</p>') => (await tiesOf(await show(`p{margin:0;font:10px/12px "Fern Sans"} ${css}`, html), ".it", "text", variables, "Light")).notes;
+  for (const css of ["font-size:20px", "color:red", "font-weight:700", "float:left"]) expect(await notes(`p::first-letter{${css}}`), css).toEqual(["Its first letter looks otherwise (::first-letter), which isn't drawn."]);
+  expect(await notes("p::first-line{color:red}")).toEqual(["Its first line looks otherwise (::first-line), which isn't drawn."]);
+  expect(await notes("")).toEqual([]);
+  // The words of a paragraph may be in an element of their own. Those further on have nothing of it.
+  const large = "p::first-letter{font-size:20px}";
+  expect([await notes(large, '<p><span class="it">One</span> two</p>'), await notes(large, '<p>One <span class="it">two</span></p>')]).toEqual([[expect.stringMatching(/first letter/)], []]);
 });
 
 test("a table's cells are as wide as the table makes them", async () => {
@@ -739,6 +749,7 @@ for (const [css, says] of [
   ["clip-path:circle(40%)", /clip-path/],
   ["filter:brightness(.5)", /filter/],
   ["background-clip:content-box;padding:4px", /background-clip/],
+  ["zoom:2", /zoom/],
   ["border:4px solid transparent;border-image:linear-gradient(red,blue) 1", /border-image/],
   ["text-shadow:1px 1px 0 red", /text-shadow/],
 ] as const) {
@@ -824,7 +835,7 @@ test("words in an element of an inline part, or of an inline box, are as wide as
 test("what a wrapper left out of the map does to the look of what it holds is said of that", async () => {
   const note = async (css: string) => (await drawn(`b{display:block;width:8px;height:8px} ${css}`, '<div class="it"><div class="in"><b></b></div></div>', [{ name: "mark", kind: "frame", at: "b" }])).layer("mark").note;
   expect(await note(".in{transform:rotate(180deg)}")).toBe("What is round it changes how it looks (transform), which isn't drawn.");
-  for (const [css, by] of [["scale:.5", "scale"], ["rotate:45deg", "rotate"], ["filter:invert(1)", "filter"], ["clip-path:circle(2px)", "clip-path"], ["mask-image:linear-gradient(#000,transparent)", "mask-image"], ["mix-blend-mode:multiply", "mix-blend-mode"]]) expect(await note(`.in{${css}}`), css).toContain(`(${by})`);
+  for (const [css, by] of [["scale:.5", "scale"], ["rotate:45deg", "rotate"], ["filter:invert(1)", "filter"], ["clip-path:circle(2px)", "clip-path"], ["mask-image:linear-gradient(#000,transparent)", "mask-image"], ["mix-blend-mode:multiply", "mix-blend-mode"], ["zoom:2", "zoom"]]) expect(await note(`.in{${css}}`), css).toContain(`(${by})`);
   // Only moved, it looks as it did.
   expect(await note(".in{transform:translateX(4px)}")).not.toMatch(/changes how it looks/);
   expect(await note("")).toBeUndefined();

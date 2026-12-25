@@ -31,7 +31,9 @@ export function readLayer(el, kind, quick) {
   const seen = (/** @type {string} */ c) => c !== "none" && c !== "transparent" && !/^rgba\(.*, 0\)$|\/ 0\)$/.test(c);
   const SIDES = ["top", "right", "bottom", "left"];
   // What changes the look of a layer as a whole.
-  const WHOLE = ["filter", "mask-image", "clip-path", "mix-blend-mode"];
+  const WHOLE = ["filter", "mask-image", "clip-path", "mix-blend-mode", "zoom"];
+  /** What of these does something: that it does nothing, a browser says in one of these ways. @param {string[]} css */
+  const doing = (css) => css.filter((c) => !/^(|normal|none|0px|1|100%|horizontal-tb|auto)$/.test(s.getPropertyValue(c)));
   /** How wide a line is at a side. The browser gives one that isn't drawn a width of its own, so its style is asked first. @param {CSSStyleDeclaration} d @param {string} side */
   const lineAt = (d, side) => (/none|hidden/.test(d.getPropertyValue(`border-${side}-style`)) ? 0 : parseFloat(d.getPropertyValue(`border-${side}-width`)));
   /** A colour as red, green and blue, whatever space it is written in: what a token is read as, too. */
@@ -85,11 +87,20 @@ export function readLayer(el, kind, quick) {
       "a line round it": SIDES.some((side) => lineAt(s, side)) || s.boxShadow !== "none",
       "a turn or another size (transform)": [s.transform, s.rotate, s.scale].some((v) => v !== "none"),
     }).flatMap(([what, has]) => (has ? [what] : []));
-    // What does nothing, a browser says in one of these ways.
-    const does = ["font-variant-caps", "word-spacing", "text-indent", "text-shadow", "writing-mode", "-webkit-text-stroke-width", "text-box-trim", ...WHOLE, ...(tops.size > 1 ? ["text-wrap-style"] : [])].filter((css) => !/^(|normal|none|0px|horizontal-tb|auto)$/.test(s.getPropertyValue(css)));
+    const does = doing(["font-variant", "font-feature-settings", "font-variation-settings", "font-stretch", "word-spacing", "text-indent", "text-shadow", "writing-mode", "-webkit-text-stroke-width", "text-box-trim", ...WHOLE, ...(tops.size > 1 ? ["text-wrap-style"] : [])]);
     if (does.length) raw.notes.push(`What ${does.join(" and ")} does to its words isn't drawn.`);
     if (s.display !== "inline" && /^[\d.]+px$/.test(String(typed.get("width")))) raw.its = { width: { n: el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), css: "width" } };
     before("words");
+    const start = document.createRange();
+    start.setStart(block, 0);
+    start.setEnd(el, 0);
+    if (!quick && !start.toString().trim()) {
+      for (const part of ["letter", "line"]) {
+        const first = getComputedStyle(block, `::first-${part}`);
+        const differs = ["font-family", "font-size", "font-weight", "font-style", "font-variant", "color", "letter-spacing", "text-transform"].some((css) => first.getPropertyValue(css) !== b.getPropertyValue(css));
+        if (differs || first.float !== "none" || seen(first.backgroundColor) || first.backgroundImage !== "none") raw.notes.push(`Its first ${part} looks otherwise (::first-${part}), which isn't drawn.`);
+      }
+    }
     const ink = el.matches("input,textarea") && !(/** @type {HTMLInputElement} */ (el).value) ? getComputedStyle(el, "::placeholder") : s;
     raw.fills.push({ c: rgb(ink.webkitTextFillColor), css: ink.webkitTextFillColor === ink.color ? "color" : "-webkit-text-fill-color" });
     if (s.backgroundClip.split(", ").includes("text")) {
@@ -277,7 +288,7 @@ export function readLayer(el, kind, quick) {
         }
       }
     }
-    const does = WHOLE.filter((css) => !/^(|none|normal)$/.test(s.getPropertyValue(css)));
+    const does = doing(WHOLE);
     if (does.length) raw.notes.push(`What ${does.join(" and ")} does to it isn't drawn.`);
     if (dashed) raw.notes.push("Its line is dashed (stroke-dasharray), and Figma cuts it elsewhere: a ring comes out in four pieces. Draw what shows of it as a path of its own.");
     if (copy.querySelector("use")) raw.notes.push("It shows a drawing kept elsewhere in the page (use), which isn't drawn.");
@@ -339,7 +350,7 @@ export function readLayer(el, kind, quick) {
   if (s.appearance !== "none" && el.matches("progress,meter,input:is([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=date],[type=time],[type=month],[type=week],[type=datetime-local])")) raw.notes.push("The browser draws it itself, which isn't drawn here.");
   if (s.appearance !== "none" && el.matches("select")) raw.notes.push("The browser draws its arrow itself, and sets its words a little further in: neither is drawn here.");
   if (seen(s.backgroundColor) && !s.backgroundClip.endsWith("text")) raw.fills.push({ c: rgb(s.backgroundColor), css: "background-color" });
-  const more = Object.entries({ "mask-image": "none", "clip-path": "none", filter: "none", "backdrop-filter": "none", "mix-blend-mode": "normal", "border-image-source": "none", "text-shadow": "none" }).filter(([css, none]) => ![none, ""].includes(s.getPropertyValue(css))).map(([css]) => css.replace("-source", ""));
+  const more = Object.entries({ "mask-image": "none", "clip-path": "none", filter: "none", "backdrop-filter": "none", "mix-blend-mode": "normal", zoom: "1", "border-image-source": "none", "text-shadow": "none" }).filter(([css, none]) => ![none, ""].includes(s.getPropertyValue(css))).map(([css]) => css.replace("-source", ""));
   if (s.backgroundClip.split(", ").some((c) => !/^(border-box|text)$/.test(c)) && (raw.fills.length || s.backgroundImage !== "none") && px("padding-left", "padding-right", "padding-top", "padding-bottom", "border-left-width", "border-right-width", "border-top-width", "border-bottom-width")) more.push("background-clip");
   if (more.length) raw.notes.push(`What ${more.join(" and ")} does to it isn't drawn.`);
   const box = el.getBoundingClientRect();

@@ -117,7 +117,7 @@ function standing({ find, box: at, root, words }) {
     const shows = [s.backgroundColor, ...s.boxShadow.split(/,(?![^(]*\))/)].some((c) => !/^none$|rgba\(.*, 0\)|\/ 0\)/.test(c));
     return shows || s.backgroundImage !== "none" || px(e, ...EDGES.across, ...EDGES.down) > 0 || holds(e) > 1;
   });
-  const PLAIN = { rotate: "none", scale: "none", filter: "none", "clip-path": "none", "mask-image": "none", "mix-blend-mode": "normal" };
+  const PLAIN = { rotate: "none", scale: "none", filter: "none", "clip-path": "none", "mask-image": "none", "mix-blend-mode": "normal", zoom: "1" };
   const altered = [...new Set(wraps.flatMap((e) => {
     const s = getComputedStyle(e);
     // One that is only moved looks as it did.
