@@ -9,11 +9,11 @@ import { asWritten, translate } from "./translate.mjs";
 /** @typedef {import("./kit-format.mjs").Rgba} Rgba */
 /** @template T @typedef {import("./kit-format.mjs").Value<T>} Value */
 /** @typedef {import("./read-layer.mjs").Raw} Raw */
-/** @typedef {"frame" | "text" | "shape"} Kind */
+/** What an element is read as. `lines`: a box that holds nothing but its own words. @typedef {"frame" | "lines" | "text" | "shape"} Kind */
 /**
  * @typedef {{
  *   fields: Record<string, Value<number | string>>, fills: Value<Rgba>[], strokes: Value<Rgba>[], notes: string[],
- *   path?: string, painted?: boolean, over?: number, ring?: import("./rings.mjs").Ring, rings?: import("./rings.mjs").Ring[],
+ *   path?: string, painted?: boolean, over?: number, wears?: string[], its?: Record<string, Value<number | string>>, ring?: import("./rings.mjs").Ring, rings?: import("./rings.mjs").Ring[],
  * }} Measured `ring`: its outline; `rings`: the lines round it or inside it that the code draws as shadows, the lowest first
  */
 
@@ -61,6 +61,8 @@ export function shape(raw, make) {
     ...(raw.painted ? { painted: true } : {}),
     notes: raw.notes,
     ...(raw.over ? { over: raw.over } : {}),
+    ...(raw.wears ? { wears: raw.wears } : {}),
+    ...(raw.its ? { its: values(raw.its, "its.") } : {}),
     ...(raw.path ? { path: raw.path } : {}),
     ...(raw.ring ? { ring: { fields: values(raw.ring.fields, "ring.fields."), strokes: paints(raw.ring.strokes, "ring.strokes.") } } : {}),
   }, /** @type {import("./rings.mjs").Flat[]} */ (flats));

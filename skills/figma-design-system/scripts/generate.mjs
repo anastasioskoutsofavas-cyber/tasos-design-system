@@ -8,8 +8,8 @@ import { basename, dirname, extname, isAbsolute, join, normalize, relative, reso
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { openBrowser, sessionOf } from "./browser.mjs";
 import { FORMAT, checkKit, lookName } from "./kit-format.mjs";
-import { readTokens, sameInBoth } from "./read-tokens.mjs";
-import { asPartHas, boxOf, checkMaps, forLook, groundOf, inWords, layersOf, looksOf, lostIn, setWords } from "./parts.mjs";
+import { endsOf, readTokens, sameInBoth } from "./read-tokens.mjs";
+import { asPartHas, besideTheirs, boxOf, checkMaps, forLook, groundOf, inWords, layersOf, looksOf, lostIn, setWords } from "./parts.mjs";
 import { inHundredths } from "./ties.mjs";
 import { askName, wrongFonts } from "./translate.mjs";
 
@@ -52,7 +52,10 @@ const SETTINGS = {
     is: (v) => v === "computer" || held(v, "class") || held(v, "attribute", "on"),
   },
   fonts: { be: 'a font for each kind, such as { "sans-serif": "Inter" }', is: () => true, may: true },
-  ground: { be: 'two colour tokens by their CSS names, such as { paper: "page", ink: "copy" }', is: (v) => held(v, "paper", "ink") },
+  ground: {
+    be: 'two colour tokens by their CSS names, such as { paper: "page", ink: "copy" }, and with dark: { paper: "night", ink: "snow" } in it where the dark theme takes others',
+    is: (v) => held(v, "paper", "ink") && (!Object.hasOwn(/** @type {object} */ (v), "dark") || held(/** @type {{ dark: unknown }} */ (v).dark, "paper", "ink")),
+  },
   parts: { be: "a list with a map for each part", is: list },
   examples: { be: "a list of copies to show", is: Array.isArray, may: true },
   out: { be: "the path of a folder of the kit's own", is: text },
@@ -119,6 +122,8 @@ export async function generate(settings, { check = false } = {}) {
   const pictures = new Map();
   /** @type {Kit["components"]} */
   const components = [];
+  /** @type {import("./parts.mjs").Copy[]} */
+  const copies = [];
   const browser = await openBrowser({ from: settings.folder, fonts: settings.fonts }).catch((e) => {
     site.close();
     throw e;
@@ -161,7 +166,7 @@ export async function generate(settings, { check = false } = {}) {
           if (missing.length) throw new Error(`${missing.join(" ")} Check "at" in its map.`);
           await setWords(page, root, map);
           const box = await boxOf(page, root);
-          const tree = await layersOf({ page, map, look, variables, styles, parts: settings.parts, lacks });
+          const tree = await layersOf({ page, map, look, variables, styles, parts: settings.parts, lacks, copies });
           const called = [map.key, ...Object.values(look)].join("-").toLowerCase().replace(/[^\w-]+/g, "-");
           // Two looks named in letters a file's name leaves out would share one.
           let picture = `pictures/${called}.png`;
@@ -185,6 +190,12 @@ export async function generate(settings, { check = false } = {}) {
     // The tokens may be the same in both and the parts still differ, each taking another in the dark, as with Tailwind's "dark:".
     const same = variables.length || !lost.length ? sameInBoth(variables, settings.dark, tokens.skipped) : undefined;
     if (same && !components.some(differs)) found.unshift({ part: "", says: same, why: same });
+    else if (!settings.ground.dark) {
+      const { paper, ink } = settings.ground;
+      const [day, night] = ["light", "dark"].map((theme) => endsOf(variables)(`Colour ${theme}/${paper}`));
+      const says = `${paper} is the same colour in both themes, so the dark looks would stand on the light ones' paper. Name the dark theme's own in the settings, or the same two again if it has none: ground: { paper: "${paper}", ink: "${ink}", dark: { paper: "…", ink: "…" } }.`;
+      if (day && day === night) found.push({ part: "", says, why: says });
+    }
     // Figma knows a font by its maker's name, not by one a package made up for it.
     const asked = new Set([...styles.values()].map((s) => askName(String(s.fields.fontFamily.value), settings.fonts)));
     for (const says of asked) if (says) found.push({ part: "", says, why: says });
@@ -193,6 +204,7 @@ export async function generate(settings, { check = false } = {}) {
     else found.push(...install.map((why) => ({ part: "", says: why, why })));
     if (found.length) throw new Error(together(found));
     if (lost.length) throw lost[0];
+    besideTheirs(copies, components);
   } finally {
     await browser.close();
     site.close();

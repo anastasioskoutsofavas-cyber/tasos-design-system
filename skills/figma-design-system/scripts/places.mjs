@@ -13,13 +13,24 @@ import { declarations } from "./measure.mjs";
  */
 
 /**
+ * How a layer stands in the box that holds it. `path`: its element; `paint`: how late the browser paints it; `hidden`: it
+ * isn't drawn, and takes no room; `clear`: it takes its room, and nobody sees it; `faded`: how much of it the elements
+ * between them leave to see; `between`: those of them that draw something, or lay it out; `share`: it is in the row, `wide`,
+ * and gets this much of the width its box gets, which shows; `room`: how wide its words' element is, where it cuts them short,
+ * or is wider than they are, and not for the box's sake; `beyond`: how much of it a margin pulls out of the box, at which side; `out`: it
+ * is out of the row.
+ * @typedef {{
+ *   paint: number, path?: string, hidden?: boolean, clear?: boolean, faded?: number, between?: string[], share?: number, wide?: number,
+ *   room?: number, beyond?: Record<string, number>, out?: boolean,
+ * }} Standing
+ */
+
+/**
  * Runs in the page.
  * @param {{ find: string | Copied, box: string | null, root: string, words: boolean }} what `box`: the element of the
  *   layer that holds it, if it has one; `words`: it is its element's own words
- * @returns {{ paint: number, faded?: number, grows?: boolean, beyond?: Record<string, number>, out?: boolean, moves?: From[], sides?: Partial<Record<Side, number>>, by?: Partial<Record<Side, From>> }}
- *   `paint`: how late the browser paints it; `faded`: how much of it the elements between leave to see; `grows`: it is in the row, and gets all the width its box gets, which shows;
- *   `beyond`: how much of it a margin pulls out of the box, at which side; `out`: it is out of the row; `moves`: in the
- *   row, but moved from its place there, by these; `by`: what puts it as far from a side as it is
+ * @returns {Standing & { moves?: From[], sides?: Partial<Record<Side, number>>, by?: Partial<Record<Side, From>> }}
+ *   `moves`: in the row, but moved from its place there, by these; `by`: what puts it as far from a side as it is
  */
 function standing({ find, box: at, root, words }) {
   const one = (/** @type {string} */ s) => document.querySelector(s);
@@ -52,14 +63,18 @@ function standing({ find, box: at, root, words }) {
     if (raised || (inRow && s.zIndex !== "auto")) paint = (parseInt(s.zIndex) || 0) + 0.5;
   }
   // One that isn't drawn stands nowhere.
-  if (!el?.getClientRects().length) return { paint };
+  if (!el?.getClientRects().length) return { paint, ...(el && getComputedStyle(el).display !== "contents" ? { hidden: true } : {}) };
+  const seen = (/** @type {Element} */ e) => getComputedStyle(e).visibility === "visible";
+  // What a box that nobody sees holds is out of sight with it. Its own opacity is read with it.
+  const clear = !faded || (!seen(el) && !(inside && box && !seen(box)));
 
   /** What is measured while an element has other styles, for a moment. @template T @param {HTMLElement} e @param {Record<string, string>} styles @param {() => T} measure */
   const given = (e, styles, measure) => {
     const was = e.getAttribute("style");
     for (const [p, v] of Object.entries(styles)) e.style.setProperty(p, v, "important");
     const found = measure();
-    if (was === null) e.removeAttribute("style");
+    // Chromium leaves an empty one behind when a style it was only given here is taken off with removeAttribute.
+    if (was === null) e.toggleAttribute("style", false);
     else e.setAttribute("style", was);
     return found;
   };
@@ -84,12 +99,21 @@ function standing({ find, box: at, root, words }) {
       return names.flatMap((css, way) => (Math.abs(is[way] - was[way]) < 0.5 ? [] : [{ way, path: pathOf(e), css }]));
     });
   });
-  const how = { paint, ...(faded < 1 ? { faded } : {}), ...(out ? { out: true } : moves.length ? { moves } : {}) };
+  const px = (/** @type {Element} */ e, /** @type {string[]} */ ...names) => names.reduce((n, p) => n + parseFloat(getComputedStyle(e).getPropertyValue(p)), 0);
+  const EDGES = { across: ["padding-left", "padding-right", "border-left-width", "border-right-width"], down: ["padding-top", "padding-bottom", "border-top-width", "border-bottom-width"] };
+  const between = (inside ? chain.slice(1) : []).filter((e) => {
+    const s = getComputedStyle(e);
+    const shows = [s.backgroundColor, ...s.boxShadow.split(/,(?![^(]*\))/)].some((c) => !/^none$|rgba\(.*, 0\)|\/ 0\)/.test(c));
+    return shows || s.backgroundImage !== "none" || px(e, ...EDGES.across, ...EDGES.down) > 0 || (/flex|grid/.test(s.display) && e.childElementCount > 1);
+  });
+  const how = {
+    paint, path: pathOf(el), ...(clear ? { clear } : faded < 1 ? { faded } : {}), ...(out ? { out: true } : moves.length ? { moves } : {}),
+    ...(between.length ? { between: between.map((e) => `<${[e.localName, ...e.classList].join(" ")}>`) } : {}),
+  };
   // A box that isn't drawn has no sides.
   if (!box?.getClientRects().length || !inside) return how;
 
   const own = [...el.childNodes].filter((n) => words && n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
-  const px = (/** @type {Element} */ e, /** @type {string[]} */ ...names) => names.reduce((n, p) => n + parseFloat(getComputedStyle(e).getPropertyValue(p)), 0);
   /** The block an element's words stand in. */
   const blockOf = (/** @type {Element} */ e) => {
     let block = e;
@@ -101,21 +125,38 @@ function standing({ find, box: at, root, words }) {
   // A box in a line of text has no width of its own to change.
   const larger = getComputedStyle(box).display === "inline" ? ["padding-right", "padding-bottom"] : ["width", "height"];
   const free = { flex: "none", "min-width": "0", "max-width": "none", "min-height": "0", "max-height": "none" };
-  /** What is measured while the box is larger, for a moment. @template T @param {() => T} measure @returns {T} */
-  const grown = (measure) => given(box, { ...free, ...Object.fromEntries(larger.map((p) => [p, `${px(box, p) + MORE}px`])) }, measure);
+  /** What is measured while the box is larger, for a moment. @template T @param {() => T} measure @param {string[]} [ways] @returns {T} */
+  const grown = (measure, ways = larger) => given(box, { ...free, ...Object.fromEntries(ways.map((p) => [p, `${px(box, p) + MORE}px`])) }, measure);
 
   if (!out) {
     const block = words ? blockOf(el) : el;
     const wide = () => block.getBoundingClientRect().width;
-    // Words at the start of their block stand there however wide it is.
+    const at = block.getBoundingClientRect();
+    const beside = chain.flatMap((e) => [...(e.parentElement?.children ?? [])].filter((n) => n !== e && n.getClientRects().length && !/absolute|fixed/.test(getComputedStyle(n).position)).map((n) => n.getBoundingClientRect()));
+    const [leads, follows] = [beside.some((r) => r.right <= at.left + 0.5), beside.some((r) => r.left >= at.right - 0.5)];
     const range = document.createRange();
     range.selectNodeContents(el);
-    const shows = !words || (block !== box && /center|right|end/.test(getComputedStyle(el).textAlign) && block.clientWidth - px(block, "padding-left", "padding-right") - range.getBoundingClientRect().width > 1);
-    const grows = shows && Math.abs(grown(wide) - wide() - MORE) < 0.5;
+    const { textAlign, direction } = getComputedStyle(el);
+    const room = wide() - px(block, ...EDGES.across);
+    const spare = room - range.getBoundingClientRect().width;
+    const lines = new Set([...range.getClientRects()].filter((r) => r.width).map((r) => Math.round(r.top))).size;
+    const start = /^(-webkit-)?(left|justify|auto)$/.test(textAlign) || textAlign === (direction === "rtl" ? "end" : "start");
+    // Words at the start of their block stand there however wide it is, unless they break or end where it does, or something stands after them.
+    const cut = getComputedStyle(block).textOverflow === "ellipsis";
+    const shows = !words || (block !== box && (lines > 1 || cut || follows || (!start && spare > 1)));
+    // Only across: one with a ratio would grow with the box's height.
+    const share = Math.round(((grown(wide, larger.slice(0, 1)) - wide()) / MORE) * 100) / 100;
+    // One the code gives a width, and squeezes, only seems to share.
+    const squeezed = share < 1 && /px$/.test(String(block.computedStyleMap().get("width")));
+    // Alone in its row, and narrower than that, it grows with its box and doesn't fill it: calc(100% - 40px).
+    const there = box.getBoundingClientRect().width - px(box, ...EDGES.across) - chain.reduce((n, e) => n + px(e, "margin-left", "margin-right") + (e === el ? 0 : px(e, ...EDGES.across)), 0);
+    const short = !words && !leads && !follows && there - wide() > 0.5;
+    if (shows && share > 0 && !squeezed && !short) Object.assign(how, { share, wide: wide() });
+    if (words && block !== box && (cut && spare < -0.5 ? true : spare > 0.5 && share < 1)) Object.assign(how, { room });
     const [a, b] = [el.getBoundingClientRect(), box.getBoundingClientRect()];
     const past = { Left: b.left + px(box, "border-left-width") - a.left, Right: a.right - b.right + px(box, "border-right-width"), Top: b.top + px(box, "border-top-width") - a.top, Bottom: a.bottom - b.bottom + px(box, "border-bottom-width") };
     const beyond = Object.fromEntries(Object.entries(past).filter(([side, n]) => !moves.length && n > 0.5 && chain.some((e) => px(e, `margin-${side.toLowerCase()}`) < 0)));
-    Object.assign(how, grows ? { grows } : {}, Object.keys(beyond).length ? { beyond } : {});
+    if (Object.keys(beyond).length) Object.assign(how, { beyond });
     if (!moves.length) return how;
   }
   const set = ["left", "right", "top", "bottom"].filter((side) => out && !auto(out, side));
@@ -177,12 +218,11 @@ function standing({ find, box: at, root, words }) {
 }
 
 /**
- * How late a layer is painted; how much of it what is round it leaves to see (`faded`); whether it `grows` with its box, and how much of it a margin pulls out of that (`beyond`);
- * whether its CSS takes it `out` of the row, or what moves it (`moved`) from its place there, and then how far it is from
- * the sides it keeps to, or from the middle. There are no such `fields` where the box that holds it has no element of its
- * own to measure from.
+ * How a layer stands in its box, and what moves it (`moved`) from its place in the row; when it is out of the row, or
+ * moved, how far it is from the sides it keeps to, or from the middle. There are no such `fields` where the box that holds
+ * it has no element of its own to measure from.
  * @param {Page} page @param {Parameters<typeof standing>[0]} what
- * @returns {Promise<{ paint: number, faded?: number, grows?: boolean, beyond?: Record<string, number>, out?: boolean, moved?: string, fields?: Record<string, import("./kit-format.mjs").Value<number>> }>}
+ * @returns {Promise<Standing & { moved?: string, fields?: Record<string, import("./kit-format.mjs").Value<number>> }>}
  */
 export async function placeOf(page, what) {
   const { moves = [], sides, by = {}, ...how } = await page.evaluate(standing, what);
@@ -197,6 +237,27 @@ export async function placeOf(page, what) {
   });
   return { ...how, ...(moved ? { moved } : {}), ...(sides ? { fields: Object.fromEntries(fields) } : {}) };
 }
+
+/**
+ * How large a box is drawn, and how large what it holds would make it: where the two differ, its place makes its size.
+ * One in a line of text has no size but what it holds; one in a table is taken out of it to be asked.
+ * @param {Page} page @param {string} selector
+ * @returns {Promise<Record<"width" | "height", { drawn: number, held: number }>>}
+ */
+export const sizesOf = (page, selector) =>
+  page.locator(selector).first().evaluate((el) => {
+    const size = () => [el.getBoundingClientRect().width, el.getBoundingClientRect().height];
+    const drawn = size();
+    const { style } = /** @type {HTMLElement} */ (el);
+    const was = el.getAttribute("style");
+    const { display } = getComputedStyle(el);
+    const free = { ...(display.startsWith("table-") ? { display: "block" } : {}), width: "fit-content", height: "auto", flex: "none", "align-self": "start", "justify-self": "start", "aspect-ratio": "auto", "min-width": "0", "min-height": "0" };
+    if (display !== "inline") for (const [p, v] of Object.entries(free)) style.setProperty(p, v, "important");
+    const held = size();
+    if (was === null) el.toggleAttribute("style", false);
+    else el.setAttribute("style", was);
+    return { width: { drawn: drawn[0], held: held[0] }, height: { drawn: drawn[1], held: held[1] } };
+  });
 
 /**
  * What a box holds, in the order the browser paints it: what stands in the row keeps its order, and each layer out of it

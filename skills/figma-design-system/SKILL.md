@@ -26,7 +26,7 @@ The scripts here measure a project's own examples in a browser and write a **kit
    | Button | Atom | Size: Small, Large | Label "Save" | |
    | Card | Molecule | | Title "Water the ferns"; Body slot, offers Button | Button |
 
-   Every part is drawn in light and dark; say that once, above the table. Under it, list what you couldn't tell from the code, and what the check says won't be in Figma, in plain words. If it says that code isn't in a commit, ask them to commit it, or whether you may. If it says that the font chosen isn't on this computer, ask them to install it, or to name one that is. If the code has only the computer's fonts, add: "Your code uses the computer's own font, which Figma can't load for everyone. I'll draw it in Inter, or in another you name." End with: "Is this what each part is made of? I'll make the kit once you say yes." **Your turn ends there.** The answer comes from the person; the names and the structure are theirs to live with in Figma.
+   Every part is drawn in light and dark; say that once, above the table. Under it, list what you couldn't tell from the code, and what the check says won't be in Figma, in plain words. If it says that a map leaves something out, give that a layer first and check again, unless it isn't the part's own. If it says that code isn't in a commit, ask them to commit it, or whether you may. If it says that the font chosen isn't on this computer, ask them to install it, or to name one that is. If the code has only the computer's fonts, add: "Your code uses the computer's own font, which Figma can't load for everyone. I'll draw it in Inter, or in another you name." End with: "Is this what each part is made of? I'll make the kit once you say yes." **Your turn ends there.** The answer comes from the person; the names and the structure are theirs to live with in Figma.
 5. **Make the kit** after the yes: the same command without `--check`. It writes all of the kit or nothing, with the reason.
 6. **Read what it says.** It prints the fonts the person chose, each token that isn't a variable, with its reason, and what Figma won't show, such as a gradient or a soft shadow. Look at two or three of the pictures: the right part, in the right state, in the right font.
 7. **Tell the person** how many variables, parts and looks there are (a colour is two variables, one for light and one for dark), every line it printed in plain words, and the next step. If they don't have the plugin yet, it is in the same repository as this skill: <https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/tree/main/figma/plugin>. Its README says how to build it, once. Then: in the Figma desktop app, open a new, empty file, run the plugin "Design system from code", choose the kit's folder, read the list, press Draw, then Check, then Compare.
@@ -50,7 +50,7 @@ export default {
   build: "npm run build-storybook", // named in a message when a story is missing; leave it out for a running address
   dark: { attribute: "data-mode", on: "night" }, // add off: "day" if light has a value too; or { class: "dark" }; or "computer", when only the computer's own setting turns it on
   // fonts: { "sans-serif": "Inter" }, // only where the code has just the computer's fonts: the one the person agreed to, for each kind ("sans-serif", "serif", "monospace")
-  ground: { paper: "page", ink: "copy" }, // two colour tokens, by their CSS names without the "--": what parts are shown on, and labelled in
+  ground: { paper: "page", ink: "copy" }, // two colour tokens, by their CSS names without the "--": what parts are shown on, and labelled in; add dark: { paper, ink } if the dark theme takes others
   out: here("kit"), // a folder of its own: the scripts write nothing in one that holds other files
   parts: [
     {
@@ -102,7 +102,7 @@ Tokens that never become CSS variables, such as ones kept in JavaScript, need a 
 
 | Field | What it says |
 | --- | --- |
-| `kind` | `frame` a box, `text` an element's own words, `shape` an svg, `copy` a copy of another part, `slot` a place that takes anything |
+| `kind` | `frame` a box, `text` an element's words, with those of a bold word or a link among them, or a field's value or placeholder, `shape` an `<svg>`, `copy` a copy of another part, `slot` a place that takes anything |
 | `at` | its element, from the part's root. Left out, it is the root itself; for a copy, the element its own part is found by |
 | `prop` | the part's property that reaches it |
 | `style` | its text style. Two that differ in size, line, weight, font, capitals or the space between letters need two names |
@@ -110,7 +110,7 @@ Tokens that never become CSS variables, such as ones kept in JavaScript, need a 
 | `slots` | for a copy: what it holds in its part's slots, `{ Body: [layers] }` |
 | `layers` | what is inside, in order. For a slot, what it holds at first |
 | `place` | only to put right what was measured. A layer its CSS takes out of the row (`position: absolute`), or moves (`translate`) in a box of its own size, keeps its distance from the sides, or from the middle, by itself. `"centred"` holds one over the middle, `"row"` keeps one in the row |
-| `wide`, `fill` | `wide`: the part fills its page. `fill`: the layer takes what is left of its row. In a box with a width of its own that is measured, so say it only in one without |
+| `wide`, `fill` | `wide`: the part fills its page. `fill`: the layer takes what is left of its row. That is measured, so say it only for a slot without `at`, or to put right what was measured |
 | `bare` | a box that only holds: what is in it is measured, it isn't |
 
 **Slot or words?** Look at how the part is used. If its type is `string`, or every use in the code and the stories passes plain words, it is a `TEXT` property. If any use passes an element, a list or another part, it is a `SLOT`. When the type allows more than the uses show, say so in the list under your table. `offers` names the parts that usually go in a slot.
@@ -131,6 +131,8 @@ Tokens that never become CSS variables, such as ones kept in JavaScript, need a 
 | … comes with a computer, so Figma can't load it | Ask the person which font to draw it in, then name it in `fonts`, as the message shows |
 | … has the text style X, but not its size, line, weight, font, capitals or the space between letters | Give that layer a style name of its own |
 | … words aren't one piece of text of its own | `at` points at a box round the words. Point it at the element that holds them |
+| … is a drawing in its map (shape), and its element is … | Point `at` at the `<svg>`. An icon that is a picture or a letter of a font can't be a `shape`: leave it out and say so |
+| … is the same colour in both themes | The dark parts take other tokens than the light ones, as with Tailwind's `dark:`. Name the dark paper and ink too, as the message shows |
 | … isn't in its story: there is no … | `at` starts at the part's root. Open the story and look. If only some looks have that element, leave the layer out and say so under your table: every look of a part has the same layers |
 | …'s story isn't in the Storybook | Take the id from `index.json`, or build the Storybook again |
 | Playwright isn't installed | Ask before you install it; the message has the command |

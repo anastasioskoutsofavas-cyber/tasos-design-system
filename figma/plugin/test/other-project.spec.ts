@@ -229,7 +229,10 @@ test("a dark theme that changes nothing stops the kit: its dark half would be th
 test("a dark theme whose parts take other tokens is one too, though every token stays as it is", async () => {
   const site = await serve({ tokens: (css) => `${css.split('[data-mode="night"]')[0]} [data-mode="night"] .fern-button { background: var(--teal-300) !important }` });
   try {
-    const { kit: other } = await generate({ ...settings, folder, storybook: site.address });
+    // Its paper stays as it is too, and the dark parts would stand on the light one.
+    expect(await stops(site.address, {})).toEqual([expect.stringMatching(/page is the same colour in both themes.*ground: \{ paper: "page", ink: "copy", dark: \{/)]);
+    const { kit: other } = await generate({ ...settings, ground: { ...settings.ground, dark: { paper: "copy", ink: "page" } }, folder, storybook: site.address });
+    expect(other.ground.dark).toEqual({ paper: "copy", ink: "page" });
     const fill = (theme: string) => other.components[0].variants.find((v) => lookName(v.look) === `Theme=${theme}, Size=Small`)!.tree.fills![0].tie;
     expect([fill("Light"), fill("Dark")]).toEqual(["Colour light/brand", "Colour dark/teal-300"]);
   } finally {
@@ -309,4 +312,18 @@ test("the plugin draws it, explains it, and has nothing to do the second time", 
   const { tied, unexplained } = await check(kit);
   expect(unexplained).toEqual([]);
   expect(tied).toBeGreaterThan(50);
+});
+
+test("a copy that looks otherwise where it is than in its own example says so", async () => {
+  const card = async (css: string) => {
+    const site = await serve({ tokens: (tokens) => `${tokens} .fern-card .fern-button { ${css} }` });
+    try {
+      const { kit: other } = await generate({ ...settings, folder, storybook: site.address });
+      return inside(other.components[1].variants[0].tree, "body").layers![0].note;
+    } finally {
+      site.close();
+    }
+  };
+  expect(await card("")).toBeUndefined();
+  for (const css of ["height: 60px", "background: var(--copy)", "opacity: 0.5", "rotate: 180deg"]) expect(await card(css), css).toMatch(/in its own example/);
 });

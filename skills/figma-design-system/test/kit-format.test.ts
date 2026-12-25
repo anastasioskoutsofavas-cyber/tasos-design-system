@@ -35,6 +35,7 @@ describe("a kit is refused", () => {
 
   test("when the paper its parts are shown on isn't one of its colours", () => {
     expect(spoiled((k) => void (k.ground.paper = "color/paper"))).toEqual([expect.stringMatching(/paper.*color\/paper/)]);
+    expect(spoiled((k) => void (k.ground.dark = { paper: "color/brand", ink: "color/snow" }))).toEqual([expect.stringMatching(/paper.*color\/snow/)]);
   });
 
   test("when a token is offered where Figma doesn't take its kind", () => {

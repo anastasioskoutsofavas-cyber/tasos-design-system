@@ -55,6 +55,8 @@ function probe(el, { kind, names }, read) {
   const before = now();
   /** @type {Record<string, string[]>} */
   const moved = {};
+  /** @type {Record<string, string[]>} Those that moved otherwise than the name did: a sum, whatever it comes to today. */
+  const astray = {};
   /** @type {string[]} */
   const changed = [];
   /** @type {string[]} */
@@ -70,11 +72,16 @@ function probe(el, { kind, names }, read) {
     if (getComputedStyle(root).getPropertyValue(name).trim() === v) unchanged.push(name);
     else changed.push(name);
     const after = now();
-    for (const at of new Set([...Object.keys(before), ...Object.keys(after)])) if (after[at] !== before[at]) (moved[at] ??= []).push(name);
-    if (style === null) root.removeAttribute("style");
+    const by = /^-?[\d.]+[a-z]+$/.test(v) ? parseFloat(to) / parseFloat(v) : NaN;
+    for (const at of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      if (after[at] === before[at]) continue;
+      (moved[at] ??= []).push(name);
+      if (Math.abs(Number(after[at]) / Number(before[at]) - by) > 0.01) (astray[at] ??= []).push(name);
+    }
+    if (style === null) root.toggleAttribute("style", false);
     else root.setAttribute("style", style);
   }
-  return { moved, changed, unchanged };
+  return { moved, astray, changed, unchanged };
 }
 
 /** @param {readonly Variable[]} variables */
@@ -97,25 +104,31 @@ export async function tiesOf(page, selector, kind, variables, theme) {
   const byKey = new Map(offered.map((v) => [v.key, v]));
   /** @param {Variable | undefined} v @returns {Exclude<Variable["value"], { link: string }> | undefined} */
   const valueOf = (v) => (typeof v?.value === "object" && "link" in v.value ? valueOf(byKey.get(v.value.link)) : v?.value);
-  /** The CSS names a name is linked to, all the way. @param {string} css @returns {string[]} */
-  const linkedTo = (css) =>
-    offered
-      .filter((v) => v.css === css)
-      .flatMap((v) => (typeof v.value === "object" && "link" in v.value ? (byKey.get(v.value.link)?.css ?? []) : []))
-      .flatMap((to) => [to, ...linkedTo(to)]);
+  /** The names a token's own value is made from, all the way: the one it is linked to, or those its sum has. @param {string} css */
+  const madeFrom = (css) => {
+    const all = new Set([css]);
+    for (const name of all) {
+      for (const { css, value, code } of offered) {
+        if (css !== name) continue;
+        const link = typeof value === "object" && "link" in value ? byKey.get(value.link)?.css : undefined;
+        for (const to of [link, ...[...String(code).matchAll(/var\(\s*(--[^\s,)]+)/g)].map(([, n]) => n.replace(/\\/g, ""))]) if (to) all.add(to);
+      }
+    }
+    return [...all].slice(1);
+  };
 
   const raw = await readRaw(page, selector, kind);
-  const { moved } = /** @type {ReturnType<typeof probe>} */ (await page.locator(selector).first().evaluate(inPage(["el", "what"], run), { kind, names: cssNames(offered) }));
+  const { moved, astray } = /** @type {ReturnType<typeof probe>} */ (await page.locator(selector).first().evaluate(inPage(["el", "what"], run), { kind, names: cssNames(offered) }));
   const wrote = await declarations(page, selector);
 
   return shape(raw, (value, css, says, at) => {
     const all = moved[at] ?? [];
-    // A token and the one it names both move it: the part uses the first.
-    const names = all.filter((n) => !all.some((other) => other !== n && linkedTo(other).includes(n)));
+    // A token and those it is made from all move it: the part uses the first.
+    const names = all.filter((n) => !all.some((other) => other !== n && madeFrom(other).includes(n)));
     const said = [says, css && wrote(css)].filter(Boolean).join(": ");
     if (!names.length) return { value, plain: said };
     // Several variables can share a CSS name, one for each screen width or text size: the one with this value is meant.
-    const tie = names.length === 1 ? offered.find((v) => v.css === names[0] && alike(valueOf(v), value)) : undefined;
+    const tie = names.length === 1 && !astray[at]?.includes(names[0]) ? offered.find((v) => v.css === names[0] && alike(valueOf(v), value)) : undefined;
     if (tie) return { value: /** @type {typeof value} */ (valueOf(tie)), tie: tie.key };
     return { value, plain: `worked out from ${names.join(" and ")} (${said})` };
   });

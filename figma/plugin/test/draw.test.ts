@@ -317,6 +317,19 @@ test("one page with five sections, side by side, each as big as what it holds", 
 
 const inside = (a: Any, b: Any) => a.x >= b.x && a.y >= b.y && a.x + a.width <= b.x + b.width && a.y + a.height <= b.y + b.height;
 
+test("the dark looks stand on a paper of the dark theme's own, and are named in its ink, where the kit says so", async () => {
+  const own = structuredClone(kit);
+  own.ground.dark = { paper: "color/ink", ink: "color/paper" };
+  await draw(own);
+  const by = await variables();
+  const tied = (key: string) => drawn(key).fills[0].boundVariables.color.id;
+  const chip = own.components.find((c) => c.key === "chip")!;
+  for (const [theme, paper, ink] of [["Light", "color/paper", "color/ink"], ["Dark", "color/ink", "color/paper"]]) {
+    const one = chip.variants.find((v) => v.look.Theme === theme)!;
+    expect([tied(`chip/ground/${theme}`), tied(`chip/name/${lookName(one.look)}`), tied(`examples/ground/${theme}`)], theme).toEqual([paper, ink, paper].map((name) => by.get(`Colour ${theme.toLowerCase()}/${name}`).id));
+  }
+});
+
 test("each part stands on a light and a dark ground, behind it, with every look's name beside it", async () => {
   await draw(kit);
   const paper = await variables();

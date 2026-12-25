@@ -46,9 +46,10 @@ test("what the settings leave out, or call by another name, is said together", a
 });
 
 test("a setting of another kind is told what it has to be", async () => {
-  expect(await said({ source: "src", dark: "dark", parts: [] })).toEqual([
+  expect(await said({ source: "src", ground: { paper: "page", ink: "copy", dark: "night" }, dark: "dark", parts: [] })).toEqual([
     '"source" in the settings has to be a list of the folders the kit describes, such as ["src"].',
     '"dark" in the settings has to be what turns the dark theme on: { attribute: "data-mode", on: "night" }, { class: "dark" }, or "computer" when only the computer\'s own setting does.',
+    expect.stringMatching(/^"ground" in the settings has to be .*dark: \{ paper: /),
     '"parts" in the settings has to be a list with a map for each part.',
   ]);
 });

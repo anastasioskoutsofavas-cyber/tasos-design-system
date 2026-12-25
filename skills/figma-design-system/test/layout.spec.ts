@@ -72,6 +72,11 @@ for (const [what, css, html, says] of [
   ["a row turned round", ".it{display:flex;flex-direction:row-reverse}", two, /turned round/],
   ["gaps that differ", ".it{display:flex;flex-direction:column;gap:4px} i{height:4px;display:block} i+p{margin-top:20px}", '<div class="it"><p>One</p><p>Two</p><i></i><p>Three</p></div>', /gaps.*differ/],
   ["things over one another", ".it{display:grid} p{grid-area:1/1}", two, /neither a row nor a column/],
+  ["gaps that differ in a row that is spread", ".it{display:flex;justify-content:space-between;width:200px} i{width:20px;height:8px} i:first-child{margin-right:30px}", '<div class="it"><i></i><i></i><i></i></div>', /gaps.*differ/],
+  ["an arrow made of a box's own lines", ".it{width:0;height:0;border:6px solid transparent;border-top-color:var(--red)}", '<div class="it"></div>', /arrow/],
+  ["a corner that is an oval", ".it{border-radius:20px/8px}", two, /oval/],
+  ["a list box's own arrow", ".it{font:10px/12px 'Fern Sans'}", '<select class="it"><option>One</option></select>', /arrow/],
+  ["a field the browser fills in its own way", ".it{font:10px/12px 'Fern Sans'}", '<input class="it" type="date" value="2026-01-02">', /browser draws it itself/],
   ["a turn", ".it{transform:rotate(4deg)}", two, /transform/],
 ] as const) {
   test(`${what} is said`, async () => {
@@ -156,7 +161,7 @@ test("a layer in a box that stands in a line of text is measured from the line",
   const [line, mark] = await Promise.all(["p", "b"].map((s) => p.locator(s).boundingBox()));
   expect([line!.height, mark!.y - line!.y > 5]).toEqual([40, true]);
   expect(stands(layer("mark"))).toEqual({ place: "own", right: 2, top: mark!.y - line!.y });
-  expect(tree.note).toBeUndefined();
+  expect(tree.note).toBe('Its map leaves out "Words": no layer draws that.');
 });
 
 test("words kept to both sides stand in the room between them as the browser has them", async () => {
@@ -318,11 +323,12 @@ test("a box with nothing in its row is as big as it is drawn: Figma would make i
   const css = ".it{position:relative;display:flex;height:40px;gap:4px} i{width:1px} u{position:relative;padding:3px 9px} s{position:absolute;right:0;top:0;width:4px;height:4px} b{position:absolute;left:0;top:0;width:50%;height:100%}";
   const { tree, layer } = await drawn(css, '<div class="it"><i></i><u><s></s></u><b></b></div>', [{ name: "line", kind: "frame", at: "i" }, { name: "holder", kind: "frame", at: "u", layers: [{ name: "dot", kind: "frame", at: "u s" }] }, { name: "half", kind: "frame", at: "b" }]);
   const AS = "nothing in it makes its size: this is as it is drawn";
-  expect([layer("line").fields.width, layer("line").fields.height]).toEqual([{ value: 1, plain: "width: 1px" }, { value: 40, plain: AS }]);
-  expect([layer("holder").fields.width, layer("holder").fields.height]).toEqual([{ value: 18, plain: AS }, { value: 40, plain: AS }]);
+  const PLACED = "its place makes its size: this is as it is drawn";
+  expect([layer("line").fields.width, layer("line").fields.height]).toEqual([{ value: 1, plain: "width: 1px" }, { value: 40, plain: PLACED }]);
+  expect([layer("holder").fields.width, layer("holder").fields.height]).toEqual([{ value: 18, plain: AS }, { value: 40, plain: PLACED }]);
   // Out of the row, it is as tall as its two sides leave it.
   const { width } = (await (await show(css, '<div class="it"><i></i><u><s></s></u><b></b></div>')).locator("b").boundingBox())!;
-  expect([layer("half").fields.width, layer("half").fields.height, layer("half").fields.bottom.value]).toEqual([{ value: width, plain: AS }, undefined, 0]);
+  expect([layer("half").fields.width, layer("half").fields.height, layer("half").fields.bottom.value]).toEqual([{ value: width, plain: PLACED }, undefined, 0]);
   expect(tree.fields.width).toBeUndefined();
   const alone = await drawn(".it{height:12px;width:50%}", '<div style="width:300px"><div class="it"></div></div>', []);
   expect(values(alone.tree.fields, "width", "height")).toEqual([150, 12]);
@@ -387,7 +393,7 @@ test("a ring that Figma cuts off, or that a slot can't hold, is said", async () 
   const cut = await drawn(`.it{overflow:hidden;${ring}}`, '<div class="it"></div>', []);
   expect(cut.tree.note).toMatch(/^Its ring lies outside it, and Figma hides that/);
   // What a browser cuts off in a field is only its own words: its ring is whole.
-  const { tree: field } = await drawn(`.it{border:0;${ring}}`, '<input class="it" value="Words">', []);
+  const { tree: field } = await drawn(`.it{border:0;${ring}}`, '<input class="it">', []);
   expect([field.fields.overflow, field.note]).toEqual([undefined, undefined]);
   // Its own line isn't cut, and neither is a ring inside it.
   expect((await drawn(".it{overflow:hidden;box-shadow:0 0 0 1px var(--red), inset 0 0 0 1px var(--ink)}", '<div class="it"></div>', [])).tree.note).toBeUndefined();
@@ -475,4 +481,267 @@ test("a part found by either of two names has its layers looked for in the one e
   const map = { key: "it", name: "It", level: "Atoms", about: "", looks: { Theme: ["Light", "Dark"] }, story: "", root, props: [], tree: { name: "it", kind: "frame", layers: [{ name: "mark", kind: "frame", at: "> b" }] } } as PartMap;
   const { layers } = await layersOf({ page, map, look: { Theme: "Light" }, variables, styles: new Map(), parts: [] });
   expect(layers).toMatchObject([{ name: "mark", fields: { width: { value: 8 } } }]);
+});
+
+test("a box that holds something is as large as its place makes it, and not as what it holds", async () => {
+  const held = (at: string): MapLayer => ({ name: at, kind: "frame", at, layers: [{ name: "words", kind: "text", at, style: "Small" }] });
+  const sized = async (css: string) => {
+    const { layer } = await drawn(`${font()} .it{width:200px;font:700 10px/12px "Fern Sans"} b,i{font:inherit} ${css}`, '<div class="it"><b>One</b><i>Three</i></div>', [held("b"), held("i")]);
+    return ["b", "i"].map((n) => values(layer(n).fields, "layoutSizingHorizontal", "width", "height"));
+  };
+  // Tabs that share their row alike go on sharing it in Figma, whatever its width.
+  expect(await sized(".it{display:flex} b,i{flex:1}")).toEqual([["FILL", undefined, undefined], ["FILL", undefined, undefined]]);
+  expect(await sized(".it{display:grid;grid-template-columns:1fr 3fr}")).toEqual([[undefined, 50, undefined], [undefined, 150, undefined]]);
+  expect(await sized(".it{display:flex;height:40px} b{flex:0 0 32px}")).toEqual([[undefined, 32, 40], [undefined, undefined, 40]]);
+});
+
+test("words cut short have the room their block has, so that Figma cuts them where the browser does", async () => {
+  const title = async (css: string, words = "Words that are cut short") => {
+    const { layer } = await drawn(`${font()} .it{width:100px;gap:4px;font:700 10px/12px "Fern Sans"} b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis} i{width:16px;height:12px;flex:none} ${css}`, `<div class="it"><b>${words}</b><i></i></div>`, [{ name: "title", kind: "text", at: "b", style: "Small" }, { name: "icon", kind: "frame", at: "i" }]);
+    return values(layer("title").fields, "textTruncation", "layoutSizingHorizontal", "width");
+  };
+  expect(await title(".it{display:flex} b{flex:1}")).toEqual(["ENDING", "FILL", undefined]);
+  expect(await title(".it{display:flex;justify-content:space-between}")).toEqual(["ENDING", "FILL", undefined]);
+  // A box as wide as what it holds has no width to give them, so they have their own.
+  expect(await title(".it{display:inline-flex;width:auto;max-width:100px}")).toEqual(["ENDING", undefined, 80]);
+  // Words that aren't cut are as wide as they are: in a copy they may be longer.
+  expect(await title(".it{display:inline-flex;width:auto;max-width:100px}", "One")).toEqual(["ENDING", undefined, undefined]);
+});
+
+test("what the code hides is hidden in Figma: words nobody sees keep their room, and what isn't drawn takes none", async () => {
+  const hidden = async (css: string) => {
+    const { layer } = await drawn(`${font()} .it{display:flex;font:700 10px/12px "Fern Sans"} i{width:8px;height:8px} b,i{${css}}`, '<div class="it"><b>Save</b><i></i></div>', [{ name: "label", kind: "text", at: "b", style: "Small" }, { name: "mark", kind: "frame", at: "i" }]);
+    return ["label", "mark"].map((n) => [layer(n).fields.opacity?.value, (layer(n) as { hidden?: boolean }).hidden]);
+  };
+  expect(await hidden("")).toEqual([[undefined, undefined], [undefined, undefined]]);
+  expect(await hidden("opacity:0")).toEqual([[0, undefined], [0, undefined]]);
+  expect(await hidden("visibility:hidden")).toEqual([[0, undefined], [0, undefined]]);
+  expect(await hidden("display:none")).toEqual([[undefined, true], [undefined, true]]);
+});
+
+test("what ::before and ::after draw is said, and one that draws nothing isn't", async () => {
+  const notes = async (css: string) => (await box(`.it{position:relative;display:flex} ${css}`, two)).notes;
+  expect(await notes('.it::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--red)}')).toEqual([expect.stringMatching(/::after/)]);
+  expect(await notes('.it::before{content:"";width:8px;height:8px;border:1px solid var(--red)}')).toEqual([expect.stringMatching(/::before/)]);
+  expect(await notes('.it::after{content:" *";color:var(--red)}')).toEqual([expect.stringMatching(/::after/)]);
+  // What keeps floats in, and what makes a small button easier to press.
+  expect(await notes('.it::before,.it::after{content:"";display:table}')).toEqual([]);
+  expect(await notes('.it::after{content:"";position:absolute;inset:-8px}')).toEqual([]);
+});
+
+test("words keep the opacity and the width of their own element, and what else it draws is said", async () => {
+  const label = async (css: string) => (await drawn(`${font()} .it{display:flex;font:10px/12px "Fern Sans"} b{font-weight:400;${css}}`, '<div class="it"><b>One</b><i>Two</i></div>', [{ name: "label", kind: "text", at: "b", style: "Small" }])).layer("label");
+  expect((await label("opacity:.6")).fields.opacity).toEqual({ value: 0.6, plain: "opacity: .6" });
+  expect((await label("width:90px")).fields.width).toEqual({ value: 90, plain: "width: 90px" });
+  for (const css of ["background:var(--red)", "padding:4px 8px", "border:1px solid var(--red)", "rotate:4deg"]) expect((await label(css)).note, css).toMatch(/frame/);
+  expect((await label("")).note).toBeUndefined();
+});
+
+test("what an auto margin pushes to the end or to the middle stands there in Figma, or it is said", async () => {
+  const pushed = await box(".it{display:flex;width:200px} p+p{margin-left:auto}", two);
+  expect([values(pushed.fields, "primaryAxisAlignItems"), pushed.notes]).toEqual([["SPACE_BETWEEN"], []]);
+  const middle = await box(".it{display:flex;width:90px;height:40px} b{margin:auto;width:8px;height:8px}", '<div class="it"><b></b></div>');
+  expect([values(middle.fields, "primaryAxisAlignItems", "counterAxisAlignItems"), middle.notes]).toEqual([["CENTER", "CENTER"], []]);
+  // Figma can't push one of three.
+  const last = await box(".it{display:flex;width:200px} i{width:8px;height:8px} .last{margin-left:auto}", '<div class="it"><i></i><i></i><i class="last"></i></div>');
+  expect(last.notes).toEqual([expect.stringMatching(/margin.*auto/)]);
+});
+
+test("a picture, and a control that the browser draws itself, are said", async () => {
+  const notes = async (html: string, css = "") => (await box(`.it{width:20px;height:20px} ${css}`, html)).notes;
+  expect(await notes('<img class="it" alt="" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">')).toEqual([expect.stringMatching(/picture/)]);
+  for (const control of ['<input class="it" type="checkbox">', '<input class="it" type="range">', '<progress class="it" value="0.4"></progress>']) expect(await notes(control), control).toEqual([expect.stringMatching(/browser draws/)]);
+  // One the CSS draws is a box like any other.
+  expect(await notes('<input class="it" type="checkbox">', ".it{appearance:none;border:1px solid var(--ink)}")).toEqual([]);
+});
+
+test("the words of a field are its value, or what stands there until it has one, in the middle of it", async () => {
+  const field = async (html: string) => {
+    const { tree, layer } = await drawn(`${font()} .it{width:120px;height:36px;padding:0 8px;border:0;font:700 10px/12px "Fern Sans";color:var(--ink)} .it::placeholder{color:var(--red)}`, html, [{ name: "value", kind: "text", style: "Small" }]);
+    return [layer("value").words, layer("value").fills![0].tie, tree.fields.counterAxisAlignItems?.value];
+  };
+  expect(await field('<input class="it" value="Ada">')).toEqual(["Ada", "Colour light/ink", "CENTER"]);
+  expect(await field('<input class="it" placeholder="Your name">')).toEqual(["Your name", "Colour light/red", "CENTER"]);
+  expect(await field('<select class="it"><option>Fern</option><option>Moss</option></select>')).toEqual(["Fern", "Colour light/ink", "CENTER"]);
+});
+
+test("a line break in words is one in Figma, and words in an element among them are said to be left out", async () => {
+  const words = async (html: string) => (await drawn(`${font()} .it{font:10px/12px "Fern Sans"} .heard{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}`, `<p class="it">${html}</p>`, [{ name: "words", kind: "text", style: "Small" }])).layer("words");
+  expect((await words("One<br>Two")).words).toBe("One\nTwo");
+  expect((await words("Saved <b>3 files</b>.")).note).toMatch(/3 files/);
+  // Only heard, they aren't drawn anyway.
+  expect((await words('Docs<span class="heard"> (opens in a new tab)</span>')).note).toBeUndefined();
+});
+
+test("what a stylesheet says of a drawing's pieces and groups is written on them", async () => {
+  const path = async (css: string, inner: string) => (await tiesOf(await show(css, `<svg class="it" width="24" height="24" viewBox="0 0 24 24">${inner}</svg>`), ".it", "shape", variables, "Light")).path!;
+  expect(await path(".arc{fill:none;stroke:var(--red);stroke-dasharray:40px 20px;stroke-dashoffset:5px}", '<circle class="arc" cx="12" cy="12" r="9"/>')).toMatch(/<circle(?=[^>]* stroke-dasharray="40px, 20px")(?=[^>]* stroke-dashoffset="5px")/);
+  expect(await path(".it{fill-rule:evenodd}", '<path d="M0 0h24v24H0zM8 8h8v8H8z"/>')).toMatch(/<path[^>]* fill-rule="evenodd"/);
+  expect(await path(".back{opacity:.4}", '<g class="back"><path d="M0 0h9v9z"/></g><path d="M9 9h9v9z"/>')).toMatch(/<g[^>]* opacity="0.4"/);
+  expect(await path(".moon{display:none}", '<g><path d="M0 0h9v9z"/></g><g class="moon"><path d="M9 9h9v9z"/></g>')).not.toContain("M9 9");
+});
+
+test("a mask in a drawing keeps its own colours, which say what it shows", async () => {
+  const p = await show(".it{color:var(--red)}", '<svg class="it" width="24" height="24" viewBox="0 0 24 24" fill="none"><mask id="m" style="mask-type:alpha"><path fill="#fff" d="M0 0h24v24H0z"/></mask><g mask="url(#m)"><path fill="currentColor" d="M4 4h16v16H4z"/></g></svg>');
+  const m = await tiesOf(p, ".it", "shape", variables, "Light");
+  expect(m.fills.map((f) => f.tie)).toEqual(["Colour light/red"]);
+  expect(m.path).toMatch(/<mask [^>]*mask-type: ?alpha[^>]*><path fill="#fff" d="M0 0h24v24H0z">/);
+  expect(m.path).toContain('<path d="M4 4h16v16H4z">');
+});
+
+test("a drawing's colours are written as Figma reads them, a gradient's in it too", async () => {
+  const drawing = async (inner: string) => tiesOf(await show("", `<svg class="it" width="24" height="24" viewBox="0 0 24 24">${inner}</svg>`), ".it", "shape", variables, "Light");
+  const two = await drawing('<path fill="oklch(1 0 0 / .5)" d="M0 0h9v9z"/><path stroke="color-mix(in srgb, white, black)" fill="none" d="M9 9h9v9z"/>');
+  expect(two.path).toMatch(/fill="rgba\(255, 255, 255, 0\.5\)".*stroke="rgb\(12[78], 12[78], 12[78]\)"/);
+  const blend = await drawing('<defs><linearGradient id="g"><stop style="stop-color:var(--red)"/><stop offset="1" stop-color="var(--ink)" stop-opacity="var(--none, .5)"/></linearGradient></defs><path fill="url(#g)" d="M0 0h9v9z"/>');
+  expect(blend.path).toMatch(/<stop [^>]*stop-color="rgb\(204, 0, 0\)".*<stop [^>]*stop-color="rgb\(17, 17, 17\)"[^>]* stop-opacity="0\.5"/);
+  for (const { path } of [two, blend]) expect(path).not.toMatch(/oklch|color\(|var\(/);
+});
+
+test("a dashed line in a drawing is said: Figma cuts it elsewhere", async () => {
+  const notes = async (more: string) => (await tiesOf(await show("", `<svg class="it" width="24" height="24" viewBox="0 0 24 24"><circle fill="none" stroke="red" cx="12" cy="12" r="9" ${more}/></svg>`), ".it", "shape", variables, "Light")).notes;
+  expect([await notes('stroke-dasharray="30 60"'), await notes("")]).toEqual([[expect.stringMatching(/dash/)], []]);
+});
+
+test("one that stands otherwise than the rest of its row or column is said", async () => {
+  for (const css of [".it{display:flex;align-items:center;height:60px} p+p{align-self:flex-start}", ".it{display:flex;flex-direction:column} p+p{align-self:flex-end}", ".it{display:grid;width:200px} p+p{justify-self:end}"]) {
+    expect((await box(css, two)).notes, css).toEqual([expect.stringMatching(/stands otherwise than the rest/)]);
+  }
+  // As all do, or where the line of the rest is, it is none.
+  for (const css of [".it{display:flex;height:60px} p{align-self:center}", ".it{display:flex;align-items:center;height:20px} p+p{align-self:flex-start}"]) expect((await box(css, two)).notes, css).toEqual([]);
+});
+
+test("a row that another order, or the page's direction, turns round is said, and keeps its gap", async () => {
+  for (const [css, html] of [[".it{display:flex;gap:4px} p+p{order:-1}", two], [".it{display:flex;gap:4px}", two.replace('class="it"', 'class="it" dir="rtl"')]]) {
+    const m = await box(css, html);
+    expect([m.fields.itemSpacing.value, m.notes], css).toEqual([4, [expect.stringMatching(/turned round/)]]);
+  }
+});
+
+test("the space between an icon and the words of a button is the gap between them", async () => {
+  const [css, html] = [".it{border:0;padding:0 8px;font:16px/20px monospace} i{display:inline-block;width:16px;height:16px}", '<button class="it"><i></i> Save</button>'];
+  const p = await show(css, html);
+  const space = await p.evaluate(() => {
+    const range = document.createRange();
+    range.setStart(document.querySelector(".it")!.lastChild!, 0);
+    range.setEnd(document.querySelector(".it")!.lastChild!, 1);
+    return range.getBoundingClientRect().width;
+  });
+  expect(space).toBeGreaterThan(5);
+  expect((await tiesOf(p, ".it", "frame", variables, "Light")).fields.itemSpacing?.value).toBeCloseTo(space, 1);
+  // So it isn't one of the words too.
+  const { layer } = await drawn(`${font()} ${css} .it{font-family:"Fern Sans"}`, html, [{ name: "icon", kind: "frame", at: "i" }, { name: "words", kind: "text", style: "Small" }]);
+  expect(layer("words").words).toBe("Save");
+});
+
+test("words with a link or a bold word among them are one line of words, not things in a row", async () => {
+  const said = async (html: string, layers: MapLayer[] = [{ name: "words", kind: "text", style: "Small" }]) => {
+    const { tree, layer } = await drawn(`${font()} .it{width:200px;font:10px/12px "Fern Sans"} b,a{font-weight:400}`, `<p class="it">${html}</p>`, layers);
+    return [layer("words").words, tree.fields.itemSpacing?.value, tree.note];
+  };
+  expect(await said("Saved <b>3 files</b>, see <a>them</a>.")).toEqual(["Saved 3 files, see them.", undefined, undefined]);
+  expect(await said("One<br>Two")).toEqual(["One\nTwo", undefined, undefined]);
+  // A link with a layer of its own is a thing beside them.
+  expect(await said("Need help? <a>Write to us</a>", [{ name: "words", kind: "text", style: "Small" }, { name: "link", kind: "text", at: "a", style: "Small" }])).toEqual(["Need help?", 6, undefined]);
+});
+
+test("lines the code keeps are kept, and the room it is written with isn't", async () => {
+  const words = async (css: string) => (await drawn(`${font()} .it{width:200px;font:10px/12px "Fern Sans";${css}}`, '<p class="it">  One   two\n      Three</p>', [{ name: "words", kind: "text", style: "Small" }])).layer("words").words;
+  expect(await words("")).toBe("One two Three");
+  expect(await words("white-space:pre-line")).toBe("One two\nThree");
+  expect(await words("white-space:pre-wrap")).toBe("  One   two\n      Three");
+});
+
+test("what CSS does to words that Figma isn't told of is said", async () => {
+  const notes = async (css: string, words = "One") => (await tiesOf(await show(`.it{width:60px;font:10px/12px "Fern Sans";${css}}`, `<p class="it">${words}</p>`), ".it", "text", variables, "Light")).notes;
+  for (const css of ["font-variant-caps:small-caps", "word-spacing:8px", "text-indent:20px", "writing-mode:vertical-rl"]) expect(await notes(css), css).toEqual([expect.stringMatching(css.split(":")[0])]);
+  // Where lines break shows only in more than one.
+  expect([await notes("text-wrap:balance"), await notes("text-wrap:balance", "Words on two lines")]).toEqual([[], [expect.stringMatching(/text-wrap/)]]);
+  expect(await notes("", "Words on two lines")).toEqual([]);
+});
+
+test("a table's cells are as wide as the table makes them", async () => {
+  const { layer } = await drawn("table{border-spacing:0;width:300px} td{padding:6px 8px} b{display:block;height:4px} .one b{width:40px} .two b{width:20px}", '<table><tr class="it"><td class="one"><b></b></td><td class="two"><b></b></td></tr></table>', ["one", "two"].map((name) => ({ name, kind: "frame", at: `.${name}`, layers: [{ name: "mark", kind: "frame", at: `.${name} b` }] })));
+  const [one, two] = ["one", "two"].map((name) => Number(layer(name).fields.width?.value));
+  expect(one + two).toBeCloseTo(300, 0);
+  expect(one).toBeGreaterThan(two + 20);
+});
+
+test("a row with nothing to spread is packed: something in it takes what is left", async () => {
+  const main = async (css: string) => (await drawn(`.it{display:flex;justify-content:space-between;gap:8px;width:200px} b,i{width:20px;height:8px} ${css}`, '<div class="it"><b></b><i></i></div>', [{ name: "b", kind: "frame", at: "b" }, { name: "i", kind: "frame", at: "i" }])).tree.fields.primaryAxisAlignItems.value;
+  expect([await main(""), await main("b{flex:1}")]).toEqual(["SPACE_BETWEEN", "MIN"]);
+  // Or it is as long as what it holds.
+  const inner = await drawn(".it{display:flex} u{display:flex;justify-content:space-between;gap:8px} b,i{width:20px;height:8px}", '<div class="it"><u><b></b><i></i></u></div>', [{ name: "row", kind: "frame", at: "u", layers: [{ name: "b", kind: "frame", at: "b" }, { name: "i", kind: "frame", at: "i" }] }]);
+  expect(values(inner.layer("row").fields, "primaryAxisAlignItems", "itemSpacing", "width")).toEqual(["MIN", 8, undefined]);
+});
+
+test("a layer said to fill what is as wide as what it holds keeps its own size, and that is said", async () => {
+  const two = async (css: string) => (await drawn(`.it{display:inline-flex} b,i{width:20px;height:8px} ${css}`, '<div class="it"><b></b><i></i></div>', [{ name: "b", kind: "frame", at: "b", fill: true }, { name: "i", kind: "frame", at: "i" }])).layer("b");
+  const [free, wide] = [await two(""), await two(".it{width:90px}")];
+  expect([values(free.fields, "layoutSizingHorizontal", "width"), free.note]).toEqual([[undefined, 20], expect.stringMatching(/nothing left to fill/)]);
+  expect([values(wide.fields, "layoutSizingHorizontal"), wide.note]).toEqual([["FILL"], undefined]);
+  // A slot that takes its row's layout fills it both ways, and down only one that has a height.
+  const slot = async (css: string) => values((await drawn(`.it{width:90px;${css}}`, '<div class="it"></div>', [{ name: "Body", kind: "slot", prop: "Body", fill: true }])).layer("Body").fields, "layoutSizingHorizontal", "layoutSizingVertical");
+  expect([await slot(""), await slot("height:60px")]).toEqual([["FILL", undefined], ["FILL", "FILL"]]);
+});
+
+test("only an <svg> can be a drawing: where the map names another element, the one in it is asked for", async () => {
+  const stops = (html: string) => drawn("b,i{display:block;width:8px;height:8px}", `<div class="it">${html}</div>`, [{ name: "mark", kind: "shape", at: "b" }]).then(() => "drawn", (e: Error) => e.message);
+  expect(await stops('<b><svg viewBox="0 0 8 8"><path d="M0 0h8v8z"/></svg></b>')).toMatch(/^mark is a drawing.*<b>.*at the <svg> in it/);
+  expect(await stops("<b></b>")).toMatch(/^mark is a drawing.*map it as a frame/);
+});
+
+for (const [css, says] of [
+  ["mask-image:linear-gradient(#000,transparent)", /mask/],
+  ["clip-path:circle(40%)", /clip-path/],
+  ["filter:brightness(.5)", /filter/],
+  ["background-clip:content-box;padding:4px", /background-clip/],
+  ["border:4px solid transparent;border-image:linear-gradient(red,blue) 1", /border-image/],
+  ["text-shadow:1px 1px 0 red", /text-shadow/],
+] as const) {
+  test(`${css.split(":")[0]} is said: Figma isn't told of it`, async () => {
+    expect((await box(`.it{background:var(--red);${css}}`, two)).notes).toEqual([expect.stringMatching(says)]);
+  });
+}
+
+test("a size is the one the browser draws, where the CSS says another", async () => {
+  const at = async (css: string) => {
+    const { layer } = await drawn(`.it{width:200px} b,i{display:block;height:8px} ${css}`, '<div class="it"><b></b><i></i></div>', [{ name: "b", kind: "frame", at: "b" }, { name: "i", kind: "frame", at: "i" }]);
+    return values(layer("b").fields, "layoutSizingHorizontal", "width", "height");
+  };
+  // A rule: nothing high, and a line.
+  expect(await at("b{height:0;border-top:1px solid var(--ink)}")).toEqual(["FILL", undefined, 1]);
+  // Two that are given more than there is.
+  expect(await at(".it{display:flex} b,i{width:150px}")).toEqual([undefined, 100, 8]);
+  // It grows with its box, and is narrower than it.
+  expect(await at("b{width:calc(100% - 40px)}")).toEqual([undefined, 160, 8]);
+});
+
+test("an element that has no box of its own isn't measured as one, and that is said", async () => {
+  const { layer } = await drawn("body{padding:20px} .it{display:flex;gap:4px} u{display:contents} b,i{width:8px;height:8px}", '<div class="it"><u><b></b><i></i></u></div>', [{ name: "both", kind: "frame", at: "u", layers: [{ name: "b", kind: "frame", at: "b" }, { name: "i", kind: "frame", at: "i" }] }]);
+  expect(values(layer("both").fields, "paddingLeft", "paddingTop")).toEqual([undefined, undefined]);
+  expect(layer("both").note).toMatch(/display: contents/);
+});
+
+test("an element the map leaves out, and that has room or a row of its own, is said", async () => {
+  const note = async (css: string) => (await drawn(`b{display:block;width:8px;height:8px} ${css}`, '<div class="it"><div class="body"><b></b></div></div>', [{ name: "mark", kind: "frame", at: ".body b" }])).tree.note;
+  expect(await note(".body{padding:12px}")).toMatch(/leaves out .*body/);
+  expect(await note(".body{background:var(--red)}")).toMatch(/leaves out .*body/);
+  expect(await note("")).toBeUndefined();
+});
+
+test("what shows in a part and no layer draws is said: words, a field's too, drawings and pictures", async () => {
+  const note = async (html: string, layers: MapLayer[] = []) => (await drawn(`${font()} .it{font:10px/12px "Fern Sans"} p{margin:0} .off{position:absolute;width:1px;height:1px;overflow:hidden} svg{display:block;width:8px;height:8px}`, html, layers)).tree.note;
+  const one: MapLayer = { name: "one", kind: "text", at: ".one", style: "Small" };
+  expect(await note('<div class="it">Saved</div>')).toBe('Its map leaves out "Saved": no layer draws that.');
+  expect(await note('<div class="it"><p class="one">One</p><p>Two <b>three</b></p><svg viewBox="0 0 8 8"><path d="M0 0h8v8z"/></svg></div>', [one])).toBe('Its map leaves out "Two three" and an <svg>: no layer draws that.');
+  expect(await note('<input class="it" value="ada">')).toMatch(/leaves out "ada"/);
+  // What nobody sees is none, nor what is in a copy, or in a slot: with a place of its own, or taking its row's.
+  expect(await note('<div class="it"><p class="one">One</p><span class="off">Close</span><p style="visibility:hidden">Two</p></div>', [one])).toBeUndefined();
+  for (const at of [".body", undefined]) expect(await note('<div class="it"><p class="one">One</p><div class="body"><p>Any</p></div></div>', [one, { name: "Content", kind: "slot", prop: "Content", at }]), at).toBeUndefined();
+});
+
+test("things under one another have no line of words to stand on: only a row in Figma has", async () => {
+  expect(values((await box(".it{display:flex;align-items:baseline}", two)).fields, "layoutMode", "counterAxisAlignItems")).toEqual(["HORIZONTAL", "BASELINE"]);
+  expect(values((await box(".it{display:flex;flex-direction:column;align-items:baseline}", two)).fields, "layoutMode", "counterAxisAlignItems")).toEqual(["VERTICAL", "MIN"]);
 });

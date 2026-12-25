@@ -90,7 +90,7 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
     quiet = true;
   }
   const inRow = !at.loose && (layer.place ?? "row") === "row" && inARow(node);
-  await settle(walk, node, at.label, at.key, [...(at.loose ? [] : [shown(node)]), ...(inRow ? [rowSetting(node as Frame, true)] : []), ...settingsOf(walk, layer, node)], quiet);
+  await settle(walk, node, at.label, at.key, [...(at.loose ? [] : [shown(node, layer.hidden)]), ...(inRow ? [rowSetting(node as Frame, true)] : []), ...settingsOf(walk, layer, node)], quiet);
   if (layer.kind === "shape") {
     const drawing = (node as FrameNode).children;
     for (const [i, v] of drawing.entries()) {
@@ -140,7 +140,7 @@ function rowSetting(n: Frame, inside: boolean): Setting {
 }
 
 /** On by default. The browser shows no part that is hidden, so none in the kit is. */
-const shown = (n: SceneNode): Setting => ({ field: "visible", want: "shown", now: () => (n.visible ? "shown" : "hidden"), set: () => void (n.visible = true) });
+const shown = (n: SceneNode, hidden = false): Setting => ({ field: "visible", want: hidden ? "hidden" : "shown", now: () => (n.visible ? "shown" : "hidden"), set: () => void (n.visible = !hidden) });
 
 /** Draws what a layer holds, or a slot of a copy, each in its place. What a person added there stays, and Check names it. */
 async function drawInside(walk: Walk, parent: Parent, layers: Keyed[], at: At, slot?: { copy: InstanceNode; of: string; name: string }) {
@@ -517,7 +517,7 @@ function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
   // Figma keeps the underline of words that come from a property with the property, so it is put right there.
   settings.push(...(layer.prop === undefined ? underline : underline.map((s) => ({ ...s, set: () => void walk.underlined.add(n.id) }))));
   const cut = fields.textTruncation ? "ENDING" : "DISABLED";
-  const lines = fields.textTruncation ? 1 : null;
+  const lines = fields.textTruncation ? Number(fields.maxLines?.value ?? 1) : null;
   const short: Setting[] = [
     { field: "textTruncation", want: cut, why: reason(fields.textTruncation), now: () => n.textTruncation, set: () => void (n.textTruncation = cut) },
     { field: "maxLines", want: lines, now: () => n.maxLines, set: () => void (n.maxLines = lines) },

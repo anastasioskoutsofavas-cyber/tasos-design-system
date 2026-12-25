@@ -1,6 +1,6 @@
 // Compare: each look of each part against the code. The sizes are measured here; the pictures are for a person's eye,
 // the code's from the kit's folder and Figma's its own export.
-import { lookName, type Kit, type Rgba } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
+import { lookName, standsOn, type Kit, type Rgba } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { keyOf } from "./keys.ts";
 import { say } from "./settle.ts";
 
@@ -68,7 +68,7 @@ export async function compareSizes(kit: Kit): Promise<Compared[]> {
 /** The paper of a theme, through any links to the colour itself. */
 function paperOf(kit: Kit, theme: string) {
   const byKey = new Map(kit.variables.map((v) => [v.key, v.value]));
-  let value = byKey.get(`Colour ${theme.toLowerCase()}/${kit.ground.paper}`);
+  let value = byKey.get(standsOn(kit, theme).paper);
   while (typeof value === "object" && "link" in value) value = byKey.get(value.link);
   return say(value as Rgba);
 }

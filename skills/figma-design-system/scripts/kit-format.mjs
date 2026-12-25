@@ -43,7 +43,7 @@ export const FORMAT = 2;
  * nor strokes has its colours in its `path`. Its line lies inside its edge and takes room, unless `fields.strokeAlign`
  * says which side it is on: the code then draws it as a shadow, which takes none.
  * @typedef {{
- *   name: string, kind: "frame" | "text" | "shape" | "copy" | "slot", place?: "row" | "centred" | "outside" | "own",
+ *   name: string, kind: "frame" | "text" | "shape" | "copy" | "slot", hidden?: boolean, place?: "row" | "centred" | "outside" | "own",
  *   fields: Record<string, Value<number | string>>, fills?: Value<Rgba>[], strokes?: Value<Rgba>[],
  *   words?: string, prop?: string, style?: string, path?: string, of?: string, look?: Look,
  *   set?: Record<string, string>, slots?: Record<string, Layer[]>, note?: string, layers?: Layer[],
@@ -61,16 +61,22 @@ export const FORMAT = 2;
  * }} Component
  */
 /** @typedef {{ key: string, name: string, theme: "Light" | "Dark", tree: Layer }} Example */
+/** The colours, by their key without its collection, that the parts are shown on and labelled in; `dark`: the dark theme's own, where it takes others. @typedef {{ paper: string, ink: string, dark?: { paper: string, ink: string } }} Ground */
 /**
  * @typedef {{
- *   format: 2, project: string, version: string, commit: string, ground: { paper: string, ink: string }, chosenFonts: string[],
+ *   format: 2, project: string, version: string, commit: string, ground: Ground, chosenFonts: string[],
  *   variables: Variable[], skipped: Skipped[], textStyles: TextStyle[], components: Component[], examples: Example[],
- * }} Kit `ground`: the colours, by their key without its collection, that the parts are shown on and labelled in;
- *   `chosenFonts`: those a person chose, where the code's own come with a computer
+ * }} Kit `chosenFonts`: the fonts a person chose, where the code's own come with a computer
  */
 
 const LISTS = /** @type {const} */ (["chosenFonts", "variables", "skipped", "textStyles", "components", "examples"]);
 const KIND = { COLOR: "object", FLOAT: "number", STRING: "string", BOOLEAN: "boolean" };
+
+/** The colours a theme's looks are shown on and labelled in, by their keys. @param {Pick<Kit, "ground">} kit @param {string} theme */
+export function standsOn({ ground }, theme) {
+  const { paper, ink } = (theme === "Dark" && ground.dark) || ground;
+  return { paper: `Colour ${theme.toLowerCase()}/${paper}`, ink: `Colour ${theme.toLowerCase()}/${ink}` };
+}
 
 /** Where Figma can offer a variable of each kind to someone choosing one. It refuses any other, and there a drawing would stop. @type {Record<"COLOR" | "FLOAT" | "STRING", string[]>} */
 export const OFFERED = {
@@ -128,9 +134,9 @@ export function checkKit(given, project) {
   const parts = byKey(kit.components, problems);
   byKey(kit.examples, problems);
 
-  for (const name of [kit.ground?.paper, kit.ground?.ink]) {
-    if (!variables.has(`Colour light/${name}`)) problems.push(`The parts are shown on a paper and in an ink (ground), and ${name} isn't a colour in the kit.`);
-  }
+  const { paper, ink, dark = { paper, ink } } = kit.ground ?? {};
+  const lost = [["light", paper], ["light", ink], ["dark", dark.paper], ["dark", dark.ink]].filter(([theme, name]) => !variables.has(`Colour ${theme}/${name}`));
+  for (const name of new Set(lost.map(([, name]) => name))) problems.push(`The parts are shown on a paper and in an ink (ground), and ${name} isn't a colour in the kit.`);
   if (!kit.textStyles.length) problems.push("The kit has no text style, and the names on the page are written in one. Add a part with words in it.");
   for (const v of kit.variables) {
     if (typeof v.value === "object" && "link" in v.value) {

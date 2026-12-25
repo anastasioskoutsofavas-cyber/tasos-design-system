@@ -338,17 +338,22 @@ function namer(all) {
   };
 }
 
+/** What each token is in the end, through any links to others, by its key. @param {readonly Variable[]} variables */
+export function endsOf(variables) {
+  const byKey = new Map(variables.map((v) => [v.key, v.value]));
+  /** @param {Variable["value"] | undefined} v @returns {unknown} */
+  const real = (v) => (typeof v === "object" && "link" in v ? real(byKey.get(v.link)) : v);
+  return (/** @type {string} */ key) => JSON.stringify(real(byKey.get(key)));
+}
+
 /**
  * What is wrong when the dark theme changes no colour: its switch in the settings doesn't work here, and a kit made all
  * the same would call the light colours dark.
  * @param {readonly Variable[]} variables @param {import("./browser.mjs").Dark} dark @param {readonly Skipped[]} [skipped] @returns {string | undefined}
  */
 export function sameInBoth(variables, dark, skipped = []) {
-  const byKey = new Map(variables.map((v) => [v.key, v.value]));
-  /** @param {Variable["value"] | undefined} v @returns {unknown} */
-  const real = (v) => (typeof v === "object" && "link" in v ? real(byKey.get(v.link)) : v);
-  const light = new Map(variables.filter((v) => v.collection === "Colour light").map((v) => [v.name, JSON.stringify(real(v.value))]));
-  if (variables.some((v) => v.collection === "Colour dark" && light.get(v.name) !== JSON.stringify(real(v.value)))) return;
+  const end = endsOf(variables);
+  if (variables.some((v) => v.collection === "Colour dark" && end(v.key) !== end(v.key.replace("Colour dark", "Colour light")))) return;
   const half = skipped.filter((s) => s.reason.startsWith(ONLY_DARK)).map((s) => s.css);
   if (half.length && dark !== "computer" && !("off" in dark)) {
     const [attribute, on] = "class" in dark ? ["class", dark.class] : [dark.attribute, dark.on];

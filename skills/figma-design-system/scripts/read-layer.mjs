@@ -6,7 +6,7 @@
  * @typedef {{ c: string, css: string, says?: string }} RawColour
  * @typedef {{
  *   fields: Record<string, RawValue>, fills: RawColour[], strokes: RawColour[], notes: string[], path?: string, painted?: boolean, over?: number,
- *   ring?: { fields: Record<string, RawValue>, strokes: RawColour[] },
+ *   ring?: { fields: Record<string, RawValue>, strokes: RawColour[] }, wears?: string[], its?: Record<string, RawValue>,
  *   flats?: Record<string, { spread: RawValue, colour: RawColour, text: string, inset?: boolean, covers?: boolean }>,
  * }} Raw `over`: standing in a line of text, how much further it reaches in Figma, above and below, where a box is as tall as its line. A drawing in several colours has them in its `path`, and `painted`.
  *   `flats`: its shadows that are neither soft nor moved, each by its place in the list, which stays when another comes or goes
@@ -14,7 +14,7 @@
 
 /**
  * @param {Element} el
- * @param {"frame" | "text" | "shape"} kind
+ * @param {import("./measure.mjs").Kind} kind
  * @returns {Raw}
  */
 export function readLayer(el, kind) {
@@ -24,6 +24,9 @@ export function readLayer(el, kind) {
   const raw = { fields: {}, fills: [], strokes: [], notes: [] };
   const { fields } = raw;
   const seen = (/** @type {string} */ c) => c !== "none" && c !== "transparent" && !/^rgba\(.*, 0\)$|\/ 0\)$/.test(c);
+  const SIDES = ["top", "right", "bottom", "left"];
+  /** How wide a line is at a side. The browser gives one that isn't drawn a width of its own, so its style is asked first. @param {CSSStyleDeclaration} d @param {string} side */
+  const lineAt = (d, side) => (/none|hidden/.test(d.getPropertyValue(`border-${side}-style`)) ? 0 : parseFloat(d.getPropertyValue(`border-${side}-width`)));
   /** A colour as red, green and blue, whatever space it is written in: what a token is read as, too. */
   const rgb = (/** @type {string} */ c) => {
     if (!/^(?!rgba?\(|url\()[a-z-]+\(/.test(c)) return c;
@@ -41,11 +44,11 @@ export function readLayer(el, kind) {
     fields.fontSize = { n: parseFloat(s.fontSize), css: "font-size" };
     fields.lineHeight = s.lineHeight === "normal" ? { n: "AUTO", css: "line-height" } : { n: parseFloat(s.lineHeight), css: "line-height" };
     fields.fontWeight = { n: Number(s.fontWeight), css: "font-weight" };
-    if (s.letterSpacing !== "normal") fields.letterSpacing = { n: parseFloat(s.letterSpacing), css: "letter-spacing" };
+    if (s.letterSpacing !== "normal") fields.letterSpacing = { n: (parseFloat(s.letterSpacing) * (s.letterSpacing.endsWith("%") ? parseFloat(s.fontSize) : 100)) / 100, css: "letter-spacing" };
     underline();
     const cased = { uppercase: "UPPER", lowercase: "LOWER", capitalize: "TITLE" }[s.textTransform];
     if (cased) fields.textCase = { n: cased, css: "text-transform" };
-    const align = { center: "CENTER", right: "RIGHT", end: s.direction === "rtl" ? "LEFT" : "RIGHT", justify: "JUSTIFIED" }[s.textAlign];
+    const align = { start: s.direction === "rtl" ? "RIGHT" : undefined, center: "CENTER", right: "RIGHT", end: s.direction === "rtl" ? "LEFT" : "RIGHT", justify: "JUSTIFIED" }[s.textAlign];
     if (align) fields.textAlignHorizontal = { n: align, css: "text-align" };
     // Words on several lines break where their block ends.
     const tops = new Set();
@@ -64,8 +67,37 @@ export function readLayer(el, kind) {
     }
     if (s.fontStyle !== "normal") raw.notes.push("Its words are in italics; they are drawn upright.");
     if (s.textOverflow === "ellipsis") fields.textTruncation = { n: "ENDING", css: "text-overflow" };
-    raw.fills.push({ c: rgb(s.color), css: "color" });
+    if (/^\d+$/.test(s.webkitLineClamp)) {
+      fields.textTruncation = { n: "ENDING", css: "-webkit-line-clamp" };
+      fields.maxLines = { n: Number(s.webkitLineClamp), css: "-webkit-line-clamp" };
+    }
+    raw.wears = Object.entries({
+      "a background": seen(s.backgroundColor) || s.backgroundImage !== "none",
+      padding: SIDES.some((side) => parseFloat(s.getPropertyValue(`padding-${side}`))),
+      "a line round it": SIDES.some((side) => lineAt(s, side)) || s.boxShadow !== "none",
+      "a turn or another size (transform)": [s.transform, s.rotate, s.scale].some((v) => v !== "none"),
+    }).flatMap(([what, has]) => (has ? [what] : []));
+    // What does nothing, a browser says in one of these ways.
+    const does = ["font-variant-caps", "word-spacing", "text-indent", "writing-mode", ...(tops.size > 1 ? ["text-wrap-style"] : [])].filter((css) => !/^(|normal|0px|horizontal-tb|auto)$/.test(s.getPropertyValue(css)));
+    if (does.length) raw.notes.push(`What ${does.join(" and ")} does to its words isn't drawn.`);
+    if (s.display !== "inline" && /^[\d.]+px$/.test(String(typed.get("width")))) raw.its = { width: { n: el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), css: "width" } };
+    before("words");
+    raw.fills.push({ c: rgb(el.matches("input,textarea") && !(/** @type {HTMLInputElement} */ (el).value) ? getComputedStyle(el, "::placeholder").color : s.color), css: "color" });
     return raw;
+  }
+
+  /** What stands before and after what an element holds, by its CSS alone. */
+  function before(/** @type {string} */ what) {
+    for (const which of ["::before", "::after"]) {
+      const p = getComputedStyle(el, which);
+      if (["none", "normal"].includes(p.content) || p.display === "none" || p.opacity === "0" || p.visibility !== "visible") continue;
+      const size = parseFloat(p.width) > 0 && parseFloat(p.height) > 0;
+      const line = SIDES.some((side) => lineAt(p, side));
+      const paints = (size || line) && (seen(p.backgroundColor) || p.backgroundImage !== "none" || line || p.boxShadow !== "none");
+      const room = size && !/absolute|fixed/.test(p.position);
+      if (!/^(""|none)?$/.test(p.content.replace(/ \/ .*/, "")) || paints || room) raw.notes.push(`What its CSS puts ${which === "::before" ? "before" : "after"} its ${what} (${which}) isn't drawn.`);
+    }
+    if (s.display.includes("list-item") && s.listStyleType !== "none") raw.notes.push("Its marker (list-style) isn't drawn.");
   }
 
   /**
@@ -105,15 +137,21 @@ export function readLayer(el, kind) {
   for (const [field, css] of /** @type {const} */ ([["width", "width"], ["height", "height"], ["minWidth", "min-width"], ["minHeight", "min-height"], ["maxWidth", "max-width"], ["maxHeight", "max-height"]])) {
     const v = String(typed.get(css));
     const round = s.boxSizing === "border-box" || kind === "shape" ? 0 : (/width/.test(css) ? ["left", "right"] : ["top", "bottom"]).reduce((n, side) => n + px(`padding-${side}`, `border-${side}-width`), 0);
-    if (/^[\d.]+px$/.test(v)) {
+    const used = parseFloat(s.getPropertyValue(css));
+    const own = field === "width" || field === "height";
+    if (own && s.display === "inline" && !el.matches("svg,img,video,canvas,input,select,textarea")) continue;
+    if (own && /^[\d.]+px$/.test(v) && Math.abs(used - parseFloat(v)) > 0.5) {
+      fields[field] = { n: used + round, css: "", says: `as it is drawn; its CSS says ${v}` };
+    } else if (/^[\d.]+px$/.test(v)) {
       if (parseFloat(v) || field === "width" || field === "height") fields[field] = { n: parseFloat(v) + round, css, ...(round ? { says: "with its padding and border" } : {}) };
     } else if (field === "maxWidth" && v !== "none" && el instanceof HTMLElement) {
       // A share of its place: what it comes to where it is drawn.
       fields[field] = { n: given(el, { "max-width": "none", width: v }, () => parseFloat(s.width)) + round, css, says: "worked out where it is drawn" };
     }
   }
+  if (kind !== "shape") before("content");
   // What a browser cuts off in a field is only its own words: nothing a layer holds, and not its ring.
-  if (kind === "frame" && s.overflowX !== "visible" && !el.matches("input, select, textarea")) fields.overflow = { n: "HIDDEN", css: "overflow-x" };
+  if (kind !== "shape" && s.overflowX !== "visible" && !el.matches("svg, input, select, textarea")) fields.overflow = { n: "HIDDEN", css: "overflow-x" };
   const turned = /^matrix\(([^,]+), ([^,]+), ([^,]+), ([^,]+),/.exec(s.transform);
   if (s.transform.startsWith("matrix3d") || (turned && turned.slice(1).join() !== "1,0,0,1") || s.rotate !== "none" || s.scale !== "none") {
     raw.notes.push("It is turned or made larger or smaller (transform), which isn't drawn.");
@@ -126,12 +164,23 @@ export function readLayer(el, kind) {
     const by = box?.width && shown ? shown / box.width : 1;
     const copy = /** @type {SVGSVGElement} */ (svg.cloneNode(true));
     const DRAWS = "path,circle,rect,line,polyline,polygon,ellipse";
+    const KEPT = "defs,clipPath,mask,symbol,pattern,marker";
+    /** A colour as Figma reads it in a drawing: color(srgb …) would come out black. @param {string} c */
+    const written = (c) => {
+      const [r, g, b, a = 1] = (/^color\(srgb ([^)]*)\)$/.exec(rgb(c))?.[1] ?? "").split(/[ /]+/).map((n) => Math.min(1, Math.max(0, Number(n) || 0)));
+      const all = [r, g, b].map((n) => Math.round(n * 255)).join(", ");
+      return g === undefined ? rgb(c) : a < 1 ? `rgba(${all}, ${a})` : `rgb(${all})`;
+    };
     const copies = copy.querySelectorAll(DRAWS);
+    // Each element beside its copy, before any is taken out.
+    const both = [...svg.querySelectorAll("*")].map((e, i) => /** @type {const} */ ([e, copy.querySelectorAll("*")[i]]));
+    let dashed = false;
     // What paints a drawing is asked of its pieces, since that is where a stylesheet may say it.
     const pieces = [...svg.querySelectorAll(DRAWS)].flatMap((e, i) => {
-      if (e.closest("defs,clipPath,mask,symbol,pattern,marker")) return [];
+      if (e.closest(KEPT)) return [];
       const p = getComputedStyle(e);
       const [fill, stroke] = [seen(p.fill) ? rgb(p.fill) : "none", seen(p.stroke) && parseFloat(p.strokeWidth) ? rgb(p.stroke) : "none"];
+      if (stroke !== "none" && p.strokeDasharray !== "none") dashed = true;
       if ((fill === "none" && stroke === "none") || p.display === "none" || p.visibility === "hidden") {
         copies[i].remove();
         return [];
@@ -142,7 +191,22 @@ export function readLayer(el, kind) {
     const [one] = pieces;
     const alike = pieces.every((p) => p.fill === one.fill && p.stroke === one.stroke && p.line === one.line && p.faint.every((n) => n === "1") && !/^url/.test(p.fill + p.stroke));
     const linked = /#/.test(copy.innerHTML);
+    const PLAIN = { "stroke-dasharray": "none", "stroke-dashoffset": "0px", "fill-rule": "nonzero", "clip-rule": "nonzero" };
+    for (const [e, c] of both) {
+      const own = getComputedStyle(e);
+      if (e.localName === "stop") {
+        c.setAttribute("stop-color", written(own.stopColor));
+        c.setAttribute("stop-opacity", own.stopOpacity);
+        c.removeAttribute("style");
+      }
+      if (e.closest(KEPT)) continue;
+      if (own.display === "none") c.remove();
+      for (const [a, none] of Object.entries(PLAIN)) if (own.getPropertyValue(a) !== none) c.setAttribute(a, own.getPropertyValue(a));
+      if (!e.matches(DRAWS) && own.opacity !== "1") c.setAttribute("opacity", own.opacity);
+      if (own.transform !== "none" && !e.hasAttribute("transform")) raw.notes.push("A piece of it is turned or moved by a stylesheet (transform), which isn't drawn.");
+    }
     for (const e of [copy, ...copy.querySelectorAll("*")]) {
+      if (e.closest(KEPT)) continue;
       for (const a of [...e.attributes]) if (/^(class|style|role|focusable|aria-.*|data-.*)$/.test(a.name) || (a.name === "id" && !linked)) e.removeAttribute(a.name);
       if (alike) for (const a of ["fill", "stroke", "stroke-width"]) e.removeAttribute(a);
     }
@@ -152,6 +216,11 @@ export function readLayer(el, kind) {
     const { join, cap } = one ?? { join: s.strokeLinejoin, cap: s.strokeLinecap };
     if (join !== "miter") copy.setAttribute("stroke-linejoin", join);
     if (cap !== "butt") copy.setAttribute("stroke-linecap", cap);
+    for (const p of pieces) {
+      if (p.join !== join) p.copy.setAttribute("stroke-linejoin", p.join);
+      if (p.cap !== cap) p.copy.setAttribute("stroke-linecap", p.cap);
+    }
+    if (seen(s.backgroundColor) || px("padding-left", "padding-right", "padding-top", "padding-bottom")) raw.notes.push("The drawing has a background or room round it of its own, which isn't drawn. Map its element as a frame too.");
     if (!one) raw.notes.push("It has no lines or fills of its own that can be drawn.");
     else if (alike) {
       const says = one.fill === (seen(s.fill) ? rgb(s.fill) : "none") && one.stroke === (seen(s.stroke) ? rgb(s.stroke) : "none") ? undefined : "set on its pieces";
@@ -167,10 +236,11 @@ export function readLayer(el, kind) {
         // A pattern or a gradient of its own stays as its markup has it.
         for (const [a, v] of [["fill", fill], ["stroke", stroke], ["stroke-width", String(line)], ["opacity", faint[0]], ["fill-opacity", faint[1]], ["stroke-opacity", faint[2]]]) {
           if (v === "1" && /opacity/.test(a)) e.removeAttribute(a);
-          else if (!/^url/.test(v)) e.setAttribute(a, v);
+          else if (!/^url/.test(v)) e.setAttribute(a, /^(fill|stroke)$/.test(a) ? written(v) : v);
         }
       }
     }
+    if (dashed) raw.notes.push("Its line is dashed (stroke-dasharray), and Figma cuts it elsewhere: a ring comes out in four pieces. Draw what shows of it as a path of its own.");
     if (copy.querySelector("use")) raw.notes.push("It shows a drawing kept elsewhere in the page (use), which isn't drawn.");
     raw.path = copy.outerHTML;
     return raw;
@@ -189,16 +259,18 @@ export function readLayer(el, kind) {
   if (radii.every((r) => r === radii[0])) {
     if (radii[0]) fields.cornerRadius = { n: radii[0], css: corners[0] };
   } else corners.forEach((c, i) => void (fields[["topLeft", "topRight", "bottomLeft", "bottomRight"][i] + "Radius"] = { n: radii[i], css: c }));
+  const drawnAs = el.getBoundingClientRect();
+  if (corners.some((c) => / /.test(s.getPropertyValue(c)) || (/%/.test(s.getPropertyValue(c)) && Math.abs(drawnAs.width - drawnAs.height) > 1))) raw.notes.push("Its corners are ovals: they reach further one way than the other. Figma draws them round.");
   // A browser that doesn't know the property says nothing of it.
   const other = (/** @type {string} */ c) => !/^(round|superellipse\(1\))?$/.test(s.getPropertyValue(c.replace("border", "corner").replace("radius", "shape")));
   if (corners.some((c, i) => radii[i] && other(c))) raw.notes.push("Its corners aren't round (corner-shape); they are drawn round.");
 
-  // The browser gives a line that isn't drawn a width of its own, so its style is asked first.
-  const width = (/** @type {string} */ side) => ({ n: parseFloat(s.getPropertyValue(`border-${side.toLowerCase()}-width`)), css: `border-${side.toLowerCase()}-width` });
-  const lines = ["Top", "Right", "Bottom", "Left"].filter((side) => !/none|hidden/.test(s.getPropertyValue(`border-${side.toLowerCase()}-style`)) && width(side).n > 0);
+  const width = (/** @type {string} */ side) => ({ n: lineAt(s, side.toLowerCase()), css: `border-${side.toLowerCase()}-width` });
+  const lines = ["Top", "Right", "Bottom", "Left"].filter((side) => width(side).n > 0);
   const shown = lines.filter((side) => seen(s.getPropertyValue(`border-${side.toLowerCase()}-color`)));
   // One that nobody sees takes its room all the same: as a line of no colour, or beside one that is seen, as padding.
   const sides = shown.length ? shown : lines;
+  if (shown.length && shown.length < lines.length && !(el.clientWidth && el.clientHeight)) raw.notes.push("It is an arrow made of its own lines, which are drawn as a bar.");
   for (const side of lines) if (!sides.includes(side)) give(side, width(side).n, "a line nobody sees");
   if (sides.length === 4 && sides.every((side) => width(side).n === width("Top").n)) fields.strokeWeight = width("Top");
   else for (const side of sides) fields[`stroke${side}Weight`] = width(side);
@@ -209,8 +281,14 @@ export function readLayer(el, kind) {
     if (sides.some((side) => s.getPropertyValue(`border-${side.toLowerCase()}-style`) !== "solid")) raw.notes.push("Its line isn't solid; it is drawn solid.");
   }
 
+  if (el.matches("img,picture,video,canvas,iframe,object,embed")) raw.notes.push("It is a picture, which isn't drawn.");
+  if (s.appearance !== "none" && el.matches("progress,meter,input:is([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=date],[type=time],[type=month],[type=week],[type=datetime-local])")) raw.notes.push("The browser draws it itself, which isn't drawn here.");
+  if (s.appearance !== "none" && el.matches("select")) raw.notes.push("The browser draws its arrow itself, and sets its words a little further in: neither is drawn here.");
   if (seen(s.backgroundColor)) raw.fills.push({ c: rgb(s.backgroundColor), css: "background-color" });
   if (s.backgroundImage !== "none") raw.notes.push("It has a picture or a gradient behind it, which isn't drawn.");
+  const more = Object.entries({ "mask-image": "none", "clip-path": "none", filter: "none", "backdrop-filter": "none", "mix-blend-mode": "normal", "border-image-source": "none", "text-shadow": "none" }).filter(([css, none]) => ![none, ""].includes(s.getPropertyValue(css))).map(([css]) => css.replace("-source", ""));
+  if (s.backgroundClip !== "border-box" && (raw.fills.length || s.backgroundImage !== "none") && px("padding-left", "padding-right", "padding-top", "padding-bottom", "border-left-width", "border-right-width", "border-top-width", "border-bottom-width")) more.push("background-clip");
+  if (more.length) raw.notes.push(`What ${more.join(" and ")} does to it isn't drawn.`);
   const box = el.getBoundingClientRect();
   if (s.display === "inline" && s.lineHeight !== "normal") {
     const tall = ["line-height", "padding-top", "padding-bottom", "border-top-width", "border-bottom-width"].reduce((n, p) => n + parseFloat(s.getPropertyValue(p)), 0);
@@ -237,7 +315,12 @@ export function readLayer(el, kind) {
       fields: { strokeWeight: { n: parseFloat(s.outlineWidth), css: "outline-width" }, offset: { n: parseFloat(s.outlineOffset), css: "outline-offset" } },
       strokes: [{ c: rgb(s.outlineColor), css: "outline-color" }],
     };
-    if (raw.fields.cornerRadius) raw.ring.fields.cornerRadius = { ...raw.fields.cornerRadius };
+    const out = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth);
+    for (const f of ["cornerRadius", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"]) {
+      const corner = fields[f];
+      if (corner) raw.ring.fields[f] = !corner.n || Number(corner.n) >= 9999 || !out ? { ...corner } : { n: Math.max(0, Number(corner.n) + out), css: corner.css, says: "as the browser rounds an outline" };
+    }
+    if (s.outlineStyle !== "solid") raw.notes.push(`Its outline isn't solid (${s.outlineStyle}); it is drawn solid.`);
   }
   return raw;
 
@@ -246,7 +329,7 @@ export function readLayer(el, kind) {
     const was = e.getAttribute("style");
     for (const [p, v] of Object.entries(styles)) /** @type {HTMLElement} */ (e).style.setProperty(p, v, "important");
     const found = measure();
-    if (was === null) e.removeAttribute("style");
+    if (was === null) e.toggleAttribute("style", false);
     else e.setAttribute("style", was);
     return found;
   }
@@ -263,11 +346,16 @@ export function readLayer(el, kind) {
 
   /** How what it holds is laid out: what the CSS of a flex row says, or else what is seen of anything simple enough. */
   function layout() {
-    if (s.display === "inline") return;
+    if (el instanceof SVGElement) return;
+    if (s.display === "contents") return void raw.notes.push("It has no box of its own (display: contents). Map what is in it instead.");
+    if (s.display === "inline" && !el.childElementCount) return;
     const DIFFER = "The gaps between what it holds differ; Figma has one for all.";
+    const OTHERWISE = "One of the things it holds stands otherwise than the rest (align-self), which isn't drawn.";
     const APART = "What it holds stands away from its edges by margins of its own, which aren't drawn.";
     const flex = /flex/.test(s.display);
-    const items = [...el.childNodes].flatMap(placed);
+    const each = [...el.childNodes].flatMap(placed);
+    // Its own words are one thing, whatever elements stand among them.
+    const items = kind === "lines" && !flex && each.length > 1 ? [together(each)] : each;
     const [first, last] = [items[0], items[items.length - 1]];
     const down = flex ? s.flexDirection.startsWith("column") : items.length > 1 && items.every((b, i) => !i || b.y >= items[i - 1].y + items[i - 1].h - 0.5);
     const along = items.map((b) => (down ? { at: b.y, size: b.h } : { at: b.x, size: b.w }));
@@ -287,9 +375,9 @@ export function readLayer(el, kind) {
     const MARGIN = "a margin of what it holds";
 
     if (flex) {
-      const at = (/** @type {string} */ v) => (/center|space-(around|evenly)/.test(v) ? "CENTER" : /end/.test(v) ? "MAX" : "MIN");
+      const at = (/** @type {string} */ v) => (/center|space-(around|evenly)/.test(v) ? "CENTER" : /end|right/.test(v) ? "MAX" : "MIN");
       fields.layoutMode = { n: down ? "VERTICAL" : "HORIZONTAL", css: "display", says: "layout" };
-      fields.counterAxisAlignItems = { n: s.alignItems === "baseline" ? "BASELINE" : at(s.alignItems), css: "align-items", says: "layout" };
+      fields.counterAxisAlignItems = { n: s.alignItems === "baseline" && !down ? "BASELINE" : at(s.alignItems), css: "align-items", says: "layout" };
       // Pushed to the end of the row it is in, a row in Figma fills its place and sets what it holds at the end.
       const pushed = !down && String(typed.get("margin-left")) === "auto";
       fields.primaryAxisAlignItems = { n: s.justifyContent === "space-between" ? "SPACE_BETWEEN" : pushed ? "MAX" : at(s.justifyContent), css: pushed ? "margin-left" : "justify-content", says: "layout" };
@@ -298,18 +386,39 @@ export function readLayer(el, kind) {
       if (n) fields.itemSpacing = { n, css };
       if (s.flexDirection.endsWith("reverse")) return void raw.notes.push("What it holds is turned round on the page; it is drawn in the order of the code.");
       if (s.flexWrap !== "nowrap" && gaps.some((g) => g < -0.5)) return void raw.notes.push("What it holds runs over more than one line; it is drawn in one.");
+      if (along.some((b, i) => i && b.at < along[i - 1].at - 0.5)) return void raw.notes.push("What it holds is turned round on the page; it is drawn in the order of the code.");
       if (first) {
         const { room, differ } = margins((b, side) => b.m[side]);
         for (const [side, n] of Object.entries(room)) give(side, n, MARGIN);
         if (differ) raw.notes.push(APART);
       }
-      const auto = [...el.children].some((c) => ["left", "right", "top", "bottom"].some((side) => String(c.computedStyleMap().get(`margin-${side}`)) === "auto"));
-      if (s.justifyContent === "space-between" || auto || gaps.every((g) => Math.abs(g - n) < 0.1)) return;
-      if (even) spaced(gaps[0]);
-      else raw.notes.push(DIFFER);
+      const auto = (/** @type {Placed} */ b, /** @type {string} */ side) => b.auto.includes(side);
+      const word = (/** @type {string} */ n) => ({ n, css: "", says: "a margin that takes what is left (auto)" });
+      if (items.length === 1 && first.auto.length) {
+        const by = (/** @type {string} */ a, /** @type {string} */ b, /** @type {string} */ f) => auto(first, a) && void (fields[f] = word(auto(first, b) ? "CENTER" : "MAX"));
+        by(start, end, "primaryAxisAlignItems");
+        by(before, after, "counterAxisAlignItems");
+        return;
+      }
+      const pushes = items.flatMap((b) => b.auto);
+      if (items.length === 2 && pushes.length === 1 && (auto(last, start) || auto(first, end))) return void (gaps[0] > n + 0.5 && (fields.primaryAxisAlignItems = word("SPACE_BETWEEN")));
+      if (pushes.length) return void raw.notes.push("A margin that takes what is left (auto) pushes something it holds, which isn't drawn.");
+      const cross = el.getBoundingClientRect()[down ? "width" : "height"] - px(...[before, after].flatMap((side) => [`padding-${side.toLowerCase()}`, `border-${side.toLowerCase()}-width`]));
+      const its = (/** @type {Placed} */ b) => at(b.self === "auto" ? s.alignItems : b.self);
+      if (items.length && items.every((b) => its(b) === its(items[0]))) {
+        if (its(items[0]) !== at(s.alignItems)) fields.counterAxisAlignItems = { n: its(items[0]), css: "", says: "each of what it holds says so (align-self)" };
+      } else if (items.some((b) => its(b) !== at(s.alignItems) && cross - (down ? b.w : b.h) > 1)) raw.notes.push(OTHERWISE);
+      if (gaps.every((g) => Math.abs(g - n) < 0.1)) return;
+      if (!even) raw.notes.push(DIFFER);
+      else if (s.justifyContent !== "space-between") spaced(gaps[0]);
       return;
     }
 
+    if (!first && el.matches("select,input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file])")) {
+      fields.layoutMode = { n: "HORIZONTAL", css: "", says: "layout" };
+      fields.counterAxisAlignItems = { n: "CENTER", css: "", says: "the browser sets a field's words in its middle" };
+      return;
+    }
     if (!first) return;
     if (!down && gaps.some((g) => g < -0.5)) return void raw.notes.push("What it holds is in neither a row nor a column; it is drawn in a row.");
     const r = el.getBoundingClientRect();
@@ -334,6 +443,7 @@ export function readLayer(el, kind) {
     /** Where things stand in the room there is, by what is left before and after each. @param {number[][]} rooms */
     const stands = (rooms) =>
       rooms.every(([a]) => Math.abs(a) <= 0.5) ? "MIN" : rooms.every(([a, b]) => Math.abs(a - b) <= 1) ? "CENTER" : rooms.every(([, b]) => Math.abs(b) <= 0.5) ? "MAX" : undefined;
+    if (/grid/.test(s.display) && down && [...el.children].some((c) => !/auto|normal|stretch/.test(getComputedStyle(c).justifySelf) && getComputedStyle(c).justifySelf !== s.justifyItems) && !same(items.map((b) => rest(b, before)))) raw.notes.push(OTHERWISE.replace("align", "justify"));
     const main = stands([[rest(first, start), rest(last, end)]]);
     const cross = stands(items.map((b) => [rest(b, before), rest(b, after)]));
     // Neither at the start, in the middle nor at the end, it stands as far from the start as it does.
@@ -349,10 +459,16 @@ export function readLayer(el, kind) {
     if (down && (differ || (!cross && !alike))) raw.notes.push(APART);
   }
 
+  /** Several things as the one that all of them make. @param {Placed[]} all @returns {Placed} */
+  function together(all) {
+    const [x, y] = [Math.min(...all.map((b) => b.x)), Math.min(...all.map((b) => b.y))];
+    return { x, y, w: Math.max(...all.map((b) => b.x + b.w)) - x, h: Math.max(...all.map((b) => b.y + b.h)) - y, m: { Left: 0, Right: 0, Top: 0, Bottom: 0 }, auto: [], self: "auto" };
+  }
+
   /**
    * The room each thing in the flow takes: words, and what stands among them, are as tall as their line. One that is moved
    * (translate, or a relative position) still takes it where it was. `m`: its margins; one that takes what is left (auto) is none.
-   * @typedef {{ x: number, y: number, w: number, h: number, m: Record<string, number> }} Placed
+   * @typedef {{ x: number, y: number, w: number, h: number, m: Record<string, number>, auto: string[], self: string }} Placed
    * @param {Node} n @returns {Placed[]}
    */
   function placed(n) {
@@ -363,6 +479,11 @@ export function readLayer(el, kind) {
     if (it && c.display === "contents") return [...it.childNodes].flatMap(placed);
     const range = document.createRange();
     range.selectNodeContents(n);
+    if (!it && !/pre|break-spaces/.test(c.whiteSpace)) {
+      const t = n.textContent ?? "";
+      range.setStart(n, t.length - t.trimStart().length);
+      range.setEnd(n, t.trimEnd().length);
+    }
     const still = { translate: "none", ...(/^matrix\(1, 0, 0, 1,/.test(c.transform) ? { transform: "none" } : {}), ...(c.position === "relative" ? { inset: "auto" } : {}) };
     const r = it ? given(it, still, () => it.getBoundingClientRect()) : range.getBoundingClientRect();
     if (!r.width && !r.height) return [];
@@ -373,6 +494,7 @@ export function readLayer(el, kind) {
       const none = !it || String(it.computedStyleMap().get(css)) === "auto" || (inline && /Top|Bottom/.test(side));
       return [side, none ? 0 : parseFloat(c.getPropertyValue(css))];
     }));
-    return [{ x: r.x, y: r.y - over, w: r.width, h: r.height + 2 * over, m }];
+    const auto = Object.keys(m).filter((side) => it && String(it.computedStyleMap().get(`margin-${side.toLowerCase()}`)) === "auto");
+    return [{ x: r.x, y: r.y - over, w: r.width, h: r.height + 2 * over, m, auto, self: it ? c.alignSelf : "auto" }];
   }
 }

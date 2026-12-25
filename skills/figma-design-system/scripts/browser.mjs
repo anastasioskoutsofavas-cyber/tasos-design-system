@@ -41,7 +41,7 @@ function playwright(from) {
 }
 
 /** Nothing moves while it is measured. */
-const STILL = "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}";
+const STILL = "*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important;caret-color:transparent!important}";
 
 /** The computer's own setting, light or dark: a page may follow it alone, or beside a switch of its own. @param {Page} page @param {boolean} night */
 const setComputer = (page, night) => page.emulateMedia({ colorScheme: night ? "dark" : "light" });
@@ -256,7 +256,7 @@ export async function otherFont(page, selector, family) {
       e.getBoundingClientRect(); // The browser lays it out now, and not when it next draws.
     });
     fonts = await drawn();
-    await el.evaluate((e, style) => (style === null ? e.removeAttribute("style") : e.setAttribute("style", style)), style);
+    await el.evaluate((e, style) => (style === null ? e.toggleAttribute("style", false) : e.setAttribute("style", style)), style);
   }
   const named = family.toLowerCase();
   const loaded = await page.evaluate((name) => [...document.fonts].some((f) => f.status === "loaded" && f.family.replace(/^["']|["']$/g, "").toLowerCase() === name), named);

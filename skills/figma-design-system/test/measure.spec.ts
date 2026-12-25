@@ -222,3 +222,49 @@ test("what has the keyboard has :focus too, as in a browser: a ring its reset ta
   expect(await p.evaluate(() => getComputedStyle(document.querySelector(".it")!).outlineStyle)).toBe("none");
   expect((await tiesOf(p, ".it", "frame", variables, "Light")).ring).toBeUndefined();
 });
+
+test("words cut short after some lines say after how many", async () => {
+  const m = await sizes(".it{display:-webkit-box;width:80px;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}", "text");
+  expect(m.fields).toMatchObject({ textTruncation: { value: "ENDING" }, maxLines: { value: 2, plain: "-webkit-line-clamp: 2" } });
+});
+
+test("the keyboard's ring is as round as the browser draws it: by the box's corner, its distance and its line", async () => {
+  const ring = async (css: string) => {
+    const { cornerRadius, topLeftRadius, topRightRadius } = (await sizes(`.it{outline:2px solid red;outline-offset:3px;${css}}`)).ring!.fields;
+    return [cornerRadius, topLeftRadius, topRightRadius].map((v) => v?.value);
+  };
+  expect(await ring("border-radius:8px")).toEqual([13, undefined, undefined]);
+  expect(await ring("border-radius:8px 0 0 8px")).toEqual([undefined, 13, 0]);
+  expect(await ring("border-radius:50%;width:20px;height:20px")).toEqual([9999, undefined, undefined]);
+  expect(await ring("")).toEqual([undefined, undefined, undefined]);
+  expect((await sizes(".it{outline:2px dashed red}")).notes).toEqual([expect.stringMatching(/isn't solid/)]);
+});
+
+test("a space between letters given as a share of their size is that many pixels", async () => {
+  expect((await sizes(".it{font-size:20px;letter-spacing:10%}", "text")).fields.letterSpacing).toEqual({ value: 2, plain: "letter-spacing: 10%" });
+});
+
+test("words that start at the right, and a row set to the right, stand there", async () => {
+  expect((await sizes(".it{direction:rtl}", "text")).fields.textAlignHorizontal?.value).toBe("RIGHT");
+  expect((await sizes(".it{display:flex;justify-content:right}")).fields.primaryAxisAlignItems.value).toBe("MAX");
+});
+
+test("half of a box that isn't square is an oval, which Figma's corners can't draw", async () => {
+  expect((await sizes(".it{width:80px;height:20px;border-radius:50%}")).notes).toEqual([expect.stringMatching(/oval/)]);
+  expect((await sizes(".it{width:20px;height:20px;border-radius:50%}")).notes).toEqual([]);
+});
+
+test("a value is tied to the token the part names, also when that one is made from another", async () => {
+  const url = page(":root{--radius-md:calc(var(--gap) - 4px);--ink-soft:color-mix(in srgb,var(--ink),white 50%)} .it{border-radius:var(--radius-md);background:var(--ink-soft);padding:calc(var(--radius-md) + var(--gap))}");
+  const own = (await readTokens(browser, [{ url, root: ".it" }], dark)).variables;
+  const m = await tiesOf(await browser.show(url, { root: ".it", dark }), ".it", "frame", own, "Light");
+  expect([m.fields.cornerRadius.tie, m.fills[0].tie]).toEqual(["Size and type/radius-md", "Colour light/ink-soft"]);
+  // A sum of the two is neither's.
+  expect(m.fields.paddingLeft).toEqual({ value: 20, plain: expect.stringMatching(/^worked out from/) });
+});
+
+test("a sum that comes to a token's own value today isn't the token's", async () => {
+  // With --gap at 20px it would be 4.
+  const m = await ties(".it{padding:calc(24px - var(--gap));gap:calc(var(--gap) / 2 + 6px)}");
+  for (const field of ["paddingLeft", "itemSpacing"]) expect(tie(m, field)).toEqual({ value: 12, plain: expect.stringMatching(/^worked out from --gap/) });
+});

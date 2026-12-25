@@ -1,7 +1,7 @@
 // The page: five sections, each part on a light and a dark ground with its looks named, every variable shown, and the
 // parts in use. What is placed here is placed once: a person may move it, and drawing again leaves it where it is,
 // unless something new needs room.
-import { heldIn, insideOut, lookName, type Component, type Kit, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
+import { heldIn, insideOut, lookName, standsOn, type Component, type Kit, type Layer } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { isRow, keep, keyOf, mark, note, rowKey } from "./keys.ts";
 import { drawLayer, mine, plainly, shownOf, tiedTo, type Keyed } from "./layers.ts";
 import { gone, learn, settle, type Walk } from "./settle.ts";
@@ -15,8 +15,8 @@ const APART = 96;
 /** Kept free over a set, where Figma writes its name, as large at any zoom. */
 const LABEL = 56;
 
-const paperOf = (walk: Walk, theme: string) => tiedTo(`Colour ${theme.toLowerCase()}/${walk.kit.ground.paper}`);
-const inkOf = (walk: Walk, theme: string) => tiedTo(`Colour ${theme.toLowerCase()}/${walk.kit.ground.ink}`);
+const paperOf = (walk: Walk, theme: string) => tiedTo(standsOn(walk.kit, theme).paper);
+const inkOf = (walk: Walk, theme: string) => tiedTo(standsOn(walk.kit, theme).ink);
 
 /**
  * Everything the plugin put in the file, by key, on whichever page a person has moved it to; its own page comes first. It
