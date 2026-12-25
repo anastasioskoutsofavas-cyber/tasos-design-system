@@ -30,11 +30,14 @@ const deepFreeze = <T>(v: T): T => {
 };
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
-/** `fonts`: each family with one of its styles, which stands behind a slash where it has a space. `axes`: the ways a family can be varied. */
-export interface Options { fonts?: string[]; axes?: Record<string, string[]> }
+/**
+ * `fonts`: each family with one of its styles, which stands behind a slash where it has a space. `axes`: the ways a family can
+ * be varied. `through`: a copy whose note was emptied reads its original's again. Which of the two Figma does isn't known.
+ */
+export interface Options { fonts?: string[]; axes?: Record<string, string[]>; through?: boolean }
 
 /** A new, empty file open in Figma. `again()` is the plugin started anew on it. `stopAfter(n)` makes the n-th thing made or waited for from then on fail, as a plugin closed halfway. */
-export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mono Regular", "JetBrains Mono Bold"], axes = {} }: Options = {}) {
+export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mono Regular", "JetBrains Mono Bold"], axes = {}, through = false }: Options = {}) {
   const known = fonts.map((f) => (f.includes("/") ? f.split("/") : [f.slice(0, f.lastIndexOf(" ")), f.slice(f.lastIndexOf(" ") + 1)])).map(([family, style]) => ({ family, style }));
   const stylesOf = (family: string) => known.filter((f) => f.family === family).map((f) => f.style);
   /** A font as Figma says it back: one that can be varied says by how much, in each way it can be. */
@@ -72,7 +75,8 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     _shared: Record<string, string> = {};
     id = id();
     getSharedPluginData(space: string, key: string) {
-      return this._shared[`${space}/${key}`] ?? "";
+      const it = this as Any;
+      return this._shared[`${space}/${key}`] || ((through && it.type === "INSTANCE" && it.original?._shared[`${space}/${key}`]) || "");
     }
     setSharedPluginData(space: string, key: string, value: string) {
       if (!/^\w{3,}$/.test(space)) throw new Error("The namespace must be at least 3 letters, numbers or underscores");

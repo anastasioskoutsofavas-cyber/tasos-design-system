@@ -2,7 +2,7 @@
 // has its room; but what a person moved is theirs to place, and stays. Parts, groups of tokens and sections keep the
 // places they have, and only make room for one another.
 import { lookName, type Component } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
-import { keep, keyOf, note } from "./keys.ts";
+import { keep, keyOf, note, UNPLACED } from "./keys.ts";
 import { lookIn } from "./looks.ts";
 import type { Walk } from "./settle.ts";
 
@@ -35,7 +35,7 @@ const made = (n: SceneNode) => note(n, "id") === n.id;
 /** Where the plugin put a thing, and the size it had or was given then. None for one it hasn't put anywhere yet. */
 export function given(n: SceneNode): Box | null {
   const at = made(n) && note(n, "at");
-  if (!at) return null;
+  if (!at || at === UNPLACED) return null;
   const [x, y, width, height] = at.split(" ").map(Number);
   return { x, y, width, height };
 }
@@ -46,7 +46,7 @@ function put(n: SceneNode, x: number, y: number, { width, height }: Size = n) {
   remember(n, { x, y, width, height });
 }
 /** So that a thing is put in its place anew, as one that was out of what holds it is. */
-export const forget = (n: SceneNode) => keep(n, "at", "");
+export const forget = (n: SceneNode) => keep(n, "at", UNPLACED);
 
 /** Whether a thing stands as it was put beside another, however far both have gone since. */
 function along(n: SceneNode, by: SceneNode) {

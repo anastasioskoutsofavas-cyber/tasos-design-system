@@ -118,6 +118,14 @@ test("a look or an example that has another name in the code takes its place, an
   expect([inPart("chip"), inExamples()]).toEqual(await inNew(last, () => [inPart("chip"), inExamples()]));
 });
 
+test("a new copy is put in its place, also where an empty note of it reads its original's", async () => {
+  const is = inExamples();
+  file = standIn({ through: true });
+  (globalThis as Any).figma = file.figma;
+  await draw(kit);
+  expect(inExamples()).toEqual(is);
+});
+
 test("what stood round a look or a part that is gone is said, once that is deleted as the plan says", async () => {
   const next = later((k) => {
     k.components = k.components.filter((c) => c.key !== "link");

@@ -22,8 +22,11 @@ export const isRow = (key: string) => /^foundations\/row\/[^/]+$/.test(key);
 export function mark(thing: Thing, key: string) {
   thing.setSharedPluginData(SPACE, "key", key);
   thing.setSharedPluginData(SPACE, "id", thing.id);
-  for (const was of ["last", "at"]) thing.setSharedPluginData(SPACE, was, "");
+  thing.setSharedPluginData(SPACE, "last", "");
+  thing.setSharedPluginData(SPACE, "at", UNPLACED);
 }
+/** Where a thing stands that has not been put anywhere yet. In words, for a copy may read its original's place in an empty note. */
+export const UNPLACED = "nowhere yet";
 
 /** A value kept on a thing, beside its key. */
 export const note = (thing: Thing, name: string): string => thing.getSharedPluginData(SPACE, name);
