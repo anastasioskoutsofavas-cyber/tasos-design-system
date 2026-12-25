@@ -388,3 +388,31 @@ test("Check: a number typed over a tie, and a layer of a person's own, are not e
   await draw(kit);
   expect(mine.removed).toBe(false);
 });
+
+test("what the code no longer gives a copy is its part's own again: its words and the room it filled; and what stands in its slot is said", async () => {
+  await draw(kit);
+  const next = later((k) => {
+    for (const look of [0, 1]) {
+      delete treeOf(k, "nav-links", look).layers![0].layers![2].set;
+      const bar = treeOf(k, "nav", look).layers![0];
+      delete bar.slots!.End[0].fields.layoutSizingHorizontal;
+      delete bar.slots!.Title;
+    }
+  });
+  const says = (await said(next)).filter((s) => s.includes("Light")).sort();
+  expect(says).toEqual([
+    "Nav links, Theme=Light, links, about link: Words goes from About to Work",
+    "Nav, Theme=Light, title-bar, nav-links: layout sizing horizontal goes from FILL to HUG",
+    "Nav, Theme=Light, title-bar, path-title is no longer in the code. It stays until you delete it",
+  ]);
+  await draw(next);
+  expect((await said(next)).filter((s) => !s.includes("no longer in the code"))).toEqual([]);
+});
+
+test("a box with nothing in it loses the least width the code no longer gives it", async () => {
+  const bar = (fields: Layer["fields"]) => later((k) => void treeOf(k, "chip").layers!.push({ name: "bar", kind: "frame", fields: { width: { value: 20, plain: "width: 20px" }, height: { value: 4, plain: "height: 4px" }, ...fields }, fills: [{ value: { r: 1, g: 0, b: 0, a: 1 }, plain: "red" }] }));
+  await draw(bar({ minWidth: { value: 60, plain: "min-width: 60px" } }));
+  await draw(bar({}));
+  expect(drawn("chip").children[0].children.at(-1).width).toBe(20);
+  expect(await said(bar({}))).toEqual([]);
+});

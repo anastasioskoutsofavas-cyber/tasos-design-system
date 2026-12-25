@@ -40,6 +40,13 @@ test("text with no style is refused: Figma's text styles are where its type is k
   expect(checkMaps([map])).toEqual([expect.stringMatching(/Label.*words.*text style/)]);
 });
 
+test("a part is a box, or a drawing: one that is only words, a copy or a slot is told what to do", () => {
+  const only = (tree: object) => checkMaps([{ ...label(), props: [], tree: { name: "label", ...tree } as PartMap["tree"] }]).filter((p) => p.includes("only"));
+  expect(only({ kind: "shape" })).toEqual([]);
+  expect(only({ kind: "text", style: "Body" })).toEqual(['Label is only words (kind "text"). Make it a "frame" with that as its layer.']);
+  expect([...only({ kind: "copy", of: "label" }), ...only({ kind: "slot" })]).toEqual([expect.stringMatching(/only a copy/), expect.stringMatching(/only a slot/)]);
+});
+
 test("a map says only that a layer is in its row or over its middle: any other place is measured", () => {
   const placed = (place: string) => {
     const map = label();

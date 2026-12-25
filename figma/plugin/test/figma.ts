@@ -18,7 +18,7 @@ const SCOPES: Record<string, string[]> = {
 };
 const FILLS = ["FRAME_FILL", "SHAPE_FILL", "TEXT_FILL"];
 /** The weight each style's name stands for, as fonts write it. */
-const STYLES: Record<string, number> = { Thin: 100, Light: 300, Regular: 400, Book: 400, Medium: 500, SemiBold: 600, "Semi Bold": 600, Semibold: 600, Demi: 600, Bold: 700, "Extra Bold": 800, Black: 900 };
+const STYLES: Record<string, number> = { Thin: 100, Light: 300, Regular: 400, Book: 400, Medium: 500, SemiBold: 600, "Semi Bold": 600, Semibold: 600, Demi: 600, Bold: 700, "Extra Bold": 800, Heavy: 800, Black: 900, "Ultra Light": 200, W6: 600 };
 /** Numbers that may be none. */
 const NONE = ["maxLines", "minWidth", "maxWidth", "minHeight", "maxHeight"];
 /** What a copy made smaller has less of. */
@@ -106,6 +106,8 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     _lost = "";
     /** In a copy: the fields it has of its own, whatever its original says. */
     _mine = new Set<string>();
+    /** In a text: what isn't the same in all of it. */
+    _several = new Set<string>();
     /** In a copy: the layer it shows. */
     _from: Node | null = null;
     /** A copy made smaller or larger with all in it: by how much. */
@@ -411,11 +413,20 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (f32(w) !== f32(this.width)) delete this._bound.width;
       if (f32(h) !== f32(this.height)) delete this._bound.height;
       const { x, y } = this as Any;
+      if (!this.laid()) this.grow(w / this.width, h / this.height);
       Object.assign(this._raw, { width: f32(w), height: f32(h), sizeH: "FIXED", sizeV: "FIXED" });
       this.stand(true, x, w);
       this.stand(false, y, h);
       if (this.type === "TEXT") this._raw.textAutoResize = "NONE";
       this.keep("width", "height", "sizeH", "sizeV");
+    }
+    /** What is pinned to a share of its frame, as a drawing's pieces are, grows with it, in groups too. Lines keep their width. */
+    grow(across: number, down: number) {
+      for (const c of this._children ?? []) {
+        if (c.type !== "GROUP" && c._raw.constraints.horizontal !== "SCALE") continue;
+        for (const [f, by] of [["x", across], ["width", across], ["y", down], ["height", down]] as const) c._raw[f] = f32(c._raw[f] * by);
+        c.grow(across, down);
+      }
     }
     /** Makes a copy smaller or larger with all in it, its lines too. */
     rescale(by: number) {
@@ -701,6 +712,13 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       return c;
     }
     getRangeAllFontNames() { return [copy(this._raw.fontName)]; }
+    setRangeFontSize(from: number, to: number, v: number) { this.piece("fontSize", from, to, v); }
+    setRangeTextDecoration(from: number, to: number, v: string) { this.piece("textDecoration", from, to, v); }
+    /** A piece of a text given a value of its own: the text then has several, and only a value for all of it is one again. */
+    piece(f: string, from: number, to: number, v: Any) {
+      if (from === 0 && to === this._raw.characters.length) (this as Any)[f] = v;
+      else this._several.add(f);
+    }
     get hasMissingFont() { return this.type === "TEXT" && !stylesOf(this._raw.fontName.family).includes(this._raw.fontName.style); }
     get fontWeight() { return this.type === "TEXT" ? (this._raw.fontName.variationSettings?.wght ?? STYLES[this._raw.fontName.style]) : undefined; }
   }
@@ -830,6 +848,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
     field(f, (n, v) => {
       if (n.type !== "TEXT") throw new TypeError(`no such property ${f} on ${n.type} node`);
       needFont(f === "fontName" ? v : n._raw.fontName);
+      n._several.delete(f);
       if (f === "textAutoResize" && v !== "WIDTH_AND_HEIGHT") n._raw.width = n.width;
       n.rewording(() => n.put(f, f === "fontName" ? fontName(v) : v));
       // Words on one line are as wide as they are, so they can't fill a row.
@@ -838,6 +857,7 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (["fontName", "fontSize", "lineHeight", "letterSpacing"].includes(f)) n._raw.textStyleId = "";
     }, (n) => {
       if (n.type !== "TEXT") return undefined;
+      if (n._several.has(f)) return mixed;
       const style = ["fontSize", "lineHeight", "letterSpacing"].includes(f) && textStyles.get(n._raw.textStyleId);
       return style ? style[f] : n._raw[f];
     });
@@ -847,9 +867,10 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       if (n.type !== "TEXT") throw new TypeError(`no such property ${f} on ${n.type} node`);
       n.mine(f);
       needFont(n._raw.fontName);
+      n._several.delete(f);
       if (f !== "textDecoration" && n.underline.textDecoration !== "UNDERLINE") throw new Error(notUnderlined(f));
       Object.assign(n.kept, n.underline, { [f]: v });
-    }, (n) => (n.type === "TEXT" ? n.underline[f] : undefined));
+    }, (n) => (n.type === "TEXT" ? (n._several.has(f) ? mixed : n.underline[f]) : undefined));
   }
   field("textStyleId", () => sync("setTextStyleId")(), (n) => n._raw.textStyleId);
 
@@ -895,7 +916,15 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
       }
       const type = { COLOR: "object", FLOAT: "number", STRING: "string", BOOLEAN: "boolean" }[this.resolvedType];
       if (typeof v !== type) throw new Error(`in setValueForMode: Mismatched variable resolved type for value ${v}`);
+      const was = this._values[mode];
       this._values[mode] = type === "object" ? { r: f32(v.r), g: f32(v.g), b: f32(v.b), a: f32(v.a ?? 1) } : type === "number" ? f32(v) : v;
+      try {
+        // What is written in the font it names is written in the new one from here on.
+        if (type === "string") for (const s of textStyles.values()) if (s._bound.fontFamily) needFont(s.font);
+      } catch (e) {
+        this._values[mode] = was;
+        throw e;
+      }
     }
     remove() {
       variables.delete(this.id);
@@ -934,12 +963,15 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         throw e;
       }
     }
-    /** Its font as its variables have it by now. A weight no style of the font stands for keeps the last one's name. */
+    /**
+     * Its font as its variables have it by now. A weight no style of the font stands for keeps the last one's name in a
+     * font that can be varied, and in any other is the closest it has, by Figma's documentation.
+     */
     get font(): Any {
       const family = this._bound.fontFamily ? resolve(variables.get(this._bound.fontFamily.id)) : this._raw.fontName.family;
       const weight = this._bound.fontWeight && resolve(variables.get(this._bound.fontWeight.id));
-      const named = weight && stylesOf(family).find((s) => STYLES[s] === weight);
-      if (weight && !named && !axes[family]?.includes("wght")) throw new Error(`in setBoundVariable: the stand-in has no ${family} at ${weight}`);
+      const off = (s: string) => Math.abs(STYLES[s] - weight);
+      const named = weight && (stylesOf(family).find((s) => !off(s)) ?? (axes[family]?.includes("wght") ? undefined : stylesOf(family).sort((a, b) => off(a) - off(b))[0]));
       if (named) this._raw.fontName = { ...this._raw.fontName, style: named };
       const { style, variationSettings } = this._raw.fontName;
       return fontName({ family, style, ...(!weight && family === this._raw.fontName.family && variationSettings && { variationSettings }) }, weight || undefined);
@@ -1057,7 +1089,8 @@ export function standIn({ fonts = ["Inter Regular", "Inter Bold", "JetBrains Mon
         }
         if (!["path", "circle", "rect", "line", "polyline", "polygon", "ellipse"].includes(t.name)) return;
         const v = new Node("VECTOR");
-        Object.assign(v._raw, { strokeAlign: "CENTER", constraints: { horizontal: "SCALE", vertical: "SCALE" } });
+        // As large as the whole drawing: what a path covers isn't worked out here.
+        Object.assign(v._raw, { width: f32(w), height: f32(h), strokeAlign: "CENTER", constraints: { horizontal: "SCALE", vertical: "SCALE" } });
         v._raw.fills = coloured(says("fill") ?? "#000");
         v._raw.strokes = coloured(says("stroke") ?? "none");
         for (const s of ["strokeWeight", ...sides]) v._raw[s] = f32(Number(says("stroke-width") ?? 1) * scale);

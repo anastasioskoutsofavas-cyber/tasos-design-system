@@ -64,7 +64,7 @@ export function shape(raw, make) {
     ...(raw.wears ? { wears: raw.wears } : {}),
     ...(raw.its ? { its: values(raw.its, "its.") } : {}),
     ...(raw.path ? { path: raw.path } : {}),
-    ...(raw.ring ? { ring: { fields: values(raw.ring.fields, "ring.fields."), strokes: paints(raw.ring.strokes, "ring.strokes.") } } : {}),
+    ...(raw.ring ? { ring: { fields: values(raw.ring.fields, "ring.fields."), strokes: paints(raw.ring.strokes, "ring.strokes."), ...(raw.ring.half ? { half: raw.ring.half } : {}) } } : {}),
   }, /** @type {import("./rings.mjs").Flat[]} */ (flats));
 }
 

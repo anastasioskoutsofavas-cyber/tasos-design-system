@@ -1,7 +1,8 @@
 // A layer of the kit as a layer in Figma: made if it isn't there, then brought to what the kit says, then its own layers.
 import { lookName, type Layer, type Look, type Rgba, type Value } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
+import { digest, drawnFrom, imported, painted, piecesOf, redraw, strangersIn } from "./drawings.ts";
 import { isRow, keep, keyOf, mark, note } from "./keys.ts";
-import { gone, same, settle, type Held, type Setting, type Walk } from "./settle.ts";
+import { gone, same, settle, single, type Held, type Setting, type Walk } from "./settle.ts";
 import { filledByHand, isBare, isStart, propertyOf, slotIn, slotSetting, start } from "./slots.ts";
 
 type Fields = Layer["fields"];
@@ -90,15 +91,13 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
     quiet = true;
   }
   const inRow = !at.loose && (layer.place ?? "row") === "row" && inARow(node);
-  await settle(walk, node, at.label, at.key, [...(at.loose ? [] : [shown(node, layer.hidden)]), ...(inRow ? [rowSetting(node as Frame, true)] : []), ...settingsOf(walk, layer, node)], quiet);
+  await settle(walk, node, at.label, at.key, [...(at.loose ? [] : [shown(node, layer.hidden)]), ...(inRow ? [rowSetting(node as Frame, true)] : []), ...settingsOf(walk, layer, node, at.key)], quiet);
   if (layer.kind === "shape") {
-    const drawing = (node as FrameNode).children;
-    for (const [i, v] of drawing.entries()) {
-      if (walk.write && !keyOf(v)) {
-        mark(v, `${at.key}/drawing/${i}`);
-        v.name = drawing.length > 1 ? `drawing ${i + 1}` : "drawing";
-      }
-      await settle(walk, v, at.label, at.key, lineSettings(walk, layer, v as VectorNode), quiet);
+    for (const v of piecesOf(node, at.key)) await settle(walk, v, at.label, at.key, lineSettings(walk, layer, v), quiet);
+    for (const n of strangersIn(node, at.key)) {
+      // A part can have been a box before it was a drawing.
+      if (keyOf(n).startsWith(`${at.key}/`)) gone(walk, keyOf(n), `${at.label}, ${n.name}`);
+      else walk.unexplained.push({ layer: `${at.label}, ${n.name}`, field: "layer", value: "there", reason: "the code doesn't have it" });
     }
   }
   const inside = { ...at, quiet };
@@ -113,6 +112,11 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
     await settle(walk, node, at.label, at.key, [start(walk, slot, name, layer.of!, quiet)], quiet);
     await drawInside(walk, slot, held, { ...inside, key: `${at.key}/${name}` }, { copy: node as InstanceNode, of: layer.of!, name });
   }
+  // A slot an older kit filled and this one leaves to the part: what was drawn there is said, like all the code no longer has.
+  if (layer.kind === "copy") for (const p of propsOf(walk, layer)) {
+    const slot = p.kind === "SLOT" && !layer.slots?.[p.name] && `order of ${p.name}` in had(node) && slotIn(node as InstanceNode, walk.tops.get(layer.of!) as ComponentSetNode, p.name);
+    if (slot) await drawInside(walk, slot, [], { ...inside, key: `${at.key}/${p.name}` }, { copy: node as InstanceNode, of: layer.of!, name: p.name });
+  }
   // How far it is from a side is known once it holds what it holds.
   if (layer.place === "centred" || layer.place === "own") await settle(walk, node, at.label, at.key, placeSettings(layer, node as Frame), quiet);
   return node;
@@ -120,12 +124,11 @@ export async function drawLayer(walk: Walk, node: SceneNode | null, layer: Layer
 
 /** Makes a layer, named, keyed and in its place with nothing in between, so that a stop never leaves a stray one. */
 function made(walk: Walk, layer: Layer, at: At): SceneNode {
-  const node = create(walk, layer, at.parent);
+  const node = create(walk, layer, at);
   mark(node, at.key);
   walk.made.add(node.id);
   // Figma names a slot after its property.
   node.name = layer.kind === "slot" ? layer.prop! : layer.name;
-  if (layer.kind === "shape") keep(node, "drawing", svgOf(layer));
   // A new slot can be where it belongs already, after everything else.
   const last = at.parent.children.length - (node.parent?.id === at.parent.id ? 1 : 0);
   if (node.parent?.id !== at.parent.id || at.index < last) at.parent.insertChild(Math.min(at.index, last), node);
@@ -198,6 +201,11 @@ async function drawInside(walk: Walk, parent: Parent, layers: Keyed[], at: At, s
     // A token that comes back stands last until then, which is nobody's doing, and a group's names are many.
     ...(layers.some((l) => l.key) ? { figmas: true, says: "is put as the code has it" } : {}),
   }], at.quiet);
+  // One kept to both sides, or a ring inside, came while what holds it was still small: now that all is in, once more.
+  if (walk.write) for (const l of layers) {
+    const n = l.place === "own" || l.place === "outside" ? there(l) : null;
+    if (n) await settle(walk, n, `${at.label}, ${l.name}`, keyFor(l), (l.place === "own" ? placeSettings : ringSettings)(l, n as Frame), true);
+  }
 }
 
 const inCopy = (n: BaseNode | null): boolean => n !== null && (n.type === "INSTANCE" || inCopy(n.parent));
@@ -210,19 +218,20 @@ function original(walk: Walk, of: string, look: Look): ComponentNode {
   return found as ComponentNode;
 }
 
-function create(walk: Walk, layer: Layer, parent: BaseNode): SceneNode {
+function create(walk: Walk, layer: Layer, at: At): SceneNode {
   if (layer.kind === "slot") {
+    let parent: BaseNode = at.parent;
     // Only the part itself can make one. In a box of the part, it is moved there.
     while (parent.type !== "COMPONENT") parent = parent.parent!;
     return parent.createSlot();
   }
   if (layer.kind === "copy") return original(walk, layer.of!, layer.look!).createInstance();
-  if (layer.kind === "shape") return figma.createNodeFromSvg(svgOf(layer));
+  if (layer.kind === "shape") return imported(layer, at.key);
   if (layer.kind === "text") {
     const t = figma.createText();
     const from = layer.style ? walk.kit.textStyles.find((s) => s.key === layer.style)!.fields : layer.fields;
     // The font first: words can only be written in one that is loaded, and a new text is in Figma's own.
-    t.fontName = walk.font(String(from.fontFamily.value), Number(from.fontWeight.value));
+    t.fontName = walk.font(String(from.fontFamily.value), Number(from.fontWeight.value)).font;
     t.characters = layer.words ?? "";
     return t;
   }
@@ -232,24 +241,10 @@ function create(walk: Walk, layer: Layer, parent: BaseNode): SceneNode {
   return f;
 }
 
-/** A drawing in several colours has each piece's in its markup. */
-const painted = (layer: Layer) => !layer.fills && !layer.strokes;
-
-/** A shape's drawing, with lines and fills where the code has them: their colours are tied once it is in Figma. */
-function svgOf(layer: Layer) {
-  const path = layer.path!;
-  if (painted(layer)) return path;
-  const shown = Number(layer.fields.width?.value ?? 1);
-  const wide = Number(/viewBox="[\d.-]+[ ,]+[\d.-]+[ ,]+([\d.]+)/.exec(path)?.[1] ?? shown);
-  const line = Number(layer.fields.strokeWeight?.value ?? 0) * (wide / shown);
-  const paint = `fill="${layer.fills?.length ? "#000" : "none"}" stroke="${layer.strokes?.length ? "#000" : "none"}" stroke-width="${Math.round(line * 1000) / 1000}"`;
-  return path.replace("<svg ", `<svg ${paint} `);
-}
-
-function settingsOf(walk: Walk, layer: Layer, node: SceneNode): Setting[] {
+function settingsOf(walk: Walk, layer: Layer, node: SceneNode, key: string): Setting[] {
   if (layer.kind === "copy") return copySettings(walk, layer, node as InstanceNode);
   if (layer.kind === "text") return textSettings(walk, layer, node as TextNode);
-  if (layer.kind === "shape") return shapeSettings(walk, layer, node as FrameNode);
+  if (layer.kind === "shape") return shapeSettings(walk, layer, node as FrameNode, key);
   const n = node as Frame | RectangleNode;
   return [...(laid(layer) ? layoutSettings(walk, layer.fields, n as Frame) : []), ...sizeSettings(walk, layer, n), ...paintSettings(walk, layer, n), ...(layer.place === "outside" ? ringSettings(layer, n) : []), ...(layer.kind === "slot" ? [slotSetting(walk, node as SlotNode, layer.prop!)] : [])];
 }
@@ -262,7 +257,7 @@ function heldBy(walk: Walk, node: SceneNode, fields: readonly string[]): Held {
     const tie = Array.isArray(b) ? b[0] : b;
     if (tie) return { tie: walk.keys.get(tie.id) ?? "a variable that isn't the kit's" };
     const v = (node as unknown as Record<string, unknown>)[f];
-    return v === undefined ? null : typeof v === "symbol" ? "different values" : (v as Held);
+    return v === undefined ? null : single(v);
   });
   return values.every((v) => JSON.stringify(v) === JSON.stringify(values[0])) ? values[0] : values;
 }
@@ -326,7 +321,7 @@ function sizeSettings(walk: Walk, layer: Layer, n: Shaped): Setting[] {
   if (fields.width) settings.push(tieable(walk, n, "width", fields.width, null, (v) => wide(n, v!)));
   if (fields.height) settings.push(tieable(walk, n, "height", fields.height, null, (v) => tall(n, v!)));
   for (const f of ["minWidth", "maxWidth", "minHeight", "maxHeight"] as const) {
-    if (laid(layer) || fields[f]) settings.push(tieable(walk, n, f, fields[f], null, (v) => void (n[f] = v)));
+    if (laid(layer) || fields[f] || n[f] !== null) settings.push(tieable(walk, n, f, fields[f], null, (v) => void (n[f] = v)));
   }
   const fill = fields.layoutSizingHorizontal?.value as "FILL" | undefined;
   if (laid(layer) || fill) {
@@ -351,7 +346,7 @@ function paintSetting(walk: Walk, n: SceneNode & MinimalFillsMixin, field: "fill
     why: list.length === 1 ? reason(list[0]) : undefined,
     now: () => {
       const now = paints[field];
-      if (typeof now === "symbol") return "different values";
+      if (typeof now === "symbol") return single(now);
       return shownOf(now).map((p): Held => {
         if (p.type !== "SOLID") return `a ${p.type.toLowerCase().replace(/_/g, " ")}`;
         const id = p.boundVariables?.color?.id;
@@ -423,9 +418,11 @@ function ringSettings(layer: Layer, n: Frame | RectangleNode): Setting[] {
   const line = Number(layer.fields.strokeWeight.value);
   const up = () => n.parent as Frame;
   const [x, y] = [layer.fields.insetX, layer.fields.insetY];
+  // One inside its part goes no deeper than the middle, as in a browser.
+  const wants = () => [Math.max(Number(x.value), -up().width / 2), Math.max(Number(y.value), -up().height / 2)];
   const place = (): void => {
     const [w, h] = [up().width, up().height];
-    const [across, down] = [Number(x.value) + line, Number(y.value) + line];
+    const [across, down] = wants().map((v) => v + line);
     n.resize(w + 2 * across, h + 2 * down);
     n.x = -across;
     n.y = -down;
@@ -434,31 +431,20 @@ function ringSettings(layer: Layer, n: Frame | RectangleNode): Setting[] {
   return [
     rowSetting(n as Frame, false),
     pinSetting(n as Frame, "STRETCH", "STRETCH"),
-    { field: "insetX", want: x.value, why: x.plain, now: () => both(-n.x - line, n.width + n.x - up().width - line), set: place },
-    { field: "insetY", want: y.value, why: y.plain, now: () => both(-n.y - line, n.height + n.y - up().height - line), set: place },
+    { field: "insetX", want: wants()[0], why: x.plain, now: () => both(-n.x - line, n.width + n.x - up().width - line), set: place },
+    { field: "insetY", want: wants()[1], why: y.plain, now: () => both(-n.y - line, n.height + n.y - up().height - line), set: place },
   ];
 }
 
-function shapeSettings(walk: Walk, layer: Layer, n: FrameNode): Setting[] {
-  const drawing = svgOf(layer);
+function shapeSettings(walk: Walk, layer: Layer, n: FrameNode, key: string): Setting[] {
   return [
-    {
-      field: "drawing",
-      want: drawing,
-      // Figma keeps the shape, not its words, so the words are kept beside it.
-      now: () => (n.children.length ? note(n, "drawing") : ""),
-      set: () => {
-        const fresh = figma.createNodeFromSvg(drawing);
-        for (const old of n.children.slice()) old.remove();
-        for (const v of fresh.children.slice()) n.appendChild(v);
-        fresh.remove();
-        keep(n, "drawing", drawing);
-      },
-      says: "is new",
-    },
+    // A part can be a drawing itself, whose pieces stand where they are drawn.
+    { field: "layoutMode", want: "NONE", now: () => n.layoutMode, set: () => void (n.layoutMode = "NONE") },
+    // Its size first: a drawing comes at the size it is shown, and one that is in its frame already grows with that.
+    ...sizeSettings(walk, layer, n),
+    { field: "drawing", want: digest(layer), now: () => drawnFrom(n, key), set: () => redraw(n, layer, key), says: "is new" },
     { field: "fills", want: [], now: () => shownOf(n.fills).map((p) => p.type), set: () => void (n.fills = []) },
     { field: "clipsContent", want: false, now: () => n.clipsContent, set: () => void (n.clipsContent = false) },
-    ...sizeSettings(walk, layer, n),
     tieable(walk, n, "opacity", layer.fields.opacity, 1, (v) => void (n.opacity = v ?? 1)),
   ];
 }
@@ -479,7 +465,7 @@ function lineSettings(walk: Walk, layer: Layer, v: VectorNode): Setting[] {
 export function underlineSettings(n: TextNode | TextStyle, fields: Fields, own: Fields = fields): Setting[] {
   const t = n as TextNode;
   const line = (fields.textDecoration?.value ?? "NONE") as TextDecoration;
-  const settings: Setting[] = [{ field: "textDecoration", want: line, why: reason(own.textDecoration), now: () => String(t.textDecoration), set: () => void (t.textDecoration = line) }];
+  const settings: Setting[] = [{ field: "textDecoration", want: line, why: reason(own.textDecoration), now: () => single(t.textDecoration), set: () => void (t.textDecoration = line) }];
   if (line !== "UNDERLINE") return settings;
   for (const [field, f] of [["underlineDistance", "textDecorationOffset"], ["underlineThickness", "textDecorationThickness"]] as const) {
     const value = fields[f] && Number(fields[f].value);
@@ -489,7 +475,7 @@ export function underlineSettings(n: TextNode | TextStyle, fields: Fields, own: 
       why: reason(own[f]),
       now: () => {
         const has = t[f];
-        if (typeof has === "symbol") return "different values";
+        if (typeof has === "symbol") return single(has);
         return !has || has.unit === "AUTO" ? "Figma's own" : has.unit === "PIXELS" ? has.value : `${has.value}%`;
       },
       set: () => void (t[f] = value === undefined ? { unit: "AUTO" } : { unit: "PIXELS", value }),
@@ -507,7 +493,7 @@ function textSettings(walk: Walk, layer: Layer, n: TextNode): Setting[] {
   }
   if (layer.prop === undefined) settings.push({ field: "characters", want: layer.words ?? "", now: () => n.characters, set: () => void (n.characters = layer.words ?? "") });
   settings.push(paintSetting(walk, n, "fills", layer.fills ?? []), tieable(walk, n, "opacity", fields.opacity, 1, (v) => void (n.opacity = v ?? 1)));
-  if (fields.fontSize) settings.push({ field: "fontSize", want: fields.fontSize.value, now: () => Number(n.fontSize), set: () => void (n.fontSize = Number(fields.fontSize.value)) });
+  if (fields.fontSize) settings.push({ field: "fontSize", want: fields.fontSize.value, now: () => single(n.fontSize), set: () => void (n.fontSize = Number(fields.fontSize.value)) });
   const styled = walk.kit.textStyles.find((s) => s.key === layer.style)?.fields;
   const its = layer.style && !fields.textDecoration ? walk.styles.get(layer.style) : undefined;
   const styles = its ? underlineSettings(its, styled as Fields) : [];
@@ -551,9 +537,19 @@ function roomSettings(walk: Walk, fields: Fields, n: TextNode): Setting[] {
   return fields.textTruncation && !breaks ? settings.slice(0, 1) : settings;
 }
 
+/** The properties of the part a copy is of. */
+const propsOf = (walk: Walk, layer: Layer) => walk.kit.components.find((c) => c.key === layer.of)?.props ?? [];
+/** What the plugin has given a thing before, by its field. */
+const had = (n: SceneNode): Record<string, Held> => JSON.parse(note(n, "last") || "{}");
+
 function copySettings(walk: Walk, layer: Layer, n: InstanceNode): Setting[] {
   const want = `${layer.of}/${lookName(layer.look!)}`;
   const set = walk.tops.get(layer.of!) as ComponentSetNode | undefined;
+  // What an older kit gave it and this one leaves out is its part's own again.
+  const before = had(n);
+  const sets = { ...Object.fromEntries(propsOf(walk, layer).flatMap((p) => (p.kind === "TEXT" && `property ${p.name}` in before ? [[p.name, p.default!]] : []))), ...layer.set };
+  const across = () => (layer.fields.layoutSizingHorizontal ? "FILL" : (lookFor(walk, layer.of!, layer.look!) as ComponentNode | undefined)?.layoutSizingHorizontal ?? n.layoutSizingHorizontal);
+  const sized = layer.place !== "own" && ["layoutSizingHorizontal", "distance from the right"].some((f) => f in before);
   return [
     {
       field: "look",
@@ -565,13 +561,16 @@ function copySettings(walk: Walk, layer: Layer, n: InstanceNode): Setting[] {
       },
       set: () => n.swapComponent(original(walk, layer.of!, layer.look!)),
     },
-    ...(layer.fields.layoutSizingHorizontal ? [{ field: "layoutSizingHorizontal", want: "FILL", now: () => n.layoutSizingHorizontal, set: () => void (n.layoutSizingHorizontal = "FILL") }] : []),
-    ...Object.entries(layer.set ?? {}).map(([name, words]): Setting => {
+    ...(layer.fields.layoutSizingHorizontal || sized ? [{ field: "layoutSizingHorizontal", want: across(), now: () => n.layoutSizingHorizontal, set: () => {
+      if (across() === "FIXED") wide(n as unknown as Shaped, original(walk, layer.of!, layer.look!).width);
+      n.layoutSizingHorizontal = across();
+    } }] : []),
+    ...Object.entries(sets).map(([name, words]): Setting => {
       const id = () => (set && propertyOf(set, name)) ?? "";
       // In the examples a person may type their own, unless their property was deleted, and with it what they typed.
       const theirs = keyOf(n).startsWith("example/") && !walk.made.has(id());
       // A copy whose look or property was deleted has none to read. That is said there, and the words come back with it.
-      return { field: name, want: words, theirs, now: () => (n.componentProperties[id()]?.value as string) ?? words, set: () => n.setProperties({ [id()]: words }) };
+      return { field: `property ${name}`, called: name, want: words, theirs, now: () => (n.componentProperties[id()]?.value as string) ?? words, set: () => n.setProperties({ [id()]: words }) };
     }),
   ];
 }

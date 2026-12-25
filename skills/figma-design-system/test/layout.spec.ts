@@ -308,6 +308,18 @@ test("a layer that grows with its box fills it, where the box has a width of its
   expect([row.layer("rest").fields.layoutSizingHorizontal, row.layer("end").fields.layoutSizingHorizontal]).toEqual([FILLS, undefined]);
 });
 
+test("a layer that takes what is left of its row has no width beside that, whatever its CSS lets it start from", async () => {
+  for (const width of ["0", "80px"]) {
+    const { layer } = await drawn(`.it{display:flex;width:200px} b{flex:1;width:${width};height:4px}`, '<div class="it"><b></b></div>', [{ name: "bar", kind: "frame", at: "b" }]);
+    expect(values(layer("bar").fields, "layoutSizingHorizontal", "width", "height")).toEqual(["FILL", undefined, 4]);
+  }
+});
+
+test("an outline deeper inside its box than the middle stops there, as in the browser", async () => {
+  const { tree } = await drawn(".it{width:6px;height:10px;outline:2px solid var(--ink);outline-offset:-6px}", '<div class="it"></div>', []);
+  expect(values(tree.layers![0].fields, "strokeWeight", "insetX", "insetY")).toEqual([2, -3, -5]);
+});
+
 test("words fill their box only where that shows: they stand in its middle or at its end", async () => {
   const words = async (css: string) => {
     const { layer } = await drawn(`${font()} .it{width:200px} p{font:700 10px/12px "Fern Sans";${css}}`, '<div class="it"><p>One</p></div>', [{ name: "words", kind: "text", at: "p", style: "Small" }]);
@@ -575,17 +587,25 @@ test("a line break in words is one in Figma, and words in an element among them 
 
 test("what a stylesheet says of a drawing's pieces and groups is written on them", async () => {
   const path = async (css: string, inner: string) => (await tiesOf(await show(css, `<svg class="it" width="24" height="24" viewBox="0 0 24 24">${inner}</svg>`), ".it", "shape", variables, "Light")).path!;
-  expect(await path(".arc{fill:none;stroke:var(--red);stroke-dasharray:40px 20px;stroke-dashoffset:5px}", '<circle class="arc" cx="12" cy="12" r="9"/>')).toMatch(/<circle(?=[^>]* stroke-dasharray="40px, 20px")(?=[^>]* stroke-dashoffset="5px")/);
+  expect(await path(".arc{fill:none;stroke:var(--red);stroke-dasharray:40px 20px;stroke-dashoffset:5px}", '<circle class="arc" cx="12" cy="12" r="9"/>')).toMatch(/<circle(?=[^>]* stroke-dasharray="40, 20")(?=[^>]* stroke-dashoffset="5")/);
   expect(await path(".it{fill-rule:evenodd}", '<path d="M0 0h24v24H0zM8 8h8v8H8z"/>')).toMatch(/<path[^>]* fill-rule="evenodd"/);
   expect(await path(".back{opacity:.4}", '<g class="back"><path d="M0 0h9v9z"/></g><path d="M9 9h9v9z"/>')).toMatch(/<g[^>]* opacity="0.4"/);
   expect(await path(".moon{display:none}", '<g><path d="M0 0h9v9z"/></g><g class="moon"><path d="M9 9h9v9z"/></g>')).not.toContain("M9 9");
+});
+
+test("what cuts a drawing isn't painted like the rest of it", async () => {
+  const cut = async (inside: string) => (await tiesOf(await show(".white{fill:#fff;stroke:none}", `<svg class="it" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor">${inside}</svg>`), ".it", "shape", variables, "Light")).path!;
+  // A line inside a shape, as Figma itself writes one: the mask is white and has no line.
+  expect(await cut('<mask id="m"><path class="white" d="M2 2h20v20H2z"/></mask><path mask="url(#m)" d="M2 2h20v20H2z"/>')).toMatch(/<mask[^>]*><path(?=[^>]* fill="rgb\(255, 255, 255\)")(?=[^>]* stroke="none")/);
+  // Of a clip path only the shape counts.
+  expect(await cut('<clipPath id="c"><path d="M0 0h24v24H0z"/></clipPath><path clip-path="url(#c)" d="M4 4h9v9z"/>')).toMatch(/<clipPath[^>]*><path(?=[^>]* fill="#fff")(?=[^>]* stroke="none")/);
 });
 
 test("a mask in a drawing keeps its own colours, which say what it shows", async () => {
   const p = await show(".it{color:var(--red)}", '<svg class="it" width="24" height="24" viewBox="0 0 24 24" fill="none"><mask id="m" style="mask-type:alpha"><path fill="#fff" d="M0 0h24v24H0z"/></mask><g mask="url(#m)"><path fill="currentColor" d="M4 4h16v16H4z"/></g></svg>');
   const m = await tiesOf(p, ".it", "shape", variables, "Light");
   expect(m.fills.map((f) => f.tie)).toEqual(["Colour light/red"]);
-  expect(m.path).toMatch(/<mask [^>]*mask-type: ?alpha[^>]*><path fill="#fff" d="M0 0h24v24H0z">/);
+  expect(m.path).toMatch(/<mask [^>]*mask-type: ?alpha[^>]*><path(?=[^>]* fill="rgb\(255, 255, 255\)")(?=[^>]* stroke="none")/);
   expect(m.path).toContain('<path d="M4 4h16v16H4z">');
 });
 

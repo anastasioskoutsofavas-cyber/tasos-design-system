@@ -6,7 +6,7 @@
  * @typedef {{ c: string, css: string, says?: string }} RawColour
  * @typedef {{
  *   fields: Record<string, RawValue>, fills: RawColour[], strokes: RawColour[], notes: string[], path?: string, painted?: boolean, over?: number,
- *   ring?: { fields: Record<string, RawValue>, strokes: RawColour[] }, wears?: string[], its?: Record<string, RawValue>,
+ *   ring?: { fields: Record<string, RawValue>, strokes: RawColour[], half?: number[] }, wears?: string[], its?: Record<string, RawValue>,
  *   flats?: Record<string, { spread: RawValue, colour: RawColour, text: string, inset?: boolean, covers?: boolean }>,
  * }} Raw `over`: standing in a line of text, how much further it reaches in Figma, above and below, where a box is as tall as its line. A drawing in several colours has them in its `path`, and `painted`.
  *   `flats`: its shadows that are neither soft nor moved, each by its place in the list, which stays when another comes or goes
@@ -177,9 +177,15 @@ export function readLayer(el, kind) {
     let dashed = false;
     // What paints a drawing is asked of its pieces, since that is where a stylesheet may say it.
     const pieces = [...svg.querySelectorAll(DRAWS)].flatMap((e, i) => {
-      if (e.closest(KEPT)) return [];
       const p = getComputedStyle(e);
       const [fill, stroke] = [seen(p.fill) ? rgb(p.fill) : "none", seen(p.stroke) && parseFloat(p.strokeWidth) ? rgb(p.stroke) : "none"];
+      if (e.closest(KEPT)) {
+        // What cuts a drawing isn't painted like the rest of it. A mask's own colours say how much it shows; of a clip path only the shape counts.
+        const cuts = e.closest("mask,clipPath");
+        const own = cuts?.localName === "mask" ? { fill, stroke, "stroke-width": String(parseFloat(p.strokeWidth)) } : cuts ? { fill: "#fff", stroke: "none" } : {};
+        for (const [a, v] of Object.entries(own)) if (!v.startsWith("url")) copies[i].setAttribute(a, /^(fill|stroke)$/.test(a) && v !== "none" && v !== "#fff" ? written(v) : v);
+        return [];
+      }
       if (stroke !== "none" && p.strokeDasharray !== "none") dashed = true;
       if ((fill === "none" && stroke === "none") || p.display === "none" || p.visibility === "hidden") {
         copies[i].remove();
@@ -201,7 +207,7 @@ export function readLayer(el, kind) {
       }
       if (e.closest(KEPT)) continue;
       if (own.display === "none") c.remove();
-      for (const [a, none] of Object.entries(PLAIN)) if (own.getPropertyValue(a) !== none) c.setAttribute(a, own.getPropertyValue(a));
+      for (const [a, none] of Object.entries(PLAIN)) if (own.getPropertyValue(a) !== none) c.setAttribute(a, own.getPropertyValue(a).replace(/px/g, ""));
       if (!e.matches(DRAWS) && own.opacity !== "1") c.setAttribute("opacity", own.opacity);
       if (own.transform !== "none" && !e.hasAttribute("transform")) raw.notes.push("A piece of it is turned or moved by a stylesheet (transform), which isn't drawn.");
     }
@@ -314,6 +320,7 @@ export function readLayer(el, kind) {
     raw.ring = {
       fields: { strokeWeight: { n: parseFloat(s.outlineWidth), css: "outline-width" }, offset: { n: parseFloat(s.outlineOffset), css: "outline-offset" } },
       strokes: [{ c: rgb(s.outlineColor), css: "outline-color" }],
+      ...(-parseFloat(s.outlineOffset) > Math.min(box.width, box.height) / 2 ? { half: [box.width / 2, box.height / 2] } : {}),
     };
     const out = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth);
     for (const f of ["cornerRadius", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"]) {

@@ -2,47 +2,74 @@
 import type { Kit, TextField } from "../../../skills/figma-design-system/scripts/kit-format.mjs";
 import { keyOf, mark } from "./keys.ts";
 import { underlineSettings } from "./layers.ts";
-import { gone, settle, type Setting, type Walk } from "./settle.ts";
+import { gone, settle, type Face, type Setting, type Walk } from "./settle.ts";
 
-/** What fonts call each weight. */
-const WEIGHTS: Record<number, string[]> = {
-  100: ["Thin"], 200: ["ExtraLight", "Extra Light"], 300: ["Light"], 400: ["Regular", "Roman", "Book"], 500: ["Medium"],
-  600: ["SemiBold", "Semi Bold", "DemiBold", "Demi Bold"], 700: ["Bold"], 800: ["ExtraBold", "Extra Bold"], 900: ["Black", "Heavy"],
+/** What fonts call each weight, whatever their capitals, spaces and hyphens. Some call 900 heavy, some 800. */
+const NAMES: Record<number, string[]> = {
+  100: ["thin", "hairline"], 200: ["extralight", "ultralight"], 300: ["light"], 400: ["regular", "normal", "roman", "plain", "book"], 500: ["medium"],
+  600: ["semibold", "demibold", "demi"], 700: ["bold"], 800: ["extrabold", "ultrabold", "heavy"], 900: ["black", "heavy"],
 };
+const bare = (style: string) => style.toLowerCase().replace(/[^a-z0-9]/g, "");
+/** Each family's upright styles, by their weight. */
+export type Styles = Map<string, Map<number, string>>;
 
-/** Loads every font the kit's text styles need, or says which is missing. Nothing is drawn in another font. */
-export async function loadFonts(kit: Kit): Promise<Walk["font"]> {
-  const fonts = new Map<string, FontName>();
-  const missing: string[] = [];
+async function stylesOf(families: Set<string>): Promise<Styles> {
+  const named = new Map([...families].map((f) => [f, new Map<string, string>()]));
+  for (const { fontName } of await figma.listAvailableFontsAsync()) named.get(fontName.family)?.set(bare(fontName.style), fontName.style);
+  return new Map([...named].map(([family, has]) => [family, new Map(Object.entries(NAMES).flatMap(([w, names]) => {
+    const name = [...names, `w${Number(w) / 100}`].find((n) => has.has(n));
+    return name ? [[Number(w), has.get(name)!]] : [];
+  }))]));
+}
+
+/** The weights a font has next to one it lacks, the one a browser takes first: up to 500 for 400 and more, the lighter below that, the bolder above. */
+function beside(has: Map<number, string>, weight: number): number[] {
+  const lighter = [...has.keys()].filter((w) => w < weight).slice(-1);
+  const bolder = [...has.keys()].filter((w) => w > weight).slice(0, 1);
+  return weight > 500 || (weight >= 400 && bolder[0] <= 500) ? [...bolder, ...lighter] : [...lighter, ...bolder];
+}
+
+/** A weight as a number, where the style's name or how it is varied says it. */
+const numberOf = (f: FontName) => f.variationSettings?.wght ?? Number(Object.keys(NAMES).find((w) => [...NAMES[Number(w)], `w${Number(w) / 100}`].includes(bare(f.style))) ?? NaN);
+
+/**
+ * Loads every font the kit's text styles need, or says which is missing. A weight between the named ones is drawn as it is
+ * where the font can be varied, else in the nearest the font has, which the plan says: nothing is drawn in another font.
+ */
+export async function loadFonts(kit: Kit): Promise<{ font: Walk["font"]; styles: Styles }> {
+  const styles = await stylesOf(new Set(kit.textStyles.map(({ fields }) => String(fields.fontFamily.value))));
+  const fonts = new Map<string, Face>();
+  const missing = new Set<string>();
   for (const { fields } of kit.textStyles) {
     const family = String(fields.fontFamily.value);
     const weight = Number(fields.fontWeight.value);
-    const key = `${family}/${weight}`;
-    if (fonts.has(key)) continue;
-    for (const style of WEIGHTS[weight] ?? []) {
-      try {
-        await figma.loadFontAsync({ family, style });
-        fonts.set(key, { family, style });
-        break;
-      } catch {
-        // Not by this name: try the next.
-      }
+    const has = styles.get(family)!;
+    const [near] = beside(has, weight);
+    const style = has.get(weight) ?? has.get(near);
+    const varied = !has.has(weight) && style !== undefined && Boolean(figma.getFontFamilyVariationAxes(family)?.includes("wght"));
+    if (!style || (!has.has(weight) && !varied && NAMES[weight])) {
+      missing.add(style ? `${family} in ${NAMES[weight][0]}` : family);
+      continue;
     }
-    if (!fonts.has(key)) missing.push(`${family} in ${(WEIGHTS[weight]?.[0] ?? String(weight)).toLowerCase()}`);
+    const font: FontName = { family, style };
+    await figma.loadFontAsync(font).catch(() => missing.add(`${family} ${style}`));
+    fonts.set(`${family}/${weight}`, has.has(weight) ? { font, weight }
+      : varied ? { font: { ...font, variationSettings: { wght: weight } }, weight }
+      : { font, weight: near, why: `${family} has no weight ${weight} in Figma, so its ${style}, the nearest, is used` });
   }
-  if (missing.length) throw new Error(`Figma can't find ${missing.join(" or ")}. Install the font on this computer, start Figma again and draw again. Nothing was drawn.`);
-  return (family, weight) => {
+  if (missing.size) throw new Error(`Figma can't find ${[...missing].join(" or ")}. Install the font on this computer, start Figma again and draw again. Nothing was drawn.`);
+  return { styles, font: (family, weight) => {
     const found = fonts.get(`${family}/${weight}`);
     if (!found) throw new Error(`${family} at ${weight} is in no text style of the kit, so it wasn't loaded.`);
     return found;
-  };
+  } };
 }
 
 /**
  * The fonts of the texts and styles that are there already: Figma writes nothing on words whose own font isn't loaded, and
  * a person may have put them in another. One this computer lacks stops everything before anything is written.
  */
-export async function loadWritten(walk: Walk) {
+export async function loadWritten(walk: Walk, styles: Styles) {
   const fonts = new Map<string, { font: FontName; where: string }>();
   const add = (font: FontName, where: string) => void fonts.set(`${font.family} ${font.style}`, { font, where });
   const look = (n: SceneNode) => {
@@ -63,6 +90,10 @@ export async function loadWritten(walk: Walk) {
       throw new Error(`Figma can't find ${font.family} ${font.style}, which ${where} is in. Install that font, or choose another there, and choose the kit again. Nothing was drawn.`);
     }
   }
+  // When a token gets another font, all that is tied to it is in that one from then on, in the weight it had.
+  for (const weight of new Set([...fonts.values()].map(({ font }) => numberOf(font)))) {
+    for (const [family, has] of styles) for (const w of has.has(weight) ? [weight] : beside(has, weight)) await figma.loadFontAsync({ family, style: has.get(w)! }).catch(() => {});
+  }
 }
 
 export async function readStyles(walk: Walk) {
@@ -79,12 +110,12 @@ export async function drawStyles(walk: Walk) {
     let s = walk.styles.get(t.key);
     const fresh = !s;
     if (!s) {
-      walk.changes.push({ key: t.key, what: "make", says: `The text style ${t.name}` });
+      const { why } = walk.font(String(t.fields.fontFamily.value), Number(t.fields.fontWeight.value));
+      walk.changes.push({ key: t.key, what: "make", says: `The text style ${t.name}${why ? `: ${why}` : ""}` });
       if (!walk.write) continue;
       s = figma.createTextStyle();
       mark(s, t.key);
       s.name = t.name;
-      s.fontName = walk.font(String(t.fields.fontFamily.value), Number(t.fields.fontWeight.value));
       walk.styles.set(t.key, s);
       walk.keys.set(s.id, t.key);
     }
@@ -94,15 +125,28 @@ export async function drawStyles(walk: Walk) {
 }
 
 function settingsOf(walk: Walk, fields: Kit["textStyles"][number]["fields"], s: TextStyle): Setting[] {
-  const font = walk.font(String(fields.fontFamily.value), Number(fields.fontWeight.value));
+  const { font, weight, why } = walk.font(String(fields.fontFamily.value), Number(fields.fontWeight.value));
+  const put = font.variationSettings && !fields.fontWeight.tie;
+  /** What is tied and why, where the font's weight allows it. */
+  const own: Kit["textStyles"][number]["fields"] = {
+    ...fields,
+    ...(put && fields.fontFamily.tie ? { fontFamily: { value: font.family, plain: `Figma puts a weight of ${weight} back to a named one when the font is tied to a variable` } } : {}),
+    ...(why ? { fontWeight: { value: weight, plain: why } } : {}),
+  };
+  // The whole name in one go: one at a time, a style passes through a font that isn't loaded. That unties both, so they are tied again, the weight last.
+  const named = () => {
+    s.fontName = font;
+    for (const f of ["fontFamily", "fontWeight"] as const) if (own[f].tie) s.setBoundVariable(f, walk.variables.get(own[f].tie!)!);
+  };
+  const isIt = () => s.fontName.style === font.style && (s.fontName.variationSettings?.wght ?? weight) === weight;
   const plain: Record<TextField, { read: () => string | number; write: () => void }> = {
-    fontFamily: { read: () => s.fontName.family, write: () => void (s.fontName = font) },
-    fontWeight: { read: () => (s.fontName.style === font.style ? Number(fields.fontWeight.value) : s.fontName.style), write: () => void (s.fontName = font) },
+    fontFamily: { read: () => s.fontName.family, write: named },
+    fontWeight: { read: () => (isIt() ? weight : numberOf(s.fontName) || s.fontName.style), write: named },
     fontSize: { read: () => s.fontSize, write: () => void (s.fontSize = Number(fields.fontSize.value)) },
     lineHeight: { read: () => (s.lineHeight.unit === "AUTO" ? "AUTO" : s.lineHeight.value), write: () => void (s.lineHeight = fields.lineHeight.value === "AUTO" ? { unit: "AUTO" } : { unit: "PIXELS", value: Number(fields.lineHeight.value) }) },
   };
   const type = (Object.keys(plain) as TextField[]).map((field): Setting => {
-    const { tie, value, plain: why } = fields[field];
+    const { tie, value, plain: why } = own[field];
     return {
       field,
       want: tie ? { tie } : value,
@@ -111,8 +155,7 @@ function settingsOf(walk: Walk, fields: Kit["textStyles"][number]["fields"], s: 
         const id = s.boundVariables?.[field]?.id;
         return id ? { tie: walk.keys.get(id) ?? "a variable that isn't the kit's" } : plain[field].read();
       },
-      // Writing a font's name would untie both its family and its weight, so a tied field is only ever tied.
-      set: () => (tie ? s.setBoundVariable(field, walk.variables.get(tie)!) : plain[field].write()),
+      set: () => (tie && plain[field].write !== named ? s.setBoundVariable(field, walk.variables.get(tie)!) : plain[field].write()),
     };
   });
   const { letterSpacing: space, textCase } = fields;

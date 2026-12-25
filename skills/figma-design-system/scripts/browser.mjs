@@ -227,14 +227,22 @@ export async function nodeOf(page, selector) {
 }
 
 /**
- * The weights a page has a font in, when what the words ask for isn't one: the browser drew them in another.
- * @param {Page} page @param {string} family @param {number} weight @returns {Promise<string[] | undefined>}
+ * When a page has no file for the weight its words ask for: those it has the font in, the one the browser takes instead,
+ * and whether it thickens that itself.
+ * @param {Page} page @param {string} family @param {number} weight
+ * @returns {Promise<{ has: string[], drawn: number, thickened: boolean } | undefined>}
  */
-export const otherWeights = (page, family, weight) =>
+export const otherWeight = (page, family, weight) =>
   page.evaluate(({ name, weight }) => {
     const words = /** @type {Record<string, number>} */ ({ normal: 400, bold: 700 });
     const has = [...document.fonts].filter((f) => f.status !== "error" && f.family.replace(/^["']|["']$/g, "").toLowerCase() === name).map((f) => f.weight.split(" ").map((w) => words[w] ?? Number(w)));
-    return !has.length || has.some(([from, to = from]) => from <= weight && weight <= to) ? undefined : [...new Set(has.map((w) => w.join(" to ")))];
+    if (!has.length || has.some(([from, to = from]) => from <= weight && weight <= to)) return undefined;
+    const near = has.map(([from, to = from]) => (weight < from ? from : to));
+    const [lighter, bolder] = [Math.max(...near.filter((w) => w < weight)), Math.min(...near.filter((w) => w > weight))];
+    // The rule of CSS: a regular looks up to 500 first, what is lighter than that below it, what is bolder above it.
+    const up = lighter === -Infinity || (bolder < Infinity && (weight > 500 || (weight >= 400 && bolder <= 500)));
+    const drawn = up ? bolder : lighter;
+    return { has: [...new Set(has.map((w) => w.join(" to ")))], drawn, thickened: weight >= 600 && drawn < 600 };
   }, { name: family.toLowerCase(), weight });
 
 /**

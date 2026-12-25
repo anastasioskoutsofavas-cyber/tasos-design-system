@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { openBrowser, otherFont } from "../scripts/browser.mjs";
+import type { TextStyle } from "../scripts/kit-format.mjs";
 import { measure } from "../scripts/measure.mjs";
 import { layersOf, type PartMap } from "../scripts/parts.mjs";
 import { readTokens } from "../scripts/read-tokens.mjs";
@@ -84,14 +85,25 @@ test("a font is tied to its token though another in the list is written in anoth
   expect((await tiesOf(page, ".it", "text", variables, "Light")).fields.fontFamily).toEqual({ value: "Fern Sans", tie: "Size and type/font-ui" });
 });
 
-test("a weight the page has no file for is said: the words are measured in another weight", async () => {
-  const weighted = [400, 700].map((w) => face('"Fern Sans"').replace("}", `;font-weight:${w}}`)).join("");
+test("words whose weight the page has no file for have the one the browser drew them in, and it is said", async () => {
+  const faces = (...weights: (number | string)[]) => weights.map((w) => face('"Fern Sans"').replace("}", `;font-weight:${w}}`)).join("");
   const map = { key: "it", name: "It", level: "Atoms", about: "", looks: { Theme: ["Light", "Dark"] }, story: "", root: ".it", props: [], tree: { name: "it", kind: "frame", layers: [{ name: "words", kind: "text", style: "It" }] } } as PartMap;
-  const note = async (faces: string, weight: number) => {
-    const page = await browser.show(address(`${faces} .it{font:${weight} 16px/20px "Fern Sans"}`, '<p class="it">Words</p>'), { root: ".it", dark });
-    return (await layersOf({ page, map, look: { Theme: "Light" }, variables: [], styles: new Map(), parts: [] })).layers![0].note;
+  const got = async (has: string, weight: number) => {
+    const page = await browser.show(address(`${has} .it{font:16px/20px "Fern Sans";font-weight:${weight}}`, '<p class="it">Words</p>'), { root: ".it", dark });
+    const styles = new Map<string, TextStyle>();
+    const { note } = (await layersOf({ page, map, look: { Theme: "Light" }, variables: [], styles, parts: [] })).layers![0];
+    return { note, ...styles.get("style/It")!.fields.fontWeight };
   };
-  expect(await note(weighted, 700)).toBeUndefined();
-  expect(await note(weighted, 600)).toMatch(/Fern Sans in 600.*400 and 700/);
-  expect(await note(face('"Fern Sans"').replace("}", ";font-weight:100 900}"), 600)).toBeUndefined();
+  expect(await got(faces(400, 700), 700)).toEqual({ note: undefined, value: 700, plain: "font-weight: 700" });
+  expect(await got(faces("100 900"), 600)).toMatchObject({ note: undefined, value: 600 });
+  expect(await got(faces(400, 700), 600)).toEqual({
+    note: "Its CSS asks for Fern Sans in 600, and the page has it in 400 and 700 only: it is drawn in 700, as the browser does.",
+    value: 700, plain: "font-weight: 600, which the page has no file for",
+  });
+  // The browser looks first where a reader would miss it least: up to 500 for a regular, else further the same way.
+  for (const [has, weight, drawn] of [[[300, 500, 700], 400, 500], [[300, 700], 400, 300], [[300, 700], 500, 300], [[200, 400], 300, 200], [["300 500", 900], 600, 900], [[400], 300, 400]] as const) {
+    expect([weight, (await got(faces(...has), weight)).value]).toEqual([weight, drawn]);
+  }
+  // It makes a heading in a font of one weight bolder itself, which Figma can't.
+  expect(await got(faces(400), 700)).toMatchObject({ value: 400, note: expect.stringMatching(/drawn in 400.*browser thickens.*Load that weight/) });
 });

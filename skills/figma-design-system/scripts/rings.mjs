@@ -10,8 +10,9 @@
  * @typedef {{ spread: Value<number | string>, colour: Value<Rgba>, text: string, inset?: boolean, covers?: boolean }} Flat
  */
 /**
- * A line that is a layer of its own. `offset`: how far from the box's edge it starts, less than nothing inside the box.
- * @typedef {{ fields: Record<string, Value<number | string>>, strokes: Value<Rgba>[] }} Ring
+ * A line that is a layer of its own. `offset`: how far from the box's edge it starts, less than nothing inside the box;
+ * `half`: half the box's width and height, for one that would go deeper than its middle, where the browser stops.
+ * @typedef {{ fields: Record<string, Value<number | string>>, strokes: Value<Rgba>[], half?: number[] }} Ring
  */
 
 const CORNERS = ["cornerRadius", "topLeftRadius", "topRightRadius", "bottomLeftRadius", "bottomRightRadius"];

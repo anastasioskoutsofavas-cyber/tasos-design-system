@@ -119,3 +119,33 @@ test("one the code puts back in its row is in it again, and so is one a person t
   await draw(withIn(layer()));
   expect(box(chip())[2]).toBe(wide);
 });
+
+test("one kept far from both sides stands there after one Draw, though its part is small until it has its words", async () => {
+  const k = structuredClone(kit);
+  k.components.find((c) => c.key === "chip")!.variants[0].tree.layers!.unshift(block("shade", { left: 70, right: 70, bottom: 0, height: 2 }));
+  await draw(k);
+  const [shade] = chip().children;
+  expect([shade.x, Math.round((chip().width - shade.x - shade.width) * 100) / 100]).toEqual([70, 70]);
+  expect(await plan(k)).toEqual([]);
+});
+
+test("a ring inside its part stands as far in after one Draw, though its part is empty when it comes, and goes no deeper than the middle", async () => {
+  const inset = (n: number): Kit => {
+    const k = structuredClone(kit);
+    const ring: Layer = { name: "ring", kind: "frame", place: "outside", fields: { strokeWeight: { value: 1, plain: "box-shadow" }, ...at({ insetX: n, insetY: n }) }, strokes: [red] };
+    k.components.find((c) => c.key === "chip")!.variants[0].tree.layers!.unshift(ring);
+    return k;
+  };
+  const inside = () => {
+    const [ring] = chip().children;
+    return [ring.x, ring.y, chip().width - ring.x - ring.width, chip().height - ring.y - ring.height].map((v) => Math.round(v * 100) / 100);
+  };
+  // As far in as the ring's outer edge: its line lies outside its layer.
+  await draw(inset(-6));
+  expect(inside()).toEqual([5, 5, 5, 5]);
+  expect(await plan(inset(-6))).toEqual([]);
+  await draw(inset(-200));
+  const [x, y] = [chip().width / 2 - 1, chip().height / 2 - 1].map((v) => Math.round(v * 100) / 100);
+  expect(inside()).toEqual([x, y, x, y]);
+  expect(await plan(inset(-200))).toEqual([]);
+});

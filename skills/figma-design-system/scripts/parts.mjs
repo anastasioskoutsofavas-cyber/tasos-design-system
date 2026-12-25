@@ -1,7 +1,7 @@
 // A part map says what a browser can't show: which looks a part has, which words and slots it takes, and which layers
 // are copies of which other part. The skill proposes it and a person confirms it. It never holds a size or a colour:
 // those are measured, so a part in Figma can't be a drawing by hand.
-import { MARKED, otherFont, otherWeights } from "./browser.mjs";
+import { MARKED, otherFont, otherWeight } from "./browser.mjs";
 import { circles, heldIn, lookName, wrongKey } from "./kit-format.mjs";
 import { measure } from "./measure.mjs";
 import { inOrder, placeOf, sizesOf } from "./places.mjs";
@@ -128,6 +128,7 @@ export function checkMaps(maps) {
       if (l.kind === "text" && !l.style) problems.push(`${m.name}: ${l.name} is text and names no text style. Give it one, such as "Body".`);
       heldIn(l).forEach(walk);
     };
+    if (["text", "copy", "slot"].includes(m.tree.kind)) problems.push(`${m.name} is only ${{ text: "words", copy: "a copy", slot: "a slot" }[/** @type {"text"} */ (m.tree.kind)]} (kind "${m.tree.kind}"). Make it a "frame" with that as its layer.`);
     walk(m.tree);
     for (const p of m.props) if (["TEXT", "SLOT"].includes(p.kind) && !reached.has(p.name)) problems.push(`${m.name}'s ${p.name} reaches no layer: name it as the "prop" of one.`);
   }
@@ -319,8 +320,12 @@ export async function layersOf({ page, map, look, variables, styles, parts, lack
           throw new Error(`${l.name} ${why}`, { cause: new Error(why) });
         }
         const weight = Number(made.fields.fontWeight?.value);
-        const has = await otherWeights(page, family, weight);
-        if (has) said(made, [`Its CSS asks for ${family} in ${weight}, and the page has it in ${has.join(" and ")} only: its size is another weight's.`]);
+        const has = await otherWeight(page, family, weight);
+        if (has) {
+          made.fields.fontWeight = { value: has.drawn, plain: `font-weight: ${weight}, which the page has no file for` };
+          const how = has.thickened ? ". The browser thickens that itself, and Figma can't. Load that weight in your examples" : ", as the browser does";
+          said(made, [`Its CSS asks for ${family} in ${weight}, and the page has it in ${has.has.join(" and ")} only: it is drawn in ${has.drawn}${how}.`]);
+        }
         // Which side its lines stand to shows only where they have room.
         const kept = own?.left && own.right;
         if (fill || kept) delete made.fields.width;
@@ -335,6 +340,8 @@ export async function layersOf({ page, map, look, variables, styles, parts, lack
     if (made.fields.layoutMode?.value === "HORIZONTAL" && inside.some((i) => !i.hidden && i.fields.layoutSizingHorizontal?.value === "FILL")) pack(made, "something in it takes what is left");
     // Figma gives a box with nothing in its row 100 by 100.
     if (boxed && !inside.some((i) => (i.place ?? "row") === "row" && !i.hidden)) drawnAt(made, await boxOf(page, selector), "nothing in it makes its size: this is as it is drawn", { fill, beyond });
+    // What takes the rest of its row is as wide as that is.
+    if (made.fields.layoutSizingHorizontal) delete made.fields.width;
     // The keyboard's ring is drawn over what a box holds, a shadow under it.
     const rings = made.layers ?? [];
     const under = rings.filter((r) => r.name !== FOCUS);
@@ -472,10 +479,11 @@ export async function layersOf({ page, map, look, variables, styles, parts, lack
       return as;
     };
     /** @param {string} name @param {import("./rings.mjs").Ring} ring @returns {Layer} */
-    const ring = (name, { fields: { strokeWeight, offset, ...rest }, strokes }) => {
+    const ring = (name, { fields: { strokeWeight, offset, ...rest }, strokes, half = [Infinity, Infinity] }) => {
       const away = Number(offset.value);
       const why = `${offset.tie ? `${offset.tie.replace("Size and type/", "")} is ${away}` : offset.plain}. Figma can't tie a layer's place`;
-      const fields = { strokeWeight, ...rest, insetX: { value: away, plain: why }, insetY: { value: away - over, plain: over ? `${why}; measured from the line the letters sit in` : why } };
+      const [x, y] = half.map((n) => Math.max(away, -n));
+      const fields = { strokeWeight, ...rest, insetX: { value: x, plain: why }, insetY: { value: y - over, plain: over ? `${why}; measured from the line the letters sit in` : why } };
       return { name, kind: "frame", place: "outside", fields, strokes };
     };
     const rings = [...(m.rings ?? []).map((r) => ring(free("ring"), r)), ...(m.ring ? [ring(FOCUS, m.ring)] : [])];

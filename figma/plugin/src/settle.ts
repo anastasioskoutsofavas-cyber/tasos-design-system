@@ -8,6 +8,8 @@ export type Held = null | string | number | boolean | Rgba | { tie: string } | H
 
 export interface Setting {
   field: string;
+  /** What a person calls it, where that isn't the field: a property has the name the kit gives it. */
+  called?: string;
   want: Held;
   now: () => Held | Promise<Held>;
   set: () => void | Promise<unknown>;
@@ -59,8 +61,14 @@ export interface Walk {
   /** Texts with an underline that is not their style's, whose words come from a property. */
   underlined: Set<string>;
   page: PageNode | null;
-  font: (family: string, weight: number) => FontName;
+  font: (family: string, weight: number) => Face;
 }
+
+/** The font a family has for a weight: `weight` is the one it is drawn in, and `why` says it when that isn't the one asked for. */
+export interface Face { font: FontName; weight: number; why?: string }
+
+/** What Figma says of a field. Of a text with several values in it, it says only that. */
+export const single = (v: unknown): Held => (typeof v === "symbol" ? "different values" : (v as Held));
 
 /** Notes a value given to a field outside `settle`, so that it isn't taken for a person's later. */
 export const learn = (thing: Thing, field: string, value: Held) => keep(thing, "last", JSON.stringify({ ...JSON.parse(note(thing, "last") || "{}"), [field]: value }));
@@ -111,14 +119,15 @@ export async function settle(walk: Walk, thing: Thing, label: string, key: strin
   let learnt = false;
   for (const s of settings) {
     const now = await s.now();
+    const word = s.called ?? wordFor(s.field);
     const right = same(now, s.want);
     if (isTie(s.want) || (Array.isArray(s.want) && s.want.length && s.want.every(isTie))) walk.tied += right ? 1 : 0;
-    else if (s.why && right) walk.plain.push({ layer: label, field: wordFor(s.field), value: say(s.want), reason: s.why });
+    else if (s.why && right) walk.plain.push({ layer: label, field: word, value: say(s.want), reason: s.why });
     const byHand = !s.figmas && s.field in last && !same(now, last[s.field]);
     if (!right && !(s.theirs && byHand)) {
-      walk.unexplained.push({ layer: label, field: wordFor(s.field), ...(s.says ? { value: "not the code's", reason: "the code has another" } : { value: say(now), reason: `the code has ${say(s.want)}` }) });
+      walk.unexplained.push({ layer: label, field: word, ...(s.says ? { value: "not the code's", reason: "the code has another" } : { value: say(now), reason: `the code has ${say(s.want)}` }) });
       if (!quiet) {
-        const what = s.field ? `${label}: ${wordFor(s.field)}` : label;
+        const what = s.field ? `${label}: ${word}` : label;
         const says = byHand ? `${what} was changed by hand${s.says ? "" : ` from ${say(last[s.field])} to ${say(now)}`}` : s.says ? `${what} ${s.says}` : `${what} goes from ${say(now)} to ${say(s.want)}`;
         walk.changes.push({ key, what: byHand ? "by hand" : "change", says });
       }

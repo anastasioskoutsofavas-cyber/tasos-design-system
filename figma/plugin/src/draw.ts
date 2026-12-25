@@ -31,7 +31,7 @@ export async function walkOver(kit: Kit, write: boolean, { today = "", tell = ()
   const problems = checkKit(kit, page ? note(page, "project") : undefined);
   if (problems.length) throw new Error(`This kit can't be drawn. ${problems.join(" ")}`);
   if (!page && !(await isEmpty())) throw new Error("This file has other work in it. Open a new, empty design file and draw there. Nothing was drawn.");
-  const font = await loadFonts(kit);
+  const { font, styles } = await loadFonts(kit);
   const walk: Walk = { kit, write, tell, font, page, changes: [], tied: 0, plain: [], unexplained: [], variables: new Map(), styles: new Map(), keys: new Map(), tops: new Map(), made: new Set(), away: new Set(), underlined: new Set(), looks: new Set(kit.components.flatMap((c) => c.variants.map((v) => `${c.key}/${lookName(v.look)}`))) };
 
   if (page) await figma.setCurrentPageAsync(page);
@@ -46,7 +46,7 @@ export async function walkOver(kit: Kit, write: boolean, { today = "", tell = ()
   await readStyles(walk);
   await readPage(walk);
   readable(walk);
-  await loadWritten(walk);
+  await loadWritten(walk, styles);
 
   tell("Drawing the variables");
   await drawVariables(walk);

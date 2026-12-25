@@ -138,7 +138,7 @@ async function drawPart(walk: Walk, c: Component) {
       node = (walk.tops.get(key) as ComponentNode | undefined) ?? figma.createComponent();
       mark(node, key);
       node.name = name;
-      node.layoutMode = "HORIZONTAL";
+      if (v.tree.kind !== "shape") node.layoutMode = "HORIZONTAL";
       // Straight into its set, and the set straight into its section: a stop leaves no part outside one.
       if (set) set.appendChild(node);
       else {
