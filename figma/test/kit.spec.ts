@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { generate, write } from "../../skills/figma-design-system/scripts/generate.mjs";
-import { checkKit, lookName, type Component, type Kit, type Layer } from "../../skills/figma-design-system/scripts/kit-format.mjs";
+import { generate, write } from "../../.claude/skills/figma-design-system/scripts/generate.mjs";
+import { checkKit, lookName, type Component, type Kit, type Layer } from "../../.claude/skills/figma-design-system/scripts/kit-format.mjs";
 import settings from "../settings.mjs";
 
 // In order, in one worker, on one kit; a test that fails doesn't keep the rest from running.
@@ -133,7 +133,8 @@ test("Title bar: a row with a line under it, a slot in its middle and one for wh
   expect(Object.keys(tree.fields).filter((f) => f.startsWith("stroke"))).toEqual(["strokeBottomWeight"]);
   expect(tree.strokes?.[0].tie).toBe("Colour light/color/ink");
   expect(tree.layers?.map((l) => [l.name, l.kind, l.of ?? l.prop])).toEqual([["lights", "copy", "lights"], ["title", "slot", "Title"], ["end", "slot", "End"]]);
-  expect(layer(tree, "title")).toMatchObject({ place: "centred", fields: { maxWidth: { value: 832, plain: expect.stringContaining("worked out where it is drawn") } }, layers: [{ kind: "copy", of: "title-text", look: { Theme: "Light" } }] });
+  // The line at the bar's foot leaves the middle half a pixel higher.
+  expect(layer(tree, "title")).toMatchObject({ place: "own", fields: { middleX: { value: 0 }, middleY: { value: -0.5 }, maxWidth: { value: 832, plain: expect.stringContaining("worked out where it is drawn") } }, layers: [{ kind: "copy", of: "title-text", look: { Theme: "Light" } }] });
   // What follows the title sits in the bar's own row: what is left of it, at its height and with its gap.
   expect(layer(tree, "end").fields).toMatchObject({ layoutSizingHorizontal: { value: "FILL" }, layoutSizingVertical: { value: "FILL" }, itemSpacing: { value: 16, tie: "Size and type/space/4" }, counterAxisAlignItems: { value: "CENTER" } });
   expect(part("title-bar").props).toEqual([{ name: "Title", kind: "SLOT", offers: ["title-text", "path-title"] }, { name: "End", kind: "SLOT", offers: ["nav-links", "theme-switch"] }]);

@@ -2,8 +2,8 @@
 // is skipped with its reason; and each holds the value the stylesheet gives its name.
 import { tokens, tokensToCss } from "@tasos/tokens";
 import { describe, expect, test } from "vitest";
-import type { Collection, Variable } from "../../skills/figma-design-system/scripts/kit-format.mjs";
-import { fontFirst, translate } from "../../skills/figma-design-system/scripts/translate.mjs";
+import type { Collection, Variable } from "../../.claude/skills/figma-design-system/scripts/kit-format.mjs";
+import { fontFirst, translate } from "../../.claude/skills/figma-design-system/scripts/translate.mjs";
 import { leavesOf, ownTokens } from "../tokens.mjs";
 
 const css = tokensToCss();

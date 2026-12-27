@@ -32,6 +32,10 @@ jobs:
       - name: Install
         run: npm ci
 
+      # The skill that writes the Figma kit, from Nostos' release.
+      - name: Figma tools
+        run: npm run figma:tools
+
       - name: Lint
         run: npm run lint
 
@@ -44,9 +48,6 @@ jobs:
 
       - name: Unit tests
         run: npm test
-
-      - name: Figma plugin
-        run: npm run figma:build
 
       # The packages reach each other through the workspace, never the registry; the rules' own tests run first.
       - name: Release rules
@@ -89,10 +90,10 @@ jobs:
       - name: Browser tests
         run: npx playwright test --project "*-${{ matrix.engine }}"
 
-      # The kit the Figma plugin draws from is measured in Chromium only.
+      # The kit that Figma draws from is measured in Chromium only.
       - name: Figma kit tests
         if: matrix.engine == 'chromium'
-        run: npx playwright test -c playwright.kit.config.ts
+        run: npm run test:kit
 
   # The one check the main branch asks for: it passes when every job above did.
   checks:
