@@ -53,6 +53,7 @@ export const parts = [
     level: "Atoms",
     about: "Dark mode's switch: a moon, outlined while the page is light and filled while it is dark. In the dark it looks the same under the pointer as at rest.",
     looks: { Theme, State },
+    same: [{ State: "Hover" }], // in the dark
     states,
     story: "atoms-theme-switch--light",
     root: '[data-part="theme-switch"]',

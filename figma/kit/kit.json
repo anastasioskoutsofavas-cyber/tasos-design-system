@@ -1,8 +1,12 @@
 {
- "format": 2,
+ "format": 3,
  "project": "tasos-design-system",
  "version": "1.1.1",
  "commit": "edcb85dcca",
+ "themes": [
+  "Light",
+  "Dark"
+ ],
  "ground": {
   "paper": "color/paper",
   "ink": "color/ink"
@@ -5736,8 +5740,16 @@
        {
         "name": "title",
         "kind": "slot",
-        "place": "centred",
+        "place": "own",
         "fields": {
+         "middleX": {
+          "value": 0,
+          "plain": "layout"
+         },
+         "middleY": {
+          "value": -0.5,
+          "plain": "layout"
+         },
          "maxWidth": {
           "value": 832,
           "plain": "worked out where it is drawn: max-width: calc(100% - 2 * var(--title-room,5rem))"
@@ -5868,8 +5880,16 @@
        {
         "name": "title",
         "kind": "slot",
-        "place": "centred",
+        "place": "own",
         "fields": {
+         "middleX": {
+          "value": 0,
+          "plain": "layout"
+         },
+         "middleY": {
+          "value": -0.5,
+          "plain": "layout"
+         },
          "maxWidth": {
           "value": 832,
           "plain": "worked out where it is drawn: max-width: calc(100% - 2 * var(--title-room,5rem))"
