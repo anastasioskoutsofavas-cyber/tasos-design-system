@@ -341,6 +341,16 @@ The props are React's, but for these:
 
 In Angular every part is an element named `tds-…` that draws nothing itself. To lay out a list of work, use `<tds-work-list>`: it keeps each `<li>` directly in its `<ul>`.
 
+## In Figma
+
+Ten of the parts can be drawn in Figma as real components, in 36 looks, light and dark, with the tokens as variables: links, lights, the theme switch, chips, and what a title bar and a nav are made of. [Nostos](https://github.com/anastasioskoutsofavas-cyber/nostos), a project of its own, has the tools. This repository has the kit they draw from, [`figma/kit`](figma/kit).
+
+1. Get Nostos' plugin, [`nostos-plugin.zip`](https://github.com/anastasioskoutsofavas-cyber/nostos/releases/latest), and add it to the Figma desktop app as its README says. A free account is enough.
+2. Open a new, empty design file, run the plugin and choose the folder `figma/kit`.
+3. Read what it will do, and press Draw.
+
+To make the kit again after a change to a part: `npm run build`, commit, then `npm run kit`. What was changed in Figma comes back to the code by Nostos' skill, which `npm run figma:tools` puts where an agent looks for skills.
+
 ## Styling a part from outside
 
 Every part writes two kinds of rule, in React and in Astro alike. Its layout, whatever moves a box or sizes it (display, spacing, alignment, width and height, the text's face and size), weighs two element names: `:where(…):not(tds-layout tds-layout)`, a negation that matches every element. A reset's rule for an element, such as `ul { padding-left }` or `legend { float }`, weighs one, so it no longer moves a part, whichever stylesheet loads last; nor does a rule for every element (`* { … }`). The class you pass (`className` in React and the compiled versions, `class` in Astro) still wins whatever order the stylesheets load in, and so does any rule of yours with a class, an attribute or a state such as `:hover` in it, or with three element names or more, such as `nav ul a`. A rule with two element names, such as `nav a`, ties with a part's layout, and the one loaded last wins. A rule of yours for an element alone, such as `kbd { padding }`, no longer reaches a part's layout or type, as it did before 0.6.0: give the part your class instead.

@@ -1,5 +1,5 @@
 // What is this project's own in drawing its design system in Figma: where its tokens and its examples are, how its dark
-// theme is turned on, and what its parts are made of. The skill and the plugin know none of it. Run: npm run kit
+// theme is turned on, and what its parts are made of. Nostos' skill and plugin know none of it. Run: npm run kit
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { tokens } from "@tasos/tokens";
@@ -9,7 +9,7 @@ import { ownTokens } from "./tokens.mjs";
 
 const here = (/** @type {string} */ path) => fileURLToPath(new URL(path, import.meta.url));
 
-/** @type {import("../skills/figma-design-system/scripts/generate.mjs").Settings} */
+/** @type {import("../.claude/skills/figma-design-system/scripts/generate.mjs").Settings} */
 export default {
   project: "tasos-design-system",
   version: JSON.parse(readFileSync(here("../packages/tokens/package.json"), "utf8")).version,

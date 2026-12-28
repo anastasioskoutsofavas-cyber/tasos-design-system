@@ -6,6 +6,9 @@ playwright-report
 *.tgz
 website/public/storybook
 
+# Nostos' skill, which figma/tools.mjs fetches.
+.claude/skills/figma-design-system
+
 # What Mitosis writes, from packages/mitosis/src.
 packages/vue/src
 packages/svelte/src

@@ -1,9 +1,9 @@
 // What each part drawn in Figma is made of: its looks, its words and slots, and which layers are copies of another part.
 // How it looks is measured from its Storybook, so there is no size and no colour here.
 
-/** @typedef {import("../skills/figma-design-system/scripts/parts.mjs").PartMap} PartMap */
-/** @typedef {import("../skills/figma-design-system/scripts/parts.mjs").MapLayer} MapLayer */
-/** @typedef {import("../skills/figma-design-system/scripts/generate.mjs").ExampleMap} ExampleMap */
+/** @typedef {import("../.claude/skills/figma-design-system/scripts/parts.mjs").PartMap} PartMap */
+/** @typedef {import("../.claude/skills/figma-design-system/scripts/parts.mjs").MapLayer} MapLayer */
+/** @typedef {import("../.claude/skills/figma-design-system/scripts/generate.mjs").ExampleMap} ExampleMap */
 
 const Theme = ["Light", "Dark"];
 /** A state is a look of its own in Figma: under the pointer, and reached from the keyboard. */
@@ -13,9 +13,10 @@ const words = (/** @type {string} */ first) => [{ name: "Words", kind: /** @type
 
 /** The made-up site's sections, as its Nav names them, and which of them you are in. @param {string} [here] @returns {MapLayer[]} */
 const links = (here) =>
-  ["notes:", "Work", "About", "Index"].map((Words) => ({
+  ["notes:", "Work", "About", "Index"].map((Words, i) => ({
     name: `${Words.replace(/\W/g, "").toLowerCase()} link`,
     kind: "copy",
+    at: `[data-part="nav-link"]:nth-child(${i + 1})`,
     of: "nav-link",
     look: ({ Theme }) => ({ Theme, State: Words === here ? "Here" : "Rest" }),
     set: { Words },
@@ -52,6 +53,7 @@ export const parts = [
     level: "Atoms",
     about: "Dark mode's switch: a moon, outlined while the page is light and filled while it is dark. In the dark it looks the same under the pointer as at rest.",
     looks: { Theme, State },
+    same: [{ State: "Hover" }], // in the dark
     states,
     story: "atoms-theme-switch--light",
     root: '[data-part="theme-switch"]',
@@ -113,7 +115,7 @@ export const parts = [
       wide: true,
       layers: [
         { name: "lights", kind: "copy", of: "lights" },
-        { name: "title", kind: "slot", at: '> [data-part="title-bar-title"]', place: "centred", prop: "Title", layers: [{ name: "title-text", kind: "copy", of: "title-text" }] },
+        { name: "title", kind: "slot", at: '> [data-part="title-bar-title"]', place: "centred", prop: "Title", layers: [{ name: "title-text", kind: "copy", at: '> [data-part="title-bar-title"]', of: "title-text" }] },
         { name: "end", kind: "slot", prop: "End", fill: true },
       ],
     },
@@ -160,7 +162,7 @@ export const parts = [
           of: "title-bar",
           fill: true,
           slots: {
-            Title: [{ name: "path-title", kind: "copy", of: "path-title", set: { Path: "~/work/garden" } }],
+            Title: [{ name: "path-title", kind: "copy", at: '[data-part="path-title"]', of: "path-title", set: { Path: "~/work/garden" } }],
             End: [
               { name: "nav-links", kind: "copy", of: "nav-links", fill: true, slots: { Links: links("Work") } },
               { name: "theme-switch", kind: "copy", of: "theme-switch", look: ({ Theme }) => ({ Theme, State: "Rest" }) },

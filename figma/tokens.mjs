@@ -2,13 +2,13 @@
 // (kind.website is ansi.blue) and some have no CSS name (the breakpoints, the Terminal window's columns), so they are
 // read from there and not from the stylesheet. Every entry ends as a variable, or in `skipped` with its reason; a test
 // counts both, and holds each value to the one the stylesheet gives its name.
-import { COLOUR } from "../skills/figma-design-system/scripts/read-tokens.mjs";
-import { fontFirst, translate } from "../skills/figma-design-system/scripts/translate.mjs";
+import { COLOUR } from "../.claude/skills/figma-design-system/scripts/read-tokens.mjs";
+import { fontFirst, translate } from "../.claude/skills/figma-design-system/scripts/translate.mjs";
 
 /** @typedef {import("@tasos/tokens").Tokens} Tokens */
-/** @typedef {import("../skills/figma-design-system/scripts/kit-format.mjs").Variable} Variable */
-/** @typedef {import("../skills/figma-design-system/scripts/kit-format.mjs").Skipped} Skipped */
-/** @typedef {import("../skills/figma-design-system/scripts/kit-format.mjs").Collection} Collection */
+/** @typedef {import("../.claude/skills/figma-design-system/scripts/kit-format.mjs").Variable} Variable */
+/** @typedef {import("../.claude/skills/figma-design-system/scripts/kit-format.mjs").Skipped} Skipped */
+/** @typedef {import("../.claude/skills/figma-design-system/scripts/kit-format.mjs").Collection} Collection */
 
 /** Every entry of the tokens, as its path: "gutter.1.start". @param {unknown} tokens @param {string} [path] @returns {string[]} */
 export const leavesOf = (tokens, path) =>
