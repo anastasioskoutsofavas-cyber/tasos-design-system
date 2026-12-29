@@ -1,7 +1,7 @@
 /*
- * The words on the body that turn over by themselves now and then, as a board of departures does: a word at a time, its
- * letters one after another through a few others to their own, at full strength and sometimes in its kind's colour, and
- * back to rest. Every word has its turn before any has another. Never on the head: the face is there to be looked at. Pure: tested on its own.
+ * The words that turn over by themselves now and then, as a board of departures does: a word at a time, its letters one
+ * after another through a few others to their own, at full strength and sometimes in its kind's colour, and back to
+ * rest. Every word has its turn before any has another. Pure: tested on its own.
  */
 import type { TurnModel } from "./model.js";
 import type { Letter } from "./types.js";
@@ -10,7 +10,8 @@ import type { Letter } from "./types.js";
 export const STEPS = 5;
 /** The longest that rolls as one, in cells: a longer phrase rolls by its words. */
 export const LONGEST = 30;
-const SHORTEST = 3; // in letters: fewer say nothing
+const SHORTEST = 3; // in letters: fewer say nothing, and
+const PART = 4; // of a longer phrase: "the" and "and" say nothing by themselves
 const ROLL = 520; // how long a letter rolls (ms), and
 const AFTER = 30; // how long after the one to its left it starts
 const COME = 220; // how long it takes to come up to full strength, from when it starts,
@@ -33,8 +34,8 @@ export const nameOf = (word: readonly number[], letters: readonly Letter[]) =>
   word.map((i, k) => (k && letters[i].c - letters[word[k - 1]].c > 1 ? " " : "") + letters[i].ch).join("");
 
 /**
- * The words that may roll, each the places of its letters in `letters`, in reading order: on the body, on one row, and
- * whole. A phrase rolls as one; one too long for that, by its words.
+ * The words that may roll, each the places of its letters in `letters`, in reading order: on one row, and whole. A
+ * phrase rolls as one; one too long for that, by its words.
  */
 export function rolling(letters: readonly Letter[], m: TurnModel): number[][] {
   const phrases = new Map<number, number[]>();
@@ -45,7 +46,7 @@ export function rolling(letters: readonly Letter[], m: TurnModel): number[][] {
     else phrases.set(q.w, [i]);
   });
   const at = (i: number) => letters[i].r * m.cols + letters[i].c;
-  // How far a phrase goes, in cells of the body and the head, a row's end among them.
+  // How far a phrase goes, in cells, a row's end among them.
   const cells = (phrase: number[]) => phrase.reduce((sum, i, k) => sum + (k && letters[i].r === letters[phrase[k - 1]].r ? letters[i].c - letters[phrase[k - 1]].c : 1), 0);
   const words: number[][] = [];
   // The last one may be cut short by the picture's end.
@@ -62,11 +63,11 @@ export function rolling(letters: readonly Letter[], m: TurnModel): number[][] {
       // It ends here. At a row's end it is whole if there is a cell left in the row, for its space, or it is the phrase's last.
       const ends = next === undefined || letters[next].r === letters[i].r || m.inFace[at(i) + 1] === 1;
       const starts = word[0] === phrase[0] || m.inFace[at(word[0]) - 1] === 1;
-      if (ends && starts) words.push(word);
+      if (ends && starts && word.length >= PART) words.push(word);
       word = [];
     });
   }
-  return words.filter((word) => word.length >= SHORTEST && word.every((i) => letters[i].r === letters[word[0]].r && m.body[at(i)]));
+  return words.filter((word) => word.length >= SHORTEST && word.every((i) => letters[i].r === letters[word[0]].r));
 }
 
 /**

@@ -55,7 +55,8 @@ export type Shape = {
   behind?: string;
   /**
    * Depth of field: how strongly a letter's size follows how near it is. 1 is as the camera saw it from `from`, more is
-   * stronger; the face stays sharp and what is behind it goes soft. Left out, or 0, every letter is alike.
+   * stronger; the face stays sharp and what is behind it goes soft, and its hollows are drawn smaller still. Left out,
+   * or 0, every letter is alike.
    */
   lens?: number;
 };

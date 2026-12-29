@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildStream, layout, letterList, parseGrid } from "../src/layout.js";
+import { buildStream, letterList, parseGrid } from "../src/layout.js";
 import { turnModel } from "../src/model.js";
 import { LONGEST, nameOf, reel, rolling, rollTime, STEPS, turns } from "../src/roll.js";
 import { bustGrid, bustShape, bustWords } from "./fixtures/bust.js";
@@ -10,30 +10,31 @@ const letters = letterList(g, buildStream(bustWords), m);
 const words = rolling(letters, m);
 
 describe("the words that roll", () => {
-  it("are whole words on the body, on one row, never on the head", () => {
-    expect(words.length).toBeGreaterThan(10);
+  it("are whole words on one row, all over the picture, the head's too", () => {
     const head = bustShape.depth.trim().split("\n");
+    const places = [0, 0];
     for (const word of words) {
       const own = word.map((i) => letters[i]);
       expect(new Set(own.map((q) => q.r)).size).toBe(1);
       expect(new Set(own.map((q) => q.w)).size).toBe(1);
-      for (const q of own) expect(head[q.r][q.c], `${q.ch} at ${q.r}, ${q.c}`).toBe(".");
+      for (const q of own) expect(q.b, `${q.ch} at ${q.r}, ${q.c}`).toBeGreaterThanOrEqual(0);
+      places[Number(head[own[0].r][own[0].c] !== ".")]++;
       // Whole: nothing of it goes on past either end.
       const beside = (c: number) => letters.some((q) => q.r === own[0].r && q.c === c && q.w === own[0].w && q.b >= 0);
       expect(beside(own[0].c - 1) || beside(own[own.length - 1].c + 1), nameOf(word, letters)).toBe(false);
     }
+    expect(Math.min(...places)).toBeGreaterThan(10);
   });
 
   it("are all there are: a phrase whole, and a sentence too long to roll by its own words", () => {
-    // A wide body and nothing else, in one short phrase and one long one.
+    // A wide field and nothing else, in one short phrase and one long one.
     const grid = Array.from({ length: 12 }, () => "k".repeat(90)).join("\n");
     const wide = parseGrid(grid);
     const long = "Bridging the gap between design and development";
     const own = letterList(wide, buildStream([["Lead Design Systems Developer", "role"], [long, "statement"]]), turnModel(wide));
-    const model = { ...turnModel(wide), body: new Uint8Array(12 * 90).fill(1) };
-    const names = new Set(rolling(own, model).map((word) => nameOf(word, own)));
+    const names = new Set(rolling(own, turnModel(wide)).map((word) => nameOf(word, own)));
     expect(names).toContain("Lead Design Systems Developer");
-    for (const word of long.split(" ")) expect(names).toContain(word);
+    for (const word of long.split(" ")) expect(names.has(word), word).toBe(word.length > 3);
     expect(names).not.toContain(long);
   });
 
@@ -42,20 +43,6 @@ describe("the words that roll", () => {
       expect(word.length).toBeGreaterThanOrEqual(3);
       expect(letters[word[word.length - 1]].c - letters[word[0]].c).toBeLessThan(LONGEST);
     }
-  });
-
-  it("are below the neck where the head's shape is guessed", () => {
-    const guess = turnModel(g);
-    const own = letterList(g, buildStream(bustWords), guess);
-    const found = rolling(own, guess);
-    expect(found.length).toBeGreaterThan(0);
-    for (const word of found) for (const i of word) expect(guess.share[own[i].r]).toBe(0);
-  });
-
-  it("are none where there is no body", () => {
-    const grid = "zzzzzzzz\nzzzzzzzz";
-    const model = turnModel(parseGrid(grid), { depth: grid, back: 0, front: 10, col: 4, row: 1 });
-    expect(rolling(layout(grid, bustWords), model)).toEqual([]);
   });
 });
 

@@ -23,7 +23,7 @@ export type WordPortraitProps = {
   within?: string;
   /** Whether the head turns toward the pointer, and sways on a touch screen. */
   turn?: boolean;
-  /** Whether words on the body turn over by themselves now and then, some in their kind's colour, never on the head: at first, and while the visitor is active. */
+  /** Whether words turn over by themselves now and then, some in their kind's colour: at first, and each time the pointer has moved and then rested for a second. */
   roll?: boolean;
   className?: string;
 } & Omit<ComponentProps<"figure">, "children" | "className">;
@@ -31,7 +31,7 @@ export type WordPortraitProps = {
 /**
  * A picture drawn in words. Its letters keep their places and take their strength from the grid; the head turns toward
  * the pointer beneath them, and the words round the pointer come up in their kinds' colours. What it does by itself is
- * over within five seconds, and so are the words that roll, each time the visitor stops. With motion turned down it is
+ * over within five seconds, and so are the words that roll, each time the pointer rests. With motion turned down it is
  * one still picture. It starts once the page is idle.
  */
 export function WordPortrait({ grid, words, shape, label, light = 1, still, within, turn = true, roll = false, className, style, ...rest }: WordPortraitProps) {

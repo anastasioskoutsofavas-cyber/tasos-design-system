@@ -13,16 +13,31 @@ export const SOFTEST = 4;
 export const BLUR = 0.08;
 
 const FACE = 2 / 3; // the depth that is drawn at FACE_SIZE, as a share of the way from the head's back to its front: the eyes and the cheeks
-const FACE_SIZE = 1.05;
+const FACE_SIZE = 1;
 const FOCUS = 0.43; // what is farther back than this starts to go soft, and
 const LOST = -0.19; // here, behind the head, it is as soft as it gets
 const NEAR_INK = 0.6; // a large letter is stronger still, and
-const FAR_INK = -0.4; // a small one gets back some of the ink its size takes from it, not all: what is far is fainter
+const TONE = -1.6; // a small one in focus gets back all but the last of what its size takes from it: a hollow of the face is as dark as it was;
+const FAR_INK = -0.4; // behind the face it gets back a part of it: what is far is fainter,
+const FADES = 3; // and is so this much sooner than it is at its softest
 
 const clamp = (x: number, lo: number, hi: number) => (x < lo ? lo : x > hi ? hi : x);
 
 /** What a depth, in glyph widths in front of the head's axis, does to a letter there. */
 export type Lens = (depth: number) => { size: number; soft: number; ink: number };
+
+/** How many steps a letter's size goes in, from the farthest to the nearest: each size is drawn once, and copied. */
+export const LEVELS = 20;
+/** The lens in steps: what it does at each, and which one a depth is at. */
+export function levelsOf(lens: Lens, shape: Shape) {
+  const range = shape.front - shape.back;
+  const far = shape.back - range / 2;
+  const step = (shape.front - far) / (LEVELS - 1);
+  return {
+    each: Array.from({ length: LEVELS }, (_, k) => lens(far + k * step)),
+    of: (depth: number) => clamp(Math.round((depth - far) / step), 0, LEVELS - 1),
+  };
+}
 
 /** The lens a shape asks for, or null: every letter alike. */
 export function lensOf(shape: Shape | undefined): Lens | null {
@@ -35,10 +50,11 @@ export function lensOf(shape: Shape | undefined): Lens | null {
   return (depth) => {
     const size = Math.min(MOST, FACE_SIZE * (face / away(depth)) ** strength);
     const share = (depth - shape.back) / range;
+    const out = clamp((FOCUS - share) / (FOCUS - LOST), 0, 1);
     return {
       size,
-      soft: Math.round(clamp((FOCUS - share) / (FOCUS - LOST), 0, 1) * SOFTEST),
-      ink: size ** (size < 1 ? FAR_INK : NEAR_INK),
+      soft: Math.round(out * SOFTEST),
+      ink: size ** (size < 1 ? TONE + (FAR_INK - TONE) * Math.min(1, out * FADES) : NEAR_INK),
     };
   };
 }

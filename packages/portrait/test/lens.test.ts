@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseGrid } from "../src/layout.js";
-import { lensOf, MOST, SOFTEST } from "../src/lens.js";
+import { lensOf, LEVELS, levelsOf, MOST, SOFTEST } from "../src/lens.js";
 import { turnModel } from "../src/model.js";
 import { pose, TILT, TURN } from "../src/turn.js";
 import { bustGrid, bustShape } from "./fixtures/bust.js";
@@ -22,7 +22,8 @@ const isHead = (i: number) => bustShape.depth.replace(/\s/g, "")[i] !== ".";
 describe("how near each letter is", () => {
   it("is the head's own depth facing front, and the body's behind it", () => {
     const { s, depth } = at(0, 0);
-    const own = new Map(Array.from(m.head.col, (c, v) => [m.head.row[v] * C + c, m.head.cover[v] ? m.head.z[v] : null]));
+    // Less what a hollow takes from it (below).
+    const own = new Map(Array.from(m.head.col, (c, v) => [m.head.row[v] * C + c, m.head.cover[v] ? m.head.z[v] - m.head.inset![v] : null]));
     let [head, body] = [0, 0];
     for (let i = 0; i < s.length; i++) {
       if (s[i] < 0) continue;
@@ -70,6 +71,62 @@ describe("how near each letter is", () => {
   });
 });
 
+describe("a hollow", () => {
+  // A plain face, 41 columns by 31 rows, a dome in depth, with a nose down its middle, `high` in front of it, that ends at row 18.
+  const [rows, cols, nose] = [31, 41, 18];
+  const sign = (x: number) => Math.round(Math.max(0, Math.min(35, x))).toString(36);
+  const face = (high: number, dark: (r: number, c: number) => boolean = () => false) => {
+    const line = (r: number, of: (c: number) => string) => Array.from({ length: cols }, (_, c) => of(c)).join("");
+    const inside = (r: number, c: number) => ((c - 20) / 19) ** 2 + ((r - 15) / 15) ** 2 <= 1;
+    const dome = (r: number, c: number) => 22 - 14 * (((c - 20) / 19) ** 2 + ((r - 15) / 15) ** 2);
+    const bridge = (r: number, c: number) => (r >= 9 && r <= nose && Math.abs(c - 20) <= 3 ? high : 0);
+    const all = [...Array(rows).keys()];
+    const depth = all.map((r) => line(r, (c) => (inside(r, c) ? sign(dome(r, c) + bridge(r, c)) : "."))).join("\n");
+    const grid = all.map((r) => line(r, (c) => (inside(r, c) ? (dark(r, c) ? "x" : "6") : "."))).join("\n");
+    const model = turnModel(parseGrid(grid), { depth, back: 0, front: 35, col: 20, row: 15, from: 120, lens: 1.8 });
+    const depths = new Float32Array(rows * cols);
+    pose(model, 0, 0, new Float32Array(rows * cols), depths);
+    return (r: number, c: number) => depths[r * cols + c];
+  };
+  const under = (r: number, c: number) => r === nose + 2 && Math.abs(c - 20) <= 3;
+
+  it("is where the face near a letter stands in front of it: under the nose and beside it, letters count as farther back", () => {
+    const [plain, nosed] = [face(0), face(5)];
+    for (const [r, c] of [[nose + 2, 20], [14, 15], [14, 25]]) expect(nosed(r, c), `row ${r}, column ${c}`).toBeLessThan(plain(r, c) - 0.5);
+    // What stands out is no hollow, and a plain cheek away from it is as it was.
+    expect(nosed(13, 20)).toBeGreaterThan(plain(13, 20) + 3);
+    expect(Math.abs(nosed(15, 6) - plain(15, 6))).toBeLessThan(0.05);
+  });
+
+  it("is deeper in shadow; a dark letter that nothing overhangs, as an eyebrow, is none", () => {
+    const [lit, shaded] = [face(2), face(2, under)];
+    expect(shaded(nose + 2, 20)).toBeLessThan(lit(nose + 2, 20) - 0.5);
+    const brow = face(0, (r, c) => r === 14 && c >= 16 && c <= 24);
+    expect(Math.abs(brow(14, 20) - face(0)(14, 20))).toBeLessThan(0.3);
+  });
+
+  it("is alike on both sides of a face that is, and never so deep as the head's back", () => {
+    const at = face(5, under);
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < 20; c++) {
+        expect(at(r, c)).toBeCloseTo(at(r, 40 - c), 4);
+        if (((c - 20) / 19) ** 2 + ((r - 15) / 15) ** 2 <= 1) expect(at(r, c)).toBeGreaterThanOrEqual(0);
+      }
+  });
+
+  it("goes with the face as it turns", () => {
+    const inset = m.head.inset!;
+    expect(Math.max(...inset)).toBeGreaterThan(1);
+    // As the pose leaves the front, no letter's depth jumps (above), so what is taken off is taken off in every pose.
+    const [front, turned] = [at(0, 0), at(0.5 * TURN, 0)];
+    const mean = ({ s, depth }: typeof front) => {
+      const list = [...s.keys()].filter((i) => s[i] >= 0 && isHead(i));
+      return list.reduce((sum, i) => sum + depth[i], 0) / list.length;
+    };
+    expect(Math.abs(mean(front) - mean(turned))).toBeLessThan(1.5);
+  });
+});
+
 describe("the lens", () => {
   const all = Array.from({ length: 90 }, (_, k) => k - 30);
 
@@ -107,10 +164,37 @@ describe("the lens", () => {
     expect(far.ink * far.size ** 2).toBeLessThan(lens(shape.back + 0.67 * (shape.front - shape.back)).ink * 0.95);
   });
 
+  it("keeps the tone of what is in focus: in a hollow of the face the letters are small, and as dark", () => {
+    const range = shape.front - shape.back;
+    const [eye, hollow] = [lens(shape.back + 0.67 * range), lens(shape.back + 0.45 * range)];
+    expect(hollow.soft).toBe(0);
+    expect(hollow.size).toBeLessThan(eye.size * 0.92);
+    expect(hollow.ink * hollow.size ** 2).toBeGreaterThan(eye.ink * eye.size ** 2 * 0.9);
+  });
+
   it("is none unless the shape asks for one", () => {
     expect(lensOf(undefined)).toBeNull();
     expect(lensOf(bustShape)).toBeNull();
     expect(lensOf({ ...shape, lens: 0 })).toBeNull();
     expect(lensOf({ ...shape, lens: Number.NaN })).toBeNull();
+  });
+});
+
+describe("the lens in steps", () => {
+  const steps = levelsOf(lens, shape);
+  const depths = Array.from({ length: 200 }, (_, k) => shape.back - 0.6 * (shape.front - shape.back) + (k / 199) * 1.7 * (shape.front - shape.back));
+
+  it("is the lens itself but for 3 hundredths of a line's height, and never larger than the largest", () => {
+    expect(steps.each).toHaveLength(LEVELS);
+    for (const depth of depths) {
+      const [own, step] = [lens(depth), steps.each[steps.of(depth)]];
+      if (depth > shape.back - 0.5 * (shape.front - shape.back)) expect(Math.abs(step.size - own.size), `at ${depth}`).toBeLessThan(0.03);
+      expect(step.size).toBeLessThanOrEqual(MOST);
+      expect(Math.abs(step.soft - own.soft)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("goes one way: nearer is never a step back", () => {
+    depths.forEach((depth, k) => k && expect(steps.of(depth)).toBeGreaterThanOrEqual(steps.of(depths[k - 1])));
   });
 });

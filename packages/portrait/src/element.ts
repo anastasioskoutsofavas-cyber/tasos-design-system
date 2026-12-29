@@ -4,7 +4,7 @@
  * the head's shape in depth (shape), if it has one.
  * A child in slot="still", a still picture, shows until the first frame is drawn, and is all there is without
  * JavaScript. Attributes: light (0 to 1), label (what a screen reader hears), font (a CSS font family list), turn ("off"
- * keeps the head facing front), roll (words on the body turn over by themselves now and then).
+ * keeps the head facing front), roll (words turn over by themselves now and then, while the pointer rests).
  * Importing this module defines the element in a browser, and does nothing on a server.
  */
 import { DEFAULT_LABEL, mountPortrait, type Mounted } from "./mount.js";

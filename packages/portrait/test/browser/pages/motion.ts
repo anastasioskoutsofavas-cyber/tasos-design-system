@@ -1,5 +1,5 @@
 // The bust, started as the components start it. ?shape gives its head its shape, and ?lens its depth of field; ?roll
-// lets words on its body roll; ?turn=off keeps its head still; ?stop
+// lets words roll; ?turn=off keeps its head still; ?stop
 // stops it before it can draw; ?twice starts it twice on the one canvas; ?bad gives it no words; ?within names what
 // listens for the pointer; ?aside sets it half off the screen's right side; ?pair draws a second beside it.
 import { mountPortrait } from "../../../src/index.js";

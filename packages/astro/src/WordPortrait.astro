@@ -1,7 +1,7 @@
 ---
 // A picture drawn in words. Its letters keep their places and take their strength from the grid; the head turns toward
 // the pointer beneath them, and the words round the pointer come up in their kinds' colours. What it does by itself is
-// over within five seconds, and so are the words that roll, each time the visitor stops. With motion turned down it is
+// over within five seconds, and so are the words that roll, each time the pointer rests. With motion turned down it is
 // one still picture. It starts once the page is idle.
 // The slot "still" holds a picture of it at rest on a light page, an <img alt="">: shown until it draws, and all there
 // is without JavaScript.
@@ -23,7 +23,7 @@ interface Props extends Omit<HTMLAttributes<"figure">, "class" | "style"> {
   within?: string;
   /** Whether the head turns toward the pointer, and sways on a touch screen. */
   turn?: boolean;
-  /** Whether words on the body turn over by themselves now and then, some in their kind's colour, never on the head: at first, and while the visitor is active. */
+  /** Whether words turn over by themselves now and then, some in their kind's colour: at first, and each time the pointer has moved and then rested for a second. */
   roll?: boolean;
   class?: string;
   style?: string;
@@ -139,8 +139,13 @@ const { grid, words, shape, label, light = 1, within, turn = true, roll = false,
 
   /*
    * The picture is the canvas's own frame at rest on a light page. Multiplied into the page, its white disappears; on a
-   * dark page it is turned negative, its hues kept, and screened, so it shows as the canvas will draw it.
+   * dark page it is turned negative, its hues kept, and screened, so it shows as the canvas will draw it. The figure has
+   * the page's colour for it to go into: moved by its page, it is drawn by itself, with nothing of the page behind it.
    */
+  :where(.tds-portrait) {
+    background: var(--color-paper);
+  }
+
   :where(.tds-portrait-still):not(tds-layout tds-layout) {
     position: absolute;
     top: 0;
@@ -170,6 +175,10 @@ const { grid, words, shape, label, light = 1, within, turn = true, roll = false,
 
   /* With a high-contrast theme on, it is drawn in the theme's own colours, whichever way the page itself is turned. */
   @media (forced-colors: active) {
+    :where(.tds-portrait) {
+      background: Canvas;
+    }
+
     :where(.tds-portrait-canvas) {
       --ink: CanvasText;
       --ink-3: CanvasText;

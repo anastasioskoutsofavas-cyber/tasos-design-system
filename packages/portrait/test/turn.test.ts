@@ -447,10 +447,26 @@ describe("a head given its shape", () => {
     ["no column to turn about", { col: undefined }, /col/],
     ["a depth that isn't a number", { back: Number.NaN }, /back/],
     ["a front behind its back", { front: bustShape.back - 1 }, /front/],
+    ["a front level with its back", { front: bustShape.back }, /front/],
     ["a lens below nothing", { lens: -1 }, /lens/],
+    ["a lens without end", { lens: Infinity }, /lens/],
+    ["a depth that isn't text", { depth: 12 }, /depth/],
+    ["a behind that isn't text", { behind: ["..."] }, /behind/],
     ["a sign that is no digit", { depth: bustShape.depth.replace(/[0-9a-z]/, "?") }, /shape.*\?/],
   ])("refuses %s, and names it", (_, wrong, says) => {
     expect(() => turnModel(g, { ...bustShape, ...wrong } as Shape)).toThrow(says);
+  });
+
+  it("makes the jaw's underside of its own row, however narrow the head and close to its grid's sides", () => {
+    // Four letters wide, each row another shade, and as wide as its grid or with room beside it.
+    const rows = (sign: (r: number) => string, room: number) =>
+      Array.from({ length: 24 }, (_, r) => ".".repeat(room) + sign(r).repeat(4) + ".".repeat(room)).join("\n");
+    const under = (room: number) => {
+      const shape = { depth: rows((r) => (r % 9).toString(), room), back: 0, front: 20, col: 1.5 + room, row: 12 };
+      const { b, z } = turnModel(parseGrid(rows((r) => (3 + (r % 5)).toString(), room)), shape).under!;
+      return [Array.from(b), Array.from(z)];
+    };
+    expect(under(0)).toEqual(under(12));
   });
 
   it("reads a shape set in from the margin, or with spaces at its lines' ends", () => {
