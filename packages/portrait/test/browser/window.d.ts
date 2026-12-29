@@ -6,8 +6,12 @@ declare global {
     /** The canvas as a PNG data URL: two pages that draw the same pixels give the same string. */
     pixels(): string;
     portrait: Portrait;
-    /** The motion page: how often each letter was drawn since the last time it was asked, by its place on the sheet. */
-    drawnLetters(): Record<number, number>;
+    /** The motion page: how much of its picture was drawn since the last time it was asked, 1 for all of it once. */
+    drawnArea(): number;
+    /** The motion page: from now on, what each frame leaves on the canvas is kept until the next has drawn. */
+    keepLast(): void;
+    /** The most that the last frame changed a pixel, of 255, and how much of the picture it drew. */
+    lastChange(): { most: number; last: number };
     /** The motion page: stops the portrait. */
     stop(): void;
     /** The motion page: changes the portrait that is running. */

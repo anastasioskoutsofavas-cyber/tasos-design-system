@@ -1,6 +1,6 @@
 {
   "name": "@tasos/mitosis",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "One source per part, compiled by Mitosis to Vue, Svelte and Angular.",
   "license": "MIT",

@@ -16,6 +16,24 @@ async function open(page: Page, query = "") {
   await page.locator("body[data-drawn]").waitFor({ state: "attached" });
 }
 
+/** Frames that come late one after another, as on a slow computer. */
+async function late(page: Page) {
+  for (let k = 0; k < 4; k++) await page.clock.fastForward(60);
+}
+
+/** How much of the picture each of the screen's next frames drew, for those that drew any. */
+async function parts(page: Page, frames: number): Promise<number[]> {
+  await page.evaluate(() => window.drawnArea());
+  const parts: number[] = [];
+  for (let k = 0; k < frames; k++) {
+    await page.clock.runFor(16);
+    const part = await page.evaluate(() => window.drawnArea());
+    if (part) parts.push(part);
+  }
+  return parts;
+}
+const mean = (all: number[]) => all.reduce((sum, part) => sum + part, 0) / all.length;
+
 // The canvas's ink in half cells across and cells down: the face's shape, without its letters.
 const COLS = 176;
 const ROWS = 54;
@@ -92,6 +110,121 @@ test.describe("the portrait over time", () => {
     expect(await pixels(page)).toBe(rest);
   });
 
+  for (const query of ["", "?lens"])
+    test(`as it opens it draws again only what changes, a part of it a frame${query && ", with its depth of field"}`, async ({ page }) => {
+      await open(page, query);
+      await page.clock.runFor(1500);
+      const drew = await parts(page, 100);
+      expect(drew.length).toBeGreaterThan(20);
+      expect(mean(drew)).toBeLessThan(0.9);
+    });
+
+  for (const query of ["", "?lens"])
+    test(`what it draws a part at a time is what it would have drawn whole${query && ", with its depth of field"}`, async ({ page }) => {
+      await open(page, query);
+      await page.clock.runFor(1500);
+      // The scan and the glitches come and go meanwhile, and at the end it is drawn whole once: nothing they left is still there.
+      await page.evaluate(() => window.keepLast());
+      for (let k = 0; k < 40; k++) await page.clock.runFor(100);
+      const { most, last } = await page.evaluate(() => window.lastChange());
+      expect(last, "the last frame drew all of it").toBe(1);
+      expect(most, "a letter's share of 255 that the last frame changed").toBeLessThanOrEqual(12);
+    });
+
+  test("where the browser won't tell a page what is on its canvases, it draws each frame whole, letter by letter", async ({ page }) => {
+    // As some do against fingerprinting: every pixel comes back white, which as a letter's ink would be a solid block.
+    await page.addInitScript(() => {
+      const read = CanvasRenderingContext2D.prototype.getImageData;
+      CanvasRenderingContext2D.prototype.getImageData = function (...a) {
+        const got = read.apply(this, a);
+        if (!(window as unknown as { honest?: boolean }).honest) got.data.fill(255);
+        return got;
+      };
+    });
+    await open(page, "?lens");
+    await page.clock.runFor(1500);
+    const drew = await parts(page, 50);
+    expect(drew.length).toBeGreaterThan(10);
+    expect(mean(drew)).toBe(1);
+    const inked = await page.evaluate(() => {
+      (window as unknown as { honest: boolean }).honest = true;
+      const c = document.querySelector("canvas")!;
+      const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+      let dark = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] < 200) dark++;
+      return dark / (d.length / 4);
+    });
+    expect(inked).toBeGreaterThan(0.01);
+    expect(inked, "letters, not blocks").toBeLessThan(0.2);
+  });
+
+  test("once it has rested it draws each frame whole, letter by letter, and a late frame now and then changes nothing", async ({ page }) => {
+    await open(page, "?lens");
+    await page.clock.runFor(9000);
+    await page.mouse.move(990, 690);
+    for (let k = 0; k < 4; k++) {
+      await page.clock.fastForward(60);
+      await page.clock.runFor(34);
+    }
+    const drew = await parts(page, 20);
+    expect(drew.length).toBeGreaterThan(10);
+    expect(mean(drew)).toBe(1);
+  });
+
+  test("where frames come late one after another it goes back to drawing only what changes, and stays with it", async ({ page }) => {
+    await open(page, "?lens");
+    await page.clock.runFor(9000);
+    for (const [x, y] of [[990, 690], [10, 690]]) {
+      await page.mouse.move(x, y);
+      if (x === 990) await late(page);
+      const drew = await parts(page, 20);
+      expect(drew.length).toBeGreaterThan(10);
+      expect(mean(drew)).toBeLessThan(0.95);
+      await page.clock.runFor(9000);
+    }
+  });
+
+  test("on a slow computer it is whole from the first frame of a turn, after a rest too", async ({ page }) => {
+    await open(page, "?lens");
+    await late(page);
+    await page.clock.runFor(9000);
+    await page.mouse.move(990, 690);
+    for (let frame = 0; frame < 6; frame++) {
+      await page.clock.runFor(34);
+      const holes = await page.evaluate(() => {
+        const c = document.querySelector("canvas")!;
+        const { data } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+        let holes = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i] < 255) holes++;
+        return holes;
+      });
+      expect(holes, `frame ${frame + 1}`).toBe(0);
+    }
+  });
+
+  test("slow or not, it comes to the same picture, facing front, turned, and facing front again", async ({ page }) => {
+    const seen: string[][] = [];
+    for (const slow of [false, true]) {
+      await open(page, "?lens");
+      if (slow) await late(page);
+      const at: string[] = [];
+      await page.clock.runFor(9000);
+      at.push(await pixels(page));
+      await page.mouse.move(990, 690);
+      await page.clock.runFor(9000);
+      at.push(await pixels(page));
+      await away(page);
+      await page.clock.runFor(9000);
+      at.push(await pixels(page));
+      seen.push(at);
+      await page.mouse.move(0, 0);
+    }
+    expect(seen[1][0] === seen[0][0], "facing front").toBe(true);
+    expect(seen[1][1] === seen[0][1], "turned").toBe(true);
+    expect(seen[1][2] === seen[0][0], "facing front again").toBe(true);
+    expect(seen[0][1]).not.toBe(seen[0][0]);
+  });
+
   test("turns toward the pointer anywhere on the page, and back to the front when it leaves", async ({ page }) => {
     await open(page);
     await page.clock.runFor(7000);
@@ -113,12 +246,31 @@ test.describe("the portrait over time", () => {
   test("arrives through mixed signs, not typed in the first letter of its words", async ({ page }) => {
     await open(page);
     // Halfway through its opening most letters are still changing. At rest one letter in twenty or so is the first.
-    await page.evaluate(() => window.drawnLetters());
     await page.clock.runFor(700);
-    const drawn = Object.entries(await page.evaluate(() => window.drawnLetters()));
-    const all = drawn.reduce((sum, [, n]) => sum + n, 0);
-    expect(drawn.length).toBeGreaterThan(20);
-    expect((drawn.find(([k]) => k === "0")?.[1] ?? 0) / all).toBeLessThan(0.15);
+    const signs = await page.evaluate(
+      ([cols, rows]) => {
+        const c = document.querySelector("canvas")!;
+        const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+        const seen: Record<string, number> = {};
+        // A letter's own shape, whatever its strength: which of its cell's pixels have at least half as much ink as the darkest.
+        for (let r = 0; r < rows; r++)
+          for (let q = 0; q < cols; q++) {
+            const [x, y] = [Math.round((q * c.width) / cols), Math.round((r * c.height) / rows)];
+            const cell: number[] = [];
+            for (let v = 0; v < Math.floor(c.height / rows); v++) for (let u = 0; u < Math.floor(c.width / cols); u++) cell.push(255 - d[4 * ((y + v) * c.width + x + u)]);
+            const most = Math.max(...cell);
+            if (most < 100) continue;
+            const shape = cell.map((ink) => (ink > most / 2 ? 1 : 0)).join("");
+            seen[shape] = (seen[shape] ?? 0) + 1;
+          }
+        return Object.values(seen);
+      },
+      [COLS / 2, ROWS / 2],
+    );
+    const all = signs.reduce((sum, n) => sum + n, 0);
+    expect(all).toBeGreaterThan(100);
+    expect(signs.length).toBeGreaterThan(20);
+    expect(Math.max(...signs) / all).toBeLessThan(0.15);
   });
 
   for (const query of ["", "?shape"])
