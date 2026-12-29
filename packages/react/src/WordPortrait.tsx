@@ -1,7 +1,7 @@
 "use client";
 
 import { onTheme } from "@tasos/behaviour";
-import { DEFAULT_LABEL, gridRatio, mountPortrait, type Mounted, type Words } from "@tasos/portrait";
+import { DEFAULT_LABEL, gridRatio, mountPortrait, type Mounted, type Shape, type Words } from "@tasos/portrait";
 import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { cx } from "./cx.js";
 import s from "./WordPortrait.module.css";
@@ -11,6 +11,8 @@ export type WordPortraitProps = {
   grid: string;
   /** The words it is drawn in, in reading order, each with its kind. */
   words: Words;
+  /** The head's shape in depth, made for the grid: it turns as the solid thing it is. Without one it is guessed. */
+  shape?: Shape;
   /** What a screen reader hears. */
   label: string;
   /** How strong it is at rest, 0 to 1; it comes up to full strength under the pointer. */
@@ -29,12 +31,13 @@ export type WordPortraitProps = {
  * the pointer beneath them, and the words round the pointer come up in their kinds' colours. What it does by itself is
  * over within five seconds. With motion turned down it is one still picture. It starts once the page is idle.
  */
-export function WordPortrait({ grid, words, label, light = 1, still, within, turn = true, className, style, ...rest }: WordPortraitProps) {
+export function WordPortrait({ grid, words, shape, label, light = 1, still, within, turn = true, className, style, ...rest }: WordPortraitProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const portrait = useRef<Mounted>(null);
   const [drawn, setDrawn] = useState(false);
   // By what they say, not which array they are: a parent that writes them inline doesn't start the portrait again.
   const said = JSON.stringify(words);
+  const shaped = JSON.stringify(shape);
 
   useEffect(() => {
     const c = canvas.current;
@@ -42,14 +45,15 @@ export function WordPortrait({ grid, words, label, light = 1, still, within, tur
     const mounted = mountPortrait(c, {
       grid,
       words: JSON.parse(said) as Words,
+      shape: shaped === undefined ? undefined : (JSON.parse(shaped) as Shape),
       watchTheme: onTheme,
       onFirstDraw: () => setDrawn(true),
     });
     portrait.current = mounted;
     return mounted;
-  }, [grid, said]);
+  }, [grid, said, shaped]);
   // It starts later, once the page is idle, so it starts with these; after that they change the portrait that is there.
-  useEffect(() => portrait.current?.set({ light, turn, within }), [grid, said, light, turn, within]);
+  useEffect(() => portrait.current?.set({ light, turn, within }), [grid, said, shaped, light, turn, within]);
 
   return (
     <figure

@@ -6,6 +6,8 @@ declare global {
     /** The canvas as a PNG data URL: two pages that draw the same pixels give the same string. */
     pixels(): string;
     portrait: Portrait;
+    /** The motion page: how often each letter was drawn since the last time it was asked, by its place on the sheet. */
+    drawnLetters(): Record<number, number>;
     /** The motion page: stops the portrait. */
     stop(): void;
     /** The motion page: changes the portrait that is running. */

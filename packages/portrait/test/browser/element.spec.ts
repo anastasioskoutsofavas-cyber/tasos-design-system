@@ -15,6 +15,14 @@ test.describe("the <word-portrait> element", () => {
     expect(await settled(page, `${ELEMENT}?data=json`)).toBe(engine);
   });
 
+  for (const data of ["properties", "json"])
+    test(`takes its head's shape, from ${data === "json" ? "the JSON script" : "a property"}: one that isn't its grid's is said to be`, async ({ page }) => {
+      const said: string[] = [];
+      page.on("console", (m) => m.type() === "error" && said.push(m.text()));
+      await page.goto(`${ELEMENT}?shape=1&data=${data}`);
+      await expect.poll(() => said.filter((t) => /the shape .*24 rows of 40/.test(t))).toHaveLength(1);
+    });
+
   test("keeps one engine when moved", async ({ page }) => {
     // The same theme change, on an element left in place and on one taken out and put back: the same frames drawn.
     const count = async (path: string) => {

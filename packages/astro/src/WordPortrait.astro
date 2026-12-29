@@ -4,7 +4,7 @@
 // over within five seconds. With motion turned down it is one still picture. It starts once the page is idle.
 // The slot "still" holds a picture of it at rest on a light page, an <img alt="">: shown until it draws, and all there
 // is without JavaScript.
-import { DEFAULT_LABEL, gridRatio, type Words } from "@tasos/portrait";
+import { DEFAULT_LABEL, gridRatio, type Shape, type Words } from "@tasos/portrait";
 import type { HTMLAttributes } from "astro/types";
 
 interface Props extends Omit<HTMLAttributes<"figure">, "class" | "style"> {
@@ -12,6 +12,8 @@ interface Props extends Omit<HTMLAttributes<"figure">, "class" | "style"> {
   grid: string;
   /** The words it is drawn in, in reading order, each with its kind. */
   words: Words;
+  /** The head's shape in depth, made for the grid: it turns as the solid thing it is. Without one it is guessed. */
+  shape?: Shape;
   /** What a screen reader hears. */
   label: string;
   /** How strong it is at rest, 0 to 1; it comes up to full strength under the pointer. */
@@ -24,7 +26,7 @@ interface Props extends Omit<HTMLAttributes<"figure">, "class" | "style"> {
   style?: string;
 }
 
-const { grid, words, label, light = 1, within, turn = true, class: className, style, ...rest } = Astro.props;
+const { grid, words, shape, label, light = 1, within, turn = true, class: className, style, ...rest } = Astro.props;
 ---
 <figure
   {...rest}
@@ -38,6 +40,7 @@ const { grid, words, label, light = 1, within, turn = true, class: className, st
     aria-label={label || DEFAULT_LABEL}
     data-grid={grid}
     data-words={JSON.stringify(words)}
+    data-shape={shape && JSON.stringify(shape)}
     data-light={light}
     data-within={within}
     data-turn={turn ? undefined : "off"}></canvas
@@ -45,7 +48,7 @@ const { grid, words, label, light = 1, within, turn = true, class: className, st
 
 <script>
   import { onTheme } from "@tasos/behaviour";
-  import { mountPortrait, type Mounted, type Words } from "@tasos/portrait";
+  import { mountPortrait, type Mounted, type Shape, type Words } from "@tasos/portrait";
 
   // Where mountPortrait keeps a canvas's portrait.
   const RUNNING = Symbol.for("tasos.word-portrait");
@@ -67,10 +70,11 @@ const { grid, words, label, light = 1, within, turn = true, class: className, st
         stops.set(canvas, running);
         continue;
       }
-      const { grid = "", words = "[]", light, within, turn } = canvas.dataset;
+      const { grid = "", words = "[]", shape, light, within, turn } = canvas.dataset;
       const stop = mountPortrait(canvas, {
         grid,
         words: JSON.parse(words) as Words,
+        shape: shape === undefined ? undefined : (JSON.parse(shape) as Shape),
         light: Number(light),
         turn: turn !== "off",
         within,

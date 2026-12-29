@@ -1,13 +1,14 @@
 /*
  * <word-portrait>: the portrait on any page, with no framework. Its words come as properties (grid, words) or from a
- * JSON script inside it, <script type="application/json">{"grid": "…", "words": [["Ada", "name"], …]}</script>.
+ * JSON script inside it, <script type="application/json">{"grid": "…", "words": [["Ada", "name"], …]}</script>. So does
+ * the head's shape in depth (shape), if it has one.
  * A child in slot="still", a still picture, shows until the first frame is drawn, and is all there is without
  * JavaScript. Attributes: light (0 to 1), label (what a screen reader hears), font (a CSS font family list), turn ("off"
  * keeps the head facing front).
  * Importing this module defines the element in a browser, and does nothing on a server.
  */
 import { DEFAULT_LABEL, mountPortrait, type Mounted } from "./mount.js";
-import type { Words } from "./types.js";
+import type { Shape, Words } from "./types.js";
 
 const STYLE = `
 :host { display: block; position: relative; }
@@ -16,13 +17,17 @@ canvas { display: block; width: 100%; }
 :host([data-drawn]) ::slotted([slot="still"]) { display: none; }
 `;
 
-/** The words from a JSON script inside the element, or nothing where there's none or it doesn't parse. */
-function scriptData(host: HTMLElement): { grid?: string; words?: Words } {
+/** The data from a JSON script inside the element, or nothing where there's none or it doesn't parse. */
+function scriptData(host: HTMLElement): { grid?: string; words?: Words; shape?: Shape } {
   const script = host.querySelector(':scope > script[type="application/json"]');
   if (!script?.textContent) return {};
   try {
-    const data = JSON.parse(script.textContent) as { grid?: unknown; words?: unknown };
-    return { grid: typeof data.grid === "string" ? data.grid : undefined, words: Array.isArray(data.words) ? (data.words as Words) : undefined };
+    const data = JSON.parse(script.textContent) as { grid?: unknown; words?: unknown; shape?: unknown };
+    return {
+      grid: typeof data.grid === "string" ? data.grid : undefined,
+      words: Array.isArray(data.words) ? (data.words as Words) : undefined,
+      shape: data.shape && typeof data.shape === "object" ? (data.shape as Shape) : undefined,
+    };
   } catch {
     return {};
   }
@@ -39,6 +44,7 @@ function define() {
     static observedAttributes = ["light", "label", "font", "turn"];
     #grid?: string;
     #words?: Words;
+    #shape?: Shape;
     #mounted?: Mounted;
     #canvas: HTMLCanvasElement;
     #children = new MutationObserver(() => this.#start());
@@ -75,6 +81,15 @@ function define() {
     }
     set words(value: Words | undefined) {
       this.#words = value;
+      this.#start();
+    }
+
+    /** The head's shape in depth, made for the grid; without one it is guessed. Set it, or put it in the JSON script. */
+    get shape() {
+      return this.#shape ?? scriptData(this).shape;
+    }
+    set shape(value: Shape | undefined) {
+      this.#shape = value;
       this.#start();
     }
 
@@ -118,6 +133,7 @@ function define() {
       this.#mounted = mountPortrait(this.#canvas, {
         grid,
         words,
+        shape: this.shape,
         ...this.#how(),
         font: this.getAttribute("font") || undefined,
         pointerTarget: this,

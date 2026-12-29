@@ -1,5 +1,6 @@
 // The <word-portrait> element, set up as the query string says:
 //   data=json  its words in a JSON script inside it; otherwise set as properties
+//   shape=1    a shape that isn't its grid's, set as a property or in the JSON script
 //   light=…    its light attribute
 //   move=1     taken out of the page and put back after its first draw
 //   still=1    with a still picture, its alt text alt=…; wait=1 holds its words back until window.give() is called
@@ -20,15 +21,17 @@ if (q.get("still") === "1") {
   img.src = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#999"/></svg>');
   el.append(img);
 }
+const shape = q.has("shape") ? { depth: "..", back: 0, front: 1, col: 0, row: 0 } : undefined;
 const give = () => {
   if (q.get("data") === "json") {
     const s = document.createElement("script");
     s.type = "application/json";
-    s.textContent = JSON.stringify({ grid: ringGrid, words: ringWords });
+    s.textContent = JSON.stringify({ grid: ringGrid, words: ringWords, shape });
     el.append(s);
   } else {
     el.grid = ringGrid;
     el.words = ringWords;
+    el.shape = shape;
   }
 };
 

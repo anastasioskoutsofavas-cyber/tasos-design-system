@@ -3,7 +3,7 @@
  * grid, is its shade alone. At rest it keeps to the page's one colour. Motion: an intro decode, quiet glitches, a
  * diagonal scan, and a reveal under the pointer: the words around it come up to full strength in a colour for each
  * kind of word, and the word it is on turns the action colour. The head turns toward the pointer, anywhere on the page,
- * under letters that keep their places (turn.ts); on touch screens it sways slowly by itself. What it does by itself is
+ * under letters that keep their places (model.ts, turn.ts); on touch screens it sways slowly by itself. What it does by itself is
  * over within 5 seconds (SETTLE): then it is still, and draws nothing until the pointer asks it to. Under
  * prefers-reduced-motion: one still frame, facing front.
  * Its style is read from CSS custom properties on the canvas: the weight (--portrait-weight), the colours at rest
@@ -12,8 +12,9 @@
  */
 import { DEFAULT_COLOURS, resolveColour, REVEAL } from "./colour.js";
 import { buildStream, CUT, KINDS, letterList, parseGrid, tones, type Stream } from "./layout.js";
-import { aim, CELL_ASPECT, pose, reachSteps, TILT, TURN, turnModel, type TurnModel } from "./turn.js";
-import type { Grid, Letter, Words } from "./types.js";
+import { CELL_ASPECT, turnModel, type TurnModel } from "./model.js";
+import { aim, follow, pose, reachSteps, TILT, TURN, type Moving } from "./turn.js";
+import type { Grid, Letter, Shape, Words } from "./types.js";
 
 /** The font the letters are drawn in, unless the options name another. */
 export const DEFAULT_FONT = '"JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace';
@@ -22,10 +23,9 @@ const DEFAULT_WEIGHT = "400";
 const WEIGHT_VAR = "--portrait-weight";
 const SCRAMBLE = "01#*+=-:/<>{}[]%$&ABCDEFGHKMNOPRSTUVXZ";
 const DEEP_SHARE = 0.6; // the deep tone on a light page: this share of the colour, the rest ink
-const EASE = 6; // how fast the head follows the pointer: the share of the way it goes each second is 1 - e^-EASE
 const SWAY = [11000, 17000]; // on touch screens, the turn's and the tilt's periods (ms), and their reach below
-const SWAY_REACH = [0.45, 0.3];
-const SWAY_STEP = 0.009; // the sway moves the letters on every half a degree (radians): slow, it needs no finer steps
+const SWAY_REACH = [0.53, 0.3];
+const NEAR = 0.0004; // the head this close to where it was asked to face (radians) is there
 // The sway starts by itself, so it is over within 5 seconds (WCAG 2.2.2): as it was
 // for its first half, then easing back to facing front by SETTLE (ms), and still from then on.
 export const SETTLE = 5000;
@@ -87,6 +87,8 @@ export type PortraitOptions = {
   grid: string;
   /** The words, in reading order, each with its kind. */
   words: Words;
+  /** The head's shape in depth, made for the grid. Without one it is guessed from the grid. */
+  shape?: Shape;
   /** How strong the portrait is at rest, 0 to 1; it comes up to full strength under the pointer. Default 1. */
   light?: number;
   /** What listens for the pointer, when the canvas sits behind other content. Default: the canvas. */
@@ -126,11 +128,12 @@ export async function preparePortrait(
   words: Words,
   pause: () => Promise<void>,
   stop: () => boolean = () => false,
+  shape?: Shape,
 ): Promise<Prepared | null> {
   const g = parseGrid(grid);
   if (!g.cells.length) throw new Error("word-portrait: the grid has nothing to draw");
   const stream = buildStream(words);
-  const model = turnModel(g);
+  const model = turnModel(g, shape);
   const steps = reachSteps(model);
   let r = steps.next();
   while (!r.done) {
@@ -152,7 +155,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
   const g = opts.prepared?.grid ?? parseGrid(opts.grid);
   const R = g.rows;
   const C = g.cols;
-  const model = opts.prepared?.model ?? turnModel(g);
+  const model = opts.prepared?.model ?? turnModel(g, opts.shape);
 
   // One entry per drawn letter, over every cell the head can turn into; outside the face a letter has no strength.
   const list = opts.prepared?.letters ?? letterList(g, S, model);
@@ -223,8 +226,8 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
   let turns = opts.turn !== false;
   const touch = window.matchMedia("(hover: none)");
   const sways = () => turns && touch.matches;
-  let yaw = 0;
-  let pitch = 0;
+  const yaw: Moving = { at: 0, speed: 0 };
+  const pitch: Moving = { at: 0, speed: 0 };
   let aimYaw = 0;
   let aimPitch = 0;
   let shownYaw = 0;
@@ -234,20 +237,26 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
 
   const motionOn = () => !mq.matches;
   const rest = (b: number) => (b >= CUT ? b : 0);
-  const turning = () => aimYaw !== yaw || aimPitch !== pitch;
+  const turning = () => aimYaw !== yaw.at || aimPitch !== pitch.at || yaw.speed !== 0 || pitch.speed !== 0;
+  const face = (y: number, p: number) => {
+    yaw.at = y;
+    pitch.at = p;
+    yaw.speed = pitch.speed = 0;
+  };
 
-  /** Eases the head toward where it's asked to face and, once it has moved, sets each letter's strength from the pose. */
+  /** Moves the head toward where it's asked to face and, once it has moved, sets each letter's strength from the pose. */
   function turn(now: number) {
     // Its turn off, it is at the front, or on its way back there.
-    if (!turns && !turning() && yaw === shownYaw && pitch === shownPitch) return;
+    if (!turns && !turning() && yaw.at === shownYaw && pitch.at === shownPitch) return;
     const dt = Math.min(0.1, Math.max(0, now - lastStep) / 1000);
     lastStep = now;
     if (sways()) {
       // No pointer to follow: a slow sway, from facing front, as a person sitting for a portrait shifts; then still.
       const t = now - t0;
       const left = 1 - smooth(SETTLE / 2, SETTLE, t);
-      yaw = aimYaw = Math.sin((t / SWAY[0]) * 2 * Math.PI) * SWAY_REACH[0] * TURN * left;
-      pitch = aimPitch = Math.sin((t / SWAY[1]) * 2 * Math.PI) * SWAY_REACH[1] * TILT * left;
+      aimYaw = Math.sin((t / SWAY[0]) * 2 * Math.PI) * SWAY_REACH[0] * TURN * left;
+      aimPitch = Math.sin((t / SWAY[1]) * 2 * Math.PI) * SWAY_REACH[1] * TILT * left;
+      face(aimYaw, aimPitch);
     } else {
       if (aimAt) {
         // Once a frame at most, and only while the portrait is drawn: where the head is on the screen now.
@@ -256,22 +265,19 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
         ({ yaw: aimYaw, pitch: aimPitch } = aim(aimAt.x, aimAt.y, head, { width: window.innerWidth, height: window.innerHeight }));
         aimAt = null;
       }
-      const k = 1 - Math.exp(-dt * EASE);
-      yaw += (aimYaw - yaw) * k;
-      pitch += (aimPitch - pitch) * k;
-      // Close enough: there exactly, so facing front again is the portrait itself, letter for letter.
-      if (Math.abs(aimYaw - yaw) + Math.abs(aimPitch - pitch) < 0.0004) {
-        yaw = aimYaw;
-        pitch = aimPitch;
-      }
+      follow(yaw, aimYaw, dt);
+      follow(pitch, aimPitch, dt);
+      // Close enough, and all but stopped: there exactly, so facing front again is the portrait itself, letter for letter.
+      const off = Math.abs(aimYaw - yaw.at) + Math.abs(aimPitch - pitch.at);
+      if (off < NEAR && Math.abs(yaw.speed) + Math.abs(pitch.speed) < 10 * NEAR) face(aimYaw, aimPitch);
     }
-    if (yaw === shownYaw && pitch === shownPitch) return;
+    if (yaw.at === shownYaw && pitch.at === shownPitch) return;
     // Arrived where it was asked to face, or the sway over: set exactly there, however small the last step.
-    const arrived = (!sways() || now - t0 >= SETTLE) && yaw === aimYaw && pitch === aimPitch;
-    if (!arrived && Math.abs(yaw - shownYaw) + Math.abs(pitch - shownPitch) < (sways() ? SWAY_STEP : 0.0004)) return;
-    shownYaw = yaw;
-    shownPitch = pitch;
-    pose(model, yaw, pitch, turned);
+    const arrived = (!sways() || now - t0 >= SETTLE) && !turning();
+    if (!arrived && Math.abs(yaw.at - shownYaw) + Math.abs(pitch.at - shownPitch) < NEAR) return;
+    shownYaw = yaw.at;
+    shownPitch = pitch.at;
+    pose(model, shownYaw, shownPitch, turned);
     for (let i = 0; i < N; i++) {
       const b = turned[cell[i]];
       if (b === base[i]) continue;
@@ -284,7 +290,8 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
 
   /** Facing front: every letter back at the grid's own strength. */
   function faceFront() {
-    yaw = pitch = aimYaw = aimPitch = shownYaw = shownPitch = 0;
+    face(0, 0);
+    aimYaw = aimPitch = shownYaw = shownPitch = 0;
     list.forEach((q, i) => {
       base[i] = q.b;
       tone(i, q.b);
@@ -402,7 +409,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     if (a && a.glitches && !intro && now > nextGlitch) {
       for (let k = 0; k < a.glitches; k++) {
         const q = (Math.random() * N) | 0;
-        if (base[q] >= CUT) {
+        if (base[q] >= CUT && over[q] < 0) {
           over[q] = 0;
           overUntil[q] = now + 180 + Math.random() * 320;
         }
@@ -444,8 +451,8 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
         if (introT < di) {
           tgt = 0;
           cur[i] = 0;
-        } else if (introT < di + 340) {
-          over[i] = 0;
+        } else if (introT < di + 340 && over[i] < 0) {
+          over[i] = 0; // its first sign is picked below, and stays its own until the next is due
           overUntil[i] = t0 + di + 340;
         }
       }
@@ -500,7 +507,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     lastDraw = now;
     // At rest: every letter where it is going, the head where it was asked to face, and what it does by itself over.
     still =
-      !moving && !intro && glow === 0 && !turning() && yaw === shownYaw && pitch === shownPitch && !(sways() && now - t0 < SETTLE);
+      !moving && !intro && glow === 0 && !turning() && yaw.at === shownYaw && pitch.at === shownPitch && !(sways() && now - t0 < SETTLE);
     if (!drawn) {
       drawn = true;
       opts.onFirstDraw?.();

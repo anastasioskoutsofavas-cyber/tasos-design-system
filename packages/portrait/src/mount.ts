@@ -50,7 +50,7 @@ export function mountPortrait(canvas: HTMLCanvasElement, options: MountOptions):
   let gone = false;
   const start = async () => {
     try {
-      const prepared = await preparePortrait(now.grid, now.words, pause, () => gone);
+      const prepared = await preparePortrait(now.grid, now.words, pause, () => gone, now.shape);
       if (prepared && !gone) portrait = createWordPortrait(canvas, { ...now, pointerTarget: listener(canvas, now), prepared });
     } catch (e) {
       console.error("word-portrait: the portrait couldn't start.", e);

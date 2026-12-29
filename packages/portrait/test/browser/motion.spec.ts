@@ -109,6 +109,57 @@ test.describe("the portrait over time", () => {
     expect(await pixels(page)).toBe(front);
   });
 
+  test("arrives through mixed signs, not typed in the first letter of its words", async ({ page }) => {
+    await open(page);
+    // Halfway through its opening most letters are still changing. At rest one letter in twenty or so is the first.
+    await page.evaluate(() => window.drawnLetters());
+    await page.clock.runFor(700);
+    const drawn = Object.entries(await page.evaluate(() => window.drawnLetters()));
+    const all = drawn.reduce((sum, [, n]) => sum + n, 0);
+    expect(drawn.length).toBeGreaterThan(20);
+    expect((drawn.find(([k]) => k === "0")?.[1] ?? 0) / all).toBeLessThan(0.15);
+  });
+
+  for (const query of ["", "?shape"])
+    test(`the shoulders keep still as the head turns${query && ", its shape given"}`, async ({ page }) => {
+      await open(page, query);
+      await page.clock.runFor(7000);
+      const front = await ink(page);
+      await page.mouse.move(990, 690);
+      await page.clock.runFor(4000);
+      const turned = await ink(page);
+      expect(shift(front, turned)).toBeGreaterThanOrEqual(4);
+      expect(turned.slice(49 * COLS)).toEqual(front.slice(49 * COLS));
+    });
+
+  test("given its shape, it faces front as it does without one, letter for letter", async ({ page }) => {
+    await open(page);
+    await page.clock.runFor(7000);
+    const front = await pixels(page);
+    await open(page, "?shape");
+    await page.clock.runFor(7000);
+    expect(await pixels(page)).toBe(front);
+    // And once it has turned and come back.
+    await page.mouse.move(990, 20);
+    await page.clock.runFor(1000);
+    expect(await pixels(page)).not.toBe(front);
+    await away(page);
+    await page.clock.runFor(4000);
+    expect(await pixels(page)).toBe(front);
+  });
+
+  test("gathers speed: its first frame goes a sixth as far as its first tenth of a second, at most", async ({ page }) => {
+    await open(page);
+    await page.clock.runFor(7000);
+    const front = await ink(page);
+    const changed = async () => (await ink(page)).reduce((sum, x, i) => sum + Math.abs(x - front[i]), 0);
+    await page.mouse.move(990, 350);
+    await page.clock.runFor(17);
+    const first = await changed();
+    await page.clock.runFor(100);
+    expect(first).toBeLessThan((await changed()) / 6);
+  });
+
   test("two on a page each turn about their own middle: toward a pointer between them, one right and one left", async ({ page }) => {
     await open(page, "?pair");
     await page.locator("body[data-second]").waitFor({ state: "attached" });
