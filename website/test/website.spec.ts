@@ -1,6 +1,7 @@
 import { BASE } from "../address.js";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 const HOME = BASE;
 const paper = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -196,5 +197,66 @@ test("the front door lists the five Storybooks, and opens a story from each", as
     await page.goto(`${HOME}storybook/?path=/story/${name.toLowerCase()}_atoms-glyph--done`);
     const drawn = page.frameLocator(`iframe[src*="/storybook/${name.toLowerCase()}/iframe.html"]`);
     await expect(drawn.locator("[data-part='glyph']")).toHaveText("✓");
+  }
+});
+
+test("the first Tab goes past the bar, and on a part's page past the tree, straight to the content", async ({ page, browserName }) => {
+  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  for (const [path, first] of [["", "main h1"], ["tokens/", "main h1"], ["terminal/react/", "article h1"], ["glyph/", "article h1"]]) {
+    await page.goto(`${HOME}${path}`);
+    await page.keyboard.press(tab);
+    const skip = page.getByRole("link", { name: "Skip to content" });
+    await expect(skip, path).toBeFocused();
+    // Seen while it has the focus, and only then.
+    await expect(skip, path).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Enter");
+    const place = page.locator("#content");
+    await expect(place, path).toBeFocused();
+    await expect(skip, path).not.toBeInViewport();
+    expect(await place.locator("h1").count(), path).toBe(1);
+    await expect(page.locator(first), path).toBeInViewport();
+    // The next stop is in the content.
+    await page.keyboard.press(tab);
+    expect(await page.evaluate(() => document.querySelector("#content")!.contains(document.activeElement)), path).toBe(true);
+  }
+});
+
+test("the first screen says which version it is, its licence, and where it is installed from", async ({ page }) => {
+  const { version } = JSON.parse(readFileSync(new URL("../../packages/tokens/package.json", import.meta.url), "utf8"));
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await page.goto(HOME);
+    const line = page.locator("main .release");
+    await expect(line).toHaveText(`v${version} · MIT · from its GitHub release, not npm · how to install it`);
+    await expect(line).toBeInViewport({ ratio: 1 });
+    await expect(line.getByRole("link", { name: "how to install it" })).toHaveAttribute("href", "https://github.com/anastasioskoutsofavas-cyber/tasos-design-system#a-first-part-on-a-page");
+  }
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("the framework switch and every list of links are tall enough for a thumb, and no two overlap", async ({ page }) => {
+    for (const path of ["", "terminal/react/", "message/vue/", "tokens/"]) {
+      await page.goto(`${HOME}${path}`);
+      await page.locator("main details").evaluateAll((all) => all.forEach((x) => ((x as HTMLDetailsElement).open = true)));
+      const boxes = await page.locator("main ul a:not(.live *, .map *), main summary, main .places a").evaluateAll((all) =>
+        all.map((a) => ({ of: a.textContent!.trim(), ...(({ x, y, width, height }) => ({ x, y, width, height }))(a.getBoundingClientRect()) })),
+      );
+      expect(boxes.length, path).toBeGreaterThan(3);
+      expect(boxes.filter((b) => b.height < 36).map((b) => `${path} ${b.of}: ${b.height}`)).toEqual([]);
+      const over = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1).map((b) => `${path} ${a.of} / ${b.of}`));
+      expect(over).toEqual([]);
+    }
+  });
+});
+
+test("an Astro story's docs show the part, not the tool that draws it", async ({ page }) => {
+  for (const id of ["molecules-message", "organisms-footer"]) {
+    await page.goto(`${HOME}storybook/astro/iframe.html?id=${id}--docs&viewMode=docs`);
+    await expect(page.locator(".sbdocs-content h1")).toBeVisible();
+    await expect(page.locator(".sbdocs-content [data-part]").first()).toBeVisible();
+    await expect(page.locator(".sbdocs-content")).not.toContainText(/Setup controls|The component, by the name its cases are listed under/);
+    await expect(page.locator(".docblock-argstable")).toHaveCount(0);
   }
 });

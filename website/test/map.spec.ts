@@ -23,6 +23,11 @@ const lit = (page: Page, what: "a[data-id]" | "path[data-line]", property: "bord
 const chips = (page: Page) => lit(page, "a[data-id]", "borderTopColor");
 const lines = (page: Page) => lit(page, "path[data-line]", "stroke");
 
+test("each column's list has the column's name", async ({ page }) => {
+  await page.goto(HOME);
+  for (const name of ["tokens", "atoms", "molecules", "organisms", "live site"]) await expect(map(page).getByRole("list", { name, exact: true })).toHaveCount(1);
+});
+
 test.describe("with room", () => {
   test.use({ viewport: wide });
 
@@ -39,6 +44,28 @@ test.describe("with room", () => {
     await page.mouse.move(2, 2);
     await expect.poll(() => chips(page)).toEqual([]);
     await expect.poll(() => lines(page)).toEqual([]);
+  });
+
+  test("what is pointed at is said over the map, on the first screen, and the map stays where it is", async ({ page }) => {
+    for (const viewport of [wide, { width: 1280, height: 720 }, { width: 1120, height: 800 }]) {
+      await page.setViewportSize(viewport);
+      await page.goto(HOME);
+      const hint = map(page).locator(".hint");
+      await expect(hint, `${viewport.width}`).toBeInViewport({ ratio: 1 });
+      const top = () => item(page, "lights").evaluate((a) => a.getBoundingClientRect().top + scrollY);
+      const before = await top();
+      for (const id of await map(page).locator("a[data-id]").evaluateAll((all) => all.map((a) => (a as HTMLElement).dataset.id!))) {
+        await item(page, id).hover();
+        const said = map(page).locator(`[data-about="${id}"]`);
+        await expect(said, `${viewport.width} ${id}`).toBeVisible();
+        expect(await top(), `${viewport.width} ${id}: the map moved`).toBe(before);
+      }
+      // At the size a laptop has, the sentence can be read without scrolling away from the part.
+      await page.evaluate(() => scrollTo(0, 0));
+      await item(page, "message").hover();
+      if (viewport === wide) await expect(map(page).locator('[data-about="message"]')).toBeInViewport({ ratio: 1 });
+      await page.mouse.move(2, 2);
+    }
   });
 
   test("the keyboard lights the same chain, and the pointer has the say over it", async ({ page, browserName }) => {

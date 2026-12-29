@@ -8,14 +8,15 @@ import { tokens } from "@tasos/tokens";
 import type { HTMLAttributes } from "astro/types";
 
 interface Props extends Omit<HTMLAttributes<"div">, "title" | "hidden" | "style"> {
-  /** How it starts, and its size in cells. */
+  /** How it starts. */
   mode?: "open" | "folded" | "zoomed" | "closed";
   size?: { cols: number; rows: number };
   /** The bar's title, which gives way with an ellipsis; the slot `title` lays out elements in a row. Not read out. */
   title?: string;
-  /** The tab's words, and its name for assistive tech. The slot `tab` is its icon, 32px square. */
+  /** The tab's words. The slot `tab` is its icon, 32px square. */
   tabTitle: string;
   tabLabel?: string;
+  /** A class of your own for the tab. */
   tabClass?: string;
   /** The bottom corner it starts in. */
   corner?: "left" | "right";

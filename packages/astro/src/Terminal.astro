@@ -18,7 +18,7 @@ import { linkOf } from "@tasos/behaviour";
 interface Props extends Omit<HTMLAttributes<"div">, "children"> {
   /** The conversation it opens with. */
   turns?: readonly Turn<TerminalReply>[];
-  /** The conversation's name, the prompt's and its field's, as screen readers hear them. */
+  /** The conversation's name, as screen readers hear it. */
   logLabel?: string;
   label?: string;
   prompt?: string;
@@ -26,8 +26,9 @@ interface Props extends Omit<HTMLAttributes<"div">, "children"> {
   suggestions?: readonly string[];
   /** Whether ↑ and ↓ bring back what was sent before. */
   history?: boolean;
-  /** What it says while it thinks, in turn, and when an answer fails. */
+  /** What it says while it thinks, in turn. */
   words?: readonly string[];
+  /** What it says when an answer fails. */
   lost?: string;
   /** What a screen reader hears after a link that opens a new tab. */
   newTabNote?: string;

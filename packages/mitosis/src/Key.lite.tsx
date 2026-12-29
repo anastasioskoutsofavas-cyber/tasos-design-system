@@ -2,6 +2,7 @@ export type KeyProps = {
   /** Any more attributes, and listeners by their names in HTML (onclick). */
   attributes?: Record<string, unknown>;
   className?: string;
+  /** The key's name. */
   children?: unknown;
 };
 
