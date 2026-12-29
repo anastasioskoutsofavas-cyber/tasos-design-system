@@ -70,6 +70,37 @@ for (const [framework, url] of pages) {
       expect(Math.abs(canvas!.height - room!.height), "the canvas fills the room kept for it").toBeLessThan(1.5);
     });
 
+    test("on a dark page its picture at rest is letters on the page, not a box of its own", async ({ page }) => {
+      await page.clock.install({ time: 0 });
+      await page.clock.pauseAt(1000);
+      await page.goto(url);
+      await theme(page, "dark");
+      await expect(one(page).locator('[data-part="word-portrait-still"] img')).toBeVisible();
+      // Moved by its page, the figure is a picture by itself: there is only its own ground behind what is in it.
+      await one(page).evaluate((f) => ((f.style.transform = "translateX(1px)"), f.scrollIntoView()));
+      // A picture as a page gives it: dark letters on the light page's white.
+      await one(page)
+        .locator('[data-part="word-portrait-still"] img')
+        .evaluate(async (i: HTMLImageElement) => {
+          i.src = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><path fill="#fff" d="M0 0h10v10H0z"/><path fill="#222" d="M4 4h2v2H4z"/></svg>')}`;
+          await i.decode();
+        });
+      const shot = (await one(page).screenshot()).toString("base64");
+      const [darkest, lightest, paper] = await page.evaluate(async (shot) => {
+        const picture = Object.assign(new Image(), { src: `data:image/png;base64,${shot}` });
+        await picture.decode();
+        const c = Object.assign(document.createElement("canvas"), { width: picture.width, height: picture.height }).getContext("2d")!;
+        c.drawImage(picture, 0, 0);
+        const d = c.getImageData(0, 0, picture.width, picture.height).data;
+        const greens = Array.from({ length: d.length / 4 }, (_, i) => d[4 * i + 1]);
+        const own = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g)!.map(Number);
+        return [greens.reduce((a, b) => Math.min(a, b)), greens.reduce((a, b) => Math.max(a, b)), own[1]];
+      }, shot);
+      expect(paper).toBeGreaterThan(8);
+      expect(darkest, "no darker than the page").toBeGreaterThanOrEqual(paper - 2);
+      expect(lightest, "and its letters show").toBeGreaterThan(paper + 40);
+    });
+
     test("it is a named picture, and a page can add to its figure", async ({ page }) => {
       await page.goto(url);
       await expect(page.getByRole("img", { name: "A gardener, drawn in the words of a garden" })).toBeVisible();

@@ -94,4 +94,5 @@ export const titles: Record<string, { title: string; note?: string }> = {
   "terminal/instead": { title: "Something else in the prompt's place" },
   "word-portrait/bust": { title: "A head", note: "Move the pointer over it." },
   "word-portrait/leaf": { title: "Any shape" },
+  "word-portrait/depth": { title: "Depth of field", note: "Nearer letters are larger, and what is behind the face goes soft. Move the pointer: words below the head turn over by themselves." },
 };

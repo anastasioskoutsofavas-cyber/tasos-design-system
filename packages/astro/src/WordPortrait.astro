@@ -1,10 +1,11 @@
 ---
 // A picture drawn in words. Its letters keep their places and take their strength from the grid; the head turns toward
 // the pointer beneath them, and the words round the pointer come up in their kinds' colours. What it does by itself is
-// over within five seconds. With motion turned down it is one still picture. It starts once the page is idle.
+// over within five seconds, and so are the words that roll, each time the pointer rests. With motion turned down it is
+// one still picture. It starts once the page is idle.
 // The slot "still" holds a picture of it at rest on a light page, an <img alt="">: shown until it draws, and all there
 // is without JavaScript.
-import { DEFAULT_LABEL, gridRatio, type Words } from "@tasos/portrait";
+import { DEFAULT_LABEL, gridRatio, type Shape, type Words } from "@tasos/portrait";
 import type { HTMLAttributes } from "astro/types";
 
 interface Props extends Omit<HTMLAttributes<"figure">, "class" | "style"> {
@@ -12,6 +13,8 @@ interface Props extends Omit<HTMLAttributes<"figure">, "class" | "style"> {
   grid: string;
   /** The words it is drawn in, in reading order, each with its kind. */
   words: Words;
+  /** The head's shape in depth, made for the grid: it turns as the solid thing it is. Without one it is guessed. */
+  shape?: Shape;
   /** What a screen reader hears. */
   label: string;
   /** How strong it is at rest, 0 to 1; it comes up to full strength under the pointer. */
@@ -20,11 +23,13 @@ interface Props extends Omit<HTMLAttributes<"figure">, "class" | "style"> {
   within?: string;
   /** Whether the head turns toward the pointer, and sways on a touch screen. */
   turn?: boolean;
+  /** Whether words turn over by themselves now and then, some in their kind's colour: at first, and each time the pointer has moved and then rested for a second. */
+  roll?: boolean;
   class?: string;
   style?: string;
 }
 
-const { grid, words, label, light = 1, within, turn = true, class: className, style, ...rest } = Astro.props;
+const { grid, words, shape, label, light = 1, within, turn = true, roll = false, class: className, style, ...rest } = Astro.props;
 ---
 <figure
   {...rest}
@@ -38,14 +43,16 @@ const { grid, words, label, light = 1, within, turn = true, class: className, st
     aria-label={label || DEFAULT_LABEL}
     data-grid={grid}
     data-words={JSON.stringify(words)}
+    data-shape={shape && JSON.stringify(shape)}
     data-light={light}
     data-within={within}
-    data-turn={turn ? undefined : "off"}></canvas
+    data-turn={turn ? undefined : "off"}
+    data-roll={roll ? "" : undefined}></canvas
 ></figure>
 
 <script>
   import { onTheme } from "@tasos/behaviour";
-  import { mountPortrait, type Mounted, type Words } from "@tasos/portrait";
+  import { mountPortrait, type Mounted, type Shape, type Words } from "@tasos/portrait";
 
   // Where mountPortrait keeps a canvas's portrait.
   const RUNNING = Symbol.for("tasos.word-portrait");
@@ -67,12 +74,14 @@ const { grid, words, label, light = 1, within, turn = true, class: className, st
         stops.set(canvas, running);
         continue;
       }
-      const { grid = "", words = "[]", light, within, turn } = canvas.dataset;
+      const { grid = "", words = "[]", shape, light, within, turn, roll } = canvas.dataset;
       const stop = mountPortrait(canvas, {
         grid,
         words: JSON.parse(words) as Words,
+        shape: shape === undefined ? undefined : (JSON.parse(shape) as Shape),
         light: Number(light),
         turn: turn !== "off",
+        roll: roll !== undefined,
         within,
         watchTheme: onTheme,
         onFirstDraw: () => canvas.closest("figure")?.setAttribute("data-drawn", ""),
@@ -130,8 +139,13 @@ const { grid, words, label, light = 1, within, turn = true, class: className, st
 
   /*
    * The picture is the canvas's own frame at rest on a light page. Multiplied into the page, its white disappears; on a
-   * dark page it is turned negative, its hues kept, and screened, so it shows as the canvas will draw it.
+   * dark page it is turned negative, its hues kept, and screened, so it shows as the canvas will draw it. The figure has
+   * the page's colour for it to go into: moved by its page, it is drawn by itself, with nothing of the page behind it.
    */
+  :where(.tds-portrait) {
+    background: var(--color-paper);
+  }
+
   :where(.tds-portrait-still):not(tds-layout tds-layout) {
     position: absolute;
     top: 0;
@@ -161,6 +175,10 @@ const { grid, words, label, light = 1, within, turn = true, class: className, st
 
   /* With a high-contrast theme on, it is drawn in the theme's own colours, whichever way the page itself is turned. */
   @media (forced-colors: active) {
+    :where(.tds-portrait) {
+      background: Canvas;
+    }
+
     :where(.tds-portrait-canvas) {
       --ink: CanvasText;
       --ink-3: CanvasText;

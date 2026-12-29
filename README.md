@@ -23,14 +23,14 @@ An atomic design system (tokens, atoms, molecules and organisms): 29 parts, hand
 
    ```sh
    npm install \
-     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-tokens-1.1.1.tgz \
-     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-behaviour-1.1.1.tgz \
-     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-diagram-1.1.1.tgz \
-     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-portrait-1.1.1.tgz \
-     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-react-1.1.1.tgz
+     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-tokens-1.2.0.tgz \
+     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-behaviour-1.2.0.tgz \
+     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-diagram-1.2.0.tgz \
+     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-portrait-1.2.0.tgz \
+     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-react-1.2.0.tgz
    ```
 
-   For Astro, the last line is `tasos-astro-1.1.1.tgz`. For Vue, Svelte and Angular, see [their own steps](#in-vue-svelte-and-angular).
+   For Astro, the last line is `tasos-astro-1.2.0.tgz`. For Vue, Svelte and Angular, see [their own steps](#in-vue-svelte-and-angular).
 
 2. Load the tokens once, at the top of your app. Every part takes its colours, type and spacing from them:
 
@@ -123,77 +123,88 @@ Each release attaches its packages as tarballs. Nothing is published to the npm 
 **`@tasos/tokens`**: the design tokens (colour, type, space, shape and motion), as typed TypeScript, CSS custom properties (`@tasos/tokens/tokens.css`) and JSON (`@tasos/tokens/tokens.json`). The atoms are drawn with these custom properties, so a page that uses them loads `tokens.css` once. Motion is one duration and one easing for the move between pages (`--motion-page`, `--motion-ease`); for a visitor who asks for reduced motion, the duration is 0ms.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-tokens-1.1.1.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-tokens-1.2.0.tgz
 ```
 
 **`@tasos/behaviour`**: what the interactive parts do, framework-free: light and dark (the theme switch's state, and `THEME_SCRIPT`, which sets the theme before the first paint), Claude Code's spinner (`startSpinner`), how a question takes its keys and clicks (`letter`, `optionForKey` and `attachChoice`), and the stores behind a window and a terminal (`createWindow`, `createTerminal`). It imports `@tasos/tokens`, so the line installs both.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-tokens-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-behaviour-1.1.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-tokens-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-behaviour-1.2.0.tgz
 ```
 
 **`@tasos/diagram`**: the language the `Diagram` is drawn in, as data and geometry, with no framework: the types a drawing is written in (`DiagramSpec`), where its lanes, boxes, lines and words go (`layout`, `route`, `labelBox`), its key (`keyOf`), and `checkRules`, which lists every rule of the language a drawing breaks, for a test of your own. It imports `@tasos/tokens`, so the line installs both.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-tokens-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-diagram-1.1.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-tokens-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-diagram-1.2.0.tgz
 ```
 
 **`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules and organisms (below). `ThemeSwitch`, `Status`, `QuestionPicker`, `StatusLine`, `PathTitle`, `ViewSwitch`, `Window`, `Printout`, `Terminal` and `WordPortrait` are client components; the others draw on a server. The parts import `@tasos/tokens`, `@tasos/behaviour`, `@tasos/diagram` and `@tasos/portrait`, which npm doesn't install by itself, so the line installs all five.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-tokens-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-behaviour-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-diagram-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-portrait-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-react-1.1.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-tokens-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-behaviour-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-diagram-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-portrait-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-react-1.2.0.tgz
 ```
 
 **`@tasos/astro`**: the same atoms, molecules and organisms in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React parts, they import `@tasos/tokens`, `@tasos/behaviour`, `@tasos/diagram` and `@tasos/portrait`, so the line installs all five.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-tokens-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-behaviour-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-diagram-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-portrait-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-astro-1.1.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-tokens-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-behaviour-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-diagram-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-portrait-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-astro-1.2.0.tgz
 ```
 
 **`@tasos/vue`**, **`@tasos/svelte`** and **`@tasos/angular`**: the same atoms, molecules and organisms but the window, the printout, the terminal and the word portrait, compiled by Mitosis ([how they differ](#in-vue-svelte-and-angular)). Each needs three more: `@tasos/tokens`, `@tasos/behaviour` and `@tasos/diagram`. The line below is Vue's.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-tokens-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-behaviour-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-diagram-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-vue-1.1.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-tokens-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-behaviour-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-diagram-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-vue-1.2.0.tgz
 ```
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-tokens-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-behaviour-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-diagram-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-svelte-1.1.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-tokens-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-behaviour-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-diagram-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-svelte-1.2.0.tgz
 ```
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-tokens-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-behaviour-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-diagram-1.1.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-angular-1.1.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-tokens-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-behaviour-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-diagram-1.2.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-angular-1.2.0.tgz
 ```
 
-**`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element. `mountPortrait(canvas, options)` starts one once the page is idle, a step at a time, and returns what stops it, whose `set({ light, turn, within })` changes the portrait that is there without starting it again. If it can't start, it says why in the console and draws nothing. `pose(turnModel(parseGrid(grid)), yaw, pitch)` gives a grid's strengths with its head turned, for a test of your own that it turns without a tear. The picture is a `grid`: rows of strengths, one base-36 digit a cell. The head turns toward the pointer unless `turn` is false (on the element, `turn="off"`).
+**`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element. `mountPortrait(canvas, options)` starts one once the page is idle, a step at a time, and returns what stops it, whose `set({ light, turn, roll, within })` changes the portrait that is there without starting it again. If it can't start, it says why in the console and draws nothing. `pose(turnModel(parseGrid(grid)), yaw, pitch)` gives a grid's strengths with its head turned, for a test of your own that it turns without a tear. The picture is a `grid`: rows of strengths, one base-36 digit a cell. The head turns toward the pointer unless `turn` is false (on the element, `turn="off"`). It turns up to 15° to each side and nods up to 8°. With `roll` (the attribute `roll` on the element), words turn over by themselves now and then, about one in three in its kind's colour: in the first five seconds, and for five each time the pointer has moved and then rested for a second. Every word has its turn before one comes back, and where fewer than eight can be seen none does.
+
+The head turns in depth, guessed from the grid. Give a `shape` and it turns as the solid thing it is: the nose, the jaw and the ears each move as far as they stand out, the body keeps still, and the side that comes round, which a picture from the front doesn't have, is made from it. A shape is:
+
+- `depth`: a base-36 digit for every cell of the head, how far it stands in front of the axis the head turns about, from `back` (0) to `front` (z), and `.` for every other cell.
+- `back` and `front`: the depths 0 and z stand for, in widths of a letter. Behind the axis is negative.
+- `col` and `row`: the column the head turns about and the row it nods about.
+- `from`, if you know it: how far in front of the axis the picture was taken, in the same widths. It turns in that perspective.
+- `behind`, if you have it: strengths, as the grid's, of what the head hides at rest, such as the neck behind the jaw.
+- `lens`, for depth of field: how strongly a letter's size follows how near it is. 1 is as the camera saw it from `from`, more is stronger. The face stays sharp and what is behind it goes soft; its hollows, such as the eyes' and the one under the nose, are drawn smaller still, and stronger for it.
+
+A shape that isn't its grid's, or has a number that can't be, is refused, and the console says which. It reaches the visitor: Astro writes it into the page's HTML, and React has it in the page's script. If it was measured from a person, ask them first.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-portrait-1.1.1.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.0/tasos-portrait-1.2.0.tgz
 ```
 
 ## Molecules
@@ -230,7 +241,7 @@ These four are in React and Astro only.
 - **`Window`**: a Terminal window on a page. Its three lights close it to a tab, fold it to its bar and fill the screen with it; its bar drags it, and its edges and corners resize it, never off the screen. On a phone it rests at the foot of the screen, as wide as that allows; its bar moves it up and down, and it isn't resized. Slots: `title`, `end` (after the title), `tab` (the closed window's icon) and what it holds. Data: `mode` (`open`, `folded`, `zoomed` or `closed`), `size` in letters and lines (`{ cols, rows }`), `tabTitle` and `tabLabel`, `corner`, where it starts, and `phoneStart`, its mode on a phone. In React, `store`, made with `createWindow()`, lets the page read it, move it and put a kept one back, once the page is mounted; in Astro, each change is told as a bubbling `tds:window` event, and `drawWindow(element)` from `@tasos/behaviour` gives its store. Under a bar of your own, say where the window may sit: `desk` in either call. Colours: `--window-bg`, `--window-rule` and `--window-title`.
 - **`Printout`**: a page printed as terminal text, from one prop, `spec` (`PrintoutSpec`, from `@tasos/behaviour`): its title and where it links, a line under it, then headings, text, lists, terms, links and names. In a log, a screen reader hears the title and leaves the rest to be read. A name (`show`) asks for another page to be printed: React tells `onShow(page, label, event)`, and Astro a cancelable `tds:show` event whose detail is `{ page, label }`. When nothing takes it, the name goes to its page. A link or a name whose address would run a script goes nowhere. In React, `link` draws links to the site's own pages.
 - **`Terminal`**: a conversation: each question in the grey, the moment it thinks, the ● answer, then the prompt and a last line. Enter sends and Shift+Enter is a new line; `history` lets ↑ and ↓ bring back what was sent, and `suggestions` type themselves in the empty field. A key your own handler on the field takes, with `preventDefault()`, does none of this. The view follows its own end. Slots: `intro`, `instead`, which takes the prompt's place (in React the focus comes back with the prompt, if it was there), and `status`. What is asked and answered is only ever drawn as text.
-- **`WordPortrait`**: a picture drawn in words (`@tasos/portrait`), in the system's colours, light and dark. The head turns toward the pointer under letters that keep their places, and the words round the pointer come up in their kinds' colours. What it does by itself is over within five seconds, and with motion turned down it is one still picture. Data: `grid` and `words`; `label`, what screen readers call it; `light`, its strength at rest from 0 to 1; `turn`; and `within`, a selector for the element round it that listens for the pointer, where the portrait sits behind other content. Slot: `still`, a picture of it at rest on a light page (an `<img alt="">`), shown until it draws and all there is without JavaScript. Its root is a `<figure>` as wide as its place, its height kept from the first paint, and every other prop goes to it.
+- **`WordPortrait`**: a picture drawn in words (`@tasos/portrait`), in the system's colours, light and dark. The head turns toward the pointer under letters that keep their places, and the words round the pointer come up in their kinds' colours. What it does by itself is over within five seconds, and with motion turned down it is one still picture. Data: `grid` and `words`; `shape`, the head's shape in depth, if it has one made for it; `label`, what screen readers call it; `light`, its strength at rest from 0 to 1; `turn`; `roll`, whether words turn over by themselves now and then; and `within`, a selector for the element round it that listens for the pointer, where the portrait sits behind other content. Slot: `still`, a picture of it at rest on a light page (an `<img alt="">`), shown until it draws and all there is without JavaScript. Its root is a `<figure>` as wide as its place, its height kept from the first paint, and every other prop goes to it.
 
 In React the conversation is a store, and a reply is whatever you say it is: plain data (`{ text, tone?, links? }`), or your own, drawn by `drawReply`.
 

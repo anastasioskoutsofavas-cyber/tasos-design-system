@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ambient, preparePortrait, SETTLE } from "../src/engine.js";
 import { buildStream, gridRatio, layout, letterList, parseGrid } from "../src/layout.js";
-import { reach, reachSteps, turnModel } from "../src/turn.js";
-import { bustGrid, bustWords } from "./fixtures/bust.js";
+import { turnModel } from "../src/model.js";
+import { reach, reachSteps } from "../src/turn.js";
+import { bustGrid, bustShape, bustWords } from "./fixtures/bust.js";
 import { ringGrid, ringWords } from "./fixtures/ring.js";
 
 // What the portrait does by itself starts as the page opens, so it is over within 5 seconds (WCAG 2.2.2):
@@ -29,6 +30,14 @@ describe("the portrait's letters, worked out in short steps (a slow phone isn't 
     expect(pauses).toBeGreaterThanOrEqual(5);
     const g = parseGrid(bustGrid);
     expect(p?.letters).toEqual(letterList(g, buildStream(bustWords), turnModel(g)));
+  });
+
+  it("prepares a head given its shape: the same letters at rest, and the cells its own turn reaches", async () => {
+    const p = await preparePortrait(bustGrid, bustWords, async () => {}, () => false, bustShape);
+    const g = parseGrid(bustGrid);
+    const m = turnModel(g, bustShape);
+    expect(p?.letters).toEqual(letterList(g, buildStream(bustWords), m));
+    expect(p?.letters.filter((l) => l.b >= 0)).toEqual(layout(bustGrid, bustWords));
   });
 
   it("stops between steps once it is no longer wanted (the page has moved on)", async () => {

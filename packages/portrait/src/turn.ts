@@ -1,267 +1,226 @@
 /*
- * The portrait's turn: the head drawn from the portrait's own grid, turned toward the pointer. No model and no library:
- * each row's span gives the head's width there, each cell's depth is an ellipse across its row (curving back at the
- * forehead and chin) plus a little relief from the face's light and dark, and a pose turns (yaw) then tilts (pitch)
- * every face cell about the head's middle and draws it into the cells it lands in, the nearest winning. At no turn
- * every cell lands in itself, so the pose is the grid itself. Pure: no DOM, tested on its own.
+ * The portrait's turn: the head's surface (model.ts) turned toward the pointer. A pose turns (yaw) then tilts (pitch)
+ * the surface's corners about the head's middle, and each letter, which keeps its place, takes the strength the surface
+ * shows there, read between the corners round it: so a tone glides from letter to letter, finer than a letter's width.
+ * The nearest part of the surface wins, and passes in front of the body, which keeps still. At no turn the pose is the
+ * grid itself. No model and no library. Pure: no DOM, tested on its own.
  */
+import { CELL_ASPECT, TURN, type Surface, type TurnModel } from "./model.js";
 
-import type { Grid } from "./types.js";
+export { TURN };
+/** How far the head tilts up and down, at most (radians). */
+export const TILT = (8 * Math.PI) / 180;
 
-/** How far the head turns left and right, and tilts up and down, at most (radians). */
-export const TURN = (22 * Math.PI) / 180;
-export const TILT = (12 * Math.PI) / 180;
-/** A glyph's width over its line height, as the portrait draws them: depth is counted in glyph widths. */
-export const CELL_ASPECT = 0.62;
+const SPRING = 13; // how fast the head follows (radians a second), and
+const DAMPING = 0.8; // how it settles: a trace past where it was asked to face, then there
+const PULL = 1.6; // how soon the pointer has the head most of the way round, before it slows toward the limit
+const EDGE = 1e-4; // the corners are 32-bit numbers: a letter exactly on the surface's edge must not fall off it by their rounding
+const FAINT = 0.02; // less cover than this draws nothing, and
+const SOLID = 0.999; // from this much on it is all there
+const OUTLINE = 0.45; // with this share of the letters round it covered a letter is at the outline, all but nothing, and
+const INSIDE = 0.95; // with this much it is inside it, as strong as it is
+const FILL = 4; // how far to each side a pale tip looks for the hair it lies in, in letters
+const ROUND = Math.sin((5 * Math.PI) / 180); // turned this far, the pale tips at the near outline have the rest of the head behind them
 
-const DEPTH = 0.85; // how round the head is: its depth at the middle, as a share of its half width
-const RELIEF = 0.4; // how far the face's darks (eye sockets, under the nose) sit back
-const BODY = 0.25; // the share of the turn the lowest rows take, below the neck
-const FADE = 1.4; // how much a surface fades as it turns away, or comes up as it turns toward you
-const GAP = 6; // the widest gap inside a turned row that is closed from its ends
-
-export type TurnModel = {
-  rows: number;
-  cols: number;
-  /** The first and last rows with letters, and the neck: the narrowest row in the lower part. */
-  top: number;
-  neck: number;
-  bottom: number;
-  /** The grid's strength per cell (row * cols + col); 0 where it's empty, or a face cell at no strength. */
-  b: Float32Array;
-  /** 1 for the face's cells (every cell the grid holds a letter in, at any strength). */
-  inFace: Uint8Array;
-  /** The face's cells in reading order. */
-  face: Int32Array;
-  /** Per face cell: its depth, in glyph widths, and the way it faces (a unit normal). */
-  z: Float32Array;
-  nx: Float32Array;
-  ny: Float32Array;
-  nz: Float32Array;
-  /** Per row: the share of the turn it takes (1 for the head, less below the neck). */
-  share: Float32Array;
-  /** Per row: the share of the tilt it takes: 1 for the head, nothing at the bust's foot, which stays on the floor. */
-  tilt: Float32Array;
-  /** The head's middle: the axis it turns about. */
-  cx: number;
-  cy: number;
-};
-
-const clamp = (x: number, lo: number, hi: number) => (x < lo ? lo : x > hi ? hi : x);
-
-/** The head's shape, from the grid alone. */
-export function turnModel(grid: Grid): TurnModel {
-  const R = grid.rows;
-  const C = grid.cols;
-  const b = new Float32Array(R * C);
-  const inFace = new Uint8Array(R * C);
-  const face = new Int32Array(grid.cells.length);
-  grid.cells.forEach(({ r, c, b: v }, k) => {
-    b[r * C + c] = v;
-    inFace[r * C + c] = 1;
-    face[k] = r * C + c;
-  });
-
-  // Each row's span, smoothed over three rows each way.
-  const has = new Uint8Array(R);
-  const mid = new Float32Array(R);
-  const half = new Float32Array(R);
-  const first = new Int32Array(R);
-  const last = new Int32Array(R);
-  for (let r = 0; r < R; r++) {
-    let lo = -1;
-    let hi = -1;
-    for (let c = 0; c < C; c++)
-      if (inFace[r * C + c]) {
-        if (lo < 0) lo = c;
-        hi = c;
-      }
-    if (lo >= 0) {
-      has[r] = 1;
-      mid[r] = (lo + hi) / 2;
-      half[r] = (hi - lo) / 2 + 0.5;
-      first[r] = lo;
-      last[r] = hi;
-    }
-  }
-  const smooth = (a: Float32Array) => {
-    const out = new Float32Array(R);
-    for (let r = 0; r < R; r++) {
-      if (!has[r]) continue;
-      let s = 0;
-      let n = 0;
-      for (let q = Math.max(0, r - 3); q <= Math.min(R - 1, r + 3); q++)
-        if (has[q]) {
-          s += a[q];
-          n++;
-        }
-      out[r] = s / n;
-    }
-    return out;
-  };
-  const CR = smooth(mid);
-  const WR = smooth(half);
-  // A row wider than its smoothed width keeps all its cells on the ellipse, so its edge doesn't flatten and jump.
-  for (let r = 0; r < R; r++)
-    if (has[r]) WR[r] = Math.max(WR[r], CR[r] - first[r] + 0.5, last[r] - CR[r] + 0.5);
-  const rows = [...Array(R).keys()].filter((r) => has[r]);
-  const top = rows[0] ?? 0;
-  const bottom = rows[rows.length - 1] ?? 0;
-  let neck = top;
-  let narrowest = Infinity;
-  for (let r = Math.round(top + (bottom - top) * 0.33); r < bottom - 2; r++)
-    if (has[r] && WR[r] < narrowest) {
-      narrowest = WR[r];
-      neck = r;
-    }
-  const share = new Float32Array(R);
-  for (let r = 0; r < R; r++) share[r] = r <= neck ? 1 : Math.max(BODY, 1 - (r - neck) / 10);
-  // A nod is the neck's: below it the tilt fades out down the chest, so the bust's foot never lifts off the floor.
-  const tilt = new Float32Array(R);
-  for (let r = 0; r < R; r++) tilt[r] = r <= neck ? 1 : Math.max(0, 1 - (r - neck) / Math.max(1, bottom - neck));
-  let cx = 0;
-  let n = 0;
-  for (let r = top; r <= neck; r++)
-    if (has[r]) {
-      cx += CR[r];
-      n++;
-    }
-  cx = n ? cx / n : (C - 1) / 2;
-  const cy = (top + neck) / 2;
-  const hh = (neck - top) / 2 + 0.5;
-
-  // The face's light and dark, blurred, against its row's mean: the relief.
-  const blur = new Float32Array(R * C);
-  for (let r = 0; r < R; r++)
-    for (let c = 0; c < C; c++) {
-      let s = 0;
-      let k = 0;
-      for (let q = Math.max(0, r - 1); q <= Math.min(R - 1, r + 1); q++)
-        for (let p = Math.max(0, c - 2); p <= Math.min(C - 1, c + 2); p++) {
-          s += b[q * C + p];
-          k++;
-        }
-      blur[r * C + c] = s / k;
-    }
-  const rowMean = new Float32Array(R);
-  for (let r = 0; r < R; r++) {
-    let s = 0;
-    let k = 0;
-    for (let c = 0; c < C; c++)
-      if (inFace[r * C + c]) {
-        s += blur[r * C + c];
-        k++;
-      }
-    rowMean[r] = k ? s / k : 0;
-  }
-
-  const z = new Float32Array(R * C);
-  const nx = new Float32Array(R * C);
-  const ny = new Float32Array(R * C);
-  const nz = new Float32Array(R * C);
-  for (const i of face) {
-    const r = Math.floor(i / C);
-    const c = i % C;
-    const u = clamp((c - CR[r]) / WR[r], -1, 1);
-    const v = clamp((r - cy) / hh, -1, 1);
-    const head = r <= neck;
-    const curve = head ? Math.sqrt(Math.max(0.2, 1 - 0.8 * v * v)) : 1;
-    z[i] = DEPTH * WR[r] * Math.sqrt(1 - u * u) * curve - RELIEF * 6 * (blur[i] - rowMean[r]);
-    nx[i] = u;
-    ny[i] = head ? 0.6 * v : 0;
-    nz[i] = Math.sqrt(Math.max(0, 1 - u * u - ny[i] * ny[i]));
-  }
-  return { rows: R, cols: C, top, neck, bottom, b, inFace, face, z, nx, ny, nz, share, tilt, cx, cy };
-}
-
-const scratch = new WeakMap<TurnModel, { s: Float32Array; near: Float32Array }>();
-/** Where in its cell each of a cell's nine samples sits: closer to the middle than to the edge, so at rest it stays. */
-const SUB = [-1 / 3, 0, 1 / 3];
+/**
+ * Where a surface's corners are at a pose and how much of a pale tip each is there, the depth of its solid part at each
+ * cell and what is under it, its fading edge there (depth, cover and light), and how deep in a hollow each is: kept with
+ * it, so a pose makes nothing new.
+ */
+type Scratch = Record<"x" | "y" | "d" | "tip" | "near" | "under" | "edge" | "over" | "pale" | "full" | "across" | "tips" | "sunk" | "edgeSunk", Float32Array>;
+const scratch = new WeakMap<Surface, Scratch>();
 
 /**
  * The strength each cell is drawn at with the head turned `yaw` (right is positive) and tilted `pitch` (up), and -1
- * where no face is drawn (a face cell may be drawn at no strength: the portrait's faintest letters). Each face
- * cell is sampled at nine points, its depth between them taken from its neighbours, and each point is drawn into the
- * cell it lands in, the nearest winning: where a turn stretches the near side apart, the samples still cover it.
+ * where nothing is drawn (a face cell may be drawn at no strength: the portrait's faintest letters). `depth`, if given,
+ * takes how near each of them is, in glyph widths in front of the head's axis, and `hollow` how deep it is in a hollow of
+ * the face, in the same: 0 for none.
  */
-export function pose(m: TurnModel, yaw: number, pitch: number, out = new Float32Array(m.rows * m.cols)): Float32Array {
-  const C = m.cols;
-  const R = m.rows;
-  let w = scratch.get(m);
-  if (!w) {
-    w = { s: new Float32Array(R * C), near: new Float32Array(R * C) };
-    scratch.set(m, w);
-  }
-  const { s: S, near } = w;
-  out.fill(-1);
-  near.fill(-Infinity);
-  for (const i of m.face) {
-    const r = Math.floor(i / C);
-    const c = i % C;
-    const th = yaw * m.share[r];
-    const ph = pitch * m.tilt[r];
-    const cs = Math.cos(th);
-    const sn = Math.sin(th);
-    const cp = Math.cos(ph);
-    const sp = Math.sin(ph);
-    // How much more, or less, the surface faces you than at rest.
-    const nz1 = -m.nx[i] * sn + m.nz[i] * cs;
-    const nz2 = m.ny[i] * sp + nz1 * cp;
-    S[i] = Math.min(1, m.b[i] * clamp(1 + FADE * (nz2 - m.nz[i]), 0.12, 1.3));
-    const z0 = m.z[i];
-    const zl = c > 0 && m.inFace[i - 1] ? m.z[i - 1] : z0;
-    const zr = c < C - 1 && m.inFace[i + 1] ? m.z[i + 1] : z0;
-    const zu = r > 0 && m.inFace[i - C] ? m.z[i - C] : z0;
-    const zd = r < R - 1 && m.inFace[i + C] ? m.z[i + C] : z0;
-    for (const dy of SUB)
-      for (const dx of SUB) {
-        const z = z0 + (dx < 0 ? -dx * (zl - z0) : dx * (zr - z0)) + (dy < 0 ? -dy * (zu - z0) : dy * (zd - z0));
-        const x = c + dx - m.cx;
-        const y = (r + dy - m.cy) / CELL_ASPECT;
-        const x1 = x * cs + z * sn;
-        const z1 = -x * sn + z * cs;
-        const p = Math.round(m.cx + x1);
-        const q = Math.round(m.cy + (y * cp - z1 * sp) * CELL_ASPECT);
-        if (p < 0 || p >= C || q < 0 || q >= R) continue;
-        const d = y * sp + z1 * cp;
-        const j = q * C + p;
-        if (d > near[j]) {
-          near[j] = d;
-          out[j] = S[i];
-        }
+export function pose(m: TurnModel, yaw: number, pitch: number, out = new Float32Array(m.rows * m.cols), depth?: Float32Array, hollow?: Float32Array): Float32Array {
+  depth?.set(m.far);
+  hollow?.fill(0);
+  if (yaw === 0 && pitch === 0) {
+    out.fill(-1);
+    for (const i of m.face) out[i] = m.b[i];
+    const { row, col, z, cover, inset } = m.head;
+    for (let v = 0; v < z.length; v++)
+      if (cover[v]) {
+        if (depth) depth[row[v] * m.cols + col[v]] = z[v];
+        if (hollow && inset) hollow[row[v] * m.cols + col[v]] = inset[v];
       }
+    return out;
   }
-  // A last safety net: a gap of up to GAP cells inside a turned row takes its ends' strengths. At rest no row has one
-  // (the face has no holes), so the pose is still the grid.
-  for (let r = 0; r < R; r++) {
-    let prev = -1;
-    for (let c = 0; c < C; c++) {
-      const j = r * C + c;
-      if (near[j] === -Infinity) continue;
-      if (prev >= 0 && c - prev > 1 && c - prev - 1 <= GAP)
-        for (let k = prev + 1; k < c; k++) {
-          const f = (k - prev) / (c - prev);
-          out[r * C + k] = out[r * C + prev] * (1 - f) + out[j] * f;
-          near[r * C + k] = Math.min(near[r * C + prev], near[j]);
-        }
-      prev = c;
-    }
+  out.set(m.behind);
+  if (m.side) {
+    draw(m, m.side, yaw, pitch, out, depth, hollow);
+    thinOut(m, m.side, out);
   }
+  if (m.under) draw(m, m.under, yaw, pitch, out, depth, hollow);
+  draw(m, m.head, yaw, pitch, out, depth, hollow);
+  if (m.side) fill(m, m.head, Math.min(1, Math.hypot(yaw, pitch) / Math.asin(ROUND)), out);
   return out;
 }
 
 /**
- * Where the head faces for a pointer at (x, y) in the window: its distance from the head's middle, as a share of the
- * way from there to the window's edge on that side, so each edge is the full turn or tilt however far off centre the
- * head sits. Right is a positive turn, up a positive tilt. An edge counts as at least a sixth of the window away, so a
- * head near one, or scrolled past it, never snaps round.
+ * Fades what a surface has just drawn toward its outline, over three letters, as hair ends in the picture: what comes
+ * round from behind the picture's own pale tips is never a dark rim outside them. How near the outline is comes from how
+ * much of the letters round each one is covered, so it glides. What stands behind it, as the neck does, is no outline.
+ */
+function thinOut(m: TurnModel, s: Surface, out: Float32Array) {
+  const { rows: R, cols: C } = m;
+  const { near, over, across, full } = scratch.get(s)!;
+  for (let at = 0; at < full.length; at++) full[at] = near[at] > -Infinity || m.behind[at] >= 0 ? 1 : over[at];
+  for (let r = 0; r < R; r++)
+    for (let c = 0; c < C; c++) {
+      const at = r * C + c;
+      let sum = 0;
+      for (let p = Math.max(0, c - 2); p <= Math.min(C - 1, c + 2); p++) sum += full[at - c + p];
+      across[at] = sum / 5;
+    }
+  for (let at = 0; at < full.length; at++) {
+    if (near[at] === -Infinity && !over[at]) continue;
+    const share = ((at < C ? 0 : across[at - C]) + across[at] + (at + C < across.length ? across[at + C] : 0)) / 3;
+    out[at] = Math.min(out[at], Math.max(0, (share - OUTLINE) / (INSIDE - OUTLINE)));
+  }
+}
+
+/**
+ * Evens out the pale tips a surface has just drawn, where they lie in the hair instead of at its end: a tip is no paler
+ * than the stronger letters on both its sides. `much` is how much of that is done, so it comes in with the turn.
+ */
+function fill(m: TurnModel, s: Surface, much: number, out: Float32Array) {
+  const { rows: R, cols: C } = m;
+  const { tips, across } = scratch.get(s)!;
+  across.set(out);
+  for (let r = 0; r < R; r++)
+    for (let c = 0; c < C; c++) {
+      const at = r * C + c;
+      if (!(tips[at] > 0)) continue;
+      let [left, right] = [0, 0];
+      for (let k = 1; k <= FILL; k++) {
+        if (c >= k) left = Math.max(left, across[at - k]);
+        if (c + k < C) right = Math.max(right, across[at + k]);
+      }
+      const even = Math.min(left, right);
+      if (even > across[at]) out[at] = Math.max(0, across[at]) + much * Math.min(1, tips[at]) * (even - Math.max(0, across[at]));
+    }
+}
+
+/** Draws a surface, turned and tilted, over what `out` already shows; `depth` and `hollow` follow what is seen. */
+function draw(m: TurnModel, s: Surface, yaw: number, pitch: number, out: Float32Array, depth?: Float32Array, hollow?: Float32Array) {
+  const { rows: R, cols: C } = m;
+  const { col, row, z, b, cover, tris, beside, thin, inset } = s;
+  let w = scratch.get(s);
+  if (!w) {
+    const [corners, cells] = [() => new Float32Array(col.length), () => new Float32Array(R * C)];
+    w = { x: corners(), y: corners(), d: corners(), tip: corners(), near: cells(), under: cells(), edge: cells(), over: cells(), pale: cells(), full: cells(), across: cells(), tips: cells(), sunk: cells(), edgeSunk: cells() };
+    scratch.set(s, w);
+  }
+  const { x, y, d, tip, near, under, edge, over, pale, tips, sunk, edgeSunk } = w;
+  // The left outline comes round as the head turns right, the right one as it turns left, the crown as it looks down.
+  const round = [Math.sin(yaw), Math.sin(-yaw), Math.sin(-pitch)].map((a) => Math.max(0, Math.min(1, a / ROUND)));
+  let r = -1;
+  let [cs, sn, cp, sp] = [1, 0, 1, 0];
+  for (let v = 0; v < col.length; v++) {
+    if (row[v] !== r) {
+      r = row[v];
+      cs = Math.cos(yaw * m.share[r]);
+      sn = Math.sin(yaw * m.share[r]);
+      cp = Math.cos(pitch * m.share[r]);
+      sp = Math.sin(pitch * m.share[r]);
+    }
+    // What stands nearer the camera looks larger: from the picture to the head's own measure, turned, and back.
+    const own = 1 - z[v] * m.close;
+    const dx = (col[v] - m.cx) * own;
+    const dy = ((r - m.cy) / CELL_ASPECT) * own;
+    const z1 = -dx * sn + z[v] * cs;
+    d[v] = dy * sp + z1 * cp;
+    const seen = 1 / (1 - d[v] * m.close);
+    x[v] = m.cx + (dx * cs + z[v] * sn) * seen;
+    y[v] = m.cy + (dy * cp - z1 * sp) * CELL_ASPECT * seen;
+    if (m.side && thin) tip[v] = Math.max(thin[0][v] * round[0], thin[1][v] * round[1], thin[2][v] * round[2]);
+    if (beside?.[v]) [x[v], y[v], d[v]] = [x[v - 1] + beside[v], y[v - 1], d[v - 1]];
+  }
+
+  under.set(out);
+  near.fill(-Infinity);
+  over.fill(0);
+  tips.fill(0);
+  for (let t = 0; t < tris.length; t += 3) {
+    const [i, j, k] = [tris[t], tris[t + 1], tris[t + 2]];
+    const [ax, ay] = [x[i], y[i]];
+    const [bx, by] = [x[j] - ax, y[j] - ay];
+    const [ex, ey] = [x[k] - ax, y[k] - ay];
+    const area = bx * ey - ex * by;
+    if (Math.abs(area) < 1e-9 || (thin && area < 0)) continue; // edge on, or a part of the head that has turned its back
+    const c0 = Math.max(0, Math.ceil(ax + Math.min(0, bx, ex) - EDGE));
+    const c1 = Math.min(C - 1, Math.floor(ax + Math.max(0, bx, ex) + EDGE));
+    const r0 = Math.max(0, Math.ceil(ay + Math.min(0, by, ey) - EDGE));
+    const r1 = Math.min(R - 1, Math.floor(ay + Math.max(0, by, ey) + EDGE));
+    for (let q = r0; q <= r1; q++)
+      for (let p = c0; p <= c1; p++) {
+        const wj = ((p - ax) * ey - ex * (q - ay)) / area;
+        const wk = (bx * (q - ay) - (p - ax) * by) / area;
+        const wi = 1 - wj - wk;
+        if (wi < -EDGE || wj < -EDGE || wk < -EDGE) continue;
+        const deep = wi * d[i] + wj * d[j] + wk * d[k];
+        const at = q * C + p;
+        if (deep <= near[at]) continue;
+        const covers = Math.min(1, Math.max(0, wi * cover[i] + wj * cover[j] + wk * cover[k]));
+        if (covers < FAINT || (covers < SOLID && covers <= over[at])) continue;
+        const back = under[at]; // a pale tip is no paler than what is behind it
+        const light = wi * Math.max(b[i], tip[i] * back) + wj * Math.max(b[j], tip[j] * back) + wk * Math.max(b[k], tip[k] * back);
+        if (thin) tips[at] = wi * thin[2][i] + wj * thin[2][j] + wk * thin[2][k]; // the hair's: a jaw's edge lies on the neck
+        // What is solid hides what is behind it; where the edge fades it hides nothing, and is laid over it all at the end.
+        const sinks = inset ? Math.max(0, wi * inset[i] + wj * inset[j] + wk * inset[k]) : 0;
+        if (covers < SOLID) [edge[at], edgeSunk[at], over[at], pale[at]] = [deep, sinks, covers, light];
+        else [near[at], sunk[at], out[at]] = [deep, sinks, Math.min(1, light)];
+      }
+  }
+  for (let at = 0; at < over.length; at++) {
+    if (near[at] > -Infinity) {
+      if (depth) depth[at] = near[at];
+      if (hollow) hollow[at] = sunk[at];
+    }
+    if (!over[at] || edge[at] <= near[at] || (s.on && out[at] < 0)) continue;
+    // As near as what shows most: with nothing behind it, the edge itself.
+    const share = out[at] < 0 ? 1 : over[at];
+    if (depth) depth[at] = share * edge[at] + (1 - share) * depth[at];
+    if (hollow) hollow[at] = share * edgeSunk[at] + (1 - share) * hollow[at];
+    out[at] = Math.min(1, over[at] * pale[at] + (1 - over[at]) * Math.max(0, out[at]));
+  }
+}
+
+/**
+ * Where the head faces for a pointer at (x, y) in the window. A pixel turns it as much on one side as on the other,
+ * however far off centre it sits: it is all the way round at the window's farther edge, and slows toward that limit
+ * rather than stopping at it. Right is a positive turn, up a positive tilt.
  */
 export function aim(x: number, y: number, head: { x: number; y: number }, view: { width: number; height: number }) {
-  const share = (d: number, before: number, after: number, span: number) =>
-    clamp(d / Math.max(d < 0 ? before : after, span / 6), -1, 1);
-  const across = share(x - head.x, head.x, view.width - head.x, view.width);
-  const down = share(y - head.y, head.y, view.height - head.y, view.height);
+  const share = (d: number, before: number, after: number) =>
+    Math.tanh(PULL * Math.min(1, Math.max(-1, d / Math.max(before, after, 1)))) / Math.tanh(PULL);
+  const across = share(x - head.x, head.x, view.width - head.x);
+  const down = share(y - head.y, head.y, view.height - head.y);
   return { yaw: across * TURN, pitch: (0 - down) * TILT };
+}
+
+/** One of the head's two angles on its way: where it is, and how fast it is going (a second). */
+export type Moving = { at: number; speed: number };
+
+/**
+ * Moves `s` on by `dt` seconds toward `to`, as a head goes: it gathers speed, and settles. A spring, worked out exactly
+ * for any `dt`, so it goes the same way however fast the screen draws, and asked elsewhere on the way it goes on from
+ * where it is, as fast as it was going.
+ */
+export function follow(s: Moving, to: number, dt: number) {
+  const fade = Math.exp(-DAMPING * SPRING * dt);
+  const swing = SPRING * Math.sqrt(1 - DAMPING * DAMPING);
+  const cs = Math.cos(swing * dt);
+  const sn = Math.sin(swing * dt);
+  const off = s.at - to;
+  const lead = (s.speed + DAMPING * SPRING * off) / swing;
+  s.at = to + fade * (off * cs + lead * sn);
+  s.speed = fade * ((lead * swing - DAMPING * SPRING * off) * cs - (off * swing + DAMPING * SPRING * lead) * sn);
 }
 
 /**

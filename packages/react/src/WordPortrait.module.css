@@ -42,8 +42,13 @@
 
 /*
  * The picture is the canvas's own frame at rest on a light page. Multiplied into the page, its white disappears; on a
- * dark page it is turned negative, its hues kept, and screened, so it shows as the canvas will draw it.
+ * dark page it is turned negative, its hues kept, and screened, so it shows as the canvas will draw it. The figure has
+ * the page's colour for it to go into: moved by its page, it is drawn by itself, with nothing of the page behind it.
  */
+:where(.portrait) {
+  background: var(--color-paper);
+}
+
 :where(.still):not(tds-layout tds-layout) {
   position: absolute;
   top: 0;
@@ -73,6 +78,10 @@
 
 /* With a high-contrast theme on, it is drawn in the theme's own colours, whichever way the page itself is turned. */
 @media (forced-colors: active) {
+  :where(.portrait) {
+    background: Canvas;
+  }
+
   :where(.canvas) {
     --ink: CanvasText;
     --ink-3: CanvasText;

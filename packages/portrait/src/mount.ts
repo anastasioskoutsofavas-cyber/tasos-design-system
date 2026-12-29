@@ -15,7 +15,7 @@ export const DEFAULT_LABEL = "A portrait drawn in words";
 /** Stops the portrait. Its `set` changes one that is running, or about to, without starting it again. */
 export type Mounted = (() => void) & {
   /** What isn't named stays as it is. What it is `within` is looked for again each time, as the page round it may be new. */
-  set: (change: Pick<MountOptions, "light" | "turn" | "within">) => void;
+  set: (change: Pick<MountOptions, "light" | "turn" | "roll" | "within">) => void;
 };
 
 /**
@@ -50,7 +50,7 @@ export function mountPortrait(canvas: HTMLCanvasElement, options: MountOptions):
   let gone = false;
   const start = async () => {
     try {
-      const prepared = await preparePortrait(now.grid, now.words, pause, () => gone);
+      const prepared = await preparePortrait(now.grid, now.words, pause, () => gone, now.shape);
       if (prepared && !gone) portrait = createWordPortrait(canvas, { ...now, pointerTarget: listener(canvas, now), prepared });
     } catch (e) {
       console.error("word-portrait: the portrait couldn't start.", e);
@@ -71,7 +71,7 @@ export function mountPortrait(canvas: HTMLCanvasElement, options: MountOptions):
   return Object.assign(stop, {
     set(change: Parameters<Mounted["set"]>[0]) {
       now = { ...now, ...change };
-      portrait?.set({ light: now.light, turn: now.turn, pointerTarget: listener(canvas, now) });
+      portrait?.set({ light: now.light, turn: now.turn, roll: now.roll, pointerTarget: listener(canvas, now) });
     },
   });
 }

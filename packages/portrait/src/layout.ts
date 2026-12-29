@@ -2,7 +2,8 @@
  * Where every letter goes. The words, in reading order with a separator after each, fill the grid's non-empty cells
  * row by row and loop; a letter is as strong as its cell. Pure: no DOM, so it runs anywhere and is tested on its own.
  */
-import { CELL_ASPECT, reach, streamPositions, type TurnModel } from "./turn.js";
+import { CELL_ASPECT, type TurnModel } from "./model.js";
+import { reach, streamPositions } from "./turn.js";
 import type { Grid, Letter, WordKind, Words } from "./types.js";
 
 /** What follows every word. */
