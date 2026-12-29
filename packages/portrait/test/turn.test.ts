@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { sway } from "../src/engine.js";
 import { parseGrid } from "../src/layout.js";
 import { turnModel, type TurnModel } from "../src/model.js";
 import { aim, follow, pose, reach, streamPositions, TILT, TURN } from "../src/turn.js";
@@ -140,6 +141,177 @@ describe("the portrait's turn", () => {
     });
   });
 
+  // One picture of a head has no side to it: turned, its near edge fell in beside the brow. The made-up head's ears are at row 21.
+  it("keeps the head's near side when it turns: its edge stays within two letters of its place, down to the ears", () => {
+    const edge = (s: Float32Array, r: number, side: 1 | -1) => {
+      let c = side < 0 ? 0 : C - 1;
+      while (shown(s[r * C + c]) < 0.05) c -= side;
+      return c;
+    };
+    for (const yaw of [-TURN, -TURN / 2, TURN / 2, TURN]) {
+      const s = pose(shaped, yaw, 0);
+      const side = yaw > 0 ? -1 : 1; // the head's left comes round when it turns right
+      for (let r = shaped.top + 4; r <= 20; r++)
+        expect(Math.abs(edge(s, r, side) - edge(rest, r, side)), `row ${r} at ${yaw.toFixed(2)}`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  // A picture's outline can run straight up its side: turned, that was a wall with a hard edge.
+  it("rounds a head's near side, however straight its outline is, and fades it to its edge", () => {
+    // A block of a head: straight sides from its first row to its last, in one tone, on nothing.
+    const block = { rows: 40, cols: 60, cells: [] as { r: number; c: number; b: number }[] };
+    for (let r = 2; r < 38; r++) for (let c = 14; c <= 45; c++) block.cells.push({ r, c, b: 0.6 });
+    const depth = Array.from({ length: 40 }, (_, r) => Array.from({ length: 60 }, (_, c) => (r >= 2 && r < 38 && c >= 14 && c <= 45 ? "0" : ".")).join("")).join("\n");
+    const m = turnModel(block, { depth, back: 6, front: 20, col: 29.5, row: 20 });
+    for (const side of [-1, 1]) {
+      const s = pose(m, -side * TURN, 0);
+      const line = (r: number) => Array.from({ length: 30 }, (_, i) => shown(s[r * 60 + (side < 0 ? i : 59 - i)]));
+      const out = (r: number) => 30 - line(r).findIndex((b) => b > 0.02);
+      expect(out(15), `over the ears, side ${side}`).toBeGreaterThanOrEqual(out(4) + 2);
+      expect(out(15), `over the ears, side ${side}`).toBeGreaterThanOrEqual(out(30) + 1);
+      const row = line(15).filter((b) => b > 0.02);
+      expect(row[0], `its edge, side ${side}`).toBeLessThan(0.2);
+      expect(row[5], `the face, side ${side}`).toBeCloseTo(0.6, 1);
+    }
+  });
+
+  // The crown's edge, all but nothing there, once stood in front of the hair behind it and left a gap in it.
+  it("lets what is behind a fading edge show through it, whichever of the two is drawn first", () => {
+    // Two flat pieces over the same letters: one solid, and two letters nearer one that fades from nothing to a third.
+    const corners = [0, 1, 2, 3].map((i) => ({ col: i % 2 ? 50 : 10, row: i < 2 ? 5 : 30 }));
+    const piece = (z: number, cover: (col: number) => number) => corners.map((c) => ({ ...c, z, cover: cover(c.col) }));
+    const [solid, fading] = [piece(0, () => 1), piece(2, (col) => (col === 50 ? 1 / 3 : 0))];
+    for (const order of [[solid, fading], [fading, solid]]) {
+      const all = order.flat();
+      const f = (a: number[]) => Float32Array.from(a);
+      const head = {
+        col: f(all.map((c) => c.col)),
+        row: f(all.map((c) => c.row)),
+        z: f(all.map((c) => c.z)),
+        b: f(all.map(() => 0.8)),
+        cover: f(all.map((c) => c.cover)),
+        tris: Int32Array.from([0, 1, 3, 0, 3, 2, 4, 5, 7, 4, 7, 6]),
+      };
+      const s = pose({ ...dotted, behind: new Float32Array(40 * 60).fill(-1), head, side: undefined }, 1e-6, 0);
+      for (let c = 12; c <= 48; c++) expect(s[15 * 60 + c], `column ${c}`).toBeCloseTo(0.8, 2);
+    }
+  });
+
+  const clampTo = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
+  /** A made-up head of hair, 40 rows of 70 cells, `wide` out each way: round, or with a flat crown (a `bend` over 2), in the
+   *  strengths `tone` gives; with a `lean`, one side is nearer than the other. */
+  const hair = (wide: number, bend: number, tone: (r: number, c: number, outermost: boolean) => string, lean = 0) => {
+    const [rows, cols] = [40, 70];
+    const far = (r: number, c: number) => Math.abs((c - 35) / wide) ** bend + Math.abs((r - 20) / 17.5) ** bend;
+    const isHead = (r: number, c: number) => far(r, c) <= 1;
+    const outermost = (r: number, c: number) => [-1, 0, 1].some((q) => [-1, 0, 1].some((p) => !isHead(r + q, c + p)));
+    const each = (cell: (r: number, c: number) => string) =>
+      Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => (isHead(r, c) ? cell(r, c) : ".")).join("")).join("\n");
+    const depth = each((r, c) => Math.round(clampTo(35 * Math.sqrt(1 - far(r, c)) + lean * (c - 35), 0, 35)).toString(36));
+    return turnModel(parseGrid(each((r, c) => tone(r, c, outermost(r, c)))), { depth, back: 6, front: 48, col: 35, row: 20, from: 168 });
+  };
+
+  // Hair ends in pale tips: with more hair behind them they are no edge any more, and drew a pale seam in it.
+  it.each([["a round crown", 24, 2], ["a flat crown", 21, 4]])("draws no seam where pale tips have the rest of the head behind them: %s", (_, wide, bend) => {
+    const m = hair(wide, bend, (r, c, outermost) => (outermost ? "b" : "u"));
+    for (const [yaw, pitch] of [[TURN, 0], [-TURN, 0], [0, -TILT], [TURN, -TILT], [-TURN, -TILT]]) {
+      const s = pose(m, yaw, pitch);
+      const seams: string[] = [];
+      for (let r = bend > 2 ? 2 : 5; r <= 20; r++) {
+        const row = [...s.slice(r * 70, (r + 1) * 70)].map(shown);
+        row.forEach((v, c) => {
+          const beside = Math.min(Math.max(...row.slice(0, c + 1)), Math.max(...row.slice(c)));
+          if (v < beside - 0.2) seams.push(`row ${r} column ${c}: ${v.toFixed(2)} in ${beside.toFixed(2)}`);
+        });
+      }
+      expect(seams, `at ${yaw.toFixed(2)}, ${pitch.toFixed(2)}`).toEqual([]);
+    }
+  });
+
+  // The side it is made with is as dark as the hair: on the way round it stood out past the pale tips as a dark rim.
+  it.each([["a round crown", 24, 2], ["a flat crown", 21, 4]])("brings the hair behind pale tips in little by little, with no dark rim outside them: %s", (_, wide, bend) => {
+    const m = hair(wide, bend, (r, c, outermost) => (outermost ? "7" : "u"));
+    const rims: string[] = [];
+    for (let a = -8; a <= 8; a++)
+      for (let e = -8; e <= 8; e++) {
+        const s = pose(m, (a / 8) * TURN, (e / 8) * TILT);
+        for (let r = bend > 2 ? 2 : 4; r <= 20; r++) {
+          const row = [...s.slice(r * 70, (r + 1) * 70)].map(shown);
+          row.forEach((v, c) => {
+            const beside = Math.min(Math.max(...row.slice(0, c + 1)), Math.max(...row.slice(c)));
+            if (v < beside - 0.15) rims.push(`${a}, ${e}: row ${r} column ${c}: ${v.toFixed(2)} in ${beside.toFixed(2)}`);
+          });
+        }
+      }
+    expect(rims.slice(0, 12), `${rims.length} in all`).toEqual([]);
+  });
+
+  it("shows the shaded underside of the jaw where the head turns, over its neck, and alike on both sides", () => {
+    // A round head in one even light over a pale neck, which goes on behind it.
+    const isHead = (r: number, c: number) => ((c - 35) / 18) ** 2 + ((r - 20) / 18) ** 2 <= 1;
+    const isNeck = (r: number, c: number) => r >= 28 && r < 48 && Math.abs(c - 35) <= 13;
+    const each = (cell: (r: number, c: number) => string) =>
+      Array.from({ length: 48 }, (_, r) => Array.from({ length: 71 }, (_, c) => cell(r, c)).join("")).join("\n");
+    const m = turnModel(parseGrid(each((r, c) => (isHead(r, c) ? "9" : isNeck(r, c) ? "4" : "."))), {
+      depth: each((r, c) => (isHead(r, c) ? Math.round(35 * Math.sqrt(1 - ((c - 35) / 18.5) ** 2 - ((r - 20) / 18.5) ** 2)).toString(36) : ".")),
+      behind: each((r, c) => (isHead(r, c) && isNeck(r, c) ? "4" : ".")),
+      back: 6, front: 40, col: 35, row: 20, from: 168,
+    });
+    // Darker than anything the picture has: no letter of it is over 9 of 35.
+    const shade = (yaw: number, pitch: number) => {
+      const s = pose(m, yaw, pitch);
+      return Array.from({ length: 48 * 71 }, (_, i) => i).filter((i) => i >= 28 * 71 && s[i] > 0.3).map((i) => [Math.floor(i / 71), i % 71]);
+    };
+    const right = shade(TURN, 0);
+    expect(right.length, `shaded letters: ${right.join(" ")}`).toBeGreaterThan(8);
+    expect(right.reduce((sum, [, c]) => sum + c, 0) / right.length, `on the side that comes round: ${right.join(" ")}`).toBeLessThan(32);
+    const [one, other] = [pose(m, TURN, 0), pose(m, -TURN, 0)];
+    const apart = one.map((v, i) => (isNeck(Math.floor(i / 71), i % 71) ? Math.abs(shown(v) - shown(other[i - (i % 71) + 70 - (i % 71)])) : 0));
+    // A letter on the jaw's very edge may round one way here and the other way there.
+    expect(Math.max(...apart), "one side and the other, letter by letter").toBeLessThan(0.1);
+    expect(apart.reduce((sum, v) => sum + v, 0) / apart.filter((_, i) => isNeck(Math.floor(i / 71), i % 71)).length, "and overall").toBeLessThan(0.01);
+    expect(shade(0, 0), "facing front it is behind the jaw").toEqual([]);
+    expect(shade(0, -TILT), "and looking down").toEqual([]);
+    // It fades into the neck: a few letters from the jaw the neck is in its own light again.
+    const s = pose(m, TURN, 0);
+    for (const r of [36, 40, 44]) expect(s[r * 71 + 23], `row ${r}, at the neck's edge`).toBeCloseTo(4 / 35, 1);
+  });
+
+  // Each square of its surface is two triangles: split always the same way, one side of a face bent as the other didn't.
+  it("turns to the left as it turns to the right: a head alike on both sides gives the same picture, mirrored", () => {
+    const m = hair(24, 2, (r, c) => Math.round(18 + 16 * Math.sin(r * 1.7) * Math.cos((c - 35) * 0.9)).toString(36));
+    let most = 0;
+    for (const [a, e] of [[0.3, 0], [1, 0], [0.6, 1], [1, -1], [0.8, -0.4]]) {
+      const [right, left] = [pose(m, a * TURN, e * TILT), pose(m, -a * TURN, e * TILT)];
+      for (let r = 0; r < 40; r++) for (let c = 1; c < 70; c++) most = Math.max(most, Math.abs(shown(right[r * 70 + c]) - shown(left[r * 70 + 70 - c])));
+    }
+    expect(most).toBeLessThan(0.02);
+  });
+
+  it("has no crack along the top of a head, where its two sides meet", () => {
+    const m = hair(24, 2, () => "u", 0.15);
+    for (const [yaw, pitch] of [[TURN, -TILT], [-TURN, -TILT]]) {
+      const s = pose(m, yaw, pitch);
+      for (let r = 4; r <= 8; r++) {
+        const row = [...s.slice(r * 70, (r + 1) * 70)].map(shown);
+        const hole = row.findIndex((v, c) => v < Math.min(Math.max(...row.slice(0, c + 1)), Math.max(...row.slice(c))) - 0.1);
+        expect(hole, `row ${r} at ${yaw.toFixed(2)}: ${row.map((v) => v.toFixed(2))}`).toBe(-1);
+      }
+    }
+  });
+
+  it("runs the top of a head from one side's light to the other's, with no step between them", () => {
+    // Lit from the left: its hair is paler on that side, a little more with every column.
+    const m = hair(24, 2, (r, c) => Math.round(12 + (20 * (c - 11)) / 48).toString(36));
+    const s = pose(m, 0, -TILT);
+    // Its middle, where the two sides meet; the outline fades, on both.
+    for (let r = 3; r <= 6; r++)
+      for (let c = 32; c < 40; c++) {
+        const [a, b] = [s[r * 70 + c - 1], s[r * 70 + c]];
+        expect(Math.abs(a - b), `row ${r}, between columns ${c - 1} and ${c}`).toBeLessThan(0.08);
+      }
+  });
+
   it("leaves no hole in a turned row, between its first and last letter, where the shape is guessed", () => {
     for (const [yaw, pitch] of poses) {
       const s = pose(guessed, yaw, pitch);
@@ -185,15 +357,19 @@ describe("a head given its shape", () => {
     const line = bustShape.depth.split("\n")[r];
     return bustShape.back + (parseInt(line[c], 36) / 35) * (bustShape.front - bustShape.back);
   };
-  const one = (r0: number, c0: number) =>
-    turnModel(
+  // Followed on the face itself: the side behind it takes its light from the outline, dots and all, and the jaw has its shade.
+  const one = (r0: number, c0: number) => ({
+    ...turnModel(
       {
         rows: R,
         cols: C,
         cells: g.cells.map(({ r, c }) => ({ r, c, b: egg(r, c) <= 1 && Math.abs(r - r0) <= 1 && Math.abs(c - c0) <= 1 ? 1 : 0 })),
       },
       { ...bustShape, behind: undefined },
-    );
+    ),
+    side: undefined,
+    under: undefined,
+  });
   /** Where a dot is: the middle of its ink. */
   const middle = (s: Float32Array) => {
     let ink = 0;
@@ -236,7 +412,8 @@ describe("a head given its shape", () => {
   it("turns in its picture's own perspective: taken close, the nose goes farther than from far away", () => {
     const [r, c] = dots.nose;
     const cells = g.cells.map((q) => ({ ...q, b: Math.abs(q.r - r) <= 1 && Math.abs(q.c - c) <= 1 ? 1 : 0 }));
-    const nose = (from?: number) => middle(pose(turnModel({ rows: R, cols: C, cells }, { ...bustShape, behind: undefined, from }), TURN, 0)).x;
+    const model = (from?: number) => ({ ...turnModel({ rows: R, cols: C, cells }, { ...bustShape, behind: undefined, from }), under: undefined });
+    const nose = (from?: number) => middle(pose(model(from), TURN, 0)).x;
     expect(nose(120) - nose()).toBeGreaterThan(1.5);
     expect(nose(1e6)).toBeCloseTo(nose(), 2);
   });
@@ -263,6 +440,32 @@ describe("a head given its shape", () => {
     const short: Shape = { ...bustShape, depth: bustShape.depth.split("\n").slice(1).join("\n") };
     expect(() => turnModel(g, short)).toThrow(/shape.*54 rows of 88/);
     expect(() => turnModel(g, { ...bustShape, behind: "..." })).toThrow(/shape.*54 rows of 88/);
+  });
+
+  it.each([
+    ["a camera inside the head", { from: bustShape.front }, /from/],
+    ["no column to turn about", { col: undefined }, /col/],
+    ["a depth that isn't a number", { back: Number.NaN }, /back/],
+    ["a front behind its back", { front: bustShape.back - 1 }, /front/],
+    ["a lens below nothing", { lens: -1 }, /lens/],
+    ["a sign that is no digit", { depth: bustShape.depth.replace(/[0-9a-z]/, "?") }, /shape.*\?/],
+  ])("refuses %s, and names it", (_, wrong, says) => {
+    expect(() => turnModel(g, { ...bustShape, ...wrong } as Shape)).toThrow(says);
+  });
+
+  it("reads a shape set in from the margin, or with spaces at its lines' ends", () => {
+    const set = turnModel(g, { ...bustShape, depth: bustShape.depth.split("\n").map((line) => `    ${line}  `).join("\n") });
+    expect(Array.from(pose(set, TURN, 0))).toEqual(Array.from(pose(shaped, TURN, 0)));
+  });
+
+  it.each([[1, 1], [1, 9], [2, 9], [5, 9], [9, 1]])("draws a head as small as %i by %i, in strengths from 0 to 1", (rows, cols) => {
+    const grid = Array.from({ length: rows + 4 }, (_, r) => Array.from({ length: cols + 4 }, (_, c) => (r > 1 && r < rows + 2 && c > 1 && c < cols + 2 ? "k" : ".")).join("")).join("\n");
+    const m = turnModel(parseGrid(grid), { depth: grid, back: 0, front: 8, col: 2 + cols / 2, row: 2 + rows / 2 });
+    for (const [yaw, pitch] of poses) {
+      const s = pose(m, yaw, pitch);
+      expect(s.every((v) => v === -1 || (v >= 0 && v <= 1)), `at ${yaw.toFixed(2)}, ${pitch.toFixed(2)}`).toBe(true);
+      expect(s.some((v) => v > 0)).toBe(true);
+    }
   });
 
   it("reads a shape whose lines end as Windows ends them", () => {
@@ -351,5 +554,24 @@ describe("how the head follows", () => {
     follow(s, -1, 0.001);
     expect(Math.abs(s.at - before.at)).toBeLessThan(0.01);
     expect(Math.abs(s.speed - before.speed)).toBeLessThan(0.6);
+  });
+});
+
+describe("the sway on a touch screen", () => {
+  const steps = Array.from({ length: 400 }, (_, i) => sway(i * 16));
+
+  it("waits until the portrait has faded in, and is over within five seconds", () => {
+    for (const t of [0, 700, 1400, 5000, 60000]) expect(sway(t), `${t} ms`).toEqual({ yaw: 0, pitch: 0 });
+  });
+
+  it("is seen: near half way to the limit, and it nods with it", () => {
+    expect(Math.max(...steps.map((s) => Math.abs(s.yaw))) / TURN).toBeGreaterThan(0.45);
+    expect(Math.max(...steps.map((s) => Math.abs(s.pitch))) / TILT).toBeGreaterThan(0.15);
+  });
+
+  it("starts and stops gently", () => {
+    const speed = steps.slice(1).map((s, i) => (s.yaw - steps[i].yaw) / TURN);
+    const push = speed.slice(1).map((v, i) => Math.abs(v - speed[i]));
+    expect(Math.max(...push)).toBeLessThan(0.0004);
   });
 });

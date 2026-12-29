@@ -101,10 +101,15 @@ const leafGrid = Array.from({ length: 24 }, (_, r) =>
 
 const words = bustWords as unknown as Prop;
 const shape = bustShape as unknown as Prop;
+const seen = { ...bustShape, lens: 1.5 } as unknown as Prop;
 
-/** At rest: the bust as strong as a hero's, the same on a dark page in the light weight, and the leaf at full strength. */
+/**
+ * At rest: the bust as strong as a hero's, the same on a dark page in the light weight, the bust again with depth of field
+ * and words that turn over, and the leaf at full strength.
+ */
 export const wordPortrait: Case[] = [
   { name: "bust", props: { grid: bustGrid, words, shape, light: 0.6, label: "A gardener, drawn in the words of a garden" } },
   { name: "dark", props: { grid: bustGrid, words, shape, light: 0.6, label: "A gardener, drawn in the words of a garden" }, theme: "dark" },
+  { name: "depth", props: { grid: bustGrid, words, shape: seen, roll: true, light: 0.6, label: "A gardener, drawn in the words of a garden" } },
   { name: "leaf", props: { grid: leafGrid, words, label: "A leaf, drawn in the words of a garden" } },
 ];

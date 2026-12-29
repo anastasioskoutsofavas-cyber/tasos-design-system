@@ -1,5 +1,6 @@
 // What the portrait does over time. The page's clock is the test's: it moves only when the test moves it.
 import { expect, test, type Page } from "@playwright/test";
+import { bustShape } from "../fixtures/bust.js";
 
 const PAGE = "/test/browser/pages/motion.html";
 const pixels = (page: Page) => page.evaluate(() => window.pixels());
@@ -132,6 +133,108 @@ test.describe("the portrait over time", () => {
       expect(turned.slice(49 * COLS)).toEqual(front.slice(49 * COLS));
     });
 
+  const head = bustShape.depth.trim().split("\n");
+  for (const query of ["?shape&roll", "?lens&roll"])
+    test(`words on the body roll by themselves, and rest within 5 seconds: ${query}`, async ({ page }) => {
+      await open(page, query);
+      await page.clock.runFor(9000);
+      const rest = await pixels(page);
+      const still = await ink(page);
+      const drawn = await fills(page);
+      await page.clock.runFor(5000);
+      expect(await fills(page), "at rest it draws nothing").toBe(drawn);
+      // The visitor does something: words roll, on the body alone, a few at a time.
+      await page.keyboard.press("Shift");
+      let [most, all] = [0, 0];
+      for (let k = 0; k < 24; k++) {
+        await page.clock.runFor(200);
+        const now = await ink(page);
+        const moved = now.map((x, i) => (Math.abs(x - still[i]) > 60 ? i : -1)).filter((i) => i >= 0);
+        const cells = moved.map((i) => [Math.floor(i / COLS), (i % COLS) >> 1]);
+        expect(cells.filter(([r, c]) => head[r][c] !== "."), "letters of the head").toEqual([]);
+        most = Math.max(most, moved.length);
+        all += moved.length;
+      }
+      expect(all).toBeGreaterThan(20);
+      expect(most, "sparingly").toBeLessThan((ROWS * COLS) / 30);
+      // Five seconds after, it is the portrait at rest again, pixel for pixel, and draws no more.
+      await page.clock.runFor(400);
+      expect(await pixels(page)).toBe(rest);
+      const after = await fills(page);
+      await page.clock.runFor(5000);
+      expect(await fills(page)).toBe(after);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.clock.runFor(100);
+      expect(await pixels(page)).toBe(rest);
+      await page.keyboard.press("Shift");
+      await page.clock.runFor(2000);
+      expect(await pixels(page), "with reduced motion nothing rolls").toBe(rest);
+    });
+
+  test("no word rolls where something else on the page covers it", async ({ page }) => {
+    await open(page, "?shape&roll");
+    await page.clock.runFor(9000);
+    const rest = await pixels(page);
+    const drawn = await fills(page);
+    const cover = (width: string) =>
+      page.evaluate((width) => {
+        const over = document.querySelector<HTMLElement>("#over") ?? document.body.appendChild(Object.assign(document.createElement("div"), { id: "over" }));
+        over.style.cssText = `position:fixed;inset:0 auto 0 0;width:${width}`;
+      }, width);
+    /** How many pixels are no longer as they were at rest, left and right of a line down the canvas's middle. */
+    const changed = () =>
+      page.evaluate(async (rest) => {
+        const canvas = document.querySelector("canvas")!;
+        const was = Object.assign(new Image(), { src: rest });
+        await was.decode();
+        const copy = Object.assign(document.createElement("canvas"), { width: canvas.width, height: canvas.height }).getContext("2d")!;
+        copy.drawImage(was, 0, 0);
+        const [a, b] = [copy, canvas.getContext("2d")!].map((c) => c.getImageData(0, 0, canvas.width, canvas.height).data);
+        const sides = [0, 0];
+        for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 8) sides[Number((i / 4) % canvas.width >= canvas.width / 2)]++;
+        return sides;
+      }, rest);
+    await cover("100%");
+    await page.keyboard.press("Shift");
+    await page.clock.runFor(4000);
+    expect(await fills(page), "covered whole, it draws nothing").toBe(drawn);
+    const middle = await page.evaluate(() => {
+      const r = document.querySelector("canvas")!.getBoundingClientRect();
+      return r.left + r.width / 2;
+    });
+    await cover(`${middle}px`);
+    await page.keyboard.press("Shift");
+    const sides = [0, 0];
+    for (let k = 0; k < 40; k++) {
+      await page.clock.runFor(100);
+      (await changed()).forEach((n, side) => (sides[side] += n));
+    }
+    expect(sides[0], "the covered half").toBe(0);
+    expect(sides[1], "the half that is seen").toBeGreaterThan(100);
+  });
+
+  test("no word rolls unless it is asked to, nor once it is told to stop", async ({ page }) => {
+    await open(page, "?shape");
+    await page.clock.runFor(7000);
+    const rest = await pixels(page);
+    const moves = async () => {
+      await page.keyboard.press("Shift");
+      const seen = new Set<string>();
+      for (let k = 0; k < 8; k++) {
+        await page.clock.runFor(300);
+        seen.add(await pixels(page));
+      }
+      return seen.size > 1;
+    };
+    expect(await moves()).toBe(false);
+    await page.evaluate(() => window.change({ roll: true }));
+    expect(await moves()).toBe(true);
+    await page.evaluate(() => window.change({ roll: false }));
+    await page.clock.runFor(100);
+    expect(await pixels(page)).toBe(rest);
+    expect(await moves()).toBe(false);
+  });
+
   test("given its shape, it faces front as it does without one, letter for letter", async ({ page }) => {
     await open(page);
     await page.clock.runFor(7000);
@@ -146,6 +249,21 @@ test.describe("the portrait over time", () => {
     await away(page);
     await page.clock.runFor(4000);
     expect(await pixels(page)).toBe(front);
+  });
+
+  test("asked for less motion in the middle of a turn, it faces front at once, and rests", async ({ page }) => {
+    await open(page, "?lens&roll");
+    await page.clock.runFor(9000);
+    const front = await pixels(page);
+    await page.mouse.move(990, 20);
+    await page.clock.runFor(120);
+    expect(await pixels(page)).not.toBe(front);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.clock.runFor(100);
+    expect(await pixels(page)).toBe(front);
+    const drawn = await fills(page);
+    await page.clock.runFor(3000);
+    expect(await fills(page)).toBe(drawn);
   });
 
   test("gathers speed: its first frame goes a sixth as far as its first tenth of a second, at most", async ({ page }) => {
@@ -247,6 +365,22 @@ test("with reduced motion it draws one frame, facing front, and the pointer move
   await page.waitForTimeout(500);
   expect(await pixels(page)).toBe(front);
   expect(await fills(page)).toBe(drawn);
+});
+
+test("asked for less motion while it turns, on the page's own clock, it faces front", async ({ page }) => {
+  await page.goto(PAGE + "?shape");
+  await page.locator("body[data-drawn]").waitFor({ state: "attached" });
+  const front = await pixels(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.reload();
+  await page.locator("body[data-drawn]").waitFor({ state: "attached" });
+  for (let k = 0; k < 12; k++) {
+    await page.mouse.move(400 + 30 * k, 40 + 20 * k);
+    await page.waitForTimeout(30);
+  }
+  expect(await pixels(page)).not.toBe(front);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(() => pixels(page).then((now) => now === front), { timeout: 2000 }).toBe(true);
 });
 
 test("off the screen's side when it draws, it is whole once the page is scrolled to it", async ({ page }) => {

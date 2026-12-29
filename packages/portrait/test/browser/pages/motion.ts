@@ -1,4 +1,5 @@
-// The bust, started as the components start it. ?shape gives its head its shape; ?turn=off keeps its head still; ?stop
+// The bust, started as the components start it. ?shape gives its head its shape, and ?lens its depth of field; ?roll
+// lets words on its body roll; ?turn=off keeps its head still; ?stop
 // stops it before it can draw; ?twice starts it twice on the one canvas; ?bad gives it no words; ?within names what
 // listens for the pointer; ?aside sets it half off the screen's right side; ?pair draws a second beside it.
 import { mountPortrait } from "../../../src/index.js";
@@ -28,7 +29,8 @@ if (query.has("aside")) document.body.style.cssText = "width:2000px;padding-left
 const options = {
   grid: bustGrid,
   words: query.has("bad") ? [] : bustWords,
-  shape: query.has("shape") ? bustShape : undefined,
+  shape: query.has("lens") ? { ...bustShape, from: 170, lens: 1.8 } : query.has("shape") ? bustShape : undefined,
+  roll: query.has("roll"),
   within: query.get("within") ?? undefined,
   font: "monospace",
   turn: query.get("turn") !== "off",

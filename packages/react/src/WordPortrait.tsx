@@ -23,15 +23,18 @@ export type WordPortraitProps = {
   within?: string;
   /** Whether the head turns toward the pointer, and sways on a touch screen. */
   turn?: boolean;
+  /** Whether words on the body turn over by themselves now and then, some in their kind's colour, never on the head: at first, and while the visitor is active. */
+  roll?: boolean;
   className?: string;
 } & Omit<ComponentProps<"figure">, "children" | "className">;
 
 /**
  * A picture drawn in words. Its letters keep their places and take their strength from the grid; the head turns toward
  * the pointer beneath them, and the words round the pointer come up in their kinds' colours. What it does by itself is
- * over within five seconds. With motion turned down it is one still picture. It starts once the page is idle.
+ * over within five seconds, and so are the words that roll, each time the visitor stops. With motion turned down it is
+ * one still picture. It starts once the page is idle.
  */
-export function WordPortrait({ grid, words, shape, label, light = 1, still, within, turn = true, className, style, ...rest }: WordPortraitProps) {
+export function WordPortrait({ grid, words, shape, label, light = 1, still, within, turn = true, roll = false, className, style, ...rest }: WordPortraitProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const portrait = useRef<Mounted>(null);
   const [drawn, setDrawn] = useState(false);
@@ -53,7 +56,7 @@ export function WordPortrait({ grid, words, shape, label, light = 1, still, with
     return mounted;
   }, [grid, said, shaped]);
   // It starts later, once the page is idle, so it starts with these; after that they change the portrait that is there.
-  useEffect(() => portrait.current?.set({ light, turn, within }), [grid, said, shaped, light, turn, within]);
+  useEffect(() => portrait.current?.set({ light, turn, roll, within }), [grid, said, shaped, light, turn, roll, within]);
 
   return (
     <figure

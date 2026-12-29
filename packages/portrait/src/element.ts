@@ -4,7 +4,7 @@
  * the head's shape in depth (shape), if it has one.
  * A child in slot="still", a still picture, shows until the first frame is drawn, and is all there is without
  * JavaScript. Attributes: light (0 to 1), label (what a screen reader hears), font (a CSS font family list), turn ("off"
- * keeps the head facing front).
+ * keeps the head facing front), roll (words on the body turn over by themselves now and then).
  * Importing this module defines the element in a browser, and does nothing on a server.
  */
 import { DEFAULT_LABEL, mountPortrait, type Mounted } from "./mount.js";
@@ -41,7 +41,7 @@ const numberOf = (value: string | null) => {
 
 function define() {
   class WordPortraitElement extends HTMLElement {
-    static observedAttributes = ["light", "label", "font", "turn"];
+    static observedAttributes = ["light", "label", "font", "turn", "roll"];
     #grid?: string;
     #words?: Words;
     #shape?: Shape;
@@ -116,7 +116,7 @@ function define() {
 
     /** What can change while it is drawn, from its attributes. */
     #how() {
-      return { light: numberOf(this.getAttribute("light")), turn: this.getAttribute("turn") !== "off" };
+      return { light: numberOf(this.getAttribute("light")), turn: this.getAttribute("turn") !== "off", roll: this.hasAttribute("roll") };
     }
 
     #stop() {

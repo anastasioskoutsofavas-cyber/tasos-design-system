@@ -190,7 +190,18 @@ npm install \
   https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-angular-1.1.1.tgz
 ```
 
-**`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element. `mountPortrait(canvas, options)` starts one once the page is idle, a step at a time, and returns what stops it, whose `set({ light, turn, within })` changes the portrait that is there without starting it again. If it can't start, it says why in the console and draws nothing. `pose(turnModel(parseGrid(grid)), yaw, pitch)` gives a grid's strengths with its head turned, for a test of your own that it turns without a tear. The picture is a `grid`: rows of strengths, one base-36 digit a cell. The head turns toward the pointer unless `turn` is false (on the element, `turn="off"`). It turns in depth: guessed from the grid, or given as a `shape`, a digit for every cell of the grid saying how far it stands in front of the axis the head turns about, so the nose, the jaw and the ears move as a solid head's do while the body keeps still.
+**`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element. `mountPortrait(canvas, options)` starts one once the page is idle, a step at a time, and returns what stops it, whose `set({ light, turn, within })` changes the portrait that is there without starting it again. If it can't start, it says why in the console and draws nothing. `pose(turnModel(parseGrid(grid)), yaw, pitch)` gives a grid's strengths with its head turned, for a test of your own that it turns without a tear. The picture is a `grid`: rows of strengths, one base-36 digit a cell. The head turns toward the pointer unless `turn` is false (on the element, `turn="off"`). It turns up to 15° to each side and nods up to 8°. With `roll` (the attribute `roll` on the element), words on the body turn over by themselves now and then, never on the head: in the first five seconds, and for five after the visitor last moved. Every word has its turn before one comes back.
+
+The head turns in depth, guessed from the grid. Give a `shape` and it turns as the solid thing it is: the nose, the jaw and the ears each move as far as they stand out, the body keeps still, and the side that comes round, which a picture from the front doesn't have, is made from it. A shape is:
+
+- `depth`: a base-36 digit for every cell of the head, how far it stands in front of the axis the head turns about, from `back` (0) to `front` (z), and `.` for every other cell.
+- `back` and `front`: the depths 0 and z stand for, in widths of a letter. Behind the axis is negative.
+- `col` and `row`: the column the head turns about and the row it nods about.
+- `from`, if you know it: how far in front of the axis the picture was taken, in the same widths. It turns in that perspective.
+- `behind`, if you have it: strengths, as the grid's, of what the head hides at rest, such as the neck behind the jaw.
+- `lens`, for depth of field: how strongly a letter's size follows how near it is. 1 is as the camera saw it from `from`, more is stronger. The face stays sharp and what is behind it goes soft.
+
+A shape that isn't its grid's, or has a number that can't be, is refused, and the console says which.
 
 ```sh
 npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.1.1/tasos-portrait-1.1.1.tgz

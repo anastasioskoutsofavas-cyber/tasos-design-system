@@ -1,7 +1,8 @@
 ---
 // A picture drawn in words. Its letters keep their places and take their strength from the grid; the head turns toward
 // the pointer beneath them, and the words round the pointer come up in their kinds' colours. What it does by itself is
-// over within five seconds. With motion turned down it is one still picture. It starts once the page is idle.
+// over within five seconds, and so are the words that roll, each time the visitor stops. With motion turned down it is
+// one still picture. It starts once the page is idle.
 // The slot "still" holds a picture of it at rest on a light page, an <img alt="">: shown until it draws, and all there
 // is without JavaScript.
 import { DEFAULT_LABEL, gridRatio, type Shape, type Words } from "@tasos/portrait";
@@ -22,11 +23,13 @@ interface Props extends Omit<HTMLAttributes<"figure">, "class" | "style"> {
   within?: string;
   /** Whether the head turns toward the pointer, and sways on a touch screen. */
   turn?: boolean;
+  /** Whether words on the body turn over by themselves now and then, some in their kind's colour, never on the head: at first, and while the visitor is active. */
+  roll?: boolean;
   class?: string;
   style?: string;
 }
 
-const { grid, words, shape, label, light = 1, within, turn = true, class: className, style, ...rest } = Astro.props;
+const { grid, words, shape, label, light = 1, within, turn = true, roll = false, class: className, style, ...rest } = Astro.props;
 ---
 <figure
   {...rest}
@@ -43,7 +46,8 @@ const { grid, words, shape, label, light = 1, within, turn = true, class: classN
     data-shape={shape && JSON.stringify(shape)}
     data-light={light}
     data-within={within}
-    data-turn={turn ? undefined : "off"}></canvas
+    data-turn={turn ? undefined : "off"}
+    data-roll={roll ? "" : undefined}></canvas
 ></figure>
 
 <script>
@@ -70,13 +74,14 @@ const { grid, words, shape, label, light = 1, within, turn = true, class: classN
         stops.set(canvas, running);
         continue;
       }
-      const { grid = "", words = "[]", shape, light, within, turn } = canvas.dataset;
+      const { grid = "", words = "[]", shape, light, within, turn, roll } = canvas.dataset;
       const stop = mountPortrait(canvas, {
         grid,
         words: JSON.parse(words) as Words,
         shape: shape === undefined ? undefined : (JSON.parse(shape) as Shape),
         light: Number(light),
         turn: turn !== "off",
+        roll: roll !== undefined,
         within,
         watchTheme: onTheme,
         onFirstDraw: () => canvas.closest("figure")?.setAttribute("data-drawn", ""),

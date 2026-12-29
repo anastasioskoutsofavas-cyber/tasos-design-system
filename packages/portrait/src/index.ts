@@ -13,5 +13,6 @@ export {
   type Prepared,
 } from "./engine.js";
 export { DEFAULT_LABEL, mountPortrait, type Mounted, type MountOptions } from "./mount.js";
+export { BLUR, lensOf, SOFTEST, type Lens } from "./lens.js";
 export { CELL_ASPECT, turnModel, type TurnModel } from "./model.js";
 export { pose, TILT, TURN } from "./turn.js";

@@ -3,8 +3,10 @@
  * grid, is its shade alone. At rest it keeps to the page's one colour. Motion: an intro decode, quiet glitches, a
  * diagonal scan, and a reveal under the pointer: the words around it come up to full strength in a colour for each
  * kind of word, and the word it is on turns the action colour. The head turns toward the pointer, anywhere on the page,
- * under letters that keep their places (model.ts, turn.ts); on touch screens it sways slowly by itself. What it does by itself is
- * over within 5 seconds (SETTLE): then it is still, and draws nothing until the pointer asks it to. Under
+ * under letters that keep their places (model.ts, turn.ts), and are larger and sharper the nearer they are, if its shape
+ * asks for it (lens.ts). Asked to (roll), words on its body turn over now and then (roll.ts). On touch screens it sways slowly by itself. What it does by itself is
+ * over within 5 seconds (SETTLE): then it is still, and draws nothing until the pointer asks it to, or, for the words that
+ * roll, until the visitor does anything on the page: 5 seconds after they last did, it is still again. Under
  * prefers-reduced-motion: one still frame, facing front.
  * Its style is read from CSS custom properties on the canvas: the weight (--portrait-weight), the colours at rest
  * (--ink --ink-3 --blue --green --action --paper) and under the pointer (REVEAL). Canvas 2D, a pre-drawn glyph atlas,
@@ -12,7 +14,9 @@
  */
 import { DEFAULT_COLOURS, resolveColour, REVEAL } from "./colour.js";
 import { buildStream, CUT, KINDS, letterList, parseGrid, tones, type Stream } from "./layout.js";
+import { BLUR, lensOf, MOST, SOFTEST } from "./lens.js";
 import { CELL_ASPECT, turnModel, type TurnModel } from "./model.js";
+import { nameOf, reel, rolling, rollTime, STEPS, turns as takeTurns } from "./roll.js";
 import { aim, follow, pose, reachSteps, TILT, TURN, type Moving } from "./turn.js";
 import type { Grid, Letter, Shape, Words } from "./types.js";
 
@@ -22,24 +26,44 @@ export const DEFAULT_FONT = '"JetBrains Mono", ui-monospace, "SF Mono", Menlo, C
 const DEFAULT_WEIGHT = "400";
 const WEIGHT_VAR = "--portrait-weight";
 const SCRAMBLE = "01#*+=-:/<>{}[]%$&ABCDEFGHKMNOPRSTUVXZ";
+const LETTERS = SCRAMBLE.indexOf("A"); // where its letters start: a word that rolls goes through these alone
 const DEEP_SHARE = 0.6; // the deep tone on a light page: this share of the colour, the rest ink
-const SWAY = [11000, 17000]; // on touch screens, the turn's and the tilt's periods (ms), and their reach below
-const SWAY_REACH = [0.53, 0.3];
+const INTRO = 1400; // how long it takes to fade in (ms)
+const SWAY = [0.55, 0.25]; // how far it sways on a touch screen, turned and tilted: shares of their limits
+const HERE = ["pointermove", "pointerdown", "scroll", "keydown"]; // what tells that the visitor is here
 const NEAR = 0.0004; // the head this close to where it was asked to face (radians) is there
-// The sway starts by itself, so it is over within 5 seconds (WCAG 2.2.2): as it was
-// for its first half, then easing back to facing front by SETTLE (ms), and still from then on.
+// The sway starts by itself, so it is over within 5 seconds (WCAG 2.2.2): facing front by SETTLE (ms), and still from
+// then on.
 export const SETTLE = 5000;
 // So are the glitches and the scan: as they were for the first half of SETTLE, then
 // fading, and gone a second before it, so the last glitch (half a second at most) and the letters the scan lit are
 // back at rest by SETTLE (ambient).
 const SCAN = 7000; // the scan's pace, as it always had: 1.7 diagonals in this long (ms)
+const ROLLS = 2; // the words that roll at once, at most, and
+const ROLL_EVERY = [420, 1100]; // how long after one starts the next may (ms), the least and the most
+const ROLL_COLOUR = 0.6; // how many of them take their colour
+const ROLL_STRONG = 0.92; // how strong they come up
 const GLITCHES = 4; // the letters that glitch at each tick, every 110 ms
+const AT_REST = 6; // the colour sets a letter takes at rest: the first six (layout.ts)
+const BLUR_COPIES = 12; // drawn as this many faint copies in a disc: a canvas has no blur of its own in every browser
+const JUMP = 0.1; // a letter the turn changes by more than this at once, as a fold of the head passes it, eases there, and
+const CATCH_UP = 0.35; // this much of the way a frame
 const STILL = 0.02; // a letter this close to the strength it is going to is there: a few of the screen's 256 steps
 
 const smooth = (e0: number, e1: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
 };
+
+/**
+ * Where the head faces on a touch screen, with no pointer to follow, t ms after it starts: once the portrait has faded
+ * in it turns slowly to one side and back, as a person sitting for a portrait shifts.
+ */
+export function sway(t: number): { yaw: number; pitch: number } {
+  if (t <= INTRO || t >= SETTLE) return { yaw: 0, pitch: 0 };
+  const way = Math.sin((Math.PI * (t - INTRO)) / (SETTLE - INTRO)) ** 2;
+  return { yaw: SWAY[0] * TURN * way, pitch: SWAY[1] * TILT * way };
+}
 
 /**
  * What the portrait does by itself, t ms after it starts: the letters that glitch at each tick, how strong the scan's
@@ -101,6 +125,11 @@ export type PortraitOptions = {
   weight?: string;
   /** Whether the head turns toward the pointer, and sways on a touch screen. Default true. */
   turn?: boolean;
+  /**
+   * Whether words on the body, never on the head, turn over by themselves now and then, some in their kind's colour: in the
+   * first 5 seconds, and for 5 after the visitor moves, scrolls or types. Default false.
+   */
+  roll?: boolean;
   /** The letters, worked out already (preparePortrait); without them they are worked out here, all at once. */
   prepared?: Prepared;
   /** How the portrait hears that the page turned light or dark. Default: watchPageTheme. */
@@ -111,7 +140,7 @@ export type PortraitOptions = {
 export type Prepared = { grid: Grid; stream: Stream; model: TurnModel; letters: Letter[] };
 
 /** What can change on a portrait that is drawn, without starting it again: what isn't named stays as it is. */
-export type PortraitChange = Pick<PortraitOptions, "light" | "turn" | "pointerTarget">;
+export type PortraitChange = Pick<PortraitOptions, "light" | "turn" | "roll" | "pointerTarget">;
 
 export type Portrait = { destroy: () => void; set: (change: PortraitChange) => void };
 
@@ -172,6 +201,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
   const delay = new Float32Array(N);
   const col = new Uint16Array(N);
   const row = new Uint16Array(N);
+  const late = new Uint8Array(N); // 1 while it catches up with a turn that changed it by a JUMP
   const lift = new Float32Array(N); // eased 0..1: how far the pointer brings a letter up to full strength
   const cell = new Int32Array(N); // each letter's cell: row * cols + col
   const set0 = new Uint8Array(N); // its colour set in the stream
@@ -196,9 +226,23 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     delay[i] = (q.r / R) * 750 + Math.random() * 260;
   });
 
+  // The lens, if the shape asks for one: how near each cell is, and what that makes of the letter there.
+  const lens = lensOf(opts.shape);
+  const depth = lens ? new Float32Array(R * C) : undefined;
+  const size = new Float32Array(N).fill(1);
+  const soft = new Uint8Array(N);
+  const ink = new Float32Array(N).fill(1);
+  function look() {
+    if (!lens || !depth) return;
+    for (let i = 0; i < N; i++) ({ size: size[i], soft: soft[i], ink: ink[i] } = lens(depth[cell[i]]));
+  }
+
+  // The sheet: a row for each colour set, all sharp, and with a lens the sets at rest again for each step out of focus.
   let atlas: HTMLCanvasElement;
-  let aw = 0;
+  let aw = 0; // a letter's box on the sheet, with room round it for its blur
   let ah = 0;
+  let setsDrawn = 0; // the sharp rows
+  let sheet = 1; // how large the sheet's letters are: as the largest is drawn, so none is ever enlarged
   let dpr = 1;
   let cw = 0;
   let chh = 0;
@@ -235,7 +279,31 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
   let lastStep = 0;
   let aimAt: { x: number; y: number } | null = null; // the pointer's last place, not yet turned into an aim
 
-  const motionOn = () => !mq.matches;
+  // The words that roll: which are at it and since when, where each of their letters is, and until when more may start.
+  let rolls = opts.roll === true;
+  let words: number[][] | null = null;
+  let whose = takeTurns([]);
+  let boards: { word: number[]; since: number }[] = [];
+  const round = new Float32Array(N); // how far round each letter is, 0 to STEPS
+  const rise = new Float32Array(N); // and how far up from its rest, 0 to 1
+  const tint = new Uint8Array(N); // the set of its kind's colour, if it takes it: the light tone, however strong it is at rest
+  let rollUntil = 0;
+  let nextRoll = 0;
+  let calm = false; // nothing but the rolling words changed in the last frame: until something else does, only they are drawn
+
+  /**
+   * Whether it may move. Asking can be how a change is found out: once it has been asked, a browser may take the change for
+   * known and send no event. So whoever hears of it first, it starts again as it now should: still, or moving.
+   */
+  let moves = !mq.matches;
+  const motionOn = () => {
+    const on = !mq.matches;
+    if (on !== moves) {
+      moves = on;
+      queueMicrotask(() => destroyed || replay());
+    }
+    return on;
+  };
   const rest = (b: number) => (b >= CUT ? b : 0);
   const turning = () => aimYaw !== yaw.at || aimPitch !== pitch.at || yaw.speed !== 0 || pitch.speed !== 0;
   const face = (y: number, p: number) => {
@@ -251,11 +319,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     const dt = Math.min(0.1, Math.max(0, now - lastStep) / 1000);
     lastStep = now;
     if (sways()) {
-      // No pointer to follow: a slow sway, from facing front, as a person sitting for a portrait shifts; then still.
-      const t = now - t0;
-      const left = 1 - smooth(SETTLE / 2, SETTLE, t);
-      aimYaw = Math.sin((t / SWAY[0]) * 2 * Math.PI) * SWAY_REACH[0] * TURN * left;
-      aimPitch = Math.sin((t / SWAY[1]) * 2 * Math.PI) * SWAY_REACH[1] * TILT * left;
+      ({ yaw: aimYaw, pitch: aimPitch } = sway(now - t0));
       face(aimYaw, aimPitch);
     } else {
       if (aimAt) {
@@ -277,21 +341,31 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     if (!arrived && Math.abs(yaw.at - shownYaw) + Math.abs(pitch.at - shownPitch) < NEAR) return;
     shownYaw = yaw.at;
     shownPitch = pitch.at;
-    pose(model, shownYaw, shownPitch, turned);
+    pose(model, shownYaw, shownPitch, turned, depth);
+    look();
     for (let i = 0; i < N; i++) {
       const b = turned[cell[i]];
       if (b === base[i]) continue;
       // The letter keeps whatever lifts it now (the scan, the pointer) and takes the new strength under it at once.
-      cur[i] = Math.max(0, cur[i] + rest(b) - rest(base[i]));
+      if (Math.abs(rest(b) - rest(base[i])) > JUMP) late[i] = 1;
+      else cur[i] = Math.max(0, cur[i] + rest(b) - rest(base[i]));
       base[i] = b;
       tone(i, b);
     }
+  }
+
+  /** The letters' sizes and focus with the head facing front. */
+  function lookFront() {
+    if (!lens) return;
+    pose(model, 0, 0, turned, depth);
+    look();
   }
 
   /** Facing front: every letter back at the grid's own strength. */
   function faceFront() {
     face(0, 0);
     aimYaw = aimPitch = shownYaw = shownPitch = 0;
+    lookFront();
     list.forEach((q, i) => {
       base[i] = q.b;
       tone(i, q.b);
@@ -309,14 +383,18 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     // deep tone is the colour as it is, where ink mixed in would only pale it.
     const deep = lightness(colors["--paper"]) < 0.5 ? 1 : DEEP_SHARE;
     for (const kind of KINDS) sets.push(colors[REVEAL[kind]], mix(ink, colors[REVEAL[kind]], deep));
-    const fs = chh * dpr;
-    const gw = Math.ceil(cw * dpr);
-    const gh = Math.ceil(chh * dpr);
+    sheet = lens ? MOST : 1;
+    const fs = chh * dpr * sheet;
+    const room = lens ? Math.ceil(BLUR * fs) + 1 : 0;
+    const gw = Math.ceil(cw * dpr * sheet) + 2 * room;
+    const gh = Math.ceil(chh * dpr * sheet) + 2 * room;
     atlas = document.createElement("canvas");
     aw = gw;
     ah = gh;
+    setsDrawn = sets.length;
+    const sharp = gh * setsDrawn;
     atlas.width = gw * glyphs.length;
-    atlas.height = gh * sets.length;
+    atlas.height = sharp + (lens ? SOFTEST * AT_REST * gh : 0);
     const a = atlas.getContext("2d")!;
     a.textAlign = "center";
     a.textBaseline = "middle";
@@ -325,6 +403,19 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
       a.fillStyle = colour;
       glyphs.forEach((ch, j) => a.fillText(ch, j * gw + gw / 2, si * gh + gh / 2 + fs * 0.04));
     });
+    if (!lens) return;
+    // Out of focus, a letter is the same ink spread over a disc: the sharp rows, copied faintly round it.
+    a.globalCompositeOperation = "lighter";
+    a.globalAlpha = 1 / BLUR_COPIES;
+    const h = AT_REST * gh;
+    for (let k = 1; k <= SOFTEST; k++)
+      for (let n = 0; n < BLUR_COPIES; n++) {
+        const r = (k / SOFTEST) * BLUR * fs * Math.sqrt((n + 0.5) / BLUR_COPIES);
+        const t = n * 2.39996; // the golden angle: they fill the disc evenly
+        a.drawImage(atlas, 0, 0, atlas.width, h, r * Math.cos(t), sharp + (k - 1) * h + r * Math.sin(t), atlas.width, h);
+      }
+    a.globalAlpha = 1;
+    a.globalCompositeOperation = "source-over";
   }
 
   // The weight the page asks for may not have loaded yet (the light, the first time dark mode is on): load it, then
@@ -390,7 +481,132 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     if (best > chh * 1.5 * (chh * 1.5)) hot = -1;
   }
 
+  /** Draws one sign of the sheet, `set` its row, into a letter's box; `from` and `to` are the part of its height that shows. */
+  function stamp(sign: number, set: number, x: number, y: number, w: number, h: number, from = 0, to = 1) {
+    ctx.drawImage(atlas, sign * aw, (set + from) * ah, aw, (to - from) * ah, x, y + from * h, w, (to - from) * h);
+  }
+
+  /** Draws letter `i`, as the sign `sign`: at its strength, its size and its sharpness, in its colour, and rolling if it is. */
+  function paint(i: number, sign: number) {
+    const up = rise[i];
+    const s = cur[i] + Math.max(0, ROLL_STRONG - cur[i]) * up;
+    if (s < 0.03 || col[i] < firstCol || col[i] > lastCol) return;
+    const isHot = hot >= 0 && !!pointer && word[i] === hot && motionOn();
+    const lit = Math.max(lift[i], up);
+    // A word that rolls steps forward: up to its line's own size.
+    const big = size[i] + Math.max(0, 1 - size[i]) * up;
+    const alpha = Math.min(1, Math.min(1, 0.03 + 0.97 * s) * (isHot ? 1 : light + (1 - light) * lit) * (ink[i] + (1 - ink[i]) * up));
+    // On its cell's own pixels when every letter is alike; with a lens, about the cell's middle, at its own size.
+    const z = big / sheet;
+    const w = lens ? aw * z : aw;
+    const h = lens ? ah * z : ah;
+    const x = lens ? (col[i] * cw + cw / 2) * dpr - w / 2 : Math.round(col[i] * cw * dpr);
+    const y = lens ? (row[i] * chh + chh / 2) * dpr - h / 2 : Math.round(row[i] * chh * dpr);
+    // Under the pointer a letter fades from the page's colour into its kind's, as it comes up to full strength; the
+    // highlighted word's are in the action colour, with no block behind them.
+    const to = up > lift[i] ? tint[i] : revealIx[i];
+    const t = isHot || !to || to === setIx[i] ? 0 : smooth(0.05, 0.7, lit);
+    // At rest it is as soft as the lens makes it; the pointer brings it into focus, and so does a roll.
+    const k = isHot ? 0 : Math.round(soft[i] * (1 - lit));
+    const at = round[i];
+    const part = at < STEPS ? at - Math.floor(at) : 0;
+    const roll = (set: number) => {
+      if (!part) return stamp(at > 0 && at < STEPS ? reelSign(i, at) : sign, set, x, y, w, h);
+      // On its way round: the sign that goes leaves by the top of its line and the next comes in from below it.
+      const line = Math.min(1, (chh * dpr * big) / h); // the line's share of the box, which has room round it
+      const top = (1 - line) / 2;
+      stamp(reelSign(i, Math.floor(at)), set, x, y - part * line * h, w, h, top + part * line, top + line);
+      stamp(reelSign(i, Math.floor(at) + 1), set, x, y + (1 - part) * line * h, w, h, top, top + part * line);
+    };
+    if (t < 0.99) {
+      ctx.globalAlpha = alpha * (1 - t);
+      roll(isHot ? 6 : k ? setsDrawn + (k - 1) * AT_REST + setIx[i] : setIx[i]);
+    }
+    if (t > 0.01) {
+      ctx.globalAlpha = alpha * t;
+      roll(to);
+    }
+  }
+
+  /** The sign at a step of a letter's way round: its own at both ends, the same few others each time in between. */
+  const reelSign = (i: number, step: number) =>
+    step <= 0 || step >= STEPS ? glyph[i] : gIndex[SCRAMBLE[LETTERS + ((i * 7 + step * 5) % (SCRAMBLE.length - LETTERS))]];
+
+  /** Whether both ends of a word are on the screen with nothing else of the page over them. */
+  function seen(word: readonly number[]) {
+    const r = canvas.getBoundingClientRect();
+    const root = canvas.getRootNode() as Document | ShadowRoot;
+    return [word[0], word[word.length - 1]].every((i) => {
+      const over = root.elementFromPoint(r.left + ((col[i] + 0.5) / C) * r.width, r.top + ((row[i] + 0.5) / R) * r.height);
+      // What the portrait sits behind, in the element it is within, is part of its picture; and so is all it sits in.
+      return !!over && (target.contains(over) || over.contains(canvas) || over === (root as ShadowRoot).host);
+    });
+  }
+
+  /** Moves the rolling words on, starts the next when it is time, and says whether any of it is still to be drawn. */
+  function board(now: number) {
+    if (!rolls || !motionOn()) return false;
+    let ended = false;
+    for (const b of boards) {
+      let on = false;
+      for (const i of b.word) {
+        const at = reel(now - b.since, col[i] - col[b.word[0]]);
+        round[i] = at.turn;
+        rise[i] = at.rise;
+        on ||= at.turn < STEPS || at.rise > 0;
+      }
+      if (!on) {
+        for (const i of b.word) round[i] = rise[i] = tint[i] = 0;
+        b.since = -1;
+        ended = true;
+      }
+    }
+    if (ended) {
+      boards = boards.filter((b) => b.since >= 0);
+      calm = false; // the last of it is drawn with all the rest, so what stays is the portrait at rest, pixel for pixel
+    }
+    const left = rollUntil - now;
+    if (now >= nextRoll && now >= introUntil && left >= rollTime(1) && boards.length < ROLLS) {
+      if (!words) {
+        words = rolling(list, model);
+        whose = takeTurns(words.map((word) => nameOf(word, list)));
+      }
+      // Those that are on the screen, that neither the head, turned, nor the pointer is over, and that there is time for.
+      const free = [...words.keys()].filter((k) => {
+        const word = words![k];
+        const [from, to] = [col[word[0]], col[word[word.length - 1]]];
+        if (from < firstCol || to > lastCol || left < rollTime(to - from + 1)) return false;
+        return word.every((i) => base[i] === Math.fround(list[i].b) && !lift[i] && !rise[i]);
+      });
+      const next = whose(free, (k) => seen(words![k]));
+      if (next !== undefined) {
+        const word = words[next];
+        const colour = Math.random() < ROLL_COLOUR;
+        for (const i of word) tint[i] = colour ? tones(0, set0[i], list[i].kind).reveal : 0;
+        boards.push({ word, since: now });
+      }
+      nextRoll = now + ROLL_EVERY[0] + Math.random() * (ROLL_EVERY[1] - ROLL_EVERY[0]);
+    }
+    return boards.length > 0 || left >= rollTime(1);
+  }
+
+  /** Draws the rolling words alone, each on its own piece of the page's paper: everything else is as it was. */
+  function drawBoards() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (const { word } of boards) {
+      const [first, last] = [word[0], word[word.length - 1]];
+      const x = Math.round(col[first] * cw * dpr);
+      const y = Math.round(row[first] * chh * dpr);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = colors["--paper"];
+      ctx.fillRect(x, y, Math.round((col[last] + 1) * cw * dpr) - x, Math.round((row[first] + 1) * chh * dpr) - y);
+      for (const i of word) paint(i, glyph[i]);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function draw(now: number) {
+    const rolling = board(now);
     const motion = motionOn();
     const introT = now - t0;
     const intro = motion && now < introUntil;
@@ -458,9 +674,11 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
       }
       // Each eases toward where it is going, and is there once it is close enough, so the portrait can come to rest.
       const c0 = cur[i];
-      let c = motion ? c0 + (tgt - c0) * (tgt > c0 ? 0.28 : 0.075) : tgt;
-      if (Math.abs(tgt - c) < STILL || (end && near === 0)) c = tgt;
-      else moving = true;
+      let c = motion ? c0 + (tgt - c0) * (late[i] ? CATCH_UP : tgt > c0 ? 0.28 : 0.075) : tgt;
+      if (Math.abs(tgt - c) < STILL || (end && near === 0)) {
+        c = tgt;
+        late[i] = 0;
+      } else moving = true;
       cur[i] = c;
       const l0 = lift[i];
       let l = motion ? l0 + (near - l0) * (near > l0 ? 0.28 : 0.075) : 0;
@@ -480,34 +698,14 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
           gi = over[i];
         }
       }
-      const s = cur[i];
-      if (s < 0.03 || col[i] < firstCol || col[i] > lastCol) continue;
-      const isHot = !!pr && word[i] === hot && hot >= 0;
-      const alpha = Math.min(1, 0.03 + 0.97 * s) * (isHot ? 1 : light + (1 - light) * lift[i]);
-      const dx = Math.round(x * dpr);
-      const dy = Math.round(y * dpr);
-      if (isHot) {
-        // The highlighted word: its letters in the action colour, no block.
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(atlas, gi * aw, 6 * ah, aw, ah, dx, dy, aw, ah);
-        continue;
-      }
-      // Under the pointer a letter fades from the page's colour into its kind's, as it comes up to full strength.
-      const t = revealIx[i] === setIx[i] ? 0 : smooth(0.05, 0.7, lift[i]);
-      if (t < 0.99) {
-        ctx.globalAlpha = alpha * (1 - t);
-        ctx.drawImage(atlas, gi * aw, setIx[i] * ah, aw, ah, dx, dy, aw, ah);
-      }
-      if (t > 0.01) {
-        ctx.globalAlpha = alpha * t;
-        ctx.drawImage(atlas, gi * aw, revealIx[i] * ah, aw, ah, dx, dy, aw, ah);
-      }
+      paint(i, gi);
     }
     ctx.globalAlpha = 1;
     lastDraw = now;
     // At rest: every letter where it is going, the head where it was asked to face, and what it does by itself over.
-    still =
+    calm =
       !moving && !intro && glow === 0 && !turning() && yaw.at === shownYaw && pitch.at === shownPitch && !(sways() && now - t0 < SETTLE);
+    still = calm && !rolling;
     if (!drawn) {
       drawn = true;
       opts.onFirstDraw?.();
@@ -517,15 +715,26 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
   function loop(now: number) {
     raf = 0;
     if (!visible || document.hidden || !motionOn()) return;
-    if (pointer || now < introUntil || turning() || now - lastDraw > 32) draw(now); // at about 30 fps unless asked for more
+    const rolling = calm && board(now);
+    if (calm && rolling) drawBoards();
+    else if (calm) still = true; // nothing has changed since the last frame, and nothing will
+    else if (pointer || now < introUntil || turning() || now - lastDraw > 32) draw(now); // at about 30 fps unless asked for more
     if (!still) raf = requestAnimationFrame(loop);
   }
   /** Something may move: the loop draws until it is still again. One that had stopped eases on from now. */
   const kick = () => {
-    still = false;
+    still = calm = false;
     if (raf || !visible || !motionOn()) return;
     lastStep = performance.now();
     raf = requestAnimationFrame(loop);
+  };
+
+  /** The visitor is here: for 5 seconds more, words may roll. */
+  const onHere = () => {
+    if (!rolls || !motionOn()) return;
+    rollUntil = performance.now() + SETTLE;
+    still = false;
+    if (!raf && visible) raf = requestAnimationFrame(loop);
   };
 
   function onMove(e: PointerEvent) {
@@ -561,7 +770,11 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     t0 = now;
     lastStep = now;
     ended = false;
-    introUntil = m ? now + 1400 : 0;
+    introUntil = m ? now + INTRO : 0;
+    rollUntil = now + SETTLE;
+    nextRoll = 0;
+    boards = [];
+    for (const list of [round, rise, tint]) list.fill(0);
     if (!m) faceFront();
     for (let i = 0; i < N; i++) {
       cur[i] = m ? 0 : rest(base[i]);
@@ -576,6 +789,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     target.addEventListener("pointerdown", onMove);
     target.addEventListener("pointerleave", onLeave);
     target.addEventListener("pointercancel", onLeave);
+    if (rolls) for (const what of HERE) window.addEventListener(what, onHere, { passive: true, capture: true });
     if (!turns) return;
     window.addEventListener("pointermove", onAim, { passive: true });
     document.addEventListener("mouseout", onAway);
@@ -586,6 +800,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     target.removeEventListener("pointerdown", onMove);
     target.removeEventListener("pointerleave", onLeave);
     target.removeEventListener("pointercancel", onLeave);
+    for (const what of HERE) window.removeEventListener(what, onHere, { capture: true });
     window.removeEventListener("pointermove", onAim);
     document.removeEventListener("mouseout", onAway);
     window.removeEventListener("blur", onBlur);
@@ -619,7 +834,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     { threshold: Array.from({ length: 2 * C + 1 }, (_, i) => i / (2 * C)) },
   );
   document.addEventListener("visibilitychange", kick);
-  mq.addEventListener("change", replay);
+  mq.addEventListener("change", motionOn);
   // Light or dark can change while the page is open: the letters are drawn again in the
   // new mode's colours, as the rest of the page restyles itself.
   const restyle = () => {
@@ -635,6 +850,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
   W = canvas.getBoundingClientRect().width || canvas.width;
   cw = W / C;
   chh = cw / CELL_ASPECT;
+  lookFront();
   // The opening draws first; a frame of the portrait at rest before it would only be cleared.
   resize(false);
   replay();
@@ -649,14 +865,20 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
       const next = {
         light: "light" in change ? lightOf(change.light) : light,
         turns: "turn" in change ? change.turn !== false : turns,
+        rolls: "roll" in change ? change.roll === true : rolls,
         target: "pointerTarget" in change ? (change.pointerTarget ?? canvas) : target,
       };
-      if (next.target !== target || next.turns !== turns) {
+      if (next.target !== target || next.turns !== turns || next.rolls !== rolls) {
         unlisten();
         // What the pointer was doing there is over: the words round it go back, and a head told to turn no more.
         if (next.target !== target) onLeave();
         if (!next.turns) onAway();
-        ({ turns, target } = next);
+        if (!next.rolls) {
+          boards = [];
+          for (const list of [round, rise, tint]) list.fill(0);
+          kick();
+        }
+        ({ turns, rolls, target } = next);
         listen();
       }
       if (next.light === light) return;
@@ -670,7 +892,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
       ro.disconnect();
       io.disconnect();
       document.removeEventListener("visibilitychange", kick);
-      mq.removeEventListener("change", replay);
+      mq.removeEventListener("change", motionOn);
       offTheme();
       for (const m of contrast) m.removeEventListener("change", restyle);
       unlisten();

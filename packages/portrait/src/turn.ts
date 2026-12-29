@@ -5,41 +5,113 @@
  * The nearest part of the surface wins, and passes in front of the body, which keeps still. At no turn the pose is the
  * grid itself. No model and no library. Pure: no DOM, tested on its own.
  */
-import { CELL_ASPECT, type TurnModel } from "./model.js";
+import { CELL_ASPECT, TURN, type Surface, type TurnModel } from "./model.js";
 
-/** How far the head turns left and right, and tilts up and down, at most (radians). */
-export const TURN = (15 * Math.PI) / 180;
+export { TURN };
+/** How far the head tilts up and down, at most (radians). */
 export const TILT = (8 * Math.PI) / 180;
 
 const SPRING = 13; // how fast the head follows (radians a second), and
 const DAMPING = 0.8; // how it settles: a trace past where it was asked to face, then there
 const PULL = 1.6; // how soon the pointer has the head most of the way round, before it slows toward the limit
 const EDGE = 1e-4; // the corners are 32-bit numbers: a letter exactly on the surface's edge must not fall off it by their rounding
-const FAINT = 0.02; // less cover than this draws nothing
+const FAINT = 0.02; // less cover than this draws nothing, and
+const SOLID = 0.999; // from this much on it is all there
+const OUTLINE = 0.45; // with this share of the letters round it covered a letter is at the outline, all but nothing, and
+const INSIDE = 0.95; // with this much it is inside it, as strong as it is
+const FILL = 4; // how far to each side a pale tip looks for the hair it lies in, in letters
+const ROUND = Math.sin((5 * Math.PI) / 180); // turned this far, the pale tips at the near outline have the rest of the head behind them
 
-/** Where the corners are at a pose, and the depth at each cell: kept with the model, so a pose makes nothing new. */
-type Scratch = { x: Float32Array; y: Float32Array; d: Float32Array; near: Float32Array };
-const scratch = new WeakMap<TurnModel, Scratch>();
+/**
+ * Where a surface's corners are at a pose and how much of a pale tip each is there, the depth of its solid part at each cell and what is under it, and its fading
+ * edge there (depth, cover and light): kept with it, so a pose makes nothing new.
+ */
+type Scratch = Record<"x" | "y" | "d" | "tip" | "near" | "under" | "edge" | "over" | "pale" | "full" | "across" | "tips", Float32Array>;
+const scratch = new WeakMap<Surface, Scratch>();
 
 /**
  * The strength each cell is drawn at with the head turned `yaw` (right is positive) and tilted `pitch` (up), and -1
- * where nothing is drawn (a face cell may be drawn at no strength: the portrait's faintest letters).
+ * where nothing is drawn (a face cell may be drawn at no strength: the portrait's faintest letters). `depth`, if given,
+ * takes how near each of them is: in glyph widths in front of the head's axis.
  */
-export function pose(m: TurnModel, yaw: number, pitch: number, out = new Float32Array(m.rows * m.cols)): Float32Array {
-  const { rows: R, cols: C, behind } = m;
+export function pose(m: TurnModel, yaw: number, pitch: number, out = new Float32Array(m.rows * m.cols), depth?: Float32Array): Float32Array {
+  depth?.set(m.far);
   if (yaw === 0 && pitch === 0) {
     out.fill(-1);
     for (const i of m.face) out[i] = m.b[i];
+    const { row, col, z, cover } = m.head;
+    if (depth) for (let v = 0; v < z.length; v++) if (cover[v]) depth[row[v] * m.cols + col[v]] = z[v];
     return out;
   }
-  const { col, row, z, b, cover, tris } = m.head;
-  let w = scratch.get(m);
-  if (!w) {
-    const corners = () => new Float32Array(col.length);
-    w = { x: corners(), y: corners(), d: corners(), near: new Float32Array(R * C) };
-    scratch.set(m, w);
+  out.set(m.behind);
+  if (m.side) {
+    draw(m, m.side, yaw, pitch, out, depth);
+    thinOut(m, m.side, out);
   }
-  const { x, y, d, near } = w;
+  if (m.under) draw(m, m.under, yaw, pitch, out, depth);
+  draw(m, m.head, yaw, pitch, out, depth);
+  if (m.side) fill(m, m.head, Math.min(1, Math.hypot(yaw, pitch) / Math.asin(ROUND)), out);
+  return out;
+}
+
+/**
+ * Fades what a surface has just drawn toward its outline, over three letters, as hair ends in the picture: what comes
+ * round from behind the picture's own pale tips is never a dark rim outside them. How near the outline is comes from how
+ * much of the letters round each one is covered, so it glides. What stands behind it, as the neck does, is no outline.
+ */
+function thinOut(m: TurnModel, s: Surface, out: Float32Array) {
+  const { rows: R, cols: C } = m;
+  const { near, over, across, full } = scratch.get(s)!;
+  for (let at = 0; at < full.length; at++) full[at] = near[at] > -Infinity || m.behind[at] >= 0 ? 1 : over[at];
+  for (let r = 0; r < R; r++)
+    for (let c = 0; c < C; c++) {
+      const at = r * C + c;
+      let sum = 0;
+      for (let p = Math.max(0, c - 2); p <= Math.min(C - 1, c + 2); p++) sum += full[at - c + p];
+      across[at] = sum / 5;
+    }
+  for (let at = 0; at < full.length; at++) {
+    if (near[at] === -Infinity && !over[at]) continue;
+    const share = ((at < C ? 0 : across[at - C]) + across[at] + (at + C < across.length ? across[at + C] : 0)) / 3;
+    out[at] = Math.min(out[at], Math.max(0, (share - OUTLINE) / (INSIDE - OUTLINE)));
+  }
+}
+
+/**
+ * Evens out the pale tips a surface has just drawn, where they lie in the hair instead of at its end: a tip is no paler
+ * than the stronger letters on both its sides. `much` is how much of that is done, so it comes in with the turn.
+ */
+function fill(m: TurnModel, s: Surface, much: number, out: Float32Array) {
+  const { rows: R, cols: C } = m;
+  const { tips, across } = scratch.get(s)!;
+  across.set(out);
+  for (let r = 0; r < R; r++)
+    for (let c = 0; c < C; c++) {
+      const at = r * C + c;
+      if (!(tips[at] > 0)) continue;
+      let [left, right] = [0, 0];
+      for (let k = 1; k <= FILL; k++) {
+        if (c >= k) left = Math.max(left, across[at - k]);
+        if (c + k < C) right = Math.max(right, across[at + k]);
+      }
+      const even = Math.min(left, right);
+      if (even > across[at]) out[at] = Math.max(0, across[at]) + much * Math.min(1, tips[at]) * (even - Math.max(0, across[at]));
+    }
+}
+
+/** Draws a surface, turned and tilted, over what `out` already shows; `depth` follows what is seen. */
+function draw(m: TurnModel, s: Surface, yaw: number, pitch: number, out: Float32Array, depth?: Float32Array) {
+  const { rows: R, cols: C } = m;
+  const { col, row, z, b, cover, tris, beside, thin } = s;
+  let w = scratch.get(s);
+  if (!w) {
+    const [corners, cells] = [() => new Float32Array(col.length), () => new Float32Array(R * C)];
+    w = { x: corners(), y: corners(), d: corners(), tip: corners(), near: cells(), under: cells(), edge: cells(), over: cells(), pale: cells(), full: cells(), across: cells(), tips: cells() };
+    scratch.set(s, w);
+  }
+  const { x, y, d, tip, near, under, edge, over, pale, tips } = w;
+  // The left outline comes round as the head turns right, the right one as it turns left, the crown as it looks down.
+  const round = [Math.sin(yaw), Math.sin(-yaw), Math.sin(-pitch)].map((a) => Math.max(0, Math.min(1, a / ROUND)));
   let r = -1;
   let [cs, sn, cp, sp] = [1, 0, 1, 0];
   for (let v = 0; v < col.length; v++) {
@@ -59,17 +131,21 @@ export function pose(m: TurnModel, yaw: number, pitch: number, out = new Float32
     const seen = 1 / (1 - d[v] * m.close);
     x[v] = m.cx + (dx * cs + z[v] * sn) * seen;
     y[v] = m.cy + (dy * cp - z1 * sp) * CELL_ASPECT * seen;
+    if (m.side && thin) tip[v] = Math.max(thin[0][v] * round[0], thin[1][v] * round[1], thin[2][v] * round[2]);
+    if (beside?.[v]) [x[v], y[v], d[v]] = [x[v - 1] + beside[v], y[v - 1], d[v - 1]];
   }
 
-  out.set(behind);
+  under.set(out);
   near.fill(-Infinity);
+  over.fill(0);
+  tips.fill(0);
   for (let t = 0; t < tris.length; t += 3) {
     const [i, j, k] = [tris[t], tris[t + 1], tris[t + 2]];
     const [ax, ay] = [x[i], y[i]];
     const [bx, by] = [x[j] - ax, y[j] - ay];
     const [ex, ey] = [x[k] - ax, y[k] - ay];
     const area = bx * ey - ex * by;
-    if (Math.abs(area) < 1e-9) continue; // edge on
+    if (Math.abs(area) < 1e-9 || (thin && area < 0)) continue; // edge on, or a part of the head that has turned its back
     const c0 = Math.max(0, Math.ceil(ax + Math.min(0, bx, ex) - EDGE));
     const c1 = Math.min(C - 1, Math.floor(ax + Math.max(0, bx, ex) + EDGE));
     const r0 = Math.max(0, Math.ceil(ay + Math.min(0, by, ey) - EDGE));
@@ -80,16 +156,26 @@ export function pose(m: TurnModel, yaw: number, pitch: number, out = new Float32
         const wk = (bx * (q - ay) - (p - ax) * by) / area;
         const wi = 1 - wj - wk;
         if (wi < -EDGE || wj < -EDGE || wk < -EDGE) continue;
-        const depth = wi * d[i] + wj * d[j] + wk * d[k];
+        const deep = wi * d[i] + wj * d[j] + wk * d[k];
         const at = q * C + p;
-        if (depth <= near[at]) continue;
-        near[at] = depth;
-        const over = Math.min(1, Math.max(0, wi * cover[i] + wj * cover[j] + wk * cover[k]));
-        const under = behind[at];
-        out[at] = over < FAINT ? under : Math.min(1, over * (wi * b[i] + wj * b[j] + wk * b[k]) + (1 - over) * Math.max(0, under));
+        if (deep <= near[at]) continue;
+        const covers = Math.min(1, Math.max(0, wi * cover[i] + wj * cover[j] + wk * cover[k]));
+        if (covers < FAINT || (covers < SOLID && covers <= over[at])) continue;
+        const back = under[at]; // a pale tip is no paler than what is behind it
+        const light = wi * Math.max(b[i], tip[i] * back) + wj * Math.max(b[j], tip[j] * back) + wk * Math.max(b[k], tip[k] * back);
+        if (thin) tips[at] = wi * thin[2][i] + wj * thin[2][j] + wk * thin[2][k]; // the hair's: a jaw's edge lies on the neck
+        // What is solid hides what is behind it; where the edge fades it hides nothing, and is laid over it all at the end.
+        if (covers < SOLID) [edge[at], over[at], pale[at]] = [deep, covers, light];
+        else [near[at], out[at]] = [deep, Math.min(1, light)];
       }
   }
-  return out;
+  for (let at = 0; at < over.length; at++) {
+    if (depth && near[at] > -Infinity) depth[at] = near[at];
+    if (!over[at] || edge[at] <= near[at] || (s.on && out[at] < 0)) continue;
+    // As near as what shows most: with nothing behind it, the edge itself.
+    if (depth) depth[at] = out[at] < 0 ? edge[at] : over[at] * edge[at] + (1 - over[at]) * depth[at];
+    out[at] = Math.min(1, over[at] * pale[at] + (1 - over[at]) * Math.max(0, out[at]));
+  }
 }
 
 /**
