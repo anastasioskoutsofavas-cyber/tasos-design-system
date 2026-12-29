@@ -14,7 +14,7 @@
  */
 import { DEFAULT_COLOURS, resolveColour, REVEAL } from "./colour.js";
 import { buildStream, CUT, KINDS, letterList, parseGrid, tones, type Stream } from "./layout.js";
-import { BLUR, lensOf, levelsOf, MOST, SOFTEST } from "./lens.js";
+import { BLUR, lensOf, MOST, sizesOf, SOFTEST } from "./lens.js";
 import { CELL_ASPECT, turnModel, type TurnModel } from "./model.js";
 import { nameOf, reel, rolling, rollTime, STEPS, turns as takeTurns } from "./roll.js";
 import { aim, follow, pose, reachSteps, TILT, TURN, type Moving } from "./turn.js";
@@ -49,7 +49,6 @@ const ROLL_STRONG = 0.92; // how strong they come up
 const GLITCHES = 4; // the letters that glitch at each tick, every 110 ms
 const COVERED = 250; // how often it looks whether anything else of the page covers it all (ms); while it does, no more is drawn than that
 const ROWS = 3; // the rows of letters it makes a frame, at most: all at once would hold a slow phone up for half a second
-const PLAIN = { size: 1, soft: 0, ink: 1 }; // a letter with no lens
 const BLUR_COPIES = 12; // drawn as this many faint copies in a disc: a canvas has no blur of its own in every browser
 const JUMP = 0.1; // a letter the turn changes by more than this at once, as a fold of the head passes it, eases there, and
 const CATCH_UP = 0.35; // this much of the way a frame
@@ -235,12 +234,20 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
   });
 
   // The lens, if the shape asks for one: how near each cell is, and what that makes of the letter there.
-  const smooths = lensOf(opts.shape);
-  const lens = smooths && levelsOf(smooths, opts.shape!);
-  const depth = lens ? new Float32Array(R * C) : undefined;
-  const level = new Uint8Array(N);
+  const lens = lensOf(opts.shape);
+  const sizes = lens && sizesOf(lens, opts.shape!);
+  const [depth, hollow] = lens ? [new Float32Array(R * C), new Float32Array(R * C)] : [];
+  const sizeIx = new Uint8Array(N);
+  const softs = new Uint8Array(N);
+  const inks = new Float32Array(N).fill(1);
   function look() {
-    if (lens && depth) for (let i = 0; i < N; i++) level[i] = lens.of(depth[cell[i]]);
+    if (!lens || !sizes || !depth || !hollow) return;
+    for (let i = 0; i < N; i++) {
+      const like = lens(depth[cell[i]], hollow[cell[i]]);
+      sizeIx[i] = sizes.of(like.size);
+      softs[i] = like.soft;
+      inks[i] = like.ink;
+    }
   }
 
   // The sheet: a row for each colour set, all sharp. With a lens, each size has rows of its own besides, sharp or as soft
@@ -355,7 +362,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     if (!arrived && Math.abs(yaw.at - shownYaw) + Math.abs(pitch.at - shownPitch) < NEAR) return;
     shownYaw = yaw.at;
     shownPitch = pitch.at;
-    pose(model, shownYaw, shownPitch, turned, depth);
+    pose(model, shownYaw, shownPitch, turned, depth, hollow);
     look();
     for (let i = 0; i < N; i++) {
       const b = turned[cell[i]];
@@ -371,7 +378,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
   /** The letters' sizes and focus with the head facing front. */
   function lookFront() {
     if (!lens) return;
-    pose(model, 0, 0, turned, depth);
+    pose(model, 0, 0, turned, depth, hollow);
     look();
   }
 
@@ -421,9 +428,9 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     return { on, w, h, size };
   }
 
-  /** The row of a step of the lens in a colour, sharp or as a letter at rest is there; none if it isn't made yet, and then it is asked for. */
-  function rowOf(step: number, set: number, sharp: boolean) {
-    const key = (step * 2 + (sharp && lens!.each[step].soft ? 1 : 0)) * sets.length + set;
+  /** The row of a size in a colour, `soft` steps out of focus; none if it isn't made yet, and then it is asked for. */
+  function rowOf(size: number, soft: number, set: number) {
+    const key = (size * (SOFTEST + 1) + soft) * sets.length + set;
     if (!own[key]) asked.add(key);
     return own[key];
   }
@@ -434,8 +441,8 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
       if (most-- <= 0) return;
       asked.delete(key);
       const kind = Math.floor(key / sets.length);
-      const { size, soft } = lens!.each[kind >> 1];
-      const spread = kind & 1 ? 0 : (soft / SOFTEST) * BLUR * chh * dpr * size;
+      const size = sizes!.each[Math.floor(kind / (SOFTEST + 1))];
+      const spread = ((kind % (SOFTEST + 1)) / SOFTEST) * BLUR * chh * dpr * size;
       const row = write([sets[key % sets.length]], size, 1 + spread);
       own[key] = spread ? { ...row, on: blurred(row.on, spread) } : row;
     }
@@ -532,7 +539,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     if (s < 0.03 || col[i] < firstCol || col[i] > lastCol) return;
     const isHot = hot >= 0 && !!pointer && word[i] === hot && motionOn();
     const lit = Math.max(lift[i], up);
-    const { size, soft, ink } = lens ? lens.each[level[i]] : PLAIN;
+    const [size, soft, ink] = [sizes ? sizes.each[sizeIx[i]] : 1, softs[i], inks[i]];
     // A word that rolls steps forward: up to its line's own size.
     const big = size + Math.max(0, 1 - size) * up;
     const alpha = Math.min(1, Math.min(1, 0.03 + 0.97 * s) * (isHot ? 1 : light + (1 - light) * lit) * (ink + (1 - ink) * up));
@@ -550,7 +557,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     const put = (set: number, share: number, sharp: boolean) => {
       if (share < 0.01) return;
       ctx.globalAlpha = alpha * share;
-      const mine = lens && !(up && sharp) ? rowOf(level[i], set, sharp) : undefined;
+      const mine = lens && !(up && sharp) ? rowOf(sizeIx[i], sharp ? 0 : soft, set) : undefined;
       const from = mine ?? sheet;
       const [line, z] = [mine ? 0 : set, big / from.size];
       if (!part) return stamp(from, at > 0 && at < STEPS ? reelSign(i, at) : sign, line, x, y, z);
@@ -698,7 +705,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
       nextGlitch = now + 110;
     }
     const sweep = a && glow > 0 ? a.scan : -9;
-    if (lens) for (let i = 0; i < N; i++) rowOf(level[i], setIx[i], false);
+    if (lens) for (let i = 0; i < N; i++) rowOf(sizeIx[i], softs[i], setIx[i]);
     makeRows(motion ? ROWS : Infinity);
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);

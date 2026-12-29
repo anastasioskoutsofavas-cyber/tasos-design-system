@@ -199,7 +199,7 @@ The head turns in depth, guessed from the grid. Give a `shape` and it turns as t
 - `col` and `row`: the column the head turns about and the row it nods about.
 - `from`, if you know it: how far in front of the axis the picture was taken, in the same widths. It turns in that perspective.
 - `behind`, if you have it: strengths, as the grid's, of what the head hides at rest, such as the neck behind the jaw.
-- `lens`, for depth of field: how strongly a letter's size follows how near it is. 1 is as the camera saw it from `from`, more is stronger. The face stays sharp and what is behind it goes soft; its hollows, such as the eyes' and the one under the nose, are drawn smaller still, and as dark as they were.
+- `lens`, for depth of field: how strongly a letter's size follows how near it is. 1 is as the camera saw it from `from`, more is stronger. The face stays sharp and what is behind it goes soft; its hollows, such as the eyes' and the one under the nose, are drawn smaller still, and stronger for it.
 
 A shape that isn't its grid's, or has a number that can't be, is refused, and the console says which. It reaches the visitor: Astro writes it into the page's HTML, and React has it in the page's script. If it was measured from a person, ask them first.
 

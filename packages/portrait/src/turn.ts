@@ -23,33 +23,40 @@ const FILL = 4; // how far to each side a pale tip looks for the hair it lies in
 const ROUND = Math.sin((5 * Math.PI) / 180); // turned this far, the pale tips at the near outline have the rest of the head behind them
 
 /**
- * Where a surface's corners are at a pose and how much of a pale tip each is there, the depth of its solid part at each cell and what is under it, and its fading
- * edge there (depth, cover and light), and how near each counts for the lens: kept with it, so a pose makes nothing new.
+ * Where a surface's corners are at a pose and how much of a pale tip each is there, the depth of its solid part at each
+ * cell and what is under it, its fading edge there (depth, cover and light), and how deep in a hollow each is: kept with
+ * it, so a pose makes nothing new.
  */
-type Scratch = Record<"x" | "y" | "d" | "tip" | "near" | "under" | "edge" | "over" | "pale" | "full" | "across" | "tips" | "counts" | "edgeCounts", Float32Array>;
+type Scratch = Record<"x" | "y" | "d" | "tip" | "near" | "under" | "edge" | "over" | "pale" | "full" | "across" | "tips" | "sunk" | "edgeSunk", Float32Array>;
 const scratch = new WeakMap<Surface, Scratch>();
 
 /**
  * The strength each cell is drawn at with the head turned `yaw` (right is positive) and tilted `pitch` (up), and -1
  * where nothing is drawn (a face cell may be drawn at no strength: the portrait's faintest letters). `depth`, if given,
- * takes how near each of them counts for the lens: in glyph widths in front of the head's axis, less for a hollow.
+ * takes how near each of them is, in glyph widths in front of the head's axis, and `hollow` how deep it is in a hollow of
+ * the face, in the same: 0 for none.
  */
-export function pose(m: TurnModel, yaw: number, pitch: number, out = new Float32Array(m.rows * m.cols), depth?: Float32Array): Float32Array {
+export function pose(m: TurnModel, yaw: number, pitch: number, out = new Float32Array(m.rows * m.cols), depth?: Float32Array, hollow?: Float32Array): Float32Array {
   depth?.set(m.far);
+  hollow?.fill(0);
   if (yaw === 0 && pitch === 0) {
     out.fill(-1);
     for (const i of m.face) out[i] = m.b[i];
     const { row, col, z, cover, inset } = m.head;
-    if (depth) for (let v = 0; v < z.length; v++) if (cover[v]) depth[row[v] * m.cols + col[v]] = z[v] - (inset ? inset[v] : 0);
+    for (let v = 0; v < z.length; v++)
+      if (cover[v]) {
+        if (depth) depth[row[v] * m.cols + col[v]] = z[v];
+        if (hollow && inset) hollow[row[v] * m.cols + col[v]] = inset[v];
+      }
     return out;
   }
   out.set(m.behind);
   if (m.side) {
-    draw(m, m.side, yaw, pitch, out, depth);
+    draw(m, m.side, yaw, pitch, out, depth, hollow);
     thinOut(m, m.side, out);
   }
-  if (m.under) draw(m, m.under, yaw, pitch, out, depth);
-  draw(m, m.head, yaw, pitch, out, depth);
+  if (m.under) draw(m, m.under, yaw, pitch, out, depth, hollow);
+  draw(m, m.head, yaw, pitch, out, depth, hollow);
   if (m.side) fill(m, m.head, Math.min(1, Math.hypot(yaw, pitch) / Math.asin(ROUND)), out);
   return out;
 }
@@ -99,17 +106,17 @@ function fill(m: TurnModel, s: Surface, much: number, out: Float32Array) {
     }
 }
 
-/** Draws a surface, turned and tilted, over what `out` already shows; `depth` follows what is seen. */
-function draw(m: TurnModel, s: Surface, yaw: number, pitch: number, out: Float32Array, depth?: Float32Array) {
+/** Draws a surface, turned and tilted, over what `out` already shows; `depth` and `hollow` follow what is seen. */
+function draw(m: TurnModel, s: Surface, yaw: number, pitch: number, out: Float32Array, depth?: Float32Array, hollow?: Float32Array) {
   const { rows: R, cols: C } = m;
   const { col, row, z, b, cover, tris, beside, thin, inset } = s;
   let w = scratch.get(s);
   if (!w) {
     const [corners, cells] = [() => new Float32Array(col.length), () => new Float32Array(R * C)];
-    w = { x: corners(), y: corners(), d: corners(), tip: corners(), near: cells(), under: cells(), edge: cells(), over: cells(), pale: cells(), full: cells(), across: cells(), tips: cells(), counts: cells(), edgeCounts: cells() };
+    w = { x: corners(), y: corners(), d: corners(), tip: corners(), near: cells(), under: cells(), edge: cells(), over: cells(), pale: cells(), full: cells(), across: cells(), tips: cells(), sunk: cells(), edgeSunk: cells() };
     scratch.set(s, w);
   }
-  const { x, y, d, tip, near, under, edge, over, pale, tips, counts, edgeCounts } = w;
+  const { x, y, d, tip, near, under, edge, over, pale, tips, sunk, edgeSunk } = w;
   // The left outline comes round as the head turns right, the right one as it turns left, the crown as it looks down.
   const round = [Math.sin(yaw), Math.sin(-yaw), Math.sin(-pitch)].map((a) => Math.max(0, Math.min(1, a / ROUND)));
   let r = -1;
@@ -165,16 +172,21 @@ function draw(m: TurnModel, s: Surface, yaw: number, pitch: number, out: Float32
         const light = wi * Math.max(b[i], tip[i] * back) + wj * Math.max(b[j], tip[j] * back) + wk * Math.max(b[k], tip[k] * back);
         if (thin) tips[at] = wi * thin[2][i] + wj * thin[2][j] + wk * thin[2][k]; // the hair's: a jaw's edge lies on the neck
         // What is solid hides what is behind it; where the edge fades it hides nothing, and is laid over it all at the end.
-        const as = inset ? deep - (wi * inset[i] + wj * inset[j] + wk * inset[k]) : deep;
-        if (covers < SOLID) [edge[at], edgeCounts[at], over[at], pale[at]] = [deep, as, covers, light];
-        else [near[at], counts[at], out[at]] = [deep, as, Math.min(1, light)];
+        const sinks = inset ? Math.max(0, wi * inset[i] + wj * inset[j] + wk * inset[k]) : 0;
+        if (covers < SOLID) [edge[at], edgeSunk[at], over[at], pale[at]] = [deep, sinks, covers, light];
+        else [near[at], sunk[at], out[at]] = [deep, sinks, Math.min(1, light)];
       }
   }
   for (let at = 0; at < over.length; at++) {
-    if (depth && near[at] > -Infinity) depth[at] = counts[at];
+    if (near[at] > -Infinity) {
+      if (depth) depth[at] = near[at];
+      if (hollow) hollow[at] = sunk[at];
+    }
     if (!over[at] || edge[at] <= near[at] || (s.on && out[at] < 0)) continue;
     // As near as what shows most: with nothing behind it, the edge itself.
-    if (depth) depth[at] = out[at] < 0 ? edgeCounts[at] : over[at] * edgeCounts[at] + (1 - over[at]) * depth[at];
+    const share = out[at] < 0 ? 1 : over[at];
+    if (depth) depth[at] = share * edge[at] + (1 - share) * depth[at];
+    if (hollow) hollow[at] = share * edgeSunk[at] + (1 - share) * hollow[at];
     out[at] = Math.min(1, over[at] * pale[at] + (1 - over[at]) * Math.max(0, out[at]));
   }
 }
