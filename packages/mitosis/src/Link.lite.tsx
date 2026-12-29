@@ -8,6 +8,7 @@ export type LinkProps = {
   /** Any more attributes, and listeners by their names in HTML (onclick). */
   attributes?: Record<string, unknown>;
   className?: string;
+  /** Its words. */
   children?: unknown;
 };
 

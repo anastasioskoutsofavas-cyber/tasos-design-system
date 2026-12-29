@@ -11,7 +11,9 @@ export type QuestionOption = { value: string; label: string };
 export type QuestionPickerProps = {
   /** The radios' name: what a form sends the answer as. */
   name: string;
+  /** The question. */
   question: ReactNode;
+  /** The options, in order: each what a form sends, and what is read. */
   options: readonly QuestionOption[];
   /**
    * A last option for the visitor's own words: `name` is their field's, `field` its label (`label` by default), and
@@ -20,7 +22,9 @@ export type QuestionPickerProps = {
   other?: { label: string; name: string; field?: string; words?: string };
   /** More for the own-words field: its value and onChange when the page holds them, its length, its error. */
   otherInput?: Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "className">;
+  /** The option picked to begin with, when the picker keeps the answer itself. */
   defaultValue?: string;
+  /** The option picked now, when the page keeps the answer. */
   value?: string;
   /** Hears the radios' own change: an option chosen, by any means. */
   onChange?: (value: string) => void;
@@ -28,6 +32,7 @@ export type QuestionPickerProps = {
   onPick?: (value: string) => void;
   /** Hears Enter. Without it, Enter is the browser's, as in any form. */
   onEnter?: () => void;
+  /** A form isn't sent without an answer. */
   required?: boolean;
   /** The id of anything else that describes the question, such as its error. */
   describedBy?: string;

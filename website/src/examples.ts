@@ -1,6 +1,7 @@
 // Every example on the website, as a file its framework builds: the code a page shows is the code it runs. A page for
 // each part in each framework that has it imports its own examples and nothing else, so it loads one framework at most.
 import { BASE } from "../address.js";
+import readme from "../../README.md?raw";
 import { cases, frameOf, type Case, type Part } from "@tasos/cases";
 import { pascal } from "@tasos/mitosis/parts";
 import { system, type Framework } from "./system.js";
@@ -35,6 +36,13 @@ const here = (props: Case["props"]): Case["props"] =>
     const [page, place] = typeof value === "string" ? value.split("#") : [];
     return page && PAGES[page] ? `${BASE}${PAGES[page]}${place ? "#made-of" : ""}` : value;
   });
+
+/** The command that installs a framework's packages: the README's own, so the two can't differ. */
+export function install(framework: Framework): string {
+  const command = [...readme.matchAll(/^ *```sh\n([\s\S]*?)\n *```$/gm)].map(([, text]) => text.replace(/^ {3}(?=npm| )/gm, "")).find((text) => new RegExp(`/tasos-${framework}-[\\d.]+\\.tgz$`).test(text));
+  if (!command) throw new Error(`The README has no command that installs @tasos/${framework}`);
+  return command;
+}
 
 /** What an app loads once, before any of a framework's parts. */
 export function setup(framework: Framework): string {

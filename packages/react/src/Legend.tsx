@@ -11,6 +11,7 @@ export type LegendItem =
   | { mark: "tag"; tag: string; text: string };
 
 export type LegendProps = {
+  /** The marks to explain, each with its words: a fill, an arrow, or a tag and its name. */
   items: readonly LegendItem[];
   /** The list's name, as screen readers hear it. */
   label?: string;

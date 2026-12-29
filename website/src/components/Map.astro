@@ -9,11 +9,17 @@ import { ACROSS, COLUMN, HEIGHT, ROW, columns, curves, lighting, litBy } from ".
 <section class="map" aria-label="The map" style={`--row:${ROW}px;--board:${HEIGHT}px;--column:${(100 * COLUMN) / ACROSS}%`}>
   <TitleBar as="h2">The map</TitleBar>
   <div class="room">
+    <div class="about">
+      <p class="hint">Point at anything, or tab to it, to see what it is made of and where it is used.</p>
+      <div aria-hidden="true">
+        {columns.flatMap(({ things }) => things.map(({ id, name, about }) => <p data-about={id}><b>{name}</b> {about}</p>))}
+      </div>
+    </div>
     <div class="columns">
       {columns.map(({ name, kind, things }) => (
         <div class="column" data-level={name}>
-          <h3 id={`map-${name}`}>{name}</h3>
-          <ul role="list" aria-labelledby={`map-${name}`}>
+          <h3 id={`map-${name.replace(" ", "-")}`}>{name}</h3>
+          <ul role="list" aria-labelledby={`map-${name.replace(" ", "-")}`}>
             {things.map(({ id, name, href }) => (
               <li><a href={href} data-id={id} data-in={litBy(id).join(" ")}><Chip kind={kind}>{name}</Chip></a></li>
             ))}
@@ -23,12 +29,6 @@ import { ACROSS, COLUMN, HEIGHT, ROW, columns, curves, lighting, litBy } from ".
       <svg aria-hidden="true" viewBox={`0 0 ${ACROSS} ${HEIGHT}`} preserveAspectRatio="none">
         {curves.map(({ line, d, litBy }) => <path data-line={line} data-in={litBy.join(" ")} d={d} />)}
       </svg>
-    </div>
-    <div class="about">
-      <p class="hint">Point at anything, or tab to it, to see what it is made of and where it is used.</p>
-      <div aria-hidden="true">
-        {columns.flatMap(({ things }) => things.map(({ id, name, about }) => <p data-about={id}><b>{name}</b> {about}</p>))}
-      </div>
     </div>
   </div>
 </section>
@@ -136,12 +136,14 @@ import { ACROSS, COLUMN, HEIGHT, ROW, columns, curves, lighting, litBy } from ".
       stroke-width: 1px;
       vector-effect: non-scaling-stroke;
     }
+    /* Over the board, where it is seen with the part that is pointed at: under it, it was past the end of a laptop's
+       screen. It is one line whatever it says, so the board never moves. */
     .about {
       display: block;
-      min-height: var(--type-body-line);
-      margin-block-start: var(--space-4);
-      padding-block-start: var(--space-4);
-      border-block-start: 1px solid var(--color-rule);
+      height: var(--type-body-line);
+      margin-block-end: var(--space-4);
+      padding-block-end: var(--space-4);
+      border-block-end: 1px solid var(--color-rule);
     }
     .about p {
       max-width: none;

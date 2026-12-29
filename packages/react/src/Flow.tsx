@@ -7,6 +7,7 @@ import s from "./Flow.module.css";
 export type FlowStep = { name: string; kind: string; fill?: DiagramFill };
 
 export type FlowProps = {
+  /** The steps, in order: each its name, its kind, which is read and not drawn, and a fill that says who acts. */
   steps: readonly FlowStep[];
   /** The line between steps: the flow's arrow, or the dashed line of a record. */
   join?: "flow" | "logged";

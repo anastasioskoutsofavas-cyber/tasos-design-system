@@ -20,6 +20,7 @@ export type WorkListItem = {
 };
 
 export type WorkListProps<C extends ElementType = "a"> = {
+  /** The pieces of work, in order: each what a WorkItem takes, and a key of its own. */
   items: readonly WorkListItem[];
   /** The first item's number, for a list that goes on from another. */
   start?: number;

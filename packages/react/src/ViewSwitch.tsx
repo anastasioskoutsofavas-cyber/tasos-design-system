@@ -7,6 +7,7 @@ import s from "./ViewSwitch.module.css";
 export type View = { value: string; label: string };
 
 export type ViewSwitchProps = {
+  /** The views, in order: each its value, and its name on the button. */
   views: readonly View[];
   /** The view shown: the switch keeps none of its own, so the page passes the one it shows. */
   value: string;

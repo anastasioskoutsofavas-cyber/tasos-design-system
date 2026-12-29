@@ -10,8 +10,9 @@ const EDGES: readonly Edge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 export type WindowProps = Omit<ComponentProps<"div">, "title" | "hidden" | "style"> & {
   /** The window's state, made with `createWindow`, for a page that moves, saves or restores it. One of its own if not. */
   store?: WindowStore;
-  /** How a window with no store of its own starts, and its size in cells. */
+  /** How a window with no store of its own starts. */
   mode?: WindowMode;
+  /** Its size to begin with, in whole characters and lines. */
   size?: Size;
   /** The bar's title. Words give way with an ellipsis; elements are laid out in a row, as they are. Not read out. */
   title: ReactNode;
@@ -19,14 +20,18 @@ export type WindowProps = Omit<ComponentProps<"div">, "title" | "hidden" | "styl
   end?: ReactNode;
   /** The tab's icon, 32px square. */
   tab?: ReactNode;
-  /** The tab's words, and its name for assistive tech. */
+  /** The tab's words. */
   tabTitle: string;
+  /** The tab's name, as screen readers hear it. */
   tabLabel?: string;
+  /** A class of your own for the tab. */
   tabClassName?: string;
   /** The bottom corner it starts in. */
   corner?: "left" | "right";
   /** Whether a phone starts it as a window or in its tab. */
   phoneStart?: "window" | "tab";
+  /** What the window holds. */
+  children?: ReactNode;
 };
 
 /**

@@ -13,6 +13,7 @@ import s from "./StatusLine.module.css";
 export type StatusItem = { text: string; tone?: Tone; href?: string; external?: boolean; action?: string };
 
 export type StatusLineProps = {
+  /** The items, in order: words, a link (`href`), or something to press (`action`), each in its tone. */
   items: readonly StatusItem[];
   /** What screen readers call the list. */
   label: string;

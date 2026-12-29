@@ -8,13 +8,13 @@ import { BASE, ORIGIN } from "../../../website/address.js";
 
 const WEBSITE = `${ORIGIN}${BASE}`;
 
-/** What a case shows, after the hand that built it, and why its controls are off. */
-export function described(c: Case): string {
+/** What a case shows, after the hand that built it, why its controls are off, and where what the part takes is said. */
+function described(part: Part, c: Case): string {
   const state = { hover: " Under the pointer: move the pointer over it.", "focus-visible": " Tabbed to, as the keyboard reaches it." };
   return (
     `Hand-built in Astro.${c.state ? state[c.state] : ""}${c.theme === "dark" ? " On the dark page." : ""} ` +
     `A published Storybook draws an Astro story once, when it is built, so its controls are off; ` +
-    `[the website](${WEBSITE}) shows each component live.`
+    `[its page on the website](${WEBSITE}${part}/) shows it live and says what it takes.`
   );
 }
 
@@ -48,7 +48,15 @@ export function story(part: Part, name: string) {
     // A case that needs its own element (a list round a list item, the page's attributes round a part that follows
     // them) is drawn in it, as the twin page draws it.
     args: drawn(part) ? { part, name, frame: framed(part, c) } : own,
-    parameters: { theme: c.theme ?? "light", controls: { disable: true }, docs: { description: { story: described(c) } } },
+    parameters: {
+      theme: c.theme ?? "light",
+      controls: { disable: true },
+      docs: {
+        description: { story: described(part, c) },
+        // The table of what goes in would be the drawer's own (which part, which case), not the part's.
+        ...(drawn(part) ? { components: { Controls: () => null } } : {}),
+      },
+    },
     ...(c.state === "focus-visible" ? { play: tabbedTo } : {}),
   };
 }

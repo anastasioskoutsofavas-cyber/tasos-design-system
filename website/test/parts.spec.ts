@@ -246,3 +246,31 @@ for (const theme of ["light", "dark"]) {
     expect(bad).toEqual([]);
   });
 }
+
+test("a part's page says what the part takes, and where its code and its stories are, before the examples", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(address("message", "vue"));
+  const takes = page.getByRole("region", { name: "What it takes" });
+  await expect(takes.locator("dt")).toHaveText([/^tone/, /^tag/, /^default slot/]);
+  await expect(takes).toContainText("The dot's colour. Unset, the dot takes the tone set around it, or the ink.");
+  const places = page.locator(".places");
+  await expect(places).toBeInViewport({ ratio: 1 });
+  await expect(places.getByRole("link", { name: "what it takes" })).toHaveAttribute("href", "#takes");
+  await expect(places.getByRole("link", { name: "source" })).toHaveAttribute("href", /\/packages\/mitosis\/src\/Message\.lite\.tsx$/);
+  await expect(places.getByRole("link", { name: "storybook (opens in a new tab)" })).toHaveAttribute("href", `${HOME}storybook/vue/?path=/docs/molecules-message--docs`);
+  // The longest list keeps to its column on a phone.
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto(address("terminal", "react"));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  await places.getByRole("link", { name: "what it takes" }).click();
+  await expect(takes.getByRole("heading")).toBeInViewport();
+});
+
+test("before the first one, the page has the command that installs the framework's packages", async ({ page }) => {
+  for (const framework of FIVE) {
+    await page.goto(address("message", framework));
+    await page.getByText("Before the first one").click();
+    await expect(page.locator(".setup pre").first()).toBeVisible();
+    await expect(page.locator(".setup pre").first()).toHaveText(new RegExp(`^npm install [\\s\\S]*tasos-tokens-[\\s\\S]*tasos-${framework}-[\\d.]+\\.tgz$`));
+  }
+});

@@ -12,6 +12,7 @@ import s from "./Printout.module.css";
 export type OnShow = (page: string, label: string, e: MouseEvent<HTMLButtonElement>) => void;
 
 export type PrintoutProps = Omit<ComponentProps<"div">, "children"> & {
+  /** The page, as data: its title, the line under it, and its words, lists and links. */
   spec: PrintoutSpec;
   /** What draws a link to a page here, such as a router's link: given `href` and its words. The system's link if not. */
   link?: ElementType<{ href: string; children: ReactNode }>;

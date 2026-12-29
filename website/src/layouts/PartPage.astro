@@ -6,8 +6,9 @@ import Link from "@tasos/astro/Link.astro";
 import StatusLine from "@tasos/astro/StatusLine.astro";
 import type { Part } from "@tasos/cases";
 import Parts from "../components/Parts.astro";
+import Takes from "../components/Takes.astro";
 import Tree from "../components/Tree.astro";
-import { alone, examples, setup } from "../examples.js";
+import { alone, examples, install, setup } from "../examples.js";
 import { frameworks, groups, system, type Framework } from "../system.js";
 import Page from "./Page.astro";
 
@@ -24,12 +25,13 @@ const list = examples(part, framework);
 const drawn = await Promise.all(list.map(({ name }) => (alone(part) ? "" : Astro.slots.render(name))));
 const of = (ids: readonly Part[]) => ids.map((id) => system.find((x) => x.part === id)!);
 const repository = "https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/blob/main/packages";
+const book = `${base}storybook/${framework}/?path=/docs/${node.docs}`;
 const source = { astro: `astro/src/${node.name}.astro`, react: `react/src/${node.name}.tsx` }[framework as "astro" | "react"] ?? `mitosis/src/${node.name}.lite.tsx`;
 ---
-<Page title={`${node.name} in ${named[framework]} — ~/system`} description={node.about} path={`~/system/${node.level}/${part}`} level={node.level}>
+<Page title={`${node.name} in ${named[framework]} — ~/system`} description={node.about} path={`~/system/${node.level}/${part}`} level={node.level} marked>
   <div class="session">
     <Tree part={part} framework={framework} />
-    <article>
+    <article id="content" tabindex="-1">
       <h1>{node.name}</h1>
       <p>{node.about} <span class="grey">One of the {node.level}.</span></p>
       <nav aria-label="Framework">
@@ -43,11 +45,14 @@ const source = { astro: `astro/src/${node.name}.astro`, react: `react/src/${node
           ))}
         </ul>
       </nav>
+      <p class="places"><a href="#takes">what it takes</a> · <Link href={`${repository}/${source}`}>source</Link> · <Link href={book}>storybook</Link></p>
       {node.frameworks.length < 5 && <p class="grey">{node.name} is built by hand in Astro and React only: it does too much by itself to compile.</p>}
       <details class="setup">
         <summary>Before the first one</summary>
         <div>
-          <p>Install the packages as <Link href="https://github.com/anastasioskoutsofavas-cyber/tasos-design-system#readme">the README says</Link>, and load the styles once in your app:</p>
+          <p>Install the packages from their GitHub release, all in one command. They aren't on npm.</p>
+          <pre tabindex="0" aria-label="The packages to install"><code>{install(framework)}</code></pre>
+          <p>Then load the styles once in your app:</p>
           <pre tabindex="0" aria-label="The styles to load"><code>{setup(framework).trimEnd()}</code></pre>
         </div>
       </details>
@@ -66,6 +71,7 @@ const source = { astro: `astro/src/${node.name}.astro`, react: `react/src/${node
           </details>
         </section>
       ))}
+      <Takes part={part} framework={framework} />
       <h2 id="made-of">Made of</h2>
       {node.madeOf.length ? <Parts label="Made of" parts={of(node.madeOf)} /> : <p class="grey">No other part.</p>}
       <h2 id="used-in">Used in</h2>
@@ -83,7 +89,7 @@ const source = { astro: `astro/src/${node.name}.astro`, react: `react/src/${node
           { text: `${named[framework]}, ${how(framework)}`, tone: "cyan" },
           { text: list.length === 1 ? "1 example" : `${list.length} examples` },
           { text: "source", href: `${repository}/${source}` },
-          { text: "storybook", href: `${base}storybook/${framework}/?path=/docs/${node.docs}` },
+          { text: "storybook", href: book },
         ]}
       />
     </article>
@@ -116,6 +122,12 @@ const source = { astro: `astro/src/${node.name}.astro`, react: `react/src/${node
   }
   .switch a[aria-current] {
     font-weight: var(--weight-bold);
+  }
+  .places {
+    color: var(--color-muted);
+  }
+  .places a {
+    color: var(--color-action);
   }
   .example {
     margin-block-start: var(--space-8);

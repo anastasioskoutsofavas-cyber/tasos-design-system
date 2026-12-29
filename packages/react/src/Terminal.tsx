@@ -34,15 +34,17 @@ export type TerminalProps<R = TerminalReply> = Omit<ComponentProps<"div">, "chil
   logLabel?: string;
   /** What is happening now, at the conversation's end. */
   live?: ReactNode;
-  /** The prompt's name, and its field's, as screen readers hear them. */
+  /** The prompt's name, as screen readers hear it. */
   label?: string;
+  /** The name of the prompt's field, as screen readers hear it. */
   prompt?: string;
   /** Typed in the empty field, one after another, while nobody is in it. */
   suggestions?: readonly string[] | (() => readonly string[]);
   /** Whether ↑ and ↓ bring back what was sent before. */
   history?: boolean;
-  /** Anything else for the field: a ref, a name, a most of letters. */
+  /** Anything else for the field: a ref, a name, its longest length. */
   field?: Field;
+  /** A class of your own for the prompt. */
   promptClassName?: string;
   /** Takes the prompt's place, as a question does while it is asked. */
   instead?: ReactNode;
@@ -51,7 +53,12 @@ export type TerminalProps<R = TerminalReply> = Omit<ComponentProps<"div">, "chil
   /** What a screen reader hears after a link that opens a new tab. */
   newTabNote?: string;
   className?: string;
-} & ([R] extends [TerminalReply] ? { drawReply?: (reply: R, turn: Turn<R>) => ReactNode } : { drawReply: (reply: R, turn: Turn<R>) => ReactNode });
+} & ([R] extends [TerminalReply]
+    ? {
+        /** Draws an answer. It must be given when your answers are more than words, a tone and links. */
+        drawReply?: (reply: R, turn: Turn<R>) => ReactNode;
+      }
+    : { drawReply: (reply: R, turn: Turn<R>) => ReactNode });
 
 /** A reply given as plain data: a message, its links each on a line under it. */
 function Reply({ reply: { text, tone, links }, newTabNote }: { reply: TerminalReply; newTabNote: string }) {

@@ -4,7 +4,12 @@
 // a button, for what acts rather than goes, looking the same.
 import type { HTMLAttributes } from "astro/types";
 
-type Props = (HTMLAttributes<"a"> & { as?: "a" }) | (HTMLAttributes<"button"> & { as: "button" });
+type Props =
+  | (HTMLAttributes<"a"> & {
+      /** An `<a>`, or a `<button>` that looks the same, for what acts rather than goes. */
+      as?: "a";
+    })
+  | (HTMLAttributes<"button"> & { as: "button" });
 
 const { as, class: className, ...rest } = Astro.props;
 const classes = ["tds-link", className];
