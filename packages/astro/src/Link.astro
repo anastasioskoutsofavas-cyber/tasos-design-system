@@ -6,7 +6,7 @@ import type { HTMLAttributes } from "astro/types";
 
 type Props =
   | (HTMLAttributes<"a"> & {
-      /** An <a>, or a <button> that looks the same, for what acts rather than goes. */
+      /** An `<a>`, or a `<button>` that looks the same, for what acts rather than goes. */
       as?: "a";
     })
   | (HTMLAttributes<"button"> & { as: "button" });

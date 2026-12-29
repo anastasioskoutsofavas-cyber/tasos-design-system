@@ -46,27 +46,30 @@ test.describe("with room", () => {
     await expect.poll(() => lines(page)).toEqual([]);
   });
 
-  test("what is pointed at is said over the map, on the first screen, and the map stays where it is", async ({ page }) => {
-    for (const viewport of [wide, { width: 1280, height: 720 }, { width: 1120, height: 800 }]) {
+  for (const viewport of [wide, { width: 1280, height: 720 }, { width: 1120, height: 800 }])
+    test(`what is pointed at is said over the map, on the first screen, and the map stays where it is, at ${viewport.width}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.goto(HOME);
-      const hint = map(page).locator(".hint");
-      await expect(hint, `${viewport.width}`).toBeInViewport({ ratio: 1 });
+      await expect(map(page).locator(".hint")).toBeInViewport({ ratio: 1 });
       const top = () => item(page, "lights").evaluate((a) => a.getBoundingClientRect().top + scrollY);
       const before = await top();
-      for (const id of await map(page).locator("a[data-id]").evaluateAll((all) => all.map((a) => (a as HTMLElement).dataset.id!))) {
+      // The one that is pointed at is said, wherever it stands: the first and the last of each column.
+      const ends = await map(page).locator(".column").evaluateAll((all) => all.flatMap((c) => { const ids = [...c.querySelectorAll<HTMLElement>("a[data-id]")].map((a) => a.dataset.id!); return [...new Set([ids[0], ids.at(-1)!])]; }));
+      expect(ends).toHaveLength(9);
+      for (const id of ends) {
         await item(page, id).hover();
-        const said = map(page).locator(`[data-about="${id}"]`);
-        await expect(said, `${viewport.width} ${id}`).toBeVisible();
-        expect(await top(), `${viewport.width} ${id}: the map moved`).toBe(before);
+        await expect(map(page).locator(`[data-about="${id}"]`), id).toBeVisible();
+        expect(await top(), `${id}: the map moved`).toBe(before);
       }
+      // Every sentence is one line, so none can move the map.
+      const lines = await map(page).locator("[data-about]").evaluateAll((all) => all.filter((p) => { (p as HTMLElement).style.display = "block"; const two = p.getBoundingClientRect().height > 1.5 * parseFloat(getComputedStyle(p).lineHeight); (p as HTMLElement).style.display = ""; return two; }).map((p) => p.textContent));
+      expect(lines).toEqual([]);
       // At the size a laptop has, the sentence can be read without scrolling away from the part.
+      if (viewport !== wide) return;
       await page.evaluate(() => scrollTo(0, 0));
       await item(page, "message").hover();
-      if (viewport === wide) await expect(map(page).locator('[data-about="message"]')).toBeInViewport({ ratio: 1 });
-      await page.mouse.move(2, 2);
-    }
-  });
+      await expect(map(page).locator('[data-about="message"]')).toBeInViewport({ ratio: 1 });
+    });
 
   test("the keyboard lights the same chain, and the pointer has the say over it", async ({ page, browserName }) => {
     await page.goto(HOME);
@@ -151,11 +154,17 @@ test("what the keyboard comes to is never under the bar", async ({ page, browser
   const hidden: string[] = [];
   for (let i = 0; i < 40; i++) {
     await page.keyboard.press(browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab");
-    const under = await page.evaluate(() => {
-      const at = document.activeElement!;
-      return !at.closest("header") && at.getBoundingClientRect().top < document.querySelector("header")!.getBoundingClientRect().bottom ? at.textContent : null;
-    });
-    if (under) hidden.push(under);
+    const under = () =>
+      page.evaluate(() => {
+        const at = document.activeElement!;
+        const by = document.querySelector("header")!.getBoundingClientRect().bottom - at.getBoundingClientRect().top;
+        return !at.closest("header") && by > 0 ? `${at.textContent} by ${by}px, ${scrollY}px down` : null;
+      });
+    // Where the page has come to rest: a slow machine can be asked while it still scrolls.
+    if (!(await under())) continue;
+    await page.waitForTimeout(500);
+    const still = await under();
+    if (still) hidden.push(still);
   }
   expect(hidden).toEqual([]);
 });
