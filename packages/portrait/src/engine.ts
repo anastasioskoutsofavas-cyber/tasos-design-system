@@ -406,10 +406,16 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     const deep = lightness(colors["--paper"]) < 0.5 ? 1 : DEEP_SHARE;
     for (const kind of KINDS) sets.push(colors[REVEAL[kind]], mix(ink, colors[REVEAL[kind]], deep));
     same = sets.map((colour) => sets.indexOf(colour));
-    own = [];
+    letGo();
     asked.clear();
     // As large as the largest is drawn, so none is ever enlarged.
     sheet = write(sets, lens ? MOST : 1);
+  }
+
+  /** Empties the canvases of the letters made so far: left to the browser, an iPhone's memory for them can run out first. */
+  function letGo() {
+    for (const from of [sheet, ...own]) if (from) from.on.width = 0;
+    own = [];
   }
 
   /** Writes every sign the portrait uses, a row for each colour, each in the middle of its box, with `room` round it. */
@@ -447,6 +453,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
       const spread = ((kind % (SOFTEST + 1)) / SOFTEST) * BLUR * chh * dpr * size;
       const row = write([sets[key % sets.length]], size, 1 + spread);
       own[key] = spread ? { ...row, on: blurred(row.on, spread) } : row;
+      if (spread) row.on.width = 0;
     }
   }
 
@@ -708,7 +715,8 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     }
     const sweep = a && glow > 0 ? a.scan : -9;
     if (lens) for (let i = 0; i < N; i++) rowOf(sizeIx[i], softs[i], setIx[i]);
-    makeRows(motion ? ROWS : Infinity);
+    // Covered, it draws four times a second: more of them each time, so it is done with them as soon.
+    makeRows(motion ? (covered ? 5 * ROWS : ROWS) : Infinity);
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = colors["--paper"];

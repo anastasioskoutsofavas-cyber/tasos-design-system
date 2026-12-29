@@ -310,6 +310,54 @@ test.describe("the portrait over time", () => {
     expect(await pixels(page)).toBe(turned);
   });
 
+  test("covered whole from the start, it makes its letters in a few draws, and doesn't stay up for them", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { canvases: number };
+      w.canvases = 0;
+      const make = document.createElement.bind(document);
+      document.createElement = ((tag: string, o?: ElementCreationOptions) => {
+        if (tag === "canvas") w.canvases++;
+        return make(tag, o);
+      }) as typeof document.createElement;
+      document.addEventListener("DOMContentLoaded", () => {
+        document.body.appendChild(make("div")).style.cssText = "position:fixed;inset:0;z-index:1";
+      });
+    });
+    await open(page, "?lens");
+    const made = () => page.evaluate(() => (window as unknown as { canvases: number }).canvases);
+    await page.clock.runFor(1000);
+    const soon = await made();
+    await page.clock.runFor(9000);
+    expect(soon, "made in its first three seconds, of all").toBe(await made());
+    const drawn = await fills(page);
+    await page.clock.runFor(5000);
+    expect(await fills(page)).toBe(drawn);
+  });
+
+  test("it keeps no letters it no longer draws: each time its colours change, the old ones' canvases are emptied", async ({ page }) => {
+    await page.addInitScript(() => {
+      const made: WeakRef<HTMLCanvasElement>[] = [];
+      const make = document.createElement.bind(document);
+      document.createElement = ((tag: string, o?: ElementCreationOptions) => {
+        const el = make(tag, o);
+        if (tag === "canvas") made.push(new WeakRef(el as unknown as HTMLCanvasElement));
+        return el;
+      }) as typeof document.createElement;
+      (window as unknown as { kept: () => number }).kept = () => made.reduce((sum, ref) => sum + (ref.deref()?.width ?? 0) * (ref.deref()?.height ?? 0), 0);
+    });
+    await open(page, "?lens");
+    await page.clock.runFor(9000);
+    const kept = () => page.evaluate(() => (window as unknown as { kept: () => number }).kept());
+    const once = await kept();
+    expect(once).toBeGreaterThan(0);
+    for (const colour of ["#234", "#432", "#243"]) {
+      await page.evaluate((c) => document.querySelector("canvas")!.style.setProperty("--ink", c), colour);
+      await page.evaluate(() => document.documentElement.classList.toggle("dark"));
+      await page.clock.runFor(4000);
+    }
+    expect(await kept()).toBeLessThan(once * 1.3);
+  });
+
   test("no word rolls unless it is asked to, nor once it is told to stop", async ({ page }) => {
     await open(page, "?shape");
     await page.clock.runFor(7000);
