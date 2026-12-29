@@ -255,6 +255,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
   // Each row's letters have a box that fits them: what a copy costs is its pixels.
   let sheet: Sheet;
   let sets: string[] = []; // the rows' colours
+  let same: number[] = []; // for each of them, the first of its colour: the site may show several kinds of word alike
   // Each on a canvas of its own: one more row on a canvas already drawn from costs a copy of all of it.
   let own: (Sheet | undefined)[] = [];
   const asked = new Set<number>(); // the rows asked for and not made yet
@@ -404,6 +405,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     // deep tone is the colour as it is, where ink mixed in would only pale it.
     const deep = lightness(colors["--paper"]) < 0.5 ? 1 : DEEP_SHARE;
     for (const kind of KINDS) sets.push(colors[REVEAL[kind]], mix(ink, colors[REVEAL[kind]], deep));
+    same = sets.map((colour) => sets.indexOf(colour));
     own = [];
     asked.clear();
     // As large as the largest is drawn, so none is ever enlarged.
@@ -430,7 +432,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
 
   /** The row of a size in a colour, `soft` steps out of focus; none if it isn't made yet, and then it is asked for. */
   function rowOf(size: number, soft: number, set: number) {
-    const key = (size * (SOFTEST + 1) + soft) * sets.length + set;
+    const key = (size * (SOFTEST + 1) + soft) * sets.length + same[set];
     if (!own[key]) asked.add(key);
     return own[key];
   }

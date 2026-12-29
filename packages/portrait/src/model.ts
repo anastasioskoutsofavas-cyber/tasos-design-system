@@ -33,7 +33,7 @@ const GENTLE = 0.2; // a slope no steeper than this, in depth to a column, overh
 const ABOVE = 0.8; // how much more what is above it counts, and less what is below: light comes from above
 const LIT = 0.35; // how much of it counts where the picture is light,
 const SHADED = 1.3; // and how much more where it is dark: a hollow in shadow is a deep one
-const SINK = 24; // how much farther back it makes a letter count, for what overhangs it on average, and
+const SINK = 12; // how much farther back it makes a letter count, for what overhangs it on average, and
 const DEEP = 0.7; // the farthest: this share of the letter's own way to the head's back
 // A body's depth, which no shape says: from its middle out to its ends, as shares of the way from the head's back to its front.
 const BODY = [0.15, -0.35];
