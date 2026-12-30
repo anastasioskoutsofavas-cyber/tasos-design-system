@@ -62,7 +62,10 @@ const options = {
   within: query.get("within") ?? undefined,
   font: "monospace",
   turn: query.get("turn") !== "off",
-  onFirstDraw: () => (document.body.dataset.drawn = "1"),
+  onFirstDraw: () => {
+    document.body.dataset.drawn = "1";
+    if (query.has("stops")) stop();
+  },
 };
 if (query.has("twice")) mountPortrait(canvas, options);
 const stop = mountPortrait(canvas, options);

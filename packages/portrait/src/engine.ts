@@ -963,7 +963,11 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     raf = 0;
     const last = before;
     before = 0; // it is late only for a loop that goes on
-    if (!visible || document.hidden || !motionOn()) return;
+    if (!visible || document.hidden || !motionOn()) {
+      mixed = undefined; // nobody sees it, and it is as large as the picture
+      whole = true;
+      return;
+    }
     if (last && behind < SLOW) {
       behind = now - last > LATE[0] && now - last < LATE[1] ? behind + 1 : 0;
       if (behind === SLOW && !mixes) mixes = whole = reads;
@@ -975,7 +979,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
       if (now - lastDraw >= COVERED) draw(now, true);
     }
     else if (pointer || now < introUntil || turning() || now - lastDraw > 32) draw(now); // at about 30 fps unless asked for more
-    if (still) return;
+    if (still || destroyed) return; // whoever hears of its first frame may stop it
     before = now;
     raf = requestAnimationFrame(loop);
   }

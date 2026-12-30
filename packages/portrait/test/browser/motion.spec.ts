@@ -32,6 +32,15 @@ async function parts(page: Page, frames: number): Promise<number[]> {
   }
   return parts;
 }
+/** The pixels of the picture that nothing was drawn on. */
+const holes = (page: Page) =>
+  page.evaluate(() => {
+    const c = document.querySelector("canvas")!;
+    const { data } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+    let holes = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] < 255) holes++;
+    return holes;
+  });
 const mean = (all: number[]) => all.reduce((sum, part) => sum + part, 0) / all.length;
 
 // The canvas's ink in half cells across and cells down: the face's shape, without its letters.
@@ -131,6 +140,27 @@ test.describe("the portrait over time", () => {
       expect(most, "a letter's share of 255 that the last frame changed").toBeLessThanOrEqual(12);
     });
 
+  test("taken away as it opens, it draws nothing, and brought back it is whole from its first frame", async ({ page }) => {
+    await open(page, "?lens");
+    const put = (away: boolean) => page.evaluate((y) => void (document.querySelector("canvas")!.style.translate = y), away ? "0 9000px" : "none");
+    const drew = async () => (await parts(page, 10)).length;
+    await put(true);
+    await expect.poll(drew, "away").toBe(0);
+    await put(false);
+    await expect.poll(drew, "back").toBeGreaterThan(0);
+    expect(await holes(page)).toBe(0);
+  });
+
+  test("stopped as soon as it has drawn its first frame, it draws no other", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await open(page, "?lens&stops");
+    const drawn = await fills(page);
+    await page.clock.runFor(2000);
+    expect(await fills(page)).toBe(drawn);
+    expect(errors).toEqual([]);
+  });
+
   test("where the browser won't tell a page what is on its canvases, it draws each frame whole, letter by letter", async ({ page }) => {
     // As some do against fingerprinting: every pixel comes back white, which as a letter's ink would be a solid block.
     await page.addInitScript(() => {
@@ -191,14 +221,7 @@ test.describe("the portrait over time", () => {
     await page.mouse.move(990, 690);
     for (let frame = 0; frame < 6; frame++) {
       await page.clock.runFor(34);
-      const holes = await page.evaluate(() => {
-        const c = document.querySelector("canvas")!;
-        const { data } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
-        let holes = 0;
-        for (let i = 3; i < data.length; i += 4) if (data[i] < 255) holes++;
-        return holes;
-      });
-      expect(holes, `frame ${frame + 1}`).toBe(0);
+      expect(await holes(page), `frame ${frame + 1}`).toBe(0);
     }
   });
 
