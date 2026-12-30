@@ -10,12 +10,14 @@
  * seconds at most. Under prefers-reduced-motion: one still frame, facing front.
  * Its style is read from CSS custom properties on the canvas: the weight (--portrait-weight), the colours at rest
  * (--ink --ink-3 --blue --green --action --paper) and under the pointer (REVEAL). Canvas 2D, a pre-drawn glyph atlas,
- * DPR capped at 2, and it draws only while on screen and the tab is visible. No dependencies.
+ * DPR capped at 2, and it draws only while on screen and the tab is visible. As it opens, and on a slow computer, only
+ * what changes is drawn again, its letters mixed in memory (ink.ts). No dependencies.
  */
 import { DEFAULT_COLOURS, resolveColour, REVEAL } from "./colour.js";
 import { buildStream, CUT, KINDS, letterList, parseGrid, tones, type Stream } from "./layout.js";
-import { BLUR, lensOf, MOST, sizesOf, SOFTEST } from "./lens.js";
-import { CELL_ASPECT, turnModel, type TurnModel } from "./model.js";
+import { mixIn, packed, readsTrue, type Mask, type Pixels } from "./ink.js";
+import { BLUR, lensOf, MOST, SIZES, sizesOf, SOFTEST } from "./lens.js";
+import { CELL_ASPECT, modelSteps, turnModel, type TurnModel } from "./model.js";
 import { nameOf, reel, rolling, rollTime, STEPS, turns as takeTurns } from "./roll.js";
 import { aim, follow, pose, reachSteps, TILT, TURN, type Moving } from "./turn.js";
 import type { Grid, Letter, Shape, Words } from "./types.js";
@@ -49,6 +51,12 @@ const ROLL_STRONG = 0.92; // how strong they come up
 const GLITCHES = 4; // the letters that glitch at each tick, every 110 ms
 const COVERED = 250; // how often it looks whether anything else of the page covers it all (ms); while it does, no more is drawn than that
 const ROWS = 3; // the rows of letters it makes a frame, at most: all at once would hold a slow phone up for half a second
+const LATE = [40, 1000]; // a frame this long after the last (ms) is late, unless it is a tab come back to, and after
+const SLOW = 3; // this many in a row the computer is slow: most often its browser draws without a graphics card
+const MAKING = 4; // and this long at most (ms), unless one takes longer: a slow computer makes fewer
+const PIECE = [6, 4]; // the picture is drawn again in pieces of this many columns and lines, those where something changed, and
+const WHOLE = 0.6; // all of it at once when more of them than this share have: a letter at a piece's edge is drawn for both
+const LEVELS = 64; // a letter is painted again once its strength is another of this many: a step too small to see, and at rest all are exact
 const BLUR_COPIES = 12; // drawn as this many faint copies in a disc: a canvas has no blur of its own in every browser
 const JUMP = 0.1; // a letter the turn changes by more than this at once, as a fold of the head passes it, eases there, and
 const CATCH_UP = 0.35; // this much of the way a frame
@@ -155,9 +163,9 @@ export type Portrait = { destroy: () => void; set: (change: PortraitChange) => v
 const lightOf = (light: number | undefined) => (typeof light === "number" && Number.isFinite(light) ? Math.min(1, Math.max(0, light)) : 1);
 
 /**
- * Works the portrait's letters out a step at a time, pausing after each: the head's shape, each of the five poses that
- * find where a turn can draw, then the letters. On a slow phone that is several short tasks the page can paint between,
- * not one long one that holds it up. Null once `stop` says it is no longer wanted.
+ * Works the portrait's letters out a step at a time, pausing after each: the head's shape, part by part, each of the five
+ * poses that find where a turn can draw, then the letters. On a slow phone that is several short tasks the page can paint
+ * between, not one long one that holds it up. Null once `stop` says it is no longer wanted.
  */
 export async function preparePortrait(
   grid: string,
@@ -169,15 +177,18 @@ export async function preparePortrait(
   const g = parseGrid(grid);
   if (!g.cells.length) throw new Error("word-portrait: the grid has nothing to draw");
   const stream = buildStream(words);
-  const model = turnModel(g, shape);
-  const steps = reachSteps(model);
-  let r = steps.next();
-  while (!r.done) {
-    await pause();
-    if (stop()) return null;
-    r = steps.next();
-  }
-  return { grid: g, stream, model, letters: letterList(g, stream, model, r.value) };
+  // What the steps come to, or undefined once it isn't wanted.
+  const taken = async <T>(steps: Generator<void, T>) => {
+    for (;;) {
+      await pause();
+      if (stop()) return undefined;
+      const r = steps.next();
+      if (r.done) return r.value;
+    }
+  };
+  const model = await taken(modelSteps(g, shape));
+  const can = model && (await taken(reachSteps(model)));
+  return can ? { grid: g, stream, model, letters: letterList(g, stream, model, can) } : null;
 }
 
 export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOptions): Portrait {
@@ -250,14 +261,15 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     }
   }
 
-  // The sheet: a row for each colour set, all sharp. With a lens, each size has rows of its own besides, sharp or as soft
-  // as a letter at rest is there, each made once it is asked for: so a letter is a plain copy, however large it is.
-  // Each row's letters have a box that fits them: what a copy costs is its pixels.
+  // The sheet: a row for each colour set, written once a letter needs it, all sharp. Each size has rows of its own besides
+  // (one size, without a lens), sharp or as soft as a letter at rest is there, each made once it is asked for: so a letter
+  // is a plain copy, however large it is. Each row's letters have a box that fits them: what a copy costs is its pixels.
   let sheet: Sheet;
+  let written = 0; // the sheet's rows that are, a bit each
   let sets: string[] = []; // the rows' colours
   let same: number[] = []; // for each of them, the first of its colour: the site may show several kinds of word alike
   // Each on a canvas of its own: one more row on a canvas already drawn from costs a copy of all of it.
-  let own: (Sheet | undefined)[] = [];
+  let own: ((Sheet & { mask?: Mask }) | undefined)[] = [];
   const asked = new Set<number>(); // the rows asked for and not made yet
   let dpr = 1;
   let cw = 0;
@@ -279,6 +291,23 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
   let introUntil = 0;
   let nextGlitch = 0;
   let drawn = false;
+  // The pieces to draw again: a letter needs it only when it is no longer painted as it was.
+  const signs = new Uint16Array(N); // the sign each shows
+  const painted = new Int32Array(N); // how it was painted last (likeness)
+  const [across, down] = [Math.ceil(C / PIECE[0]), Math.ceil(R / PIECE[1])];
+  const pieces = new Uint8Array(across * down); // 1 where something changed
+  let spill = [1, 1]; // how many cells beside its own a letter's ink can reach, across and down
+  let edges = [[0], [0]]; // where the pieces meet, on the canvas's own pixels: from left to right, and from the top down
+  let whole = true; // the next frame draws all of it
+  let before = 0; // when the loop's last frame came
+  let behind = 0; // how many have come late in a row
+  // As it opens, and for good on a slow computer, letters are mixed in memory (ink.ts) and only what changes is drawn
+  // again: a page that opens has more to do than this. Once it has rested it is drawn whole, a graphics card's quicker way.
+  let mixes = false;
+  const reads = readsTrue();
+  let mixed: Pixels | undefined; // the picture so far, in memory, while it moves
+  let inkOf: number[] = []; // the rows' colours, as the picture's pixels
+  let paper = 0;
   let still = false; // nothing left to change: the loop has stopped asking for frames until something wakes it
   let ended = false; // what it does by itself is over: SETTLE has passed since it started
   // The turn: the pose drawn, where the pointer asks the head to face, and the pose the letters were last set from.
@@ -406,55 +435,93 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     const deep = lightness(colors["--paper"]) < 0.5 ? 1 : DEEP_SHARE;
     for (const kind of KINDS) sets.push(colors[REVEAL[kind]], mix(ink, colors[REVEAL[kind]], deep));
     same = sets.map((colour) => sets.indexOf(colour));
+    inkOf = sets.map(packed);
+    paper = packed(colors["--paper"]);
     letGo();
     asked.clear();
     // As large as the largest is drawn, so none is ever enlarged.
-    sheet = write(sets, lens ? MOST : 1);
+    sheet = blank(sets.length, lens ? MOST : 1);
+    written = 0;
+    const room = 2 + 2 * BLUR * MOST * chh * dpr; // a softer row's, a word that rolls enlarged with it
+    spill = [cw, chh].map((cell) => (lens ? Math.ceil((MOST - 1) / 2 + (room + 2) / (cell * dpr)) : Math.ceil(2 / (cell * dpr))));
+    const meet = (many: number, size: number, cells: number, cell: number, end: number) =>
+      Array.from({ length: many + 1 }, (_, k) => (k === many ? end : Math.round(Math.min(cells, k * size) * cell * dpr)));
+    edges = [meet(across, PIECE[0], C, cw, canvas.width), meet(down, PIECE[1], R, chh, canvas.height)];
+    whole = true;
   }
 
   /** Empties the canvases of the letters made so far: left to the browser, an iPhone's memory for them can run out first. */
   function letGo() {
     for (const from of [sheet, ...own]) if (from) from.on.width = 0;
     own = [];
+    mixed = undefined;
   }
 
-  /** Writes every sign the portrait uses, a row for each colour, each in the middle of its box, with `room` round it. */
-  function write(colours: string[], size: number, room = lens ? 1 : 0): Sheet {
-    const fs = chh * dpr * size;
+  /** A sheet with nothing on it yet: `lines` rows of boxes, one for every sign the portrait uses, with `room` round each. */
+  function blank(lines: number, size: number, room = lens ? 1 : 0): Sheet {
     // With a lens the middle is on a whole pixel, whatever the size: a letter that goes from one to another keeps its place.
     const box = (x: number) => (lens ? 2 * Math.ceil(x / 2 + room) : Math.ceil(x));
     const [w, h] = [box(cw * dpr * size), box(chh * dpr * size)];
-    const on = Object.assign(document.createElement("canvas"), { width: w * glyphs.length, height: h * colours.length });
+    return { on: Object.assign(document.createElement("canvas"), { width: w * glyphs.length, height: h * lines }), w, h, size };
+  }
+
+  /** Writes a sheet's row `k`: every sign in one colour, each in the middle of its box. */
+  function write({ on, w, h, size }: Sheet, k: number, colour: string) {
+    const fs = chh * dpr * size;
     const a = on.getContext("2d")!;
     a.textAlign = "center";
     a.textBaseline = "middle";
     a.font = weight + " " + fs + "px " + font;
-    colours.forEach((colour, k) => {
-      a.fillStyle = colour;
-      glyphs.forEach((ch, j) => a.fillText(ch, j * w + w / 2, k * h + h / 2 + fs * 0.04));
-    });
-    return { on, w, h, size };
+    a.fillStyle = colour;
+    glyphs.forEach((ch, j) => a.fillText(ch, j * w + w / 2, k * h + h / 2 + fs * 0.04));
   }
 
-  /** The row of a size in a colour, `soft` steps out of focus; none if it isn't made yet, and then it is asked for. */
+  /** The sheet's row for a colour set, written if it wasn't. */
+  function sheetRow(set: number) {
+    const k = same[set];
+    if (!((written >> k) & 1)) write(sheet, k, sets[k]);
+    written |= 1 << k;
+    return k;
+  }
+
+  const rowKey = (size: number, soft: number, set: number) => (size * (SOFTEST + 1) + soft) * sets.length + same[set];
+
+  /** The row of a size in a colour, `soft` steps out of focus; none if it isn't made yet, and then it is asked for, as its mask is. */
   function rowOf(size: number, soft: number, set: number) {
-    const key = (size * (SOFTEST + 1) + soft) * sets.length + same[set];
-    if (!own[key]) asked.add(key);
+    const key = rowKey(size, soft, set);
+    if (!own[key] || (mixes && !own[key].mask)) asked.add(key);
     return own[key];
   }
 
-  /** Makes rows that were asked for: `most` of them. */
-  function makeRows(most: number) {
+  /** Makes rows that were asked for: `most` of them, and none once it has been at it for `long` (ms). */
+  function makeRows(most: number, long: number) {
+    const from = performance.now();
     for (const key of asked) {
-      if (most-- <= 0) return;
+      if (most-- <= 0 || performance.now() - from > long) return;
       asked.delete(key);
+      const made = own[key];
+      if (made) {
+        made.mask = maskOf(made);
+        continue;
+      }
       const kind = Math.floor(key / sets.length);
-      const size = sizes!.each[Math.floor(kind / (SOFTEST + 1))];
+      const size = sizes ? sizes.each[Math.floor(kind / (SOFTEST + 1))] : 1;
       const spread = ((kind % (SOFTEST + 1)) / SOFTEST) * BLUR * chh * dpr * size;
-      const row = write([sets[key % sets.length]], size, 1 + spread);
-      own[key] = spread ? { ...row, on: blurred(row.on, spread) } : row;
+      const row = blank(1, size, lens ? 1 + spread : 0);
+      write(row, 0, sets[key % sets.length]);
+      const on = spread ? blurred(row.on, spread) : row.on;
+      own[key] = { ...row, on };
+      if (mixes) own[key].mask = maskOf(own[key]);
       if (spread) row.on.width = 0;
     }
+  }
+
+  /** How much ink each pixel of a row has, to mix its letters in memory just as they are drawn at rest. */
+  function maskOf({ on: row, w, h }: Sheet): Mask {
+    const { data, width: wide } = row.getContext("2d")!.getImageData(0, 0, row.width, row.height);
+    const on = new Uint8Array(wide * h);
+    for (let i = 0; i < on.length; i++) on[i] = data[4 * i + 3];
+    return { on, w, h, wide };
   }
 
   /** A row out of focus: the same ink spread over a disc, by copying it faintly round it. */
@@ -541,6 +608,28 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     ctx.drawImage(on, sign * w, (line + top) * h, w, (foot - top) * h, x - (w * z) / 2, y + (top + down - 0.5) * h * z, w * z, (foot - top) * h * z);
   }
 
+  /** Which piece a place on the canvas is in, given where they meet; one off it is in the nearest. */
+  function pieceAt(meet: number[], x: number) {
+    let k = 0;
+    while (k + 2 < meet.length && meet[k + 1] <= x) k++;
+    return k;
+  }
+
+  /** A letter's strength on the screen, `up` as far as it rolls and `lit` as far as it is lit. */
+  const shade = (s: number, up: number, lit: number, ink: number) => Math.min(1, Math.min(1, 0.03 + 0.97 * s) * (light + (1 - light) * lit) * (ink + (1 - ink) * up));
+
+  /** How letter `i` is painted, as one number: the same as last time, and it needs no painting. 0 is not at all, and -1 always anew: the pointer or a roll has it, or its row isn't made yet. */
+  function likeness(i: number) {
+    if (rise[i] || round[i] || lift[i] || (hot >= 0 && word[i] === hot)) return -1;
+    if (cur[i] < 0.03 || col[i] < firstCol || col[i] > lastCol) return 0;
+    if (!own[rowKey(sizeIx[i], softs[i], setIx[i])]?.mask) return -1;
+    let k = 1 + Math.round(LEVELS * shade(cur[i], 0, 0, inks[i]));
+    k = k * SIZES + sizeIx[i];
+    k = k * (SOFTEST + 1) + softs[i];
+    k = k * sets.length + setIx[i];
+    return k * glyphs.length + signs[i];
+  }
+
   /** Draws letter `i`, as the sign `sign`: at its strength, its size and its sharpness, in its colour, and rolling if it is. */
   function paint(i: number, sign: number) {
     const up = rise[i];
@@ -551,7 +640,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     const [size, soft, ink] = [sizes ? sizes.each[sizeIx[i]] : 1, softs[i], inks[i]];
     // A word that rolls steps forward: up to its line's own size.
     const big = size + Math.max(0, 1 - size) * up;
-    const alpha = Math.min(1, Math.min(1, 0.03 + 0.97 * s) * (isHot ? 1 : light + (1 - light) * lit) * (ink + (1 - ink) * up));
+    const alpha = shade(s, up, isHot ? 1 : lit, ink);
     // On the screen's own pixels: its cell's when every letter is alike; with a lens, the nearest to its middle.
     const x = lens ? Math.round((col[i] + 0.5) * cw * dpr) : Math.round(col[i] * cw * dpr) + sheet.w / 2;
     const y = lens ? Math.round((row[i] + 0.5) * chh * dpr) : Math.round(row[i] * chh * dpr) + sheet.h / 2;
@@ -566,9 +655,9 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     const put = (set: number, share: number, sharp: boolean) => {
       if (share < 0.01) return;
       ctx.globalAlpha = alpha * share;
-      const mine = lens && !(up && sharp) ? rowOf(sizeIx[i], sharp ? 0 : soft, set) : undefined;
+      const mine = (lens || mixes) && !(up && sharp) ? rowOf(sizeIx[i], sharp ? 0 : soft, set) : undefined;
       const from = mine ?? sheet;
-      const [line, z] = [mine ? 0 : set, big / from.size];
+      const [line, z] = [mine ? 0 : sheetRow(set), big / from.size];
       if (!part) return stamp(from, at > 0 && at < STEPS ? reelSign(i, at) : sign, line, x, y, z);
       // On its way round: the sign that goes leaves by the top of its line and the next comes in from below it.
       const tall = Math.min(1, (chh * dpr * from.size) / from.h); // the line's share of the box, which has room round it
@@ -670,8 +759,80 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     return boards.length > 0 || left >= rollTime(1);
   }
 
+  /** The pieces letter `i` may have ink in, called with each until one answers yes; true if one did. */
+  function inPieces(i: number, each: (piece: number) => boolean) {
+    const [left, last] = [Math.floor(Math.max(0, col[i] - spill[0]) / PIECE[0]), Math.floor(Math.min(C - 1, col[i] + spill[0]) / PIECE[0])];
+    const [top, foot] = [Math.floor(Math.max(0, row[i] - spill[1]) / PIECE[1]), Math.floor(Math.min(R - 1, row[i] + spill[1]) / PIECE[1])];
+    for (let r = top; r <= foot; r++) for (let c = left; c <= last; c++) if (each(r * across + c)) return true;
+    return false;
+  }
+
+  /**
+   * Draws the portrait letter by letter; or, where it mixes them and until it is `there`, at rest, only what changed since the
+   * last frame, piece by piece: its letters mixed in memory (ink.ts), and on top of them those the pointer or a roll has.
+   */
+  function drawChanges(there: boolean) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (there || !mixes || !canvas.width || !canvas.height) {
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = colors["--paper"];
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      for (let i = 0; i < N; i++) paint(i, signs[i]);
+      ctx.globalAlpha = 1;
+      return;
+    }
+    pieces.fill(0);
+    let changed = 0;
+    const mark = (piece: number) => {
+      changed += 1 - pieces[piece];
+      pieces[piece] = 1;
+      return false;
+    };
+    for (let i = 0; i < N; i++) {
+      const like = likeness(i);
+      if (like === painted[i] && like >= 0) continue;
+      painted[i] = like;
+      inPieces(i, mark);
+    }
+    if (whole || changed > WHOLE * pieces.length) pieces.fill(1);
+    mixed ??= { px: new Uint32Array(canvas.width * canvas.height), w: canvas.width, h: canvas.height };
+    const to = mixed;
+    let [top, foot] = [to.h, 0];
+    for (let r = 0; r < down; r++)
+      for (let c = 0; c < across; c++) {
+        if (!pieces[r * across + c]) continue;
+        const from = c;
+        while (c + 1 < across && pieces[r * across + c + 1]) c++;
+        for (let y = edges[1][r]; y < edges[1][r + 1]; y++) to.px.fill(paper, y * to.w + edges[0][from], y * to.w + edges[0][c + 1]);
+        [top, foot] = [Math.min(top, edges[1][r]), Math.max(foot, edges[1][r + 1])];
+      }
+    // Those beside a piece reach into it, and in the same order as always: where two meet, the later is on top.
+    const anew = (piece: number) => !!pieces[piece];
+    for (let i = 0; i < N; i++) if (painted[i] > 0 && inPieces(i, anew)) mixLetter(i, to);
+    // From the first line that changed to the last, at once: Safari takes as long over a small part as over a large one.
+    if (foot > top) ctx.putImageData(new ImageData(new Uint8ClampedArray(to.px.buffer as ArrayBuffer, 4 * top * to.w, 4 * (foot - top) * to.w), to.w), 0, top);
+    for (let i = 0; i < N; i++) if (painted[i] < 0) paint(i, signs[i]);
+    ctx.globalAlpha = 1;
+  }
+
+  /** Mixes letter `i` into the pieces that are drawn anew. */
+  function mixLetter(i: number, to: Pixels) {
+    const mask = own[rowKey(sizeIx[i], softs[i], setIx[i])]!.mask!;
+    const x = lens ? Math.round((col[i] + 0.5) * cw * dpr) - mask.w / 2 : Math.round(col[i] * cw * dpr);
+    const y = lens ? Math.round((row[i] + 0.5) * chh * dpr) - mask.h / 2 : Math.round(row[i] * chh * dpr);
+    const strength = shade(cur[i], 0, 0, inks[i]);
+    const [c0, c1] = [pieceAt(edges[0], x), pieceAt(edges[0], x + mask.w - 1)];
+    const [r0, r1] = [pieceAt(edges[1], y), pieceAt(edges[1], y + mask.h - 1)];
+    for (let r = r0; r <= r1; r++)
+      for (let c = c0; c <= c1; c++) {
+        if (!pieces[r * across + c]) continue;
+        mixIn(to, mask, signs[i], x, y, inkOf[setIx[i]], strength, { left: edges[0][c], top: edges[1][r], right: edges[0][c + 1], foot: edges[1][r + 1] });
+      }
+  }
+
   /** Draws the rolling words alone, each on its own piece of the page's paper: everything else is as it was. */
   function drawBoards() {
+    whole = true; // what they were drawn over is drawn again with the rest
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     for (const { word } of boards) {
       const [first, last] = [word[0], word[word.length - 1]];
@@ -714,13 +875,10 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
       nextGlitch = now + 110;
     }
     const sweep = a && glow > 0 ? a.scan : -9;
-    if (lens) for (let i = 0; i < N; i++) rowOf(sizeIx[i], softs[i], setIx[i]);
+    if (lens || mixes) for (let i = 0; i < N; i++) rowOf(sizeIx[i], softs[i], setIx[i]);
     // Covered, it draws four times a second: more of them each time, so it is done with them as soon.
-    makeRows(motion ? (covered ? 5 * ROWS : ROWS) : Infinity);
-
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = colors["--paper"];
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const share = motion ? (covered ? 5 : 1) : Infinity;
+    makeRows(share * ROWS, share * MAKING);
 
     for (let i = 0; i < N; i++) {
       const b = base[i];
@@ -782,14 +940,18 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
           gi = over[i];
         }
       }
-      paint(i, gi);
+      signs[i] = gi;
     }
-    ctx.globalAlpha = 1;
-    lastDraw = now;
-    if (asked.size && motion) moving = true;
-    // At rest: every letter where it is going, the head where it was asked to face, and what it does by itself over.
-    calm =
+    // At rest: every letter where it is going, the head where it was asked to face, and what it does by itself over. The
+    // frame that comes to rest is drawn whole, so what stays is the portrait itself, however it got there.
+    const there =
       !moving && !intro && glow === 0 && !turning() && yaw.at === shownYaw && pitch.at === shownPitch && !(sways() && now - t0 < SETTLE);
+    drawChanges(there);
+    whole = there; // what is drawn at rest isn't in memory
+    lastDraw = now;
+    calm = there && !(asked.size && motion);
+    if (calm) mixed = undefined; // it is as large as the picture
+    if (there && behind < SLOW) mixes = false;
     still = calm && !rolling;
     if (!drawn) {
       drawn = true;
@@ -799,7 +961,17 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
 
   function loop(now: number) {
     raf = 0;
-    if (!visible || document.hidden || !motionOn()) return;
+    const last = before;
+    before = 0; // it is late only for a loop that goes on
+    if (!visible || document.hidden || !motionOn()) {
+      mixed = undefined; // nobody sees it, and it is as large as the picture
+      whole = true;
+      return;
+    }
+    if (last && behind < SLOW) {
+      behind = now - last > LATE[0] && now - last < LATE[1] ? behind + 1 : 0;
+      if (behind === SLOW && !mixes) mixes = whole = reads;
+    }
     const rolling = calm && board(now);
     if (calm && rolling) drawBoards();
     else if (calm) still = true; // nothing has changed since the last frame, and nothing will
@@ -807,7 +979,9 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
       if (now - lastDraw >= COVERED) draw(now, true);
     }
     else if (pointer || now < introUntil || turning() || now - lastDraw > 32) draw(now); // at about 30 fps unless asked for more
-    if (!still) raf = requestAnimationFrame(loop);
+    if (still || destroyed) return; // whoever hears of its first frame may stop it
+    before = now;
+    raf = requestAnimationFrame(loop);
   }
   /** Something may move: the loop draws until it is still again. One that had stopped eases on from now. */
   const kick = () => {
@@ -867,6 +1041,8 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     lastStep = now;
     ended = false;
     introUntil = m ? now + INTRO : 0;
+    mixes = m && reads;
+    whole = true;
     rollFrom = introUntil;
     rollUntil = now + SETTLE;
     nextRoll = 0;
@@ -878,7 +1054,8 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
       cur[i] = m ? 0 : rest(base[i]);
       over[i] = -1;
     }
-    draw(now);
+    // With motion, the first frame is the next: what it took to get here was enough for one step.
+    if (!m) draw(now);
     kick();
   }
 
@@ -960,6 +1137,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
 
   return {
     set(change) {
+      if (destroyed) return;
       const next = {
         light: "light" in change ? lightOf(change.light) : light,
         turns: "turn" in change ? change.turn !== false : turns,
@@ -987,6 +1165,7 @@ export function createWordPortrait(canvas: HTMLCanvasElement, opts: PortraitOpti
     destroy() {
       destroyed = true;
       cancelAnimationFrame(raf);
+      letGo();
       ro.disconnect();
       io.disconnect();
       document.removeEventListener("visibilitychange", kick);

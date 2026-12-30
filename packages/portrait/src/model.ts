@@ -29,6 +29,7 @@ const CROWN = 6; // and the rows at its top that go right across, from side to s
 const SMALLEST = 6; // the fewest rows of a head that is given a side
 // A hollow: what near a letter stands in front of it, as the nose does of the lip under it.
 const HOLLOW = 0.16; // how far round it that is looked for, as a share of the head's width
+const HOLLOW_PARTS = 4; // the pauses it takes to work them out, and one
 const GENTLE = 0.2; // a slope no steeper than this, in depth to a column, overhangs nothing
 const ABOVE = 0.8; // how much more what is above it counts, and less what is below: light comes from above
 const LIT = 0.35; // how much of it counts where the picture is light,
@@ -107,8 +108,9 @@ function around(i: number, R: number, C: number, up: number, side: number, each:
 /**
  * How deep a hollow each of the head's cells lies in, as how much farther back than it is it counts for the lens: under
  * the nose and beside it, in the eyes, under the lip. A dark letter that nothing overhangs, as an eyebrow's, is in none.
+ * It is the longest part of the head to work out, so it pauses on the way.
  */
-function hollows(R: number, C: number, isHead: Uint8Array, b: Float32Array, z: Float32Array, back: number): Float32Array {
+function* hollows(R: number, C: number, isHead: Uint8Array, b: Float32Array, z: Float32Array, back: number): Generator<void, Float32Array> {
   const out = new Float32Array(R * C);
   let [first, last] = [C, 0];
   for (let i = 0; i < R * C; i++) if (isHead[i]) [first, last] = [Math.min(first, i % C), Math.max(last, i % C)];
@@ -124,7 +126,9 @@ function hollows(R: number, C: number, isHead: Uint8Array, b: Float32Array, z: F
       near.push([q, p, GENTLE * far, counts]);
       all += counts;
     }
+  const part = C * Math.ceil(R / HOLLOW_PARTS);
   for (let i = 0; i < R * C; i++) {
+    if (i && i % part === 0) yield;
     if (!isHead[i]) continue;
     const [r, c] = [Math.floor(i / C), i % C];
     let over = 0;
@@ -365,6 +369,14 @@ function check({ depth, behind, back, front, col, row, from, lens }: Shape) {
 
 /** The head's shape: the one given with the grid, or one guessed from the grid alone. */
 export function turnModel(grid: Grid, shape?: Shape): TurnModel {
+  const steps = modelSteps(grid, shape);
+  let r = steps.next();
+  while (!r.done) r = steps.next();
+  return r.value;
+}
+
+/** turnModel(), a part of the head at a time: it pauses after each, so a slow phone can paint in between. */
+export function* modelSteps(grid: Grid, shape?: Shape): Generator<void, TurnModel> {
   const R = grid.rows;
   const C = grid.cols;
   const b = new Float32Array(R * C);
@@ -376,6 +388,7 @@ export function turnModel(grid: Grid, shape?: Shape): TurnModel {
     face[k] = r * C + c;
   });
   const guess = guessed(R, C, b, inFace, face);
+  yield;
   const behind = new Float32Array(R * C).fill(-1);
   const { top, neck, bottom } = guess;
   const far = new Float32Array(R * C);
@@ -420,10 +433,12 @@ export function turnModel(grid: Grid, shape?: Shape): TurnModel {
     return out;
   };
   const even = evened(z);
+  yield;
   const head = surface(R, C, isHead, b, even, shape.col);
+  yield;
   if (shape.lens) {
     // Evened once more: a step left over from the digits would be a hollow of its own.
-    const deep = hollows(R, C, isHead, b, evened(even), shape.back);
+    const deep = yield* hollows(R, C, isHead, b, evened(even), shape.back);
     head.inset = Float32Array.from(head.col, (c, v) => {
       if (head.cover[v]) return deep[head.row[v] * C + c];
       let s = 0;
@@ -431,17 +446,20 @@ export function turnModel(grid: Grid, shape?: Shape): TurnModel {
       around(head.row[v] * C + c, R, C, 1, 1, (j) => isHead[j] && ((s += deep[j]), n++));
       return s / n;
     });
+    yield;
   }
   let tall = 0;
   for (let r = 0; r < R; r++) if (isHead.subarray(r * C, (r + 1) * C).includes(1)) tall++;
+  // A few rows are too small a head to have a side made for it.
+  const sides = tall >= SMALLEST && {
+    side: sideOf(R, C, isHead, b, even, shape.col, 1 / (shape.from ?? Infinity)),
+    under: underOf(R, C, isHead, b, even),
+  };
+  yield;
   return {
     ...common,
     head,
-    // A few rows are too small a head to have a side made for it.
-    ...(tall >= SMALLEST && {
-      side: sideOf(R, C, isHead, b, even, shape.col, 1 / (shape.from ?? Infinity)),
-      under: underOf(R, C, isHead, b, even),
-    }),
+    ...sides,
     share: new Float32Array(R).fill(1),
     cx: shape.col,
     cy: shape.row,

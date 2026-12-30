@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ambient, preparePortrait, SETTLE } from "../src/engine.js";
 import { buildStream, gridRatio, layout, letterList, parseGrid } from "../src/layout.js";
-import { turnModel } from "../src/model.js";
+import { modelSteps, turnModel } from "../src/model.js";
 import { reach, reachSteps } from "../src/turn.js";
 import { bustGrid, bustShape, bustWords } from "./fixtures/bust.js";
 import { ringGrid, ringWords } from "./fixtures/ring.js";
@@ -20,6 +20,33 @@ describe("the portrait's letters, worked out in short steps (a slow phone isn't 
     }
     expect(pauses).toBe(5);
     expect(Array.from(r.value)).toEqual(Array.from(reach(m)));
+  });
+
+  it.each([
+    ["guessed from its grid", undefined],
+    ["given", bustShape],
+    ["given, with its depth of field", { ...bustShape, from: 170, lens: 1.8 }],
+  ])("works out the head's shape in steps too, each of its parts one: %s", (_, shape) => {
+    const g = parseGrid(bustGrid);
+    const steps = modelSteps(g, shape);
+    let pauses = 0;
+    let r = steps.next();
+    while (!r.done) {
+      pauses++;
+      r = steps.next();
+    }
+    expect(pauses).toBeGreaterThanOrEqual(shape?.lens ? 4 : shape ? 3 : 1);
+  });
+
+  it("pauses between the head's shape and its poses, and before the letters", async () => {
+    let pauses = 0;
+    const shape = { ...bustShape, from: 170, lens: 1.8 };
+    await preparePortrait(bustGrid, bustWords, async () => {
+      pauses++;
+    }, () => false, shape);
+    let own = 0;
+    for (const steps = modelSteps(parseGrid(bustGrid), shape); !steps.next().done; ) own++;
+    expect(pauses).toBeGreaterThanOrEqual(own + 5 + 1);
   });
 
   it("prepares the letters with a pause between steps, as many as the steps, and they are the letters worked out at once", async () => {
