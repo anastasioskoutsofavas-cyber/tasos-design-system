@@ -44,6 +44,32 @@ const holes = (page: Page) =>
 const mean = (all: number[]) => all.reduce((sum, part) => sum + part, 0) / all.length;
 
 // The canvas's ink in half cells across and cells down: the face's shape, without its letters.
+/**
+ * How far this picture is from another, at the pixel that differs most: 0 to 255. Chromium draws the same letters to the
+ * same pixels each time. WebKit on Linux rounds them a step up or down once the portrait has gone over from mixing its
+ * letters to copying them, so there a step is the same picture.
+ */
+const apart = async (page: Page, other: string) =>
+  page.evaluate(
+    async (two) => {
+      const [a, b] = await Promise.all(
+        two.map(async (src) => {
+          const image = new Image();
+          image.src = src;
+          await image.decode();
+          const c = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
+          c.getContext("2d")!.drawImage(image, 0, 0);
+          return c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+        }),
+      );
+      let most = a.length === b.length ? 0 : 255;
+      for (let i = 0; i < a.length; i++) most = Math.max(most, Math.abs(a[i] - b[i]));
+      return most;
+    },
+    [await pixels(page), other],
+  );
+const step = () => (test.info().project.name.includes("webkit") ? 1 : 0);
+
 const COLS = 176;
 const ROWS = 54;
 const ink = (page: Page, which = 0) =>
@@ -116,7 +142,7 @@ test.describe("the portrait over time", () => {
     expect(await fills(page)).toBe(drawn);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.clock.runFor(100);
-    expect(await pixels(page)).toBe(rest);
+    expect(await apart(page, rest)).toBeLessThanOrEqual(step());
   });
 
   for (const query of ["", "?lens"])
@@ -263,7 +289,7 @@ test.describe("the portrait over time", () => {
     expect(left, `right ${right}, left ${left}`).toBeLessThanOrEqual(-3);
     await away(page);
     await page.clock.runFor(4000);
-    expect(await pixels(page)).toBe(front);
+    expect(await apart(page, front)).toBeLessThanOrEqual(step());
   });
 
   test("arrives through mixed signs, not typed in the first letter of its words", async ({ page }) => {
@@ -305,7 +331,9 @@ test.describe("the portrait over time", () => {
       await page.clock.runFor(4000);
       const turned = await ink(page);
       expect(shift(front, turned)).toBeGreaterThanOrEqual(4);
-      expect(turned.slice(49 * COLS)).toEqual(front.slice(49 * COLS));
+      // A cell has 24 pixels at most: a step in each is the same shoulder (see apart). A letter gone from it is hundreds.
+      const moved = turned.slice(49 * COLS).map((dark, i) => Math.abs(dark - front[49 * COLS + i]));
+      expect(Math.max(...moved)).toBeLessThanOrEqual(24 * step());
     });
 
   /** The visitor turns the mouse's wheel, over nothing that scrolls. */
@@ -551,7 +579,7 @@ test.describe("the portrait over time", () => {
     expect(await moves()).toBe(true);
     await page.evaluate(() => window.change({ roll: false }));
     await page.clock.runFor(100);
-    expect(await pixels(page)).toBe(rest);
+    expect(await apart(page, rest)).toBeLessThanOrEqual(step());
     expect(await moves()).toBe(false);
   });
 
@@ -561,14 +589,14 @@ test.describe("the portrait over time", () => {
     const front = await pixels(page);
     await open(page, "?shape");
     await page.clock.runFor(7000);
-    expect(await pixels(page)).toBe(front);
+    expect(await apart(page, front)).toBeLessThanOrEqual(step());
     // And once it has turned and come back.
     await page.mouse.move(990, 20);
     await page.clock.runFor(1000);
-    expect(await pixels(page)).not.toBe(front);
+    expect(await apart(page, front)).toBeGreaterThan(100);
     await away(page);
     await page.clock.runFor(4000);
-    expect(await pixels(page)).toBe(front);
+    expect(await apart(page, front)).toBeLessThanOrEqual(step());
   });
 
   test("asked for less motion in the middle of a turn, it faces front at once, and rests", async ({ page }) => {
@@ -615,17 +643,17 @@ test.describe("the portrait over time", () => {
     const front = await pixels(page);
     await page.mouse.move(990, 690);
     await page.clock.runFor(4000);
-    expect(await pixels(page)).not.toBe(front);
+    expect(await apart(page, front)).toBeGreaterThan(100);
     await page.evaluate(() => window.change({ turn: false }));
     await page.clock.runFor(4000);
-    expect(await pixels(page)).toBe(front);
+    expect(await apart(page, front)).toBeLessThanOrEqual(step());
     await page.mouse.move(980, 680);
     await page.clock.runFor(4000);
-    expect(await pixels(page)).toBe(front);
+    expect(await apart(page, front)).toBeLessThanOrEqual(step());
     await page.evaluate(() => window.change({ turn: true }));
     await page.mouse.move(990, 690);
     await page.clock.runFor(4000);
-    expect(await pixels(page)).not.toBe(front);
+    expect(await apart(page, front)).toBeGreaterThan(100);
   });
 
   test("with its turn off it faces front wherever the pointer goes", async ({ page }) => {
