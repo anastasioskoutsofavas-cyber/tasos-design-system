@@ -246,10 +246,25 @@ export const tokens = {
   /** The hero is the window's height, up to `max` px; the portrait always fills it. */
   hero: { max: 840 },
   /**
-   * How long the move from one page to the next takes, in ms, and its easing. Reduced motion sets every duration here
-   * to 0, so they switch off as one.
+   * How long things move and how long words stay, in ms. Reduced motion takes what moves to 0 in the stylesheet: the
+   * page, the kick and the rest. A flash fades where it is, and the beat and the message are time to read, so they stay.
    */
-  motion: { page: 240, ease: "cubic-bezier(0.2, 0, 0, 1)" },
+  motion: {
+    /** The move from one page to the next. */
+    page: 240,
+    /** How that move runs: quick at first, then softly to a stop. */
+    ease: "cubic-bezier(0.2, 0, 0, 1)",
+    /** Something happened here: a light that fades where it is. */
+    flash: 220,
+    /** What was pressed gives way a little, and comes back. */
+    kick: 140,
+    /** The pause between two moments, so that the second one is seen. */
+    beat: 900,
+    /** How long a few passing words stay. A whole sentence stays twice as long. */
+    message: 2600,
+    /** What moves by itself has come to rest by then. */
+    rest: 5000,
+  },
 } as const;
 
 export type Tokens = typeof tokens;

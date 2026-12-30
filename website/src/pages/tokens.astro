@@ -1,9 +1,10 @@
 ---
 // Every token in the stylesheet, in the groups the map has them in: its name, its value, what it is on a wider screen, with
-// motion turned down and in the dark, and the parts that use its group.
+// motion turned down and in the dark, what it means where that needs saying, and the parts that use its group.
 import { cssFile } from "@tasos/tokens";
 import Page from "../layouts/Page.astro";
 import Parts from "../components/Parts.astro";
+import { means } from "../about.js";
 import { groups, system } from "../system.js";
 
 const css = cssFile();
@@ -37,7 +38,7 @@ const rows = (g: (typeof groups)[number]) =>
             {rows(g).map(({ name, value, dark, wider }) => (
               <tr>
                 <th scope="row">--{name}</th>
-                <td>{colour(value) && <i style={over(value, paper)}></i>}{value}{wider && `, ${wider}`}{dark && dark !== value && <span> in the dark {colour(dark) && <i style={over(dark, night)}></i>}{dark}</span>}</td>
+                <td>{colour(value) && <i style={over(value, paper)}></i>}{value}{wider && `, ${wider}`}{dark && dark !== value && <span> in the dark {colour(dark) && <i style={over(dark, night)}></i>}{dark}</span>}{means[name] && <small>{means[name]}</small>}</td>
               </tr>
             ))}
           </tbody>
@@ -69,6 +70,15 @@ const rows = (g: (typeof groups)[number]) =>
     text-align: start;
     vertical-align: top;
     overflow-wrap: anywhere;
+  }
+  /* A meaning is long, and would squeeze its token's name on a phone until it broke in the middle of a word. */
+  tr:has(small) th {
+    white-space: nowrap;
+  }
+  small {
+    display: block;
+    color: var(--color-muted);
+    font-size: inherit;
   }
   i {
     display: inline-block;

@@ -32,3 +32,14 @@ export const about: Record<Part, string> = {
   "work-item": "One piece of work: a line in a list or, where the page shows cards, an element on a table.",
   "work-list": "A list of work, as lines of output or as a periodic table of cards.",
 };
+
+/** What a token means, where its name and its value don't say it. */
+export const means: Record<string, string> = {
+  "motion-page": "The move from one page to the next.",
+  "motion-ease": "How that move runs: quick at first, then softly to a stop.",
+  "motion-flash": "Something happened here: a light that fades where it is.",
+  "motion-kick": "What was pressed gives way a little, and comes back.",
+  "motion-beat": "The pause between two moments, so that the second one is seen.",
+  "motion-message": "How long a few passing words stay. A whole sentence stays twice as long.",
+  "motion-rest": "What moves by itself has come to rest by then.",
+};

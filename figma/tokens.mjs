@@ -175,8 +175,9 @@ export function ownTokens(t) {
   size("claude/spinner/interval", "claude.spinner.interval", t.claude.spinner.interval, NOWHERE, undefined, "Milliseconds.");
   for (const [k, v] of Object.entries(t.claude.think)) size(`claude/think/${k}`, `claude.think.${k}`, v, NOWHERE, undefined, "Milliseconds.");
   size("hero/max", "hero.max", t.hero.max, BOX, "--hero-max");
-  size("motion/page", "motion.page", t.motion.page, NOWHERE, "--motion-page", "Milliseconds.");
-  several(["x1", "y1", "x2", "y2"], "motion/ease", "motion.ease", t.motion.ease, "--motion-ease", "The curve's four numbers, in order.");
+  const { ease, ...times } = t.motion;
+  for (const [k, v] of Object.entries(times)) size(`motion/${k}`, `motion.${k}`, v, NOWHERE, `--motion-${k}`, "Milliseconds.");
+  several(["x1", "y1", "x2", "y2"], "motion/ease", "motion.ease", ease, "--motion-ease", "The curve's four numbers, in order.");
 
   return { variables, skipped };
 
