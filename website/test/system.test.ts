@@ -1,16 +1,18 @@
 // What the map and the tree show is read from the code. These hold it to what the code says.
 import { cases, handBuiltOnly, levels, type Part } from "@tasos/cases";
 import { pascal } from "@tasos/mitosis/parts";
-import { cssFile } from "@tasos/tokens";
+import { SETTLE } from "@tasos/portrait";
+import { cssFile, tokens } from "@tasos/tokens";
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { means } from "../src/about.js";
 import site from "../src/site.json";
 import { SITE, chain, groups, system, type Id } from "../src/system.js";
 
 const node = (part: Part) => system.find((x) => x.part === part)!;
 const parts = Object.keys(cases) as Part[];
 const RANK = { atoms: 0, molecules: 1, organisms: 2 };
-const sorted = (of: Iterable<Id>) => [...of].sort();
+const sorted = <T extends string = Id>(of: Iterable<T>) => [...of].sort();
 
 describe("the system", () => {
   it("has every part that has cases, each with a level and one line about it", () => {
@@ -51,6 +53,18 @@ describe("the system", () => {
     for (const part of ["message", "status", "status-line", "printout"] as const) expect(node(part).tokens, part).toContain("terminal-colours");
     expect(node("footer").tokens).not.toContain("terminal-colours");
     for (const x of system) for (const g of x.tokens) expect(groups.map((y) => y.id)).toContain(g);
+  });
+
+  it("says what each motion token means, and nothing of one that isn't there", () => {
+    const names = [...cssFile().matchAll(/--(motion-[a-z-]+):/g)].map(([, name]) => name);
+    expect(sorted(Object.keys(means))).toEqual(sorted([...new Set(names)]));
+    // An editor shows the same words, from the comment on each token.
+    const code = readFileSync(new URL("../../packages/tokens/src/tokens.ts", import.meta.url), "utf8");
+    for (const [name, words] of Object.entries(means)) expect(code, name).toMatch(new RegExp(`/\\*\\* ${words.replace(/[.?()]/g, "\\$&")} \\*/\\s+${name.slice("motion-".length)}:`));
+  });
+
+  it("has a portrait that rests when the tokens say: it reads no tokens, so its five seconds are its own", () => {
+    expect(SETTLE).toBe(tokens.motion.rest);
   });
 
   it("has every name in the tokens' stylesheet in one group", () => {

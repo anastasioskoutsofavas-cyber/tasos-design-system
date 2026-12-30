@@ -75,10 +75,9 @@ describe("tokens", () => {
     expect(Object.values(tokens.color)).not.toContain("#ff5f57");
   });
 
-  it("times the move between pages: one duration in ms and one easing, the only motion values", () => {
-    expect(tokens.motion).toEqual({ page: 240, ease: "cubic-bezier(0.2, 0, 0, 1)" });
+  it("times what moves and how long words stay, in ms, on one easing", () => {
+    expect(tokens.motion).toEqual({ page: 240, ease: "cubic-bezier(0.2, 0, 0, 1)", flash: 220, kick: 140, beat: 900, message: 2600, rest: 5000 });
   });
-
 });
 
 describe("tokensToCss", () => {
@@ -91,9 +90,14 @@ describe("tokensToCss", () => {
     expect(css).toContain("--color-action:#1d7374;");
   });
 
-  it("writes motion as custom properties, every duration 0ms under reduced motion", () => {
+  it("writes motion as custom properties", () => {
     expect(css).toContain("--motion-page:240ms;--motion-ease:cubic-bezier(0.2, 0, 0, 1);");
-    expect(css).toContain("@media (prefers-reduced-motion:reduce){:root{--motion-page:0ms;}}");
+    expect(css).toContain("--motion-flash:220ms;--motion-kick:140ms;--motion-beat:900ms;--motion-message:2600ms;--motion-rest:5000ms;");
+  });
+
+  it("takes every move to 0ms under reduced motion, and leaves a fade and the time to read as they are", () => {
+    const still = css.match(/@media \(prefers-reduced-motion:reduce\)\{:root\{([^}]*)\}\}/)![1];
+    expect(still).toBe("--motion-page:0ms;--motion-kick:0ms;--motion-rest:0ms;");
   });
 
   it("writes space, radius and weight tokens", () => {

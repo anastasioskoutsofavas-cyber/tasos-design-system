@@ -147,6 +147,20 @@ test("a token's page gives its value at every width, and in the dark", async ({ 
   await expect(row("action-on-dark")).toHaveCount(1);
 });
 
+test("a motion token says what it means, and what it is with motion turned down", async ({ page }) => {
+  await page.goto(`${HOME}tokens/`);
+  const row = (name: string) => page.getByRole("row").filter({ has: page.getByRole("rowheader", { name: `--${name}`, exact: true }) });
+  await expect(row("motion-kick")).toContainText("140ms, with motion turned down 0ms");
+  await expect(row("motion-kick")).toContainText("What was pressed gives way a little, and comes back.");
+  await expect(row("motion-message")).toContainText("2600ms");
+  await expect(row("motion-message")).not.toContainText("turned down");
+  // On a small phone too its name stays in one line, and nothing runs off the side.
+  await page.setViewportSize({ width: 320, height: 640 });
+  const name = page.getByRole("rowheader", { name: "--motion-message", exact: true });
+  expect(await name.evaluate((th) => { const text = document.createRange(); text.selectNodeContents(th); return text.getClientRects().length; })).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test("what the keyboard comes to is never under the bar", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto(HOME);

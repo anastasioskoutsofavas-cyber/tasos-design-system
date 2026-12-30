@@ -1,8 +1,8 @@
 {
  "format": 3,
  "project": "tasos-design-system",
- "version": "1.1.1",
- "commit": "edcb85dcca",
+ "version": "1.2.1",
+ "commit": "be7cb605df",
  "themes": [
   "Light",
   "Dark"
@@ -3023,6 +3023,66 @@
    "css": "--motion-page",
    "code": 240,
    "from": "motion.page",
+   "about": "Milliseconds.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/motion/flash",
+   "collection": "Size and type",
+   "name": "motion/flash",
+   "type": "FLOAT",
+   "value": 220,
+   "css": "--motion-flash",
+   "code": 220,
+   "from": "motion.flash",
+   "about": "Milliseconds.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/motion/kick",
+   "collection": "Size and type",
+   "name": "motion/kick",
+   "type": "FLOAT",
+   "value": 140,
+   "css": "--motion-kick",
+   "code": 140,
+   "from": "motion.kick",
+   "about": "Milliseconds.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/motion/beat",
+   "collection": "Size and type",
+   "name": "motion/beat",
+   "type": "FLOAT",
+   "value": 900,
+   "css": "--motion-beat",
+   "code": 900,
+   "from": "motion.beat",
+   "about": "Milliseconds.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/motion/message",
+   "collection": "Size and type",
+   "name": "motion/message",
+   "type": "FLOAT",
+   "value": 2600,
+   "css": "--motion-message",
+   "code": 2600,
+   "from": "motion.message",
+   "about": "Milliseconds.",
+   "scopes": []
+  },
+  {
+   "key": "Size and type/motion/rest",
+   "collection": "Size and type",
+   "name": "motion/rest",
+   "type": "FLOAT",
+   "value": 5000,
+   "css": "--motion-rest",
+   "code": 5000,
+   "from": "motion.rest",
    "about": "Milliseconds.",
    "scopes": []
   },

@@ -90,6 +90,12 @@ describe("the values that need care", () => {
     expect(["on", "off"].map((n) => find("Size and type", `diagram/dash/${n}`).value)).toEqual([5, 4]);
   });
 
+  test("motion is counted in milliseconds", () => {
+    for (const [n, value] of Object.entries({ page: 240, flash: 220, kick: 140, beat: 900, message: 2600, rest: 5000 })) {
+      expect(find("Size and type", `motion/${n}`), n).toMatchObject({ value, css: `--motion-${n}`, about: "Milliseconds." });
+    }
+  });
+
   test("a round corner, the font and the prompt", () => {
     expect(find("Size and type", "radius/round")).toMatchObject({ value: 9999, code: "50%" });
     expect(find("Size and type", "font/mono").value).toBe("JetBrains Mono");
@@ -110,6 +116,6 @@ describe("the values that need care", () => {
     expect(find("Size and type", "radius/chip").scopes).toEqual(["CORNER_RADIUS"]);
     expect(find("Size and type", "type/body/size").scopes).toEqual(["FONT_SIZE"]);
     expect(find("Size and type", "type/body/line").scopes).toEqual(["LINE_HEIGHT"]);
-    for (const n of ["motion/page", "motion/ease/x1", "diagram/dash/on"]) expect(find("Size and type", n).scopes).toEqual([]);
+    for (const n of ["motion/page", "motion/ease/x1", "motion/kick", "diagram/dash/on"]) expect(find("Size and type", n).scopes).toEqual([]);
   });
 });
