@@ -246,8 +246,8 @@ export const tokens = {
   /** The hero is the window's height, up to `max` px; the portrait always fills it. */
   hero: { max: 840 },
   /**
-   * How long things move and how long words stay, in ms. Reduced motion takes what moves to 0 in the stylesheet: the
-   * page, the kick and the rest. A flash fades where it is, and the beat and the message are time to read, so they stay.
+   * How long things move and how long words stay, in ms. Reduced motion takes what moves to 0 in the stylesheet:
+   * `page`, `kick` and `rest`. `flash` fades where it is, and `beat` and `message` are time to read, so they stay.
    */
   motion: {
     /** The move from one page to the next. */

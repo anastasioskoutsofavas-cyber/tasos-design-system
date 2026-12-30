@@ -120,7 +120,7 @@ Not promised: a part's class names, the markup inside it beyond its `data-part`s
 
 Each release attaches its packages as tarballs. Nothing is published to the npm registry: install a package by its release address. To install several, name them all in one command, so npm takes every `@tasos` package from its tarball.
 
-**`@tasos/tokens`**: the design tokens (colour, type, space, shape and motion), as typed TypeScript, CSS custom properties (`@tasos/tokens/tokens.css`) and JSON (`@tasos/tokens/tokens.json`). The atoms are drawn with these custom properties, so a page that uses them loads `tokens.css` once. Motion is one duration and one easing for the move between pages (`--motion-page`, `--motion-ease`); for a visitor who asks for reduced motion, the duration is 0ms.
+**`@tasos/tokens`**: the design tokens (colour, type, space, shape and motion), as typed TypeScript, CSS custom properties (`@tasos/tokens/tokens.css`) and JSON (`@tasos/tokens/tokens.json`). The atoms are drawn with these custom properties, so a page that uses them loads `tokens.css` once. Motion is the move between pages with its easing (`--motion-page`, `--motion-ease`), and five times for any page: `--motion-flash`, `--motion-kick`, `--motion-beat`, `--motion-message` and `--motion-rest`. For a visitor who asks for reduced motion the stylesheet sets `--motion-page`, `--motion-kick` and `--motion-rest` to 0ms; a fade and the time to read stay.
 
 ```sh
 npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.2.1/tasos-tokens-1.2.1.tgz

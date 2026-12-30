@@ -58,6 +58,9 @@ describe("the system", () => {
   it("says what each motion token means, and nothing of one that isn't there", () => {
     const names = [...cssFile().matchAll(/--(motion-[a-z-]+):/g)].map(([, name]) => name);
     expect(sorted(Object.keys(means))).toEqual(sorted([...new Set(names)]));
+    // An editor shows the same words, from the comment on each token.
+    const code = readFileSync(new URL("../../packages/tokens/src/tokens.ts", import.meta.url), "utf8");
+    for (const [name, words] of Object.entries(means)) expect(code, name).toMatch(new RegExp(`/\\*\\* ${words.replace(/[.?()]/g, "\\$&")} \\*/\\s+${name.slice("motion-".length)}:`));
   });
 
   it("has a portrait that rests when the tokens say: it reads no tokens, so its five seconds are its own", () => {
