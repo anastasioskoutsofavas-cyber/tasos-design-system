@@ -57,6 +57,17 @@
   color: var(--color-action);
 }
 
+/* With forced colours on (Windows High Contrast) the browser paints over both: they take the theme's own. */
+@media (forced-colors: active) {
+  :where(.box:has(.place :is(input, textarea):is(:hover, :focus))) {
+    border-block-color: Highlight;
+  }
+
+  :where(.box:has(.place :is(input, textarea):focus))::before {
+    color: Highlight;
+  }
+}
+
 /*
  * On a touch screen the text field is drawn smaller than it is set, at --field-scale: its place in the box is the
  * drawn size. A field of lines holds two drawn lines at least (a caller growing it sets the place's height as it

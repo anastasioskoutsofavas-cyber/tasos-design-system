@@ -193,6 +193,20 @@ export function attachPrompt(form: HTMLFormElement, options: PromptOptions): () 
     settle();
   }
 
+  /**
+   * A prompt out of view, as it is after a long answer (followLog), comes back whole, with the terminal's last line under
+   * it: a browser brings back only the caret's line. One in view stays where it is.
+   */
+  function show() {
+    const view = scrollerOf(form);
+    if (!view) return;
+    const { top, bottom } = view.getBoundingClientRect();
+    const box = form.getBoundingClientRect();
+    if (box.top >= top && box.bottom <= bottom) return;
+    const end = (form.closest('[data-part="terminal"]') ?? form).getBoundingClientRect().bottom;
+    view.scrollTop += end - bottom + (parseFloat(getComputedStyle(view).paddingBottom) || 0);
+  }
+
   const press = (e: KeyboardEvent) => {
     // WebKit sends the Enter that commits an input method's words after the composition has ended, with key code 229.
     // Its first place, not its target: heard from outside a shadow root, that is the root's own element.
@@ -215,6 +229,7 @@ export function attachPrompt(form: HTMLFormElement, options: PromptOptions): () 
     }
     at += step;
     put(at < sent.length ? sent[at] : draft);
+    show();
   };
   // On the form, not the field: whatever the page has on the field hears a key first, in whichever order they came.
   if (options.keys) options.keys(press);
@@ -233,7 +248,7 @@ export function attachPrompt(form: HTMLFormElement, options: PromptOptions): () 
     },
     on,
   );
-  field.addEventListener("input", () => (growField(field), settle()), on);
+  field.addEventListener("input", () => (growField(field), settle(), show()), on);
   field.addEventListener("focus", settle, on);
   field.addEventListener("blur", settle, on);
   if (memory.draft && !field.value) field.value = memory.draft;
@@ -295,8 +310,8 @@ export function growField(field: HTMLTextAreaElement): void {
 }
 
 /** The element a log scrolls in: the nearest one round it that scrolls, if any but the page does. */
-function scrollerOf(log: HTMLElement): HTMLElement | null {
-  for (let el = log.parentElement; el && el !== document.body; el = el.parentElement)
+function scrollerOf(part: HTMLElement): HTMLElement | null {
+  for (let el = part.parentElement; el && el !== document.body; el = el.parentElement)
     if (/auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
   return null;
 }
@@ -304,7 +319,7 @@ function scrollerOf(log: HTMLElement): HTMLElement | null {
 /**
  * Keeps the end of a terminal in view as its log grows, as Terminal does, but never past the last turn's first line: an
  * answer, or a page printed there, that doesn't fit with the prompt under it shows from its question on, and the prompt
- * is a scroll or a typed letter away. A spinner turning moves nothing.
+ * is a scroll or a typed letter away (attachPrompt). A spinner turning moves nothing.
  */
 export function followLog(log: HTMLElement): () => void {
   const seen = new MutationObserver((changes) => {
