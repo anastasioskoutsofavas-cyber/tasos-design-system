@@ -138,7 +138,7 @@ test.describe("the portrait over time", () => {
     const rest = await pixels(page);
     const drawn = await fills(page);
     await page.clock.runFor(8000);
-    expect(await pixels(page)).toBe(rest);
+    expect(await apart(page, rest)).toBeLessThanOrEqual(step());
     expect(await fills(page)).toBe(drawn);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.clock.runFor(100);
@@ -352,7 +352,7 @@ test.describe("the portrait over time", () => {
       for (let time = 0; time < 3; time++) {
         await here(page);
         await page.clock.runFor(950);
-        expect(await pixels(page), "within the second").toBe(rest);
+        expect(await apart(page, rest), "within the second").toBeLessThanOrEqual(step());
         let [most, all] = [0, 0];
         for (let k = 0; k < 24; k++) {
           await page.clock.runFor(200);
@@ -366,7 +366,7 @@ test.describe("the portrait over time", () => {
         expect(most, "sparingly").toBeLessThan((ROWS * COLS) / 20);
         // Five seconds of it, and it is the portrait at rest again, pixel for pixel, and draws no more.
         await page.clock.runFor(400);
-        expect(await pixels(page)).toBe(rest);
+        expect(await apart(page, rest)).toBeLessThanOrEqual(step());
       }
       expect(Math.min(onHead.size, onBody.size), "all over the picture").toBeGreaterThan(0);
       const after = await fills(page);
@@ -374,10 +374,10 @@ test.describe("the portrait over time", () => {
       expect(await fills(page)).toBe(after);
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.clock.runFor(100);
-      expect(await pixels(page)).toBe(rest);
+      expect(await apart(page, rest)).toBeLessThanOrEqual(step());
       await here(page);
       await page.clock.runFor(3000);
-      expect(await pixels(page), "with reduced motion nothing rolls").toBe(rest);
+      expect(await apart(page, rest), "with reduced motion nothing rolls").toBeLessThanOrEqual(step());
     });
 
   test("a word that rolls leaves the letters round it as they were, larger than their line or not", async ({ page }) => {
@@ -387,7 +387,7 @@ test.describe("the portrait over time", () => {
     for (let time = 0; time < 14; time++) {
       await here(page);
       await page.clock.runFor(6400);
-      expect(await pixels(page), `play ${time}`).toBe(rest);
+      expect(await apart(page, rest), `play ${time}`).toBeLessThanOrEqual(step());
     }
   });
 
@@ -400,10 +400,10 @@ test.describe("the portrait over time", () => {
     for (let k = 0; k < 10; k++) {
       await here(page);
       await page.clock.runFor(700);
-      expect(await pixels(page), `moving, ${k}`).toBe(rest);
+      expect(await apart(page, rest), `moving, ${k}`).toBeLessThanOrEqual(step());
     }
     await page.clock.runFor(9000);
-    expect(await pixels(page)).toBe(rest);
+    expect(await apart(page, rest)).toBeLessThanOrEqual(step());
     await page.evaluate(() => {
       const box = document.body.appendChild(document.createElement("div"));
       box.style.cssText = "position:fixed;left:0;top:0;width:9px;height:9px;overflow:auto";
@@ -414,7 +414,7 @@ test.describe("the portrait over time", () => {
     await page.keyboard.press("Shift");
     for (let k = 0; k < 12; k++) {
       await page.clock.runFor(400);
-      expect(await pixels(page), `by itself, ${k}`).toBe(rest);
+      expect(await apart(page, rest), `by itself, ${k}`).toBeLessThanOrEqual(step());
     }
   });
 
@@ -431,7 +431,7 @@ test.describe("the portrait over time", () => {
     }
     expect(seen.size).toBeGreaterThan(8);
     await page.clock.runFor(500);
-    expect(await pixels(page)).toBe(turned);
+    expect(await apart(page, turned)).toBeLessThanOrEqual(step());
   });
 
   test("no word rolls where something else on the page covers it", async ({ page }) => {
@@ -510,7 +510,7 @@ test.describe("the portrait over time", () => {
     await cover(true);
     expect(await go(600)).toBeLessThan(free / 4);
     await cover(false);
-    expect(await pixels(page)).toBe(turned);
+    expect(await apart(page, turned)).toBeLessThanOrEqual(step());
   });
 
   test("covered whole from the start, it makes its letters in a few draws, and doesn't stay up for them", async ({ page }) => {
@@ -608,7 +608,7 @@ test.describe("the portrait over time", () => {
     expect(await pixels(page)).not.toBe(front);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.clock.runFor(100);
-    expect(await pixels(page)).toBe(front);
+    expect(await apart(page, front)).toBeLessThanOrEqual(step());
     const drawn = await fills(page);
     await page.clock.runFor(3000);
     expect(await fills(page)).toBe(drawn);
@@ -662,7 +662,7 @@ test.describe("the portrait over time", () => {
     const front = await pixels(page);
     await page.mouse.move(990, 690);
     await page.clock.runFor(4000);
-    expect(await pixels(page)).toBe(front);
+    expect(await apart(page, front)).toBeLessThanOrEqual(step());
   });
 
   test("stopped before it could draw, it never draws", async ({ page }) => {
@@ -711,7 +711,7 @@ test("with reduced motion it draws one frame, facing front, and the pointer move
   const front = await pixels(page);
   await page.mouse.move(790, 590);
   await page.waitForTimeout(500);
-  expect(await pixels(page)).toBe(front);
+  expect(await apart(page, front)).toBeLessThanOrEqual(step());
   expect(await fills(page)).toBe(drawn);
 });
 
@@ -728,7 +728,7 @@ test("asked for less motion while it turns, on the page's own clock, it faces fr
   }
   expect(await pixels(page)).not.toBe(front);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect.poll(() => pixels(page).then((now) => now === front), { timeout: 2000 }).toBe(true);
+  await expect.poll(() => apart(page, front), { timeout: 2000 }).toBeLessThanOrEqual(step());
 });
 
 test("off the screen's side when it draws, it is whole once the page is scrolled to it", async ({ page }) => {

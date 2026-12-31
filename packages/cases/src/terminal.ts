@@ -53,6 +53,9 @@ export const terminal: Case[] = [
 
 /** A made-up gardener's answers, for the pages where a terminal is used: each line tries one way an answer can come. */
 export function gardener(line: string): TerminalReply | null | Promise<TerminalReply | null> {
+  // "80 words" is answered with eighty of them: an answer as tall as a test needs.
+  const words = /^(\d+) words$/.exec(line);
+  if (words) return { text: Array.from({ length: Number(words[1]) }, (_, i) => `leaf${i + 1}`).join(" ") };
   const later = <T>(ms: number, then: () => T) => new Promise<T>((r) => setTimeout(() => r(then()), ms));
   switch (line) {
     case "nothing":

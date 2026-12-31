@@ -39,6 +39,36 @@
 }
 
 /*
+ * Under a pointer the box shows that it is a field, as a card shows that it is a link: its lines in the action colour.
+ * Only over the field itself, where a press starts typing. A touch screen, where a press would leave it on, has none.
+ */
+@media (hover: hover) {
+  :where(.box:has(.place :is(input, textarea):hover)) {
+    border-block-color: var(--color-action);
+  }
+}
+
+/* In use, by pointer, finger or key: the ❯ too, for as long as the field has the focus. */
+:where(.box:has(.place :is(input, textarea):focus)) {
+  border-block-color: var(--color-action);
+}
+
+:where(.box:has(.place :is(input, textarea):focus))::before {
+  color: var(--color-action);
+}
+
+/* With forced colours on (Windows High Contrast) the browser paints over both: they take the theme's own. */
+@media (forced-colors: active) {
+  :where(.box:has(.place :is(input, textarea):is(:hover, :focus))) {
+    border-block-color: Highlight;
+  }
+
+  :where(.box:has(.place :is(input, textarea):focus))::before {
+    color: Highlight;
+  }
+}
+
+/*
  * On a touch screen the text field is drawn smaller than it is set, at --field-scale: its place in the box is the
  * drawn size. A field of lines holds two drawn lines at least (a caller growing it sets the place's height as it
  * grows); a one-line field holds one, and the set field spills past it unseen.

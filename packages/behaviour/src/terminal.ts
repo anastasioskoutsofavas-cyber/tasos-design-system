@@ -193,6 +193,20 @@ export function attachPrompt(form: HTMLFormElement, options: PromptOptions): () 
     settle();
   }
 
+  /**
+   * A prompt out of view, as it is after a long answer (followLog), comes back whole, with the terminal's last line under
+   * it: a browser brings back only the caret's line. One in view stays where it is.
+   */
+  function show() {
+    const view = scrollerOf(form);
+    if (!view) return;
+    const { top, bottom } = view.getBoundingClientRect();
+    const box = form.getBoundingClientRect();
+    if (box.top >= top && box.bottom <= bottom) return;
+    const end = (form.closest('[data-part="terminal"]') ?? form).getBoundingClientRect().bottom;
+    view.scrollTop += end - bottom + (parseFloat(getComputedStyle(view).paddingBottom) || 0);
+  }
+
   const press = (e: KeyboardEvent) => {
     // WebKit sends the Enter that commits an input method's words after the composition has ended, with key code 229.
     // Its first place, not its target: heard from outside a shadow root, that is the root's own element.
@@ -215,6 +229,7 @@ export function attachPrompt(form: HTMLFormElement, options: PromptOptions): () 
     }
     at += step;
     put(at < sent.length ? sent[at] : draft);
+    show();
   };
   // On the form, not the field: whatever the page has on the field hears a key first, in whichever order they came.
   if (options.keys) options.keys(press);
@@ -233,7 +248,7 @@ export function attachPrompt(form: HTMLFormElement, options: PromptOptions): () 
     },
     on,
   );
-  field.addEventListener("input", () => (growField(field), settle()), on);
+  field.addEventListener("input", () => (growField(field), settle(), show()), on);
   field.addEventListener("focus", settle, on);
   field.addEventListener("blur", settle, on);
   if (memory.draft && !field.value) field.value = memory.draft;
@@ -295,15 +310,16 @@ export function growField(field: HTMLTextAreaElement): void {
 }
 
 /** The element a log scrolls in: the nearest one round it that scrolls, if any but the page does. */
-function scrollerOf(log: HTMLElement): HTMLElement | null {
-  for (let el = log.parentElement; el && el !== document.body; el = el.parentElement)
+function scrollerOf(part: HTMLElement): HTMLElement | null {
+  for (let el = part.parentElement; el && el !== document.body; el = el.parentElement)
     if (/auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
   return null;
 }
 
 /**
- * Keeps the end of a terminal in view as its log grows, as Terminal does. A page printed there that is taller than
- * the view shows from its first line instead, as a page opens at its top. A spinner turning moves nothing.
+ * Keeps the end of a terminal in view as its log grows, as Terminal does, but never past the last turn's first line: an
+ * answer, or a page printed there, that doesn't fit with the prompt under it shows from its question on, and the prompt
+ * is a scroll or a typed letter away (attachPrompt). A spinner turning moves nothing.
  */
 export function followLog(log: HTMLElement): () => void {
   const seen = new MutationObserver((changes) => {
@@ -311,11 +327,11 @@ export function followLog(log: HTMLElement): () => void {
     if (changes.every((c) => element(c.target)?.closest('[data-part="status"]'))) return;
     const view = scrollerOf(log);
     if (!view) return;
+    const end = view.scrollHeight - view.clientHeight;
     const last = log.lastElementChild;
-    if (last instanceof HTMLElement && last.querySelector('[data-part="printout"]') && last.offsetHeight > view.clientHeight) {
-      const pad = parseFloat(getComputedStyle(view).paddingTop) || 0;
-      view.scrollTop += last.getBoundingClientRect().top - view.getBoundingClientRect().top - pad;
-    } else view.scrollTop = view.scrollHeight;
+    const pad = parseFloat(getComputedStyle(view).paddingTop) || 0;
+    const top = last ? view.scrollTop + last.getBoundingClientRect().top - view.getBoundingClientRect().top - pad : end;
+    view.scrollTop = Math.min(end, top);
   });
   seen.observe(log, { childList: true, subtree: true });
   return () => seen.disconnect();

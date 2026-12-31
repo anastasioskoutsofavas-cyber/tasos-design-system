@@ -47,6 +47,21 @@ for (const [scheme, ground] of themes) {
       });
 
     for (const [framework, url] of Object.entries(every))
+      test(`a field shows a pointer over it, and that it is in use: ${framework}`, async ({ page }) => {
+        await page.goto(url("input-box/typed"));
+        const box = page.locator('[data-part="input-box"]');
+        const look = () => box.evaluate((b) => [getComputedStyle(b).borderTopColor, getComputedStyle(b, "::before").color]);
+        await expect(box).toBeVisible();
+        const [line, prompt] = await look();
+        await box.locator("textarea").hover();
+        await expect.poll(async () => (await look())[0]).not.toBe(line);
+        const [on, still] = await look();
+        expect(still).toBe(prompt);
+        await box.locator("textarea").focus();
+        await expect.poll(look).toEqual([on, on]);
+      });
+
+    for (const [framework, url] of Object.entries(every))
       test(`a flow keeps its arrows, a wide diagram's lines are the theme's, and the cursor is there: ${framework}`, async ({ page }) => {
         for (const name of ["flow/flow", "flow/logged"]) {
           await page.goto(url(name));

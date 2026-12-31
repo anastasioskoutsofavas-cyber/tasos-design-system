@@ -8,7 +8,7 @@ export const about: Record<Part, string> = {
   flow: "A few chips in a row with arrows between them, for a flow short enough to read in a line.",
   footer: "A page's last lines, as a terminal's: a command with its comment, then the status line.",
   glyph: "One of the terminal's marks, such as ● or ❯, in the colour of the text around it.",
-  "input-box": "The place to type: a grey rule above and below, and the prompt at its start.",
+  "input-box": "The place to type: two grey rules and a prompt, which light up while the field is in use.",
   key: "A key's name, as a terminal writes one in the middle of a sentence.",
   legend: "What each mark in a diagram means. It lists only the marks that the diagram draws.",
   lights: "A window's three lights, in outline. They close nothing, so screen readers skip them.",

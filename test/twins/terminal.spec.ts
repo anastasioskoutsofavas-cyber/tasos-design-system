@@ -1,5 +1,5 @@
 // A terminal on a page, in both frameworks: asked and answered from the keyboard, read by a screen reader, drawn as
-// text, and following its own end.
+// text, and showing an answer from its first line and the prompt as it is typed in.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import type { TerminalReply, TerminalStore } from "@tasos/behaviour";
@@ -169,6 +169,75 @@ for (const [framework, url] of pages) {
       const left = () =>
         page.locator('[data-part="window-body"]').evaluate((b) => [b.scrollHeight > b.clientHeight, b.scrollHeight - b.clientHeight - b.scrollTop < 2]);
       await expect.poll(left).toEqual([true, true]);
+    });
+
+    // From an answer that fits with the prompt under it to one taller than the window, and the lengths between: there
+    // the answer fits alone, and its first line went out of view all the same.
+    test("an answer shows from its question on, however long it is, and the end is in view where both fit", async ({ page }) => {
+      const at: { top: number; left: number }[] = [];
+      for (const n of [5, 60, 90, 120, 150, 180, 240, 400]) {
+        await ask(page, `${n} words`);
+        await expect(turns(page).last()).toContainText(`leaf${n}`);
+        await expect(turns(page).last().locator('[data-part="status"]')).toHaveCount(0);
+        at.push(
+          await page.locator('[data-part="window-body"]').evaluate(async (b) => {
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const pad = parseFloat(getComputedStyle(b).paddingTop);
+            const turn = [...b.querySelectorAll('[data-part="terminal-turn"]')].at(-1)!;
+            return {
+              top: Math.round(turn.getBoundingClientRect().top - b.getBoundingClientRect().top - pad),
+              left: Math.round(b.scrollHeight - b.clientHeight - b.scrollTop),
+            };
+          }),
+        );
+      }
+      // Its first line is never above the view, and it is lower only where the end is in view.
+      for (const { top, left } of at) {
+        expect(top, JSON.stringify(at)).toBeGreaterThanOrEqual(-1);
+        expect(Math.min(top, left), JSON.stringify(at)).toBeLessThanOrEqual(1);
+      }
+      // Both happened: a short answer with the end in view, a long one from its top.
+      expect(at[0].left).toBeLessThanOrEqual(1);
+      expect(at.at(-1)!.left).toBeGreaterThan(1);
+    });
+
+    // A browser brings only the caret's line into view by itself: the rest of the box, and the status line, stayed below.
+    for (const [how, key] of [["a letter typed", "a"], ["a line brought back with ↑", "ArrowUp"]] as const)
+      test(`after a long answer the prompt is out of view, and ${how} shows all of it`, async ({ page }) => {
+        await ask(page, "400 words");
+        await expect(turns(page).last()).toContainText("leaf400");
+        const left = () => page.locator('[data-part="window-body"]').evaluate((b) => Math.round(b.scrollHeight - b.clientHeight - b.scrollTop));
+        await expect.poll(left).toBeGreaterThan(100);
+        await page.keyboard.press(key);
+        await expect(field(page)).toHaveValue(key === "a" ? "a" : "400 words");
+        await expect.poll(left).toBeLessThanOrEqual(1);
+        await expect(field(page)).toBeInViewport({ ratio: 1 });
+      });
+
+    test("typing moves nothing while the prompt is in view, and shows no more than the terminal where more is under it", async ({ page }) => {
+      const body = page.locator('[data-part="window-body"]');
+      const at = () =>
+        body.evaluate((b) => {
+          const bottom = (el: Element) => Math.round(el.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom);
+          return { scrolled: Math.round(b.scrollTop), terminal: bottom(b.querySelector('[data-part="terminal"]')!) };
+        });
+      // A window just tall enough for the prompt: what is under it is cut off, and stays so.
+      await body.evaluate((b) => {
+        const form = b.querySelector("form")!.getBoundingClientRect();
+        b.style.height = `${form.bottom - b.getBoundingClientRect().top + 4}px`;
+        b.append(Object.assign(document.createElement("div"), { style: "height: 3000px" }));
+      });
+      await field(page).focus();
+      await page.keyboard.type("ab");
+      await expect(field(page)).toHaveValue("ab");
+      expect((await at()).scrolled).toBe(0);
+      await ask(page, "400 words");
+      await expect(turns(page).last()).toContainText("leaf400");
+      await expect.poll(async () => (await at()).terminal).toBeGreaterThan(100);
+      await page.keyboard.type("a");
+      await expect(field(page)).toBeInViewport({ ratio: 1 });
+      // The terminal's end is at the view's, give or take the window's own padding.
+      await expect.poll(async () => Math.abs((await at()).terminal)).toBeLessThan(24);
     });
   });
 }
