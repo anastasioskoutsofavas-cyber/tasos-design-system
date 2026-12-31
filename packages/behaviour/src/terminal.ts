@@ -302,8 +302,9 @@ function scrollerOf(log: HTMLElement): HTMLElement | null {
 }
 
 /**
- * Keeps the end of a terminal in view as its log grows, as Terminal does. A page printed there that is taller than
- * the view shows from its first line instead, as a page opens at its top. A spinner turning moves nothing.
+ * Keeps the end of a terminal in view as its log grows, as Terminal does, but never past the last turn's first line: an
+ * answer, or a page printed there, that doesn't fit with the prompt under it shows from its question on, and the prompt
+ * is a scroll or a typed letter away. A spinner turning moves nothing.
  */
 export function followLog(log: HTMLElement): () => void {
   const seen = new MutationObserver((changes) => {
@@ -311,11 +312,11 @@ export function followLog(log: HTMLElement): () => void {
     if (changes.every((c) => element(c.target)?.closest('[data-part="status"]'))) return;
     const view = scrollerOf(log);
     if (!view) return;
+    const end = view.scrollHeight - view.clientHeight;
     const last = log.lastElementChild;
-    if (last instanceof HTMLElement && last.querySelector('[data-part="printout"]') && last.offsetHeight > view.clientHeight) {
-      const pad = parseFloat(getComputedStyle(view).paddingTop) || 0;
-      view.scrollTop += last.getBoundingClientRect().top - view.getBoundingClientRect().top - pad;
-    } else view.scrollTop = view.scrollHeight;
+    const pad = parseFloat(getComputedStyle(view).paddingTop) || 0;
+    const top = last ? view.scrollTop + last.getBoundingClientRect().top - view.getBoundingClientRect().top - pad : end;
+    view.scrollTop = Math.min(end, top);
   });
   seen.observe(log, { childList: true, subtree: true });
   return () => seen.disconnect();

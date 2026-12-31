@@ -170,6 +170,36 @@ for (const [framework, url] of pages) {
         page.locator('[data-part="window-body"]').evaluate((b) => [b.scrollHeight > b.clientHeight, b.scrollHeight - b.clientHeight - b.scrollTop < 2]);
       await expect.poll(left).toEqual([true, true]);
     });
+
+    // From an answer that fits with the prompt under it to one taller than the window, and the lengths between: there
+    // the answer fits alone, and its first line went out of view all the same.
+    test("an answer shows from its question on, however long it is, and the end is in view where both fit", async ({ page }) => {
+      const at: { top: number; left: number }[] = [];
+      for (const n of [5, 60, 90, 120, 150, 180, 240, 400]) {
+        await ask(page, `${n} words`);
+        await expect(turns(page).last()).toContainText(`leaf${n}`);
+        await expect(turns(page).last().locator('[data-part="status"]')).toHaveCount(0);
+        at.push(
+          await page.locator('[data-part="window-body"]').evaluate(async (b) => {
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const pad = parseFloat(getComputedStyle(b).paddingTop);
+            const turn = [...b.querySelectorAll('[data-part="terminal-turn"]')].at(-1)!;
+            return {
+              top: Math.round(turn.getBoundingClientRect().top - b.getBoundingClientRect().top - pad),
+              left: Math.round(b.scrollHeight - b.clientHeight - b.scrollTop),
+            };
+          }),
+        );
+      }
+      // Its first line is never above the view, and it is lower only where the end is in view.
+      for (const { top, left } of at) {
+        expect(top, JSON.stringify(at)).toBeGreaterThanOrEqual(-1);
+        expect(Math.min(top, left), JSON.stringify(at)).toBeLessThanOrEqual(1);
+      }
+      // Both happened: a short answer with the end in view, a long one from its top.
+      expect(at[0].left).toBeLessThanOrEqual(1);
+      expect(at.at(-1)!.left).toBeGreaterThan(1);
+    });
   });
 }
 
