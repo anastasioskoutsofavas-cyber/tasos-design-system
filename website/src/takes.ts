@@ -33,6 +33,7 @@ const tells: Partial<Record<Part, Record<string, { detail: string; about: string
   printout: { "tds:show": { detail: "{ page: string; label: string }", about: "Tells the page that a name which acts was picked. Unless a listener cancels it, the browser goes to that page." } },
   terminal: { "tds:ask": { detail: "{ line: string; reply(answer): void }", about: "Tells the page what was asked. Its listener answers with `reply({ text, tone, links })`, now or with a promise, or with null for a line that only did something." } },
   "view-switch": { "tds:view": { detail: "{ value: string }", about: "Tells the page that a view was picked. The page decides what it changes." } },
+  filter: { "tds:filter": { detail: "{ value: string }", about: "Tells the page that a word was chosen: its value, or an empty one for all. The page decides what it leaves." } },
   window: { "tds:window": { detail: "the window's state", about: "Tells the page of each change: moved, resized, folded, filling the screen, put away." } },
 };
 

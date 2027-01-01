@@ -158,7 +158,7 @@ describe("tokensToCss", () => {
 
 describe("dark mode, and Claude Code's colours and glyphs", () => {
   it("has Claude Code's colours, each readable: the light shade on white, the dark one on the window and the pane in both modes", () => {
-    expect(Object.keys(tokens.ansi)).toEqual(["purple", "green", "yellow", "cyan", "pink", "red", "blue"]);
+    expect(Object.keys(tokens.ansi)).toEqual(["purple", "green", "yellow", "cyan", "pink", "red", "blue", "orange"]);
     for (const [name, c] of Object.entries(tokens.ansi)) {
       expect(contrast(c.light, tokens.color.paper), `${name} on white`).toBeGreaterThanOrEqual(4.5);
       for (const bg of [tokens.color.editor, tokens.dark.paper, tokens.dark.editor]) {
@@ -174,6 +174,7 @@ describe("dark mode, and Claude Code's colours and glyphs", () => {
       "design-system": "yellow",
       website: "blue",
       branding: "pink",
+      award: "orange",
     });
   });
 

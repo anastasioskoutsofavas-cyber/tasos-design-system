@@ -1,0 +1,35 @@
+---
+// A work table whose page can narrow it, and show it as rows or as cards. The React twin page draws the same
+// (test/page/main.tsx, ?probe=work-table).
+import { cases } from "@tasos/cases";
+import WorkTable from "@tasos/astro/WorkTable.astro";
+import "@tasos/cases/frame.css";
+
+const { items } = cases["work-table"].find((c) => c.name === "cards")!.props as any;
+/** The sample work three times over: enough of it for three rows of cards on the widest page. */
+const plenty = [1, 2, 3].flatMap((time) => items.map((item: any) => ({ ...item, key: `${item.key}-${time}`, group: `${item.group} ${time}` })));
+---
+<html lang="en" data-work-view="cards">
+  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>A work table</title></head>
+  <body>
+    <button type="button" data-narrow>narrow</button>
+    <button type="button" data-all>all</button>
+    <button type="button" data-view>view</button>
+    <WorkTable items={plenty} />
+    <script>
+      import { narrowTable } from "@tasos/behaviour";
+
+      const table = document.querySelector<HTMLElement>("[data-part='work-table']")!;
+      const on = (button: string, act: () => void) => document.querySelector(`[${button}]`)!.addEventListener("click", act);
+      const website = (piece: HTMLElement) => piece.querySelector("[data-type='website']") !== null;
+      on("data-narrow", () => void narrowTable(table, website));
+      on("data-all", () => void narrowTable(table, () => true));
+      // One piece of each time the sample is drawn, by where its name leads.
+      Object.assign(window, { keep: (href: string) => narrowTable(table, (piece) => piece.querySelector(`[href="${href}"]`) !== null) });
+      on("data-view", () => {
+        const page = document.documentElement;
+        page.dataset.workView = page.dataset.workView === "cards" ? "list" : "cards";
+      });
+    </script>
+  </body>
+</html>

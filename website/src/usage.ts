@@ -151,11 +151,12 @@ export function usage(part: Part, c: Case, framework: Framework, file: string = 
     attributes.unshift("store={store}");
   }
 
-  // A view switch says which view was pressed, and the page keeps it.
-  const keeps = part === "view-switch" && framework !== "astro";
+  // A view switch or a filter says what was pressed, and the page keeps it. A filter given none starts with all.
+  const keeps = (part === "view-switch" || part === "filter") && framework !== "astro";
+  const start = literal(c.props.value ?? "");
   if (keeps) {
-    const start = literal(c.props.value);
-    attributes.splice(Object.keys(c.props).indexOf("value"), 1, ...{ react: ["value={value}", "onChange={setValue}"], vue: [':value="value"', '@change="value = $event"'], svelte: ["{value}", "onChange={(next) => (value = next)}"], angular: ['[value]="value()"', '[onChange]="change"'] }[framework]);
+    const at = Object.keys(c.props).indexOf("value");
+    attributes.splice(at < 0 ? attributes.length : at, at < 0 ? 0 : 1, ...{ react: ["value={value}", "onChange={setValue}"], vue: [':value="value"', '@change="value = $event"'], svelte: ["{value}", "onChange={(next) => (value = next)}"], angular: ['[value]="value()"', '[onChange]="change"'] }[framework]);
     if (framework === "vue") constants.push(`const value = ref(${start});`);
     if (framework === "svelte") constants.push(`let value = $state(${start});`);
     if (framework === "angular") constants.push(`value = signal(${start});\nchange = (next: string) => this.value.set(next);`);
@@ -185,7 +186,7 @@ export function usage(part: Part, c: Case, framework: Framework, file: string = 
     case "astro":
       return `---\n${script}\n---\n${drawn}\n${asks ? '\n<script>\n  document.addEventListener("tds:ask", (event) => {\n    const { line, reply } = (event as CustomEvent).detail;\n    reply({ text: `You said ${line}.` });\n  });\n</script>\n' : ""}`;
     case "react":
-      if (keeps) return `${script}\n\nexport function Example() {\n  const [value, setValue] = useState(${literal(c.props.value)});\n  return (\n${indent(drawn, 4)}\n  );\n}\n`;
+      if (keeps) return `${script}\n\nexport function Example() {\n  const [value, setValue] = useState(${start});\n  return (\n${indent(drawn, 4)}\n  );\n}\n`;
       return `${script}\n\nexport const Example = () => (\n${indent(drawn, 2)}\n);\n`;
     case "vue":
       return `<script setup>\n${script}\n</script>\n\n<template>\n${indent(drawn, 2)}\n</template>\n`;

@@ -1,0 +1,362 @@
+---
+// Words that narrow a list, one at a time: a line for each kind of word, each word in its type's colour or the grey, the
+// one chosen underlined. Scrolled past, they fold into one thin line under whatever is fixed above, whose button brings
+// them down again; where there is no room for the lines, that one line stands from the start. It keeps its own choice and
+// tells the page with `tds:filter`, a bubbling event whose detail is `{ value }`, empty for all: the page decides what a
+// word leaves. Put it first in the element that holds the list: the folded line stays as long as that element shows. What
+// stands at the other end of the line, as a view switch does, goes in the default slot.
+import type { WorkType } from "@tasos/tokens";
+
+/** One word of a filter: its value, told to the page, its label, shown, and its type of work, for its colour. */
+export type FilterWord = { value: string; label: string; type?: WorkType };
+
+interface Props {
+  /** The words, a line for each kind of word, in order. */
+  lines: readonly (readonly FilterWord[])[];
+  /** The value of the word chosen first, empty for all. */
+  value?: string;
+  /** The first word, which brings everything back. */
+  all?: string;
+  /** The group's name, as screen readers hear it. */
+  label?: string;
+  class?: string;
+}
+
+const { lines, value = "", all = "all", label = "Show", class: className } = Astro.props;
+const chosen = lines.flat().find((word) => word.value === value);
+const drawn: readonly (readonly FilterWord[])[] = lines.map((line, i) => (i === 0 ? [{ value: "", label: all }, ...line] : line));
+const id = `filter-${crypto.randomUUID().slice(0, 8)}`;
+---
+<div class:list={["tds-filter", className]} data-part="filter" data-narrowed={chosen ? "" : undefined}
+  ><button type="button" aria-expanded="false" aria-controls={id} class="tds-filter-menu" data-part="filter-menu"
+    ><span class="tds-filter-sign" data-part="filter-sign" aria-hidden="true">❯</span><span class="tds-filter-hidden">{label}: </span><span
+      class="tds-filter-chosen"
+      data-kind={chosen?.type}
+      data-part="filter-chosen">{chosen?.label ?? all}</span></button
+  ><div role="group" aria-label={label} id={id} class="tds-filter-words" data-part="filter-words"
+    ><div class="tds-filter-clip"><div class="tds-filter-lines">{drawn.map((line) => (
+      <div class="tds-filter-line" data-part="filter-line">{line.map((word) => (
+        <button
+          type="button"
+          aria-pressed={word.value === value ? "true" : "false"}
+          data-value={word.value}
+          data-kind={word.type}
+          class="tds-filter-word"
+          data-part="filter-word">{word.label}</button>
+      ))}</div>
+    ))}</div></div></div
+  >{Astro.slots.has("default") && <div class="tds-filter-end" data-part="filter-end"><slot /></div>}</div
+>
+
+<style is:global>
+  /*
+   * A filter's own rules, all beneath any caller's class: its words in lines, each as tall as a tap needs, and at the other
+   * end what the caller puts there. It measures its own room, so it answers to the place it is given, not to the window.
+   */
+  :where(.tds-filter):not(tds-layout tds-layout) {
+    container-type: inline-size;
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 2ch;
+  }
+
+  /* The folded line: a line of text and half of one. */
+  :where(.tds-filter) {
+    --filter-line: calc(var(--type-body-line) * 1.5);
+  }
+
+  :where(.tds-filter-end):not(tds-layout tds-layout) {
+    flex: none;
+  }
+
+  :where(.tds-filter-line):not(tds-layout tds-layout) {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 2ch;
+  }
+
+  /* A word, and the button that brings the words down. Room at its sides, which the margins take back, so that the
+     keyboard's ring clears the letters inside the folded line too. */
+  :where(.tds-filter-word, .tds-filter-menu):not(tds-layout tds-layout) {
+    min-height: var(--space-8);
+    margin: 0 calc(-1 * var(--space-1));
+    padding: 0 var(--space-1);
+    border-width: 0;
+    border-style: none;
+    font: inherit;
+    white-space: nowrap;
+  }
+
+  :where(.tds-filter-word, .tds-filter-menu) {
+    background: none;
+    color: var(--color-ink);
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+
+  /* A word with a type wears its colour (--kind, from the tokens' stylesheet), and one without is grey: until one is
+     chosen, when the others are all grey, and it alone is underlined, in its colour or the ink. */
+  :where(.tds-filter-word:not([data-value=""], [aria-pressed="true"])) {
+    color: var(--color-muted);
+  }
+
+  :where(.tds-filter-word[data-kind], .tds-filter-chosen[data-kind]) {
+    color: var(--kind);
+  }
+
+  :where(.tds-filter[data-narrowed] .tds-filter-word[aria-pressed="false"]) {
+    color: var(--color-muted);
+  }
+
+  :where(.tds-filter-word[aria-pressed="true"]) {
+    text-decoration-line: underline;
+  }
+
+  :where(.tds-filter-word:hover, .tds-filter-menu:hover, .tds-filter-menu:hover .tds-filter-chosen) {
+    color: var(--color-action);
+  }
+
+  :where(.tds-filter-word:focus-visible, .tds-filter-menu:focus-visible) {
+    outline: var(--focus-width) solid var(--focus-color);
+    outline-offset: var(--focus-offset);
+  }
+
+  /* What a screen reader hears before the word chosen. */
+  :where(.tds-filter-hidden):not(tds-layout tds-layout) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  /* The button: ❯, which turns down with the words, and the word chosen. Its sign stands on the edge the words stand on. */
+  :where(.tds-filter-menu):not(tds-layout tds-layout) {
+    display: none;
+    align-items: center;
+    gap: 1.5ch;
+  }
+
+  :where(.tds-filter-sign):not(tds-layout tds-layout) {
+    display: inline-block;
+    margin-inline-start: -0.14em;
+  }
+
+  :where(.tds-filter-sign) {
+    transition:
+      rotate var(--motion-flash) var(--motion-ease),
+      translate var(--motion-flash) var(--motion-ease);
+  }
+
+  :where(.tds-filter-menu[aria-expanded="true"] .tds-filter-sign) {
+    rotate: 90deg;
+    translate: 0.22em 0;
+  }
+
+  /*
+   * Once its behaviour is attached it sticks, under whatever the page says is fixed above it (--filter-top), with only the
+   * foot of its room showing: the page under it never moves. Folded, that foot is one line, as wide as the page lets it
+   * reach past its own edges (--filter-reach-start, --filter-reach-end).
+   */
+  :where(.tds-filter[data-folded]):not(tds-layout tds-layout) {
+    position: sticky;
+    top: calc(var(--filter-top, 0px) + var(--filter-line) - var(--filter-room, 0px));
+  }
+
+  :where(.tds-filter[data-folded]) {
+    z-index: 3;
+  }
+
+  :where(.tds-filter[data-folded="true"]):not(tds-layout tds-layout) {
+    box-sizing: border-box;
+    height: var(--filter-room);
+    align-items: flex-end;
+  }
+
+  :where(.tds-filter[data-folded="true"]) {
+    pointer-events: none;
+  }
+
+  :where(.tds-filter[data-folded="true"] > *) {
+    pointer-events: auto;
+  }
+
+  /* The line's ground, a little taller than the line: no hair of the page shows between it and what is above it. */
+  :where(.tds-filter[data-folded="true"]):not(tds-layout tds-layout)::before {
+    content: "";
+    position: absolute;
+    inset: auto calc(-1 * var(--filter-reach-end, 0px)) 0 calc(-1 * var(--filter-reach-start, 0px));
+    height: calc(var(--filter-line) + var(--space-1));
+  }
+
+  :where(.tds-filter[data-folded="true"])::before {
+    z-index: -1;
+    background: var(--color-paper);
+    pointer-events: none;
+  }
+
+  :where(.tds-filter[data-folded="true"] .tds-filter-menu):not(tds-layout tds-layout) {
+    display: inline-flex;
+  }
+
+  :where(.tds-filter[data-folded="true"] .tds-filter-menu) {
+    animation: tds-filter-in var(--motion-flash) var(--motion-ease);
+  }
+
+  @keyframes tds-filter-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  :where(.tds-filter[data-folded="true"] button:focus-visible) {
+    outline-offset: calc(-1 * var(--focus-width));
+  }
+
+  /* Folded, its bottom edge is the words' own: the button pressed, the edge goes down and the words are there. */
+  :where(.tds-filter[data-folded="true"] .tds-filter-words):not(tds-layout tds-layout) {
+    display: grid;
+    grid-template-rows: 0fr;
+    position: absolute;
+    inset: 100% calc(-1 * var(--filter-reach-end, 0px)) auto calc(-1 * var(--filter-reach-start, 0px));
+    border-block-end-width: 1px;
+    border-block-end-style: solid;
+  }
+
+  :where(.tds-filter[data-folded="true"] .tds-filter-words) {
+    z-index: -1;
+    background: var(--color-paper);
+    border-block-end-color: var(--color-ink);
+    transition: grid-template-rows var(--motion-page) var(--motion-ease);
+  }
+
+  :where(.tds-filter[data-folded="true"] .tds-filter-words[data-open]):not(tds-layout tds-layout) {
+    grid-template-rows: 1fr;
+  }
+
+  :where(.tds-filter[data-folded="true"] .tds-filter-clip):not(tds-layout tds-layout) {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  :where(.tds-filter[data-folded="true"] .tds-filter-clip) {
+    visibility: hidden;
+    transition: visibility var(--motion-page);
+  }
+
+  :where(.tds-filter[data-folded="true"] .tds-filter-words[data-open] .tds-filter-clip) {
+    visibility: visible;
+  }
+
+  /* Longer than the window is tall, as on a phone on its side, the words scroll. */
+  :where(.tds-filter[data-folded="true"] .tds-filter-lines):not(tds-layout tds-layout) {
+    box-sizing: border-box;
+    max-height: calc(100dvh - var(--filter-top, 0px) - var(--filter-line) - var(--space-4));
+    overflow: auto;
+    padding: 0 var(--filter-reach-end, 0px) var(--space-2) var(--filter-reach-start, 0px);
+  }
+
+  /*
+   * Where its lines don't fit: the one line from the start, its words in two columns under it, each as tall as a thumb
+   * needs. The first and the last kinds of word share a column, so neither runs much longer than the other.
+   */
+  @container (max-width: 880px) {
+    :where(.tds-filter-menu):not(tds-layout tds-layout) {
+      display: inline-flex;
+    }
+
+    :where(.tds-filter-words):not(tds-layout tds-layout) {
+      display: grid;
+      grid-template-rows: 0fr;
+      position: absolute;
+      inset: 100% calc(-1 * var(--filter-reach-end, 0px)) auto calc(-1 * var(--filter-reach-start, 0px));
+      border-block-end-width: 1px;
+      border-block-end-style: solid;
+    }
+
+    :where(.tds-filter-words) {
+      z-index: 2;
+      background: var(--color-paper);
+      border-block-end-color: transparent;
+      transition: grid-template-rows var(--motion-page) var(--motion-ease);
+    }
+
+    :where(.tds-filter[data-folded="true"] .tds-filter-words) {
+      z-index: -1;
+    }
+
+    :where(.tds-filter-words[data-open]):not(tds-layout tds-layout) {
+      grid-template-rows: 1fr;
+    }
+
+    :where(.tds-filter[data-folded="true"] .tds-filter-words, .tds-filter-words[data-open]) {
+      border-block-end-color: var(--color-ink);
+    }
+
+    :where(.tds-filter-clip):not(tds-layout tds-layout) {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    :where(.tds-filter-clip) {
+      visibility: hidden;
+      transition: visibility var(--motion-page);
+    }
+
+    :where(.tds-filter-words[data-open] .tds-filter-clip) {
+      visibility: visible;
+    }
+
+    :where(.tds-filter-lines):not(tds-layout tds-layout) {
+      display: grid;
+      grid-template-columns: auto auto;
+      justify-content: start;
+      column-gap: 6ch;
+      padding: 0 var(--filter-reach-end, 0px) var(--space-2) var(--filter-reach-start, 0px);
+    }
+
+    :where(.tds-filter-line):not(tds-layout tds-layout) {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    :where(.tds-filter-line:nth-child(2)):not(tds-layout tds-layout) {
+      grid-area: 1 / 2 / span 2;
+    }
+
+    :where(.tds-filter-word):not(tds-layout tds-layout) {
+      min-height: 40px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(.tds-filter .tds-filter-sign, .tds-filter .tds-filter-words, .tds-filter .tds-filter-clip) {
+      transition: none;
+    }
+
+    :where(.tds-filter .tds-filter-menu) {
+      animation: none;
+    }
+  }
+
+  /* Words that can't be pressed narrow nothing: none on paper, nor in a page without scripts. */
+  @media print, (scripting: none) {
+    :where(.tds-filter):not(tds-layout tds-layout) {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  import { attachFilter } from "@tasos/behaviour";
+
+  // Every filter this component drew on the page; one attached already keeps its one set of handlers.
+  const attachAll = () => {
+    for (const filter of document.querySelectorAll<HTMLElement>("div.tds-filter")) attachFilter(filter);
+  };
+  attachAll();
+  // On a site with Astro's client router, the next page is swapped in without loading and this script doesn't run
+  // again: the filters it brings are attached as it lands.
+  document.addEventListener("astro:page-load", attachAll);
+</script>

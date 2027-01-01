@@ -5,6 +5,7 @@ export const about: Record<Part, string> = {
   chip: "A small box with a name in it. Its fill says who acts: a step, a person, the focus or the result.",
   cursor: "The command line's cursor: a grey block, one character wide and one line tall.",
   diagram: "A flow drawn from data: a board with lanes where there is room, a single column where there isn't.",
+  filter: "Words that narrow a list, one at a time. Scrolled past, they fold into one line that stays at the top.",
   flow: "A few chips in a row with arrows between them, for a flow short enough to read in a line.",
   footer: "A page's last lines, as a terminal's: a command with its comment, then the status line.",
   glyph: "One of the terminal's marks, such as ● or ❯, in the colour of the text around it.",
@@ -31,6 +32,7 @@ export const about: Record<Part, string> = {
   "word-portrait": "A picture drawn in words. The head turns toward your pointer and the words near it light up.",
   "work-item": "One piece of work: a line in a list or, where the page shows cards, an element on a table.",
   "work-list": "A list of work, as lines of output or as a periodic table of cards.",
+  "work-table": "Work in order of weight: cards whose size says what matters most, or a list in groups.",
 };
 
 /** What a token means, where its name and its value don't say it. */

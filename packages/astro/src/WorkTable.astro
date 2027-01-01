@@ -1,0 +1,193 @@
+---
+// Work whose cards say what matters most: inside a page showing cards (`data-work-view="cards"` round it), a periodic
+// table whose cards differ in size, laid with no gap between them on any screen, the letters on each as large as its card
+// allows. As rows it is a list in groups, each under its name. The places are worked out beforehand for every width, so
+// nothing moves as the page loads; when the table is narrowed (`narrowTable`, from @tasos/behaviour) or the window
+// resized, each piece glides to its new place.
+import { cardPlaces, type CardSize } from "@tasos/behaviour";
+import type { WorkType } from "@tasos/tokens";
+import WorkItem from "./WorkItem.astro";
+
+/** One piece of work in the table: what a list takes, and how much it matters. */
+type Item = {
+  key: string;
+  name: string;
+  href: string;
+  symbol: string;
+  types: readonly WorkType[];
+  did?: string;
+  number?: number;
+  size?: CardSize;
+  group?: string;
+};
+
+interface Props {
+  /** Each piece: what a work list takes, and its number, where the table shows only some of the work; its card's size
+      (how many columns wide, 1 or 2, and how many half squares high, 2, 3 or 4: a square without one); and the group it
+      is in, by the name over it in the list. */
+  items: readonly Item[];
+  /** The element a group's name is, for the page's own outline. */
+  heading?: "h2" | "h3" | "h4";
+  class?: string;
+}
+
+const { items, heading: Heading = "h3", class: className } = Astro.props;
+const places = cardPlaces(items.map((item) => item.size));
+const style = (i: number) => Object.entries(places[i]!).map(([name, value]) => `${name}:${value}`).join(";");
+const groups: { name?: string; from: number; items: Item[] }[] = [];
+items.forEach((item, i) => {
+  const last = groups.at(-1);
+  if (last && last.name === item.group) last.items.push(item);
+  else groups.push({ name: item.group, from: i, items: [item] });
+});
+---
+<div class:list={["tds-work-table", className]} data-part="work-table"
+  ><div class="tds-work-table-cards" data-part="work-table-cards"
+    >{groups.map((group) => (
+      <Fragment>{group.name !== undefined && <Heading class="tds-work-table-group" data-part="work-table-group">{group.name}</Heading>}<ul
+        role="list"
+        aria-label={group.name}
+        class="tds-work-table-list"
+        data-part="work-list"
+        >{group.items.map((item, i) => {
+          const at = group.from + i;
+          const told = { number: item.number ?? at + 1, symbol: item.symbol, href: item.href, types: item.types, style: style(at), size: item.size?.join(" ") };
+          return item.did === undefined
+            ? <WorkItem {...told}>{item.name}</WorkItem>
+            : <WorkItem {...told}>{item.name}<Fragment slot="did">{item.did}</Fragment></WorkItem>;
+        })}</ul></Fragment>
+    ))}</div
+  ></div
+>
+
+<style is:global>
+  /*
+   * A work table's own rules, all beneath any caller's class. As rows: its groups one under another, each name a line of
+   * its own in bold over its pieces, a dashed rule under it as between two of them. It measures its own width, which the
+   * cards' rows are worked out from.
+   */
+  :where(.tds-work-table):not(tds-layout tds-layout) {
+    container-type: inline-size;
+  }
+
+  :where(.tds-work-table-list):not(tds-layout tds-layout) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  :where(.tds-work-table-group):not(tds-layout tds-layout) {
+    margin: 0;
+    padding-block: calc(var(--type-body-line) / 2);
+    border-block-end-width: 1px;
+    border-block-end-style: dashed;
+    font: inherit;
+    font-weight: var(--weight-bold);
+  }
+
+  :where(.tds-work-table-group) {
+    border-block-end-color: var(--color-ink-25);
+  }
+
+  :where(.tds-work-table-list:not([hidden]) ~ .tds-work-table-group):not(tds-layout tds-layout) {
+    padding-block-start: calc(var(--type-body-line) * 2);
+  }
+
+  /*
+   * As cards, inside a page showing cards: all the groups' pieces in one grid, as many columns as the page gives
+   * (--cards-columns), its rows half a square high, so a card takes two of them, three or four.
+   */
+  :where([data-work-view="cards"] .tds-work-table-cards) {
+    --work-table-gap: var(--space-2);
+  }
+
+  :where([data-work-view="cards"] .tds-work-table-cards):not(tds-layout tds-layout) {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--cards-columns), minmax(0, 1fr));
+    grid-auto-rows: minmax(
+      calc(((100cqi - (var(--cards-columns) - 1) * var(--work-table-gap)) / var(--cards-columns) - var(--work-table-gap)) / 2),
+      auto
+    );
+    gap: var(--work-table-gap);
+  }
+
+  :where([data-work-view="cards"] .tds-work-table-list):not(tds-layout tds-layout) {
+    display: contents;
+  }
+
+  :where([data-work-view="cards"] .tds-work-table-group):not(tds-layout tds-layout) {
+    display: none;
+  }
+
+  /*
+   * Each card lies where it was told for that many columns (--at-2 to --at-8, worked out by @tasos/behaviour), and its
+   * letters are as large as its size allows there (--lines-2 to --lines-8), in quarters of a line: two lines on the largest
+   * cards, as a title has, down to one and a quarter on a single square. Whatever their size they stand on one baseline and
+   * take a line and a half, so every name stands on one line too. (1.146: how far down its line box this font's baseline
+   * is, in ems, with the title's line.) The work item reads these, so that its card is no longer the square of a work list.
+   * Two cards cross as they glide: the one above covers the one beneath.
+   */
+  :where([data-work-view="cards"] .tds-work-table-list > [data-part="work-item"]) {
+    --at: var(--at-2);
+    --lines: var(--lines-2);
+    --up: calc(var(--type-body-line) / -4 + 1.146 * (var(--type-display-size) - 1em));
+    --work-item-ratio: auto;
+    --work-item-symbol-size: calc(var(--type-body-size) * var(--lines));
+    --work-item-symbol-line: calc(var(--type-body-line) * var(--lines));
+    --work-item-symbol-margin: var(--up) 0 calc(var(--type-body-line) * (1.5 - var(--lines)) - var(--up));
+    --work-item-tags-room: calc(var(--type-body-line) / 4);
+    background: var(--color-paper);
+  }
+
+  :where([data-work-view="cards"] .tds-work-table-list > [data-part="work-item"]):not(tds-layout tds-layout) {
+    grid-area: var(--at);
+  }
+
+  /* The tokens' widths (cards): a test holds these to them. */
+  @media (min-width: 768px) {
+    :where([data-work-view="cards"] .tds-work-table-list > [data-part="work-item"]) {
+      --at: var(--at-4);
+      --lines: var(--lines-4);
+    }
+  }
+
+  @media (min-width: 1280px) {
+    :where([data-work-view="cards"] .tds-work-table-list > [data-part="work-item"]) {
+      --at: var(--at-6);
+      --lines: var(--lines-6);
+    }
+  }
+
+  @media (min-width: 1440px) {
+    :where([data-work-view="cards"] .tds-work-table-list > [data-part="work-item"]) {
+      --at: var(--at-7);
+      --lines: var(--lines-7);
+    }
+  }
+
+  @media (min-width: 1920px) {
+    :where([data-work-view="cards"] .tds-work-table-list > [data-part="work-item"]) {
+      --at: var(--at-8);
+      --lines: var(--lines-8);
+    }
+  }
+
+  /* What a page hides when it narrows the table. */
+  :where(.tds-work-table-group[hidden], .tds-work-table-list[hidden]):not(tds-layout tds-layout) {
+    display: none;
+  }
+</style>
+
+<script>
+  import { attachGlide } from "@tasos/behaviour";
+
+  // Every table this component drew on the page; one attached already keeps its one set of watchers.
+  const attachAll = () => {
+    for (const table of document.querySelectorAll<HTMLElement>("div.tds-work-table")) attachGlide(table);
+  };
+  attachAll();
+  // On a site with Astro's client router, the next page is swapped in without loading and this script doesn't run
+  // again: the tables it brings are attached as it lands.
+  document.addEventListener("astro:page-load", attachAll);
+</script>

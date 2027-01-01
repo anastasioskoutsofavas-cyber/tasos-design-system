@@ -1,0 +1,188 @@
+// A filter keeps to one word at a time, tells the page, and folds: scrolled past, its words become one line under what is
+// fixed above it, the page under it never moves, and a word chosen there brings the page to the first of what is left.
+// The same in React, where the page keeps the word, and in Astro, where the filter tells it (tds:filter).
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const pages = { React: "http://localhost:4402/?probe=filter", Astro: "http://localhost:4403/filter/" };
+
+/** The bar fixed at the top of both pages, and the folded line under it. */
+const BAR = 44;
+const LINE = 33;
+
+const filter = (page: Page) => page.locator("[data-part='filter']");
+const menu = (page: Page) => page.locator("[data-part='filter-menu']");
+const word = (page: Page, name: string) => page.locator("[data-part='filter-words']").getByRole("button", { name, exact: true });
+const pressed = (page: Page) => page.locator("[data-part='filter-word'][aria-pressed='true']").allTextContents();
+const heard = (page: Page) => page.locator("[data-heard]").evaluate((e) => e.textContent ?? "");
+const list = (page: Page) => page.locator("[data-list]").evaluate((e) => Math.round(e.getBoundingClientRect().top + window.scrollY));
+const to = (page: Page, top: number) => page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), top);
+const folded = (page: Page) => filter(page).getAttribute("data-folded");
+
+async function open(page: Page, url: string) {
+  await page.goto(url);
+  await expect(filter(page)).toHaveAttribute("data-folded", "false");
+  await page.evaluate(() => document.fonts.ready);
+}
+
+for (const [framework, url] of Object.entries(pages)) {
+  test.describe(framework, () => {
+    test.use({ viewport: { width: 1200, height: 700 } });
+
+    test("one word at a time, and the same word again brings all back", async ({ page }) => {
+      await open(page, url);
+      expect(await pressed(page)).toEqual(["all"]);
+      await word(page, "product").click();
+      await expect.poll(() => pressed(page)).toEqual(["product"]);
+      await word(page, "Figma").click();
+      await expect.poll(() => pressed(page)).toEqual(["Figma"]);
+      await word(page, "Figma").click();
+      await expect.poll(() => pressed(page)).toEqual(["all"]);
+      await word(page, "product").click();
+      await word(page, "all").click();
+      await expect.poll(() => pressed(page)).toEqual(["all"]);
+      expect(await heard(page)).toBe("product,figma,,product,");
+    });
+
+    test("only the word chosen wears its colour", async ({ page }) => {
+      await open(page, url);
+      const colour = (name: string) => word(page, name).evaluate((e) => getComputedStyle(e).color);
+      const [own, grey] = [await colour("product"), await colour("Figma")];
+      expect(own).not.toBe(grey);
+      await word(page, "award").click();
+      await page.mouse.move(0, 0);
+      await expect.poll(() => colour("product")).toBe(grey);
+      expect(await colour("award")).not.toBe(grey);
+      expect(await colour("all")).toBe(grey);
+      await word(page, "product").hover();
+      await expect.poll(() => colour("product")).toBe(await page.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement("i"));
+        probe.style.color = "var(--color-action)";
+        const { color } = getComputedStyle(probe);
+        probe.remove();
+        return color;
+      }));
+    });
+
+    test("axe finds nothing in it, in lines, folded or brought down", async ({ page }) => {
+      await open(page, url);
+      const faults = async () => (await new AxeBuilder({ page }).include("[data-part='filter']").analyze()).violations.map((v) => v.id);
+      expect(await faults()).toEqual([]);
+      await to(page, 900);
+      await expect.poll(() => folded(page)).toBe("true");
+      expect(await faults()).toEqual([]);
+      await menu(page).click();
+      await expect(word(page, "product")).toBeVisible();
+      expect(await faults()).toEqual([]);
+    });
+
+    for (const [width, room] of [[1200, "lines"], [375, "one line"]] as const) {
+      test.describe(`with room for ${room}`, () => {
+        test.use({ viewport: { width, height: 700 } });
+
+        test("it folds under the bar, by a slow scroll or a jump, and the page doesn't move", async ({ page }) => {
+          await open(page, url);
+          const at = await list(page);
+          for (let y = 0; y <= 320; y += 8) {
+            await to(page, y);
+            expect(await list(page), `scrolled ${y}`).toBe(at);
+          }
+          await expect.poll(() => folded(page)).toBe("true");
+          await expect(menu(page)).toBeVisible();
+          const line = await filter(page).evaluate((e) => e.getBoundingClientRect().bottom);
+          expect(Math.round(line)).toBe(BAR + LINE);
+          await to(page, 0);
+          await expect.poll(() => folded(page)).toBe("false");
+          await to(page, 100_000);
+          await expect.poll(() => folded(page)).toBe("true");
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+        });
+
+        test("its button brings the words down, and a press outside or Escape takes them up", async ({ page }) => {
+          await open(page, url);
+          await to(page, 900);
+          await expect.poll(() => folded(page)).toBe("true");
+          await expect(word(page, "product")).toBeHidden();
+          // By the keyboard: Safari gives a button pressed with the pointer no focus.
+          await menu(page).focus();
+          await page.keyboard.press("Enter");
+          await expect(menu(page)).toHaveAttribute("aria-expanded", "true");
+          await expect(word(page, "product")).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(word(page, "product")).toBeHidden();
+          await expect(menu(page)).toBeFocused();
+          await menu(page).click();
+          await expect(word(page, "product")).toBeVisible();
+          await page.mouse.click(width / 2, 690);
+          await expect(word(page, "product")).toBeHidden();
+          await expect(menu(page)).toHaveAttribute("aria-expanded", "false");
+        });
+
+        test("a word chosen in the folded line starts at the first of what is left", async ({ page }) => {
+          await open(page, url);
+          await to(page, 1200);
+          await expect.poll(() => folded(page)).toBe("true");
+          await menu(page).click();
+          await word(page, "award").click();
+          await expect(page.locator("[data-part='filter-chosen']")).toHaveText("award");
+          await expect.poll(async () => (await list(page)) - (await page.evaluate(() => window.scrollY)) - BAR - LINE).toBeLessThanOrEqual(24);
+          expect((await list(page)) - (await page.evaluate(() => window.scrollY))).toBeGreaterThanOrEqual(BAR + LINE);
+          expect(await folded(page)).toBe("true");
+          await expect(word(page, "product")).toBeHidden();
+        });
+      });
+    }
+
+    test.describe("with room for one line", () => {
+      test.use({ viewport: { width: 375, height: 700 } });
+
+      test("the one line stands from the start, and its words are as tall as a thumb needs", async ({ page }) => {
+        await open(page, url);
+        await expect(word(page, "product")).toBeHidden();
+        await menu(page).click();
+        await expect(word(page, "product")).toBeVisible();
+        expect((await word(page, "product").boundingBox())!.height).toBeGreaterThanOrEqual(40);
+        await word(page, "product").click();
+        await expect(word(page, "product")).toBeHidden();
+        await expect(page.locator("[data-part='filter-chosen']")).toHaveText("product");
+      });
+    });
+
+    test("resized while folded, it keeps the room it has there", async ({ page }) => {
+      await open(page, url);
+      await to(page, 900);
+      await expect.poll(() => folded(page)).toBe("true");
+      await page.setViewportSize({ width: 375, height: 700 });
+      await expect.poll(() => filter(page).evaluate((e) => e.getBoundingClientRect().height)).toBe(32);
+      const at = await list(page);
+      await to(page, 0);
+      await expect.poll(() => folded(page)).toBe("false");
+      expect(await list(page)).toBe(at);
+    });
+  });
+}
+
+test("Astro: words that can't be pressed aren't drawn in a page without scripts, nor on paper", async ({ browser }) => {
+  const still = await browser.newPage({ javaScriptEnabled: false });
+  await still.goto(pages.Astro);
+  await expect(filter(still)).toBeHidden();
+  await still.close();
+  const printed = await browser.newPage();
+  await printed.goto(pages.Astro);
+  await expect(filter(printed)).toBeVisible();
+  await printed.emulateMedia({ media: "print" });
+  await expect(filter(printed)).toBeHidden();
+  await printed.close();
+});
+
+test("Astro: a second attach keeps the first, and detached it is as it was drawn", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 700 });
+  await open(page, pages.Astro);
+  await page.evaluate(() => (window as unknown as { again: () => void }).again());
+  await word(page, "product").click();
+  expect(await heard(page)).toBe("product");
+  await page.evaluate(() => (window as unknown as { detach: () => void }).detach());
+  await word(page, "award").click();
+  expect(await heard(page)).toBe("product");
+  expect(await folded(page)).toBeNull();
+});

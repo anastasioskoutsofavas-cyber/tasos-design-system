@@ -16,12 +16,16 @@ interface Props {
   /** Its kinds of work: each written out in its colour; the first colours the symbol. */
   types: readonly WorkType[];
   class?: string;
+  /** What its own element is told in its style: a work table says here where the card lies. */
+  style?: string;
+  /** Its card's size in a work table, kept on its element for the page that narrows the table. */
+  size?: string;
 }
 
-const { number, symbol, href, types, class: className } = Astro.props;
+const { number, symbol, href, types, class: className, style, size } = Astro.props;
 const did = Astro.slots.has("did");
 ---
-<li class:list={["tds-work-item", className]} data-part="work-item" data-kind={types[0]}
+<li class:list={["tds-work-item", className]} style={style} data-part="work-item" data-kind={types[0]} data-size={size}
   ><span class="tds-work-item-number" data-part="work-item-number" aria-hidden="true">{number}</span><span
     class="tds-work-item-symbol"
     data-part="work-item-symbol"
@@ -46,12 +50,12 @@ const did = Astro.slots.has("did");
     padding-block: calc(var(--type-body-line) / 2);
   }
 
-  :where(.tds-work-item + .tds-work-item):not(tds-layout tds-layout) {
+  :where(.tds-work-item:not([hidden]) ~ .tds-work-item):not(tds-layout tds-layout) {
     border-top-width: 1px;
     border-top-style: dashed;
   }
 
-  :where(.tds-work-item + .tds-work-item) {
+  :where(.tds-work-item:not([hidden]) ~ .tds-work-item) {
     border-top-color: var(--color-ink-25);
   }
 
@@ -148,7 +152,8 @@ const did = Astro.slots.has("did");
   /*
    * As a card, inside a page showing cards: a square as wide as its column (said outright: Safari sizes a square by its
    * words), its name breaking rather than widening it, its number in the top corner, its symbol a double-height line in
-   * its first type's colour (--kind, from the tokens' stylesheet), its types at its foot. The whole card is the link.
+   * its first type's colour (--kind, from the tokens' stylesheet), its types at its foot. The whole card is the link. A work
+   * table gives its cards other shapes, and other sizes of letter, by the --work-item- properties read here.
    */
   /* Square by its border, whatever the page's own box sizing: its padding is wider at the sides than at the top. */
   :where([data-work-view="cards"] .tds-work-item):not(tds-layout tds-layout) {
@@ -158,7 +163,7 @@ const did = Astro.slots.has("did");
     display: flex;
     flex-direction: column;
     align-self: stretch;
-    aspect-ratio: 1;
+    aspect-ratio: var(--work-item-ratio, 1);
     padding: var(--space-2) var(--space-3);
     border-width: 1px;
     border-style: solid;
@@ -183,9 +188,10 @@ const did = Astro.slots.has("did");
 
   :where([data-work-view="cards"] .tds-work-item-symbol):not(tds-layout tds-layout) {
     display: block;
-    font-size: var(--type-display-size);
+    margin: var(--work-item-symbol-margin, 0);
+    font-size: var(--work-item-symbol-size, var(--type-display-size));
     font-weight: var(--weight-regular);
-    line-height: var(--type-display-line);
+    line-height: var(--work-item-symbol-line, var(--type-display-line));
   }
 
   :where([data-work-view="cards"] .tds-work-item-symbol) {
@@ -216,6 +222,7 @@ const did = Astro.slots.has("did");
     flex-wrap: wrap;
     column-gap: 1ch;
     margin-block-start: auto;
+    padding-block-start: var(--work-item-tags-room, 0);
   }
 
   :where([data-work-view="cards"] .tds-work-item-type):not(tds-layout tds-layout) {
@@ -224,6 +231,11 @@ const did = Astro.slots.has("did");
 
   /* What was done stays in the list: a card has no room for it. */
   :where([data-work-view="cards"] .tds-work-item-did):not(tds-layout tds-layout) {
+    display: none;
+  }
+
+  /* A page may hide some of its pieces. */
+  :where(.tds-work-item[hidden]):not(tds-layout tds-layout) {
     display: none;
   }
 </style>

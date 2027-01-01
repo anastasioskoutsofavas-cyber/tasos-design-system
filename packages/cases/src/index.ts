@@ -2,6 +2,7 @@ import type { Case } from "./case.js";
 import { chip } from "./chip.js";
 import { cursor } from "./cursor.js";
 import { diagram } from "./diagram.js";
+import { filter } from "./filter.js";
 import { flow } from "./flow.js";
 import { footer } from "./footer.js";
 import { glyph } from "./glyph.js";
@@ -28,6 +29,7 @@ import { window } from "./window.js";
 import { wordPortrait } from "./word-portrait.js";
 import { workItem } from "./work-item.js";
 import { workList } from "./work-list.js";
+import { workTable } from "./work-table.js";
 
 export { levels, type Level } from "./levels.js";
 export { gardener } from "./terminal.js";
@@ -51,6 +53,7 @@ export const cases = {
   "title-bar": titleBar,
   "path-title": pathTitle,
   "view-switch": viewSwitch,
+  filter,
   "work-item": workItem,
   chip,
   flow,
@@ -59,6 +62,7 @@ export const cases = {
   footer,
   nav,
   "work-list": workList,
+  "work-table": workTable,
   diagram,
   window,
   printout,
@@ -76,7 +80,7 @@ export const listParts: readonly Part[] = ["work-item"];
  * The parts built by hand in React and Astro only, which Mitosis doesn't compile: the ones that carry a behaviour of
  * their own from end to end. Vue, Svelte and Angular have no version of them.
  */
-export const handBuiltOnly: readonly Part[] = ["window", "printout", "terminal", "word-portrait"];
+export const handBuiltOnly: readonly Part[] = ["filter", "work-table", "window", "printout", "terminal", "word-portrait"];
 
 /** The element a case is drawn in: a list for a list part, else a `<div>`, named by the case, with its `around`. */
 export function frameOf(part: Part, c: Case): { tag: "ul" | "div"; attributes: Readonly<Record<string, string>> } {
