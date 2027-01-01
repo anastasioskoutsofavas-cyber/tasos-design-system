@@ -155,23 +155,29 @@ for (const [framework, at] of [["React", reactPage], ["Astro", astroPage], ...co
       letter.setStart(first, start);
       letter.setEnd(first, start + 1);
       const probe = document.createElement("span");
-      probe.style.cssText = "position: absolute; width: 100ch";
+      probe.style.cssText = "position: absolute; white-space: nowrap";
+      probe.textContent = "0".repeat(100);
       tags.append(probe);
       const ch = probe.getBoundingClientRect().width / 100;
       probe.remove();
-      return Array.from({ length: 25 }, (_, i) => {
-        tags.style.width = `${i + 16.5}ch`;
+      const at = (width: number) => {
+        tags.style.width = `${width}ch`;
         const [l, last, edge] = [letter, types[types.length - 1]!, tags].map((x) => x.getBoundingClientRect());
         const fromEdge = (l!.left - edge!.left) / ch;
-        return { width: i + 16.5, below: l!.top > last!.top + 4, fromEdge, gap: (l!.left - last!.right) / ch };
-      });
+        return { width, below: l!.top > last!.top + 4, fromEdge, gap: (l!.left - last!.right) / ch };
+      };
+      const lines = Array.from({ length: 25 }, (_, i) => at(i + 16.5));
+      tags.style.whiteSpace = "nowrap";
+      return { lines, whole: at(16.5) };
     });
     // "product website" is 15 characters, "Notes," 6: from 23 on it fits beside them. (Half a character over each time,
     // so that no width fits to the very pixel, which the browsers round each in its own way.)
-    for (const line of drawn) {
+    for (const line of drawn.lines) {
       expect(line.below, JSON.stringify(line)).toBe(line.width < 23);
       // To the pixel: WebKit tells a letter's place in whole ones.
       expect(Math.abs(line.below ? line.fromEdge : line.gap - 2), JSON.stringify(line)).toBeLessThan(0.15);
     }
+    // A page that lets no line break gets none here either.
+    expect(drawn.whole.below, JSON.stringify(drawn.whole)).toBe(false);
   });
 }

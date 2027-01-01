@@ -135,10 +135,11 @@ const did = Astro.slots.has("did");
   }
 
   /* The second of the two spaces, a real one: where what was done starts a line, it stays at the end of the line above,
-     as a margin would not. */
+     as a margin would not. Where a page lets no line break, it makes none. */
   :where(.tds-work-item-did):not(tds-layout tds-layout)::before {
     content: " ";
     white-space: pre-wrap;
+    text-wrap-mode: inherit;
   }
 
   /* Phones (the tokens' md breakpoint, 767px): a narrower gutter. */
