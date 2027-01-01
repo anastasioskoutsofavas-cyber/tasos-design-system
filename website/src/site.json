@@ -1,9 +1,10 @@
 {
-  "version": "deploy 118",
+  "version": "deploy 122",
   "parts": [
     "chip",
     "cursor",
     "diagram",
+    "filter",
     "flow",
     "footer",
     "glyph",
@@ -23,6 +24,6 @@
     "view-switch",
     "window",
     "word-portrait",
-    "work-list"
+    "work-table"
   ]
 }
