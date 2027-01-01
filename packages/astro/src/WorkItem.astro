@@ -134,8 +134,11 @@ const did = Astro.slots.has("did");
     white-space: nowrap;
   }
 
-  :where(.tds-work-item-did):not(tds-layout tds-layout) {
-    margin-inline-start: 1ch;
+  /* The second of the two spaces, a real one: where what was done starts a line, it stays at the end of the line above,
+     as a margin would not. */
+  :where(.tds-work-item-did):not(tds-layout tds-layout)::before {
+    content: " ";
+    white-space: pre-wrap;
   }
 
   /* Phones (the tokens' md breakpoint, 767px): a narrower gutter. */
