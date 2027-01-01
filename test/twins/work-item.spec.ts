@@ -5,7 +5,7 @@ import { chromium, expect, test, type Locator, type Page } from "@playwright/tes
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { astroPage, reactPage } from "./helpers.js";
+import { astroPage, compiledPages, reactPage } from "./helpers.js";
 
 type Mark = { from: number; to: number; colour: number[] };
 
@@ -135,3 +135,49 @@ test.describe("with forced colours on", () => {
     }
   });
 });
+
+// What was done comes two characters after the types. Where it doesn't fit beside them it starts a line, and that line
+// starts at the same edge as the others: the gap stays behind, at the end of the line above.
+for (const [framework, at] of [["React", reactPage], ["Astro", astroPage], ...compiledPages] as const) {
+  test(`a line that starts with what was done starts at the edge: ${framework}`, async ({ page }) => {
+    await page.goto(at("work-item/row"));
+    const tags = page.locator("[data-part='work-item-tags']");
+    await tags.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const drawn = await tags.evaluate((tags: HTMLElement) => {
+      const did = tags.querySelector("[data-part='work-item-did']")!;
+      const types = tags.querySelectorAll("[data-type]");
+      const text = document.createTreeWalker(did, NodeFilter.SHOW_TEXT);
+      let first = text.nextNode() as Text;
+      while (!first.data.trim()) first = text.nextNode() as Text;
+      const letter = document.createRange();
+      const start = first.data.search(/\S/);
+      letter.setStart(first, start);
+      letter.setEnd(first, start + 1);
+      const probe = document.createElement("span");
+      probe.style.cssText = "position: absolute; white-space: nowrap";
+      probe.textContent = "0".repeat(100);
+      tags.append(probe);
+      const ch = probe.getBoundingClientRect().width / 100;
+      probe.remove();
+      const at = (width: number) => {
+        tags.style.width = `${width}ch`;
+        const [l, last, edge] = [letter, types[types.length - 1]!, tags].map((x) => x.getBoundingClientRect());
+        const fromEdge = (l!.left - edge!.left) / ch;
+        return { width, below: l!.top > last!.top + 4, fromEdge, gap: (l!.left - last!.right) / ch };
+      };
+      const lines = Array.from({ length: 25 }, (_, i) => at(i + 16.5));
+      tags.style.whiteSpace = "nowrap";
+      return { lines, whole: at(16.5) };
+    });
+    // "product website" is 15 characters, "Notes," 6: from 23 on it fits beside them. (Half a character over each time,
+    // so that no width fits to the very pixel, which the browsers round each in its own way.)
+    for (const line of drawn.lines) {
+      expect(line.below, JSON.stringify(line)).toBe(line.width < 23);
+      // To the pixel: WebKit tells a letter's place in whole ones.
+      expect(Math.abs(line.below ? line.fromEdge : line.gap - 2), JSON.stringify(line)).toBeLessThan(0.15);
+    }
+    // A page that lets no line break gets none here either.
+    expect(drawn.whole.below, JSON.stringify(drawn.whole)).toBe(false);
+  });
+}

@@ -180,6 +180,7 @@ const LAYOUT = new Set([
   "scrollbar-width",
   "text-align",
   "text-transform",
+  "text-wrap-mode",
   "top",
   "vertical-align",
   "white-space",
