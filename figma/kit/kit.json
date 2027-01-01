@@ -1,8 +1,8 @@
 {
  "format": 3,
  "project": "tasos-design-system",
- "version": "1.4.0",
- "commit": "7a76849906",
+ "version": "1.5.0",
+ "commit": "b177429a3b",
  "themes": [
   "Light",
   "Dark"
@@ -1399,7 +1399,7 @@
    "css": "--kind-award",
    "code": "orange",
    "from": "kind.award",
-   "about": "A kind of project, in the colour of its name.",
+   "about": "The word after the kinds of a project that won an award.",
    "scopes": [
     "FRAME_FILL",
     "SHAPE_FILL",
@@ -1418,7 +1418,7 @@
    "css": "--kind-award",
    "code": "orange",
    "from": "kind.award",
-   "about": "A kind of project, in the colour of its name.",
+   "about": "The word after the kinds of a project that won an award.",
    "scopes": [
     "FRAME_FILL",
     "SHAPE_FILL",
