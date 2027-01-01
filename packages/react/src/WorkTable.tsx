@@ -36,18 +36,21 @@ export type WorkTableProps<C extends ElementType = "a"> = {
 export function WorkTable<C extends ElementType = "a">({ items, heading: Heading = "h3", link, className }: WorkTableProps<C>) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => attachGlide(root.current!), []);
-  const places = useMemo(() => cardPlaces(items.map((item) => item.size)), [items]);
-  const groups: { name?: string; from: number; items: WorkTableItem[] }[] = [];
+  // By the sizes themselves: a page that draws again with a new list of the same pieces doesn't lay them anew.
+  const sizes = JSON.stringify(items.map((item) => item.size ?? null));
+  const places = useMemo(() => cardPlaces((JSON.parse(sizes) as (CardSize | null)[]).map((size) => size ?? undefined)), [sizes]);
+  const groups: { key: string; name?: string; from: number; items: WorkTableItem[] }[] = [];
   items.forEach((item, i) => {
     const last = groups.at(-1);
     if (last && last.name === item.group) last.items.push(item);
-    else groups.push({ name: item.group, from: i, items: [item] });
+    // A name that comes back is another group of that name.
+    else groups.push({ key: `${groups.filter((g) => g.name === item.group).length} ${item.group ?? ""}`, name: item.group, from: i, items: [item] });
   });
   return (
     <div ref={root} className={cx(s.table, className)} data-part="work-table">
       <div className={s.cards} data-part="work-table-cards">
         {groups.map((group) => (
-          <Fragment key={group.name ?? ""}>
+          <Fragment key={group.key}>
             {group.name !== undefined && (
               <Heading className={s.group} data-part="work-table-group">
                 {group.name}

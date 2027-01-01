@@ -439,6 +439,8 @@ const probes: Record<string, () => ReactNode> = {
     document.documentElement.dataset.workView = "cards";
     return <Tabling />;
   },
+  // A group's name that comes back after another, and pieces in no group on both sides of one.
+  "work-table-again": () => <WorkTable items={plenty.slice(0, 6).map((item, i) => ({ ...item, group: [undefined, "own", "studio", "own", undefined, "own"][i] }))} />,
   // A nav drawn with a router's link: each link shows what it was given.
   "nav-link": () => (
     <Nav

@@ -1,5 +1,6 @@
 // Cards of different sizes laid into columns: no gap between them, none drawn over another, a straight foot, and near
 // the order they came in. What the page does with the places is tested in real browsers (test/twins/work-table.spec.ts).
+import { cases } from "@tasos/cases";
 import { tokens } from "@tasos/tokens";
 import { describe, expect, it } from "vitest";
 import { cardPlaces, masonry, type CardSize } from "../src/index.js";
@@ -36,6 +37,23 @@ describe("cards of different sizes, laid into columns", () => {
 
   it.each(COLUMNS)("ends straight on %i columns once there are three rows of cards or more", (columns) => {
     for (let n = columns * 3; n <= 64; n++) expect({ n, uneven: faults(some(n, 9), columns).uneven }).toEqual({ n, uneven: 0 });
+  });
+
+  it.each(COLUMNS)("ends straight on %i columns whatever sizes are asked for, once the cards reach every column twice", (columns) => {
+    const all: CardSize[] = [[1, 2], [1, 3], [1, 4], [2, 2], [2, 3], [2, 4]];
+    // Chance, but the same each time.
+    let n = 11;
+    const chance = () => (n = (n * 48271) % 2147483647) / 2147483647;
+    for (const sized of [0.2, 0.4, 1])
+      for (let t = 0; t < 40; t++) {
+        const sizes = Array.from({ length: columns * 2 + Math.floor(chance() * 30) }, () => (chance() < sized ? all[Math.floor(chance() * all.length)] : undefined));
+        expect({ sizes, ...faults(sizes, columns) }).toMatchObject({ sizes, twice: 0, holes: 0, uneven: 0 });
+      }
+  });
+
+  it("ends straight with the cards of its own example, at every width", () => {
+    const shown = cases["work-table"].find((c) => c.name === "cards")!.props!.items as unknown as { size?: CardSize }[];
+    for (const columns of COLUMNS) expect({ columns, ...faults(shown.map((p) => p.size), columns) }).toMatchObject({ columns, holes: 0, uneven: 0 });
   });
 
   it("gives the first card the first corner, at the size it asks for", () => {

@@ -148,6 +148,91 @@ for (const [framework, url] of Object.entries(pages)) {
       });
     });
 
+    test("in a box of its own that scrolls, it folds at the top of the box", async ({ page }) => {
+      await open(page, url);
+      const box = filter(page).locator("..");
+      await box.evaluate((e) => (e.style.cssText += "; height: 400px; overflow: auto; margin-top: 200px; padding-inline: 20px; --filter-top: 0px"));
+      await box.evaluate((e) => e.scrollTo({ top: 900, behavior: "instant" }));
+      await expect.poll(() => folded(page)).toBe("true");
+      // What sticks in a box sticks inside its padding.
+      const from = await box.evaluate((e) => e.getBoundingClientRect().top + parseFloat(getComputedStyle(e).paddingTop));
+      expect(Math.round(await filter(page).evaluate((e) => e.getBoundingClientRect().bottom))).toBe(from + LINE);
+      await menu(page).click();
+      await word(page, "award").click();
+      // The box goes to the first of what is left, and the window stays where it is.
+      await expect.poll(() => page.locator("[data-list]").evaluate((e) => Math.round(e.getBoundingClientRect().top))).toBeGreaterThanOrEqual(from + LINE);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      await box.evaluate((e) => e.scrollTo({ top: 0, behavior: "instant" }));
+      await expect.poll(() => folded(page)).toBe("false");
+    });
+
+    test("its words grown taller, as by a font that comes late, the page still doesn't move as it folds", async ({ page }) => {
+      await open(page, url);
+      await page.addStyleTag({ content: "[data-part='filter-line'] { padding-block: 12px !important }" });
+      await expect.poll(() => filter(page).evaluate((e) => parseFloat(getComputedStyle(e).getPropertyValue("--filter-room")))).toBeGreaterThan(100);
+      const at = await list(page);
+      await to(page, 900);
+      await expect.poll(() => folded(page)).toBe("true");
+      expect(await list(page)).toBe(at);
+    });
+
+    test("the keyboard keeps its place: on the button as the words fold, and the words go up once it leaves them", async ({ page }) => {
+      await open(page, url);
+      await word(page, "product").focus();
+      await to(page, 900);
+      await expect.poll(() => folded(page)).toBe("true");
+      await expect(menu(page)).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(word(page, "Figma")).toBeVisible();
+      await word(page, "Figma").focus();
+      await expect(menu(page)).toHaveAttribute("aria-expanded", "true");
+      await page.evaluate(() => {
+        const next = document.body.appendChild(document.createElement("button"));
+        next.style.cssText = "position: fixed; bottom: 0";
+        next.focus({ preventScroll: true });
+      });
+      await expect(menu(page)).toHaveAttribute("aria-expanded", "false");
+      await expect(word(page, "Figma")).toBeHidden();
+      // And from the button to the word chosen, as the words come back.
+      await menu(page).focus();
+      await to(page, 0);
+      await expect.poll(() => folded(page)).toBe("false");
+      await expect(word(page, "all")).toBeFocused();
+    });
+
+    test("brought down on a narrow screen, the words aren't still down after the screen has room for them", async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 700 });
+      await open(page, url);
+      await menu(page).click();
+      await expect(menu(page)).toHaveAttribute("aria-expanded", "true");
+      await page.setViewportSize({ width: 1200, height: 700 });
+      await expect(menu(page)).toHaveAttribute("aria-expanded", "false");
+      await page.setViewportSize({ width: 375, height: 700 });
+      await expect(word(page, "product")).toBeHidden();
+    });
+
+    test("read from right to left, it reaches past the edges it is told to", async ({ page }) => {
+      await open(page, url);
+      await page.evaluate(() => (document.documentElement.dir = "rtl"));
+      await filter(page).locator("..").evaluate((e) => (e.style.cssText += "; padding-inline: 40px 8px; --filter-reach-start: 40px; --filter-reach-end: 8px"));
+      await to(page, 900);
+      await expect.poll(() => folded(page)).toBe("true");
+      const [line, words] = await Promise.all([filter(page), page.locator("[data-part='filter-words']")].map((l) => l.evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect)));
+      expect([Math.round(words!.right - line!.right), Math.round(line!.left - words!.left)]).toEqual([40, 8]);
+    });
+
+    test("on the narrowest phone, a long word goes on to a second line", async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 700 });
+      await open(page, url);
+      // One word of twenty-eight letters, beside the longest of the others.
+      await page.locator("[data-part='filter-word']", { hasText: "development" }).evaluate((e) => (e.firstChild!.textContent = "antidisestablishmentarianism"));
+      await menu(page).click();
+      const long = page.locator("[data-part='filter-words']").getByRole("button", { name: /^antidis/ });
+      await expect(long).toBeVisible();
+      expect(await long.evaluate((e) => e.getBoundingClientRect().right)).toBeLessThanOrEqual(320);
+      expect((await long.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+    });
+
     test("resized while folded, it keeps the room it has there", async ({ page }) => {
       await open(page, url);
       await to(page, 900);
@@ -173,6 +258,30 @@ test("Astro: words that can't be pressed aren't drawn in a page without scripts,
   await printed.emulateMedia({ media: "print" });
   await expect(filter(printed)).toBeHidden();
   await printed.close();
+});
+
+test("Astro: on a site with its client router, a filter that leaves lets go of the page", async ({ page }) => {
+  await page.addInitScript(() => {
+    const held = new Map<string, number>();
+    const { addEventListener, removeEventListener } = Document.prototype;
+    const count = (type: string, by: number) => held.set(type, (held.get(type) ?? 0) + by);
+    document.addEventListener = (type: string, ...rest: [EventListener]) => (count(type, 1), addEventListener.call(document, type, ...rest));
+    document.removeEventListener = (type: string, ...rest: [EventListener]) => (count(type, -1), removeEventListener.call(document, type, ...rest));
+    Object.assign(window, { held: () => ["scroll", "keydown", "pointerdown"].map((type) => held.get(type) ?? 0) });
+  });
+  await open(page, pages.Astro);
+  const held = () => page.evaluate(() => (window as unknown as { held: () => number[] }).held());
+  const first = await held();
+  // What the router does between two pages: it tells, swaps what is drawn, and tells again.
+  for (let i = 0; i < 3; i++)
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event("astro:before-swap"));
+      const old = document.querySelector("[data-part='filter']")!;
+      old.replaceWith(old.cloneNode(true));
+      document.dispatchEvent(new Event("astro:page-load"));
+    });
+  await expect(filter(page)).toHaveAttribute("data-folded", "false");
+  expect(await held()).toEqual(first);
 });
 
 test("Astro: a second attach keeps the first, and detached it is as it was drawn", async ({ page }) => {

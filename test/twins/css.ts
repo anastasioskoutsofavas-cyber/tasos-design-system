@@ -139,6 +139,8 @@ const LAYOUT = new Set([
   "grid-template-rows",
   "height",
   "inset",
+  "inset-block",
+  "inset-inline",
   "inset-inline-start",
   "justify-content",
   "justify-items",

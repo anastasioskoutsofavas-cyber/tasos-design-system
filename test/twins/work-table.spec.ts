@@ -132,3 +132,43 @@ test("Astro: a group with nothing left is hidden with its name", async ({ page }
   await expect(page.getByRole("heading", { level: 3 })).toHaveText(["studio 1", "studio 2", "studio 3"]);
   await expect(page.locator("[data-part='work-list']").filter({ visible: true })).toHaveCount(3);
 });
+
+test("React: a group's name that comes back is another group", async ({ page }) => {
+  const said: string[] = [];
+  page.on("console", (m) => m.type() === "error" && said.push(m.text()));
+  await page.goto("http://localhost:4402/?probe=work-table-again");
+  await expect(page.locator("[data-part='work-table-group']")).toHaveText(["own", "studio", "own", "own"]);
+  await expect(page.locator("[data-part='work-list']")).toHaveCount(6);
+  expect(said).toEqual([]);
+});
+
+test("Astro: on a site with its client router, a table that leaves stops watching", async ({ page }) => {
+  await page.addInitScript(() => {
+    let watching = 0;
+    const { observe, disconnect } = ResizeObserver.prototype;
+    const on = new WeakSet<ResizeObserver>();
+    ResizeObserver.prototype.observe = function (...args) {
+      if (!on.has(this)) watching++;
+      on.add(this);
+      observe.apply(this, args);
+    };
+    ResizeObserver.prototype.disconnect = function () {
+      if (on.delete(this)) watching--;
+      disconnect.call(this);
+    };
+    Object.assign(window, { watching: () => watching });
+  });
+  await page.goto(live.Astro);
+  await expect(cards(page).first()).toBeVisible();
+  const watching = () => page.evaluate(() => (window as unknown as { watching: () => number }).watching());
+  const first = await watching();
+  expect(first).toBeGreaterThan(0);
+  for (let i = 0; i < 3; i++)
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event("astro:before-swap"));
+      const old = document.querySelector("[data-part='work-table']")!;
+      old.replaceWith(old.cloneNode(true));
+      document.dispatchEvent(new Event("astro:page-load"));
+    });
+  expect(await watching()).toBe(first);
+});

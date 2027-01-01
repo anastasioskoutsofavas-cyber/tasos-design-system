@@ -183,11 +183,16 @@ items.forEach((item, i) => {
   import { attachGlide } from "@tasos/behaviour";
 
   // Every table this component drew on the page; one attached already keeps its one set of watchers.
+  const stops = new Set<() => void>();
   const attachAll = () => {
-    for (const table of document.querySelectorAll<HTMLElement>("div.tds-work-table")) attachGlide(table);
+    for (const table of document.querySelectorAll<HTMLElement>("div.tds-work-table")) stops.add(attachGlide(table));
   };
   attachAll();
   // On a site with Astro's client router, the next page is swapped in without loading and this script doesn't run
-  // again: the tables it brings are attached as it lands.
+  // again: the tables it brings are attached as it lands, and those of the page leaving stop watching first.
   document.addEventListener("astro:page-load", attachAll);
+  document.addEventListener("astro:before-swap", () => {
+    for (const stop of stops) stop();
+    stops.clear();
+  });
 </script>

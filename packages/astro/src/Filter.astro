@@ -186,7 +186,8 @@ const id = `filter-${crypto.randomUUID().slice(0, 8)}`;
   :where(.tds-filter[data-folded="true"]):not(tds-layout tds-layout)::before {
     content: "";
     position: absolute;
-    inset: auto calc(-1 * var(--filter-reach-end, 0px)) 0 calc(-1 * var(--filter-reach-start, 0px));
+    inset-block: auto 0;
+    inset-inline: calc(-1 * var(--filter-reach-start, 0px)) calc(-1 * var(--filter-reach-end, 0px));
     height: calc(var(--filter-line) + var(--space-1));
   }
 
@@ -219,7 +220,8 @@ const id = `filter-${crypto.randomUUID().slice(0, 8)}`;
     display: grid;
     grid-template-rows: 0fr;
     position: absolute;
-    inset: 100% calc(-1 * var(--filter-reach-end, 0px)) auto calc(-1 * var(--filter-reach-start, 0px));
+    inset-block: 100% auto;
+    inset-inline: calc(-1 * var(--filter-reach-start, 0px)) calc(-1 * var(--filter-reach-end, 0px));
     border-block-end-width: 1px;
     border-block-end-style: solid;
   }
@@ -254,7 +256,8 @@ const id = `filter-${crypto.randomUUID().slice(0, 8)}`;
     box-sizing: border-box;
     max-height: calc(100dvh - var(--filter-top, 0px) - var(--filter-line) - var(--space-4));
     overflow: auto;
-    padding: 0 var(--filter-reach-end, 0px) var(--space-2) var(--filter-reach-start, 0px);
+    padding-block: 0 var(--space-2);
+    padding-inline: var(--filter-reach-start, 0px) var(--filter-reach-end, 0px);
   }
 
   /*
@@ -270,7 +273,8 @@ const id = `filter-${crypto.randomUUID().slice(0, 8)}`;
       display: grid;
       grid-template-rows: 0fr;
       position: absolute;
-      inset: 100% calc(-1 * var(--filter-reach-end, 0px)) auto calc(-1 * var(--filter-reach-start, 0px));
+      inset-block: 100% auto;
+      inset-inline: calc(-1 * var(--filter-reach-start, 0px)) calc(-1 * var(--filter-reach-end, 0px));
       border-block-end-width: 1px;
       border-block-end-style: solid;
     }
@@ -313,7 +317,8 @@ const id = `filter-${crypto.randomUUID().slice(0, 8)}`;
       grid-template-columns: auto auto;
       justify-content: start;
       column-gap: 6ch;
-      padding: 0 var(--filter-reach-end, 0px) var(--space-2) var(--filter-reach-start, 0px);
+      padding-block: 0 var(--space-2);
+      padding-inline: var(--filter-reach-start, 0px) var(--filter-reach-end, 0px);
     }
 
     :where(.tds-filter-line):not(tds-layout tds-layout) {
@@ -327,6 +332,9 @@ const id = `filter-${crypto.randomUUID().slice(0, 8)}`;
 
     :where(.tds-filter-word):not(tds-layout tds-layout) {
       min-height: 40px;
+      overflow-wrap: anywhere;
+      text-align: start;
+      white-space: normal;
     }
   }
 
@@ -352,11 +360,17 @@ const id = `filter-${crypto.randomUUID().slice(0, 8)}`;
   import { attachFilter } from "@tasos/behaviour";
 
   // Every filter this component drew on the page; one attached already keeps its one set of handlers.
+  const stops = new Set<() => void>();
   const attachAll = () => {
-    for (const filter of document.querySelectorAll<HTMLElement>("div.tds-filter")) attachFilter(filter);
+    for (const filter of document.querySelectorAll<HTMLElement>("div.tds-filter")) stops.add(attachFilter(filter));
   };
   attachAll();
   // On a site with Astro's client router, the next page is swapped in without loading and this script doesn't run
-  // again: the filters it brings are attached as it lands.
+  // again: the filters it brings are attached as it lands. The window stays, so the filters of the page leaving let go of
+  // it first.
   document.addEventListener("astro:page-load", attachAll);
+  document.addEventListener("astro:before-swap", () => {
+    for (const stop of stops) stop();
+    stops.clear();
+  });
 </script>
