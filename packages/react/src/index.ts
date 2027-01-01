@@ -1,6 +1,7 @@
 export { Chip, type ChipProps } from "./Chip.js";
 export { Cursor, type CursorProps } from "./Cursor.js";
 export { Diagram, type DiagramProps } from "./Diagram.js";
+export { Filter, type FilterProps, type FilterWord } from "./Filter.js";
 export { Flow, type FlowProps, type FlowStep } from "./Flow.js";
 export { Footer, type FooterProps } from "./Footer.js";
 export { Glyph, type GlyphKind, type GlyphProps } from "./Glyph.js";
@@ -27,3 +28,4 @@ export { ViewSwitch, type View, type ViewSwitchProps } from "./ViewSwitch.js";
 export { Window, type WindowProps } from "./Window.js";
 export { WorkItem, type WorkItemProps } from "./WorkItem.js";
 export { WorkList, type WorkListItem, type WorkListProps } from "./WorkList.js";
+export { WorkTable, type WorkTableItem, type WorkTableProps } from "./WorkTable.js";

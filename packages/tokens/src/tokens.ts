@@ -195,10 +195,13 @@ export const tokens = {
     red: { light: "#ea0021", dark: "#ff6b80" },
     /** Not Claude Code's: the brand blue the links wore until cyan took its place (Dec 2026). Websites wear it. */
     blue: { light: "#2529d8", dark: "#8e90ff" },
+    /** Nor this one: an award's own, so that no type of work shares it. */
+    orange: { light: "#c44500", dark: "#ff9d4d" },
   },
   /**
    * Project types, each in one of these colours, and always shown with the type's name. Never the action colour,
-   * so a type doesn't read as a link: websites, once cyan, wear the blue.
+   * so a type doesn't read as a link: websites, once cyan, wear the blue. An award is written after the types, as one
+   * more word, in the orange.
    */
   kind: {
     "ai-pipeline": "purple",
@@ -206,6 +209,7 @@ export const tokens = {
     "design-system": "yellow",
     website: "blue",
     branding: "pink",
+    award: "orange",
   },
   /**
    * The way Claude Code draws itself: ● before a message, ✶ before a status word, ❯ at the prompt, └ before a
@@ -269,7 +273,7 @@ export const tokens = {
 
 export type Tokens = typeof tokens;
 
-/** A kind of work, by the name the colour code gives it: "ai-pipeline", "product", "design-system", "website", "branding". */
+/** A kind of work, by the name the colour code gives it: "ai-pipeline", "product", "design-system", "website", "branding", "award". */
 export type WorkType = keyof Tokens["kind"];
 
 /**

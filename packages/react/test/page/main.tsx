@@ -7,6 +7,7 @@ import {
   Chip,
   Cursor,
   Diagram,
+  Filter,
   Glyph,
   InputBox,
   Flow,
@@ -33,8 +34,11 @@ import {
   Window,
   WorkItem,
   WorkList,
+  WorkTable,
+  type FilterProps,
   type PrintoutProps,
   type WordPortraitProps,
+  type WorkTableProps,
 } from "@tasos/react";
 import { StrictMode, Fragment, useCallback, useState, type ComponentProps, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -56,6 +60,7 @@ const parts: Record<Part, unknown> = {
   "title-bar": TitleBar,
   "path-title": PathTitle,
   "view-switch": ViewSwitch,
+  filter: Filter,
   "work-item": WorkItem,
   "question-picker": QuestionPicker,
   chip: Chip,
@@ -65,6 +70,7 @@ const parts: Record<Part, unknown> = {
   footer: Footer,
   nav: Nav,
   "work-list": WorkList,
+  "work-table": WorkTable,
   diagram: Diagram,
   window: Window,
   printout: Printout,
@@ -197,6 +203,68 @@ function Switches() {
         }}
       />
       <pre data-heard>{heard.join("\n")}</pre>
+    </>
+  );
+}
+
+const casesOf = (part: Part, name: string) => cases[part].find((c) => c.name === name)!.props;
+
+/**
+ * A filter over a list as tall as what it leaves, under a bar fixed at the top, as a site's own: the page keeps the word
+ * and writes each it is told into [data-heard]. The Astro twin app draws the same page (src/pages/filter.astro).
+ */
+function Filtering() {
+  const [heard, setHeard] = useState<readonly string[]>([]);
+  const [value, setValue] = useState("");
+  const props = casesOf("filter", "all") as unknown as FilterProps;
+  return (
+    <>
+      <div style={{ position: "fixed", inset: "0 0 auto", zIndex: 9, height: 44, background: "var(--color-paper)" }} />
+      <div style={{ padding: "120px 16px 0", ...({ "--filter-top": "44px", "--filter-reach-start": "16px", "--filter-reach-end": "16px" } as object) }}>
+        <Filter
+          {...props}
+          value={value}
+          onChange={(v) => {
+            setValue(v);
+            setHeard((h) => [...h, v]);
+          }}
+        >
+          <span data-heard>{heard.join()}</span>
+        </Filter>
+        <div data-list style={{ marginTop: 22, height: value === "award" ? 900 : 3000, background: "var(--color-ink-5)" }} />
+      </div>
+    </>
+  );
+}
+
+/** The sample work three times over: enough of it for three rows of cards on the widest page. */
+const plenty = [1, 2, 3].flatMap((time) =>
+  (casesOf("work-table", "cards") as unknown as WorkTableProps).items.map((item, i) => ({ ...item, key: `${item.key}-${time}`, number: (time - 1) * 9 + i + 1, group: `${item.group} ${time}` })),
+);
+const websites = plenty.filter((item) => item.types.includes("website"));
+
+/**
+ * A work table whose page can narrow it, and show it as rows or as cards. The Astro twin app draws the same page
+ * (src/pages/work-table.astro).
+ */
+function Tabling() {
+  const [narrow, setNarrow] = useState(false);
+  return (
+    <>
+      <button type="button" data-narrow onClick={() => setNarrow(true)}>
+        narrow
+      </button>
+      <button type="button" onClick={() => setNarrow(false)}>
+        all
+      </button>
+      <button
+        type="button"
+        data-view
+        onClick={() => (document.documentElement.dataset.workView = document.documentElement.dataset.workView === "cards" ? "list" : "cards")}
+      >
+        view
+      </button>
+      <WorkTable items={narrow ? websites : plenty} />
     </>
   );
 }
@@ -366,6 +434,13 @@ const probes: Record<string, () => ReactNode> = {
   "question-picker": () => <Pickers />,
   "status-line": () => <Acting />,
   "view-switch": () => <Switches />,
+  filter: () => <Filtering />,
+  "work-table": () => {
+    document.documentElement.dataset.workView = "cards";
+    return <Tabling />;
+  },
+  // A group's name that comes back after another, and pieces in no group on both sides of one.
+  "work-table-again": () => <WorkTable items={plenty.slice(0, 6).map((item, i) => ({ ...item, group: [undefined, "own", "studio", "own", undefined, "own"][i] }))} />,
   // A nav drawn with a router's link: each link shows what it was given.
   "nav-link": () => (
     <Nav

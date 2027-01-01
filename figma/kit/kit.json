@@ -1,8 +1,8 @@
 {
  "format": 3,
  "project": "tasos-design-system",
- "version": "1.4.0",
- "commit": "f6985ed5a6",
+ "version": "1.5.0",
+ "commit": "b177429a3b",
  "themes": [
   "Light",
   "Dark"
@@ -1155,6 +1155,50 @@
    ]
   },
   {
+   "key": "Colour light/ansi/orange",
+   "collection": "Colour light",
+   "name": "ansi/orange",
+   "type": "COLOR",
+   "value": {
+    "r": 0.7686274509803922,
+    "g": 0.27058823529411763,
+    "b": 0,
+    "a": 1
+   },
+   "css": "--ansi-orange",
+   "code": "#c44500",
+   "from": "ansi.orange.light",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/ansi/orange",
+   "collection": "Colour dark",
+   "name": "ansi/orange",
+   "type": "COLOR",
+   "value": {
+    "r": 1,
+    "g": 0.615686274509804,
+    "b": 0.30196078431372547,
+    "a": 1
+   },
+   "css": "--ansi-orange",
+   "code": "#ff9d4d",
+   "from": "ansi.orange.dark",
+   "about": "",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
    "key": "Colour light/kind/ai-pipeline",
    "collection": "Colour light",
    "name": "kind/ai-pipeline",
@@ -1337,6 +1381,44 @@
    "code": "pink",
    "from": "kind.branding",
    "about": "A kind of project, in the colour of its name.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour light/kind/award",
+   "collection": "Colour light",
+   "name": "kind/award",
+   "type": "COLOR",
+   "value": {
+    "link": "Colour light/ansi/orange"
+   },
+   "css": "--kind-award",
+   "code": "orange",
+   "from": "kind.award",
+   "about": "The word after the kinds of a project that won an award.",
+   "scopes": [
+    "FRAME_FILL",
+    "SHAPE_FILL",
+    "TEXT_FILL",
+    "STROKE_COLOR"
+   ]
+  },
+  {
+   "key": "Colour dark/kind/award",
+   "collection": "Colour dark",
+   "name": "kind/award",
+   "type": "COLOR",
+   "value": {
+    "link": "Colour dark/ansi/orange"
+   },
+   "css": "--kind-award",
+   "code": "orange",
+   "from": "kind.award",
+   "about": "The word after the kinds of a project that won an award.",
    "scopes": [
     "FRAME_FILL",
     "SHAPE_FILL",
@@ -3177,6 +3259,11 @@
    "reason": "The same value as ansi/blue in Colour dark."
   },
   {
+   "from": "ansi.orange.dark",
+   "css": "--ansi-orange-on-dark",
+   "reason": "The same value as ansi/orange in Colour dark."
+  },
+  {
    "from": "kind.ai-pipeline",
    "css": "--kind-ai-pipeline-on-dark",
    "reason": "The same value as kind/ai-pipeline in Colour dark."
@@ -3200,6 +3287,11 @@
    "from": "kind.branding",
    "css": "--kind-branding-on-dark",
    "reason": "The same value as kind/branding in Colour dark."
+  },
+  {
+   "from": "kind.award",
+   "css": "--kind-award-on-dark",
+   "reason": "The same value as kind/award in Colour dark."
   },
   {
    "from": "type.body.size",

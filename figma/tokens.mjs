@@ -87,7 +87,7 @@ export function ownTokens(t) {
     skip(`ansi.${k}.dark`, `--ansi-${k}-on-dark`, `The same value as ansi/${k} in Colour dark.`);
   }
   for (const [k, name] of Object.entries(t.kind)) {
-    for (const c of [LIGHT, DARK]) add(/** @type {Collection} */ (c), `kind/${k}`, `kind.${k}`, name, { css: `--kind-${k}`, link: `ansi/${name}`, about: "A kind of project, in the colour of its name." });
+    for (const c of [LIGHT, DARK]) add(/** @type {Collection} */ (c), `kind/${k}`, `kind.${k}`, name, { css: `--kind-${k}`, link: `ansi/${name}`, about: k === "award" ? "The word after the kinds of a project that won an award." : "A kind of project, in the colour of its name." });
     skip(`kind.${k}`, `--kind-${k}-on-dark`, `The same value as kind/${k} in Colour dark.`);
   }
   // The Terminal window is the page's opposite: it wears its dark face on the light page.

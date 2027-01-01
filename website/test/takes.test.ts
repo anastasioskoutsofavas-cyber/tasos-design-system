@@ -54,7 +54,7 @@ describe("what a part takes", () => {
   });
 
   it("names every event an Astro part tells the page", () => {
-    const tells = { "question-picker": ["tds:pick", "tds:enter"], printout: ["tds:show"], terminal: ["tds:ask"], "view-switch": ["tds:view"], window: ["tds:window"] };
+    const tells = { "question-picker": ["tds:pick", "tds:enter"], printout: ["tds:show"], terminal: ["tds:ask"], "view-switch": ["tds:view"], filter: ["tds:filter"], window: ["tds:window"] };
     for (const { part } of system) {
       expect(takes(part, "astro").rows.filter((x) => x.name.startsWith("tds:")).map((x) => x.name), part).toEqual(tells[part as keyof typeof tells] ?? []);
     }

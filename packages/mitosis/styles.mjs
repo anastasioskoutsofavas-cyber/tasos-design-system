@@ -19,7 +19,7 @@ export function styles(astroDir) {
 
 /** The rules that go by what is next to or inside what, and how they read where Angular's own elements stand between. */
 const throughHosts = [
-  [".tds-work-item + .tds-work-item", ".tds-work-item + .tds-work-item, tds-work-item + tds-work-item > .tds-work-item"],
+  [".tds-work-item:not([hidden]) ~ .tds-work-item", ".tds-work-item:not([hidden]) ~ .tds-work-item, tds-work-item + tds-work-item > .tds-work-item"],
   [".tds-input-box-place:has(> input)", ".tds-input-box-place:has(> input, > tds-text-field > input)"],
 ];
 

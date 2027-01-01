@@ -19,7 +19,6 @@
 :where(.view) {
   background: none;
   color: var(--color-muted);
-  text-decoration-thickness: 2px;
   text-underline-offset: 4px;
   cursor: pointer;
 }

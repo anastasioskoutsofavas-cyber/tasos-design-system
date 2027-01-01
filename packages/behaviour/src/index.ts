@@ -3,6 +3,9 @@ export { startSpinner } from "./spinner.js";
 export { attachChoice, letter, optionForKey, type ChoiceListeners } from "./choice.js";
 export { lessStatus, watchReading } from "./reading.js";
 export { attachViewSwitch } from "./view-switch.js";
+export { attachFilter, attachFold } from "./filter.js";
+export { cardPlaces, masonry, type CardPlace, type CardSize } from "./masonry.js";
+export { attachGlide, narrowTable } from "./work-table.js";
 export {
   createWindow,
   drawWindow,

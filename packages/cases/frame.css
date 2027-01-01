@@ -87,17 +87,29 @@ ul[data-case="work-item/card-long-name"][data-work-view] {
   --footer-room: 120px;
 }
 
-/* A work list is drawn as rows as wide as a list's column of 64 letters; as cards 720px wide, as a tablet's column,
+/* A work list or a work table is drawn as rows as wide as a list's column of 64 letters; as cards 720px wide, as a tablet's column,
    and never wider than the page. */
-[data-case^="work-list/"] {
+:is([data-case^="work-list/"], [data-case^="work-table/"]) {
   display: block;
   width: 64ch;
 }
 
-[data-case^="work-list/"][data-work-view="cards"] {
+:is([data-case^="work-list/"], [data-case^="work-table/"])[data-work-view="cards"] {
   box-sizing: border-box;
   width: 720px;
   max-width: 100%;
+}
+
+/* A filter answers to the room it has: it is drawn 960px wide, room for its lines, and in a phone's column 375px. */
+[data-case^="filter/"] {
+  box-sizing: border-box;
+  display: block;
+  width: 960px;
+  max-width: 100%;
+}
+
+[data-case^="filter/"][data-column] {
+  width: 375px;
 }
 
 /* A diagram is drawn 1024px wide, the room its board needs, or, stacked, as wide as a phone's column: 375px. */

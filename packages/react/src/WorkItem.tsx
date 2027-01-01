@@ -1,5 +1,5 @@
 import type { WorkType } from "@tasos/tokens";
-import { Fragment, type ElementType, type ReactNode } from "react";
+import { Fragment, type CSSProperties, type ElementType, type ReactNode } from "react";
 import { cx } from "./cx.js";
 import s from "./WorkItem.module.css";
 
@@ -20,6 +20,8 @@ export type WorkItemProps<C extends ElementType = "a"> = {
    */
   link?: C;
   className?: string;
+  /** What its own element is told in its style: a work table says here where the card lies. */
+  style?: CSSProperties;
   /** Its name. */
   children: ReactNode;
 };
@@ -39,11 +41,12 @@ export function WorkItem<C extends ElementType = "a">({
   did,
   link,
   className,
+  style,
   children,
 }: WorkItemProps<C>) {
   const Name: ElementType = link ?? "a";
   return (
-    <li className={cx(s.item, className)} data-part="work-item" data-kind={types[0]}>
+    <li className={cx(s.item, className)} style={style} data-part="work-item" data-kind={types[0]}>
       <span className={s.number} data-part="work-item-number" aria-hidden="true">
         {number}
       </span>

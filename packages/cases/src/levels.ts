@@ -13,6 +13,7 @@ export const levels: Record<Part, Level> = {
   "text-field": "atoms",
   "theme-switch": "atoms",
   chip: "molecules",
+  filter: "molecules",
   flow: "molecules",
   "input-box": "molecules",
   legend: "molecules",
@@ -34,4 +35,5 @@ export const levels: Record<Part, Level> = {
   window: "organisms",
   "word-portrait": "organisms",
   "work-list": "organisms",
+  "work-table": "organisms",
 };

@@ -179,7 +179,7 @@ describe("the shared stylesheet", () => {
 
   it("reaches through Angular's own elements, where a rule goes by what is next to or inside what", () => {
     const css = angularStyles(styles(astro));
-    expect(css).toContain(":where(.tds-work-item + .tds-work-item, tds-work-item + tds-work-item > .tds-work-item)");
+    expect(css).toContain(":where(.tds-work-item:not([hidden]) ~ .tds-work-item, tds-work-item + tds-work-item > .tds-work-item)");
     expect(css).toContain(":where(.tds-input-box-place:has(> input, > tds-text-field > input))");
     expect(() => angularStyles("")).toThrow("tds-work-item");
   });

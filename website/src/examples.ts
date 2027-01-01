@@ -9,7 +9,7 @@ import { titles } from "./titles.js";
 import { types, usage } from "./usage.js";
 
 /** The parts that do something once drawn. The rest are drawn on the server and send no framework. */
-export const interactive: readonly Part[] = ["theme-switch", "view-switch", "question-picker", "path-title", "status", "nav", "window", "terminal", "word-portrait"];
+export const interactive: readonly Part[] = ["theme-switch", "view-switch", "filter", "work-table", "question-picker", "path-title", "status", "nav", "window", "terminal", "word-portrait"];
 
 /** A window places itself against the screen, so each of its examples is a page of its own, shown in a frame. */
 export const alone = (part: Part) => part === "window";

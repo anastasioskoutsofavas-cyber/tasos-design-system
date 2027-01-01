@@ -1,0 +1,33 @@
+---
+// A filter over a list as tall as what it leaves, under a bar fixed at the top, as a site's own: the page writes each word
+// it is told into [data-heard]. The React twin page draws the same (test/page/main.tsx, ?probe=filter).
+import { cases } from "@tasos/cases";
+import Filter from "@tasos/astro/Filter.astro";
+import "@tasos/cases/frame.css";
+
+const { lines } = cases.filter[0]!.props as any;
+---
+<html lang="en">
+  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>A filter</title></head>
+  <body>
+    <div style="position: fixed; inset: 0 0 auto; z-index: 9; height: 44px; background: var(--color-paper)"></div>
+    <div style="padding: 120px 16px 0; --filter-top: 44px; --filter-reach-start: 16px; --filter-reach-end: 16px">
+      <Filter lines={lines}><span data-heard></span></Filter>
+      <div data-list style="margin-top: 22px; height: 3000px; background: var(--color-ink-5)"></div>
+    </div>
+    <script>
+      import { attachFilter } from "@tasos/behaviour";
+
+      const told: string[] = [];
+      document.addEventListener("tds:filter", (e) => {
+        const { value } = (e as CustomEvent<{ value: string }>).detail;
+        told.push(value);
+        document.querySelector("[data-heard]")!.textContent = told.join();
+        document.querySelector<HTMLElement>("[data-list]")!.style.height = value === "award" ? "900px" : "3000px";
+      });
+      // A second attach, as a page that attached its own would: the first is kept, so nothing is heard twice.
+      const attach = () => attachFilter(document.querySelector<HTMLElement>("[data-part='filter']")!);
+      Object.assign(window, { again: attach, detach: () => attach()() });
+    </script>
+  </body>
+</html>

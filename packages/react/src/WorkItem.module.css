@@ -9,12 +9,12 @@
   padding-block: calc(var(--type-body-line) / 2);
 }
 
-:where(.item + .item):not(tds-layout tds-layout) {
+:where(.item:not([hidden]) ~ .item):not(tds-layout tds-layout) {
   border-top-width: 1px;
   border-top-style: dashed;
 }
 
-:where(.item + .item) {
+:where(.item:not([hidden]) ~ .item) {
   border-top-color: var(--color-ink-25);
 }
 
@@ -111,7 +111,8 @@
 /*
  * As a card, inside a page showing cards: a square as wide as its column (said outright: Safari sizes a square by its
  * words), its name breaking rather than widening it, its number in the top corner, its symbol a double-height line in
- * its first type's colour (--kind, from the tokens' stylesheet), its types at its foot. The whole card is the link.
+ * its first type's colour (--kind, from the tokens' stylesheet), its types at its foot. The whole card is the link. A work
+ * table gives its cards other shapes, and other sizes of letter, by the --work-item- properties read here.
  */
 /* Square by its border, whatever the page's own box sizing: its padding is wider at the sides than at the top. */
 :where([data-work-view="cards"] .item):not(tds-layout tds-layout) {
@@ -121,7 +122,7 @@
   display: flex;
   flex-direction: column;
   align-self: stretch;
-  aspect-ratio: 1;
+  aspect-ratio: var(--work-item-ratio, 1);
   padding: var(--space-2) var(--space-3);
   border-width: 1px;
   border-style: solid;
@@ -146,9 +147,10 @@
 
 :where([data-work-view="cards"] .symbol):not(tds-layout tds-layout) {
   display: block;
-  font-size: var(--type-display-size);
+  margin: var(--work-item-symbol-margin, 0);
+  font-size: var(--work-item-symbol-size, var(--type-display-size));
   font-weight: var(--weight-regular);
-  line-height: var(--type-display-line);
+  line-height: var(--work-item-symbol-line, var(--type-display-line));
 }
 
 :where([data-work-view="cards"] .symbol) {
@@ -179,6 +181,7 @@
   flex-wrap: wrap;
   column-gap: 1ch;
   margin-block-start: auto;
+  padding-block-start: var(--work-item-tags-room, 0);
 }
 
 :where([data-work-view="cards"] .type):not(tds-layout tds-layout) {
@@ -187,5 +190,10 @@
 
 /* What was done stays in the list: a card has no room for it. */
 :where([data-work-view="cards"] .did):not(tds-layout tds-layout) {
+  display: none;
+}
+
+/* A page may hide some of its pieces. */
+:where(.item[hidden]):not(tds-layout tds-layout) {
   display: none;
 }
