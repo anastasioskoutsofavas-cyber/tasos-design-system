@@ -153,6 +153,8 @@ export function attachFilter(filter: HTMLElement): () => void {
     shown.textContent = chosen.textContent;
     if (chosen.dataset.kind) shown.dataset.kind = chosen.dataset.kind;
     else delete shown.dataset.kind;
+    if (chosen.dataset.count) shown.dataset.count = chosen.dataset.count;
+    else delete shown.dataset.count;
     filter.dispatchEvent(new CustomEvent("tds:filter", { bubbles: true, detail: { value: chosen.dataset.value ?? "" } }));
   };
   filter.addEventListener("click", press);

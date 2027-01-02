@@ -1,8 +1,8 @@
 ---
 // One piece of work in a list, as a line of output: its number in the gutter, its name (the default slot), which links
-// to it, then its types, each in its colour and written out, and what was done (the `did` slot). Inside a page showing
+// to it, then its types, each in its colour and written out, and what was done (the `did` slot); anywhere on it opens it. Inside a page showing
 // cards (`data-work-view="cards"` round it), the same item is a square card, as an element on the periodic table: its
-// number in the corner, its symbol, its name and its types, and the whole card opens it. A name already visited is
+// number in the corner, its symbol, its name and its types. A name already visited is
 // drawn in the grey. The list round the items is the caller's.
 import type { WorkType } from "@tasos/tokens";
 
@@ -111,6 +111,13 @@ const did = Astro.slots.has("did");
     text-decoration-color: var(--color-muted);
   }
 
+  /* The whole piece opens it: the name's link lies over all of it, as a row and as a card. */
+  :where(.tds-work-item-name):not(tds-layout tds-layout)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
   /* Under the pointer or tabbed to: the action colour, underlined below the letters as any link is. */
   :where(a.tds-work-item-name:hover, a.tds-work-item-name:focus-visible) {
     color: var(--color-action);
@@ -156,7 +163,7 @@ const did = Astro.slots.has("did");
   /*
    * As a card, inside a page showing cards: a square as wide as its column (said outright: Safari sizes a square by its
    * words), its name breaking rather than widening it, its number in the top corner, its symbol a double-height line in
-   * its first type's colour (--kind, from the tokens' stylesheet), its types at its foot. The whole card is the link. A work
+   * its first type's colour (--kind, from the tokens' stylesheet), its types at its foot. A work
    * table gives its cards other shapes, and other sizes of letter, by the --work-item- properties read here.
    */
   /* Square by its border, whatever the page's own box sizing: its padding is wider at the sides than at the top. */
@@ -200,12 +207,6 @@ const did = Astro.slots.has("did");
 
   :where([data-work-view="cards"] .tds-work-item-symbol) {
     color: var(--kind);
-  }
-
-  :where([data-work-view="cards"] .tds-work-item-name):not(tds-layout tds-layout)::after {
-    content: "";
-    position: absolute;
-    inset: 0;
   }
 
   :where([data-work-view="cards"] .tds-work-item-name)::after {

@@ -6,8 +6,8 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { cx } from "./cx.js";
 import s from "./Filter.module.css";
 
-/** One word of a filter: its value, told to the page, its label, shown, and its type of work, for its colour. */
-export type FilterWord = { value: string; label: string; type?: WorkType };
+/** One word of a filter: its value, told to the page, its label, shown, its type of work, for its colour, and how many it leaves. */
+export type FilterWord = { value: string; label: string; type?: WorkType; count?: number };
 
 export type FilterProps = {
   /** The words, a line for each kind of word, in order. */
@@ -18,6 +18,8 @@ export type FilterProps = {
   onChange?: (value: string) => void;
   /** The first word, which brings everything back. */
   all?: string;
+  /** How many there are in all, shown after the first word. */
+  count?: number;
   /** The group's name, as screen readers hear it. */
   label?: string;
   className?: string;
@@ -27,11 +29,12 @@ export type FilterProps = {
 
 /**
  * Words that narrow a list, one at a time: a line for each kind of word, each word in its type's colour or the grey, the
- * one chosen underlined. Scrolled past, they fold into one thin line under whatever is fixed above, whose button brings
- * them down again; where there is no room for the lines, that one line stands from the start. The page decides what a word
- * leaves. Put it first in the element that holds the list: the folded line stays as long as that element shows.
+ * one chosen underlined, with how many it leaves where the page says so (`count`). Scrolled past, they fold into one thin
+ * line under whatever is fixed above, whose button brings them down again; where there is no room for the lines, that one
+ * line stands from the start. The page decides what a word leaves. Put it first in the element that holds the list: the
+ * folded line stays as long as that element shows.
  */
-export function Filter({ lines, value = "", onChange, all = "all", label = "Show", className, children }: FilterProps) {
+export function Filter({ lines, value = "", onChange, all = "all", count, label = "Show", className, children }: FilterProps) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => attachFold(root.current!), []);
@@ -43,6 +46,7 @@ export function Filter({ lines, value = "", onChange, all = "all", label = "Show
       aria-pressed={word.value === value}
       data-value={word.value}
       data-kind={word.type}
+      data-count={word.count}
       className={s.word}
       data-part="filter-word"
       onClick={() => onChange?.(word.value === value ? "" : word.value)}
@@ -57,7 +61,7 @@ export function Filter({ lines, value = "", onChange, all = "all", label = "Show
           ❯
         </span>
         <span className={s.hidden}>{label}: </span>
-        <span data-kind={chosen?.type} className={s.chosen} data-part="filter-chosen">
+        <span data-kind={chosen?.type} data-count={chosen ? chosen.count : count} className={s.chosen} data-part="filter-chosen">
           {chosen?.label ?? all}
         </span>
       </button>
@@ -66,7 +70,7 @@ export function Filter({ lines, value = "", onChange, all = "all", label = "Show
           <div className={s.lines}>
             {lines.map((line, i) => (
               <div key={i} className={s.line} data-part="filter-line">
-                {i === 0 && button({ value: "", label: all })}
+                {i === 0 && button({ value: "", label: all, count })}
                 {line.map(button)}
               </div>
             ))}

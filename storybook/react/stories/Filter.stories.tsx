@@ -10,3 +10,5 @@ export const Word = story("filter", "word");
 export const End = story("filter", "end");
 export const Narrow = story("filter", "narrow");
 export const Dark = story("filter", "dark");
+export const Counted = story("filter", "counted");
+export const CountedNarrow = story("filter", "counted-narrow");

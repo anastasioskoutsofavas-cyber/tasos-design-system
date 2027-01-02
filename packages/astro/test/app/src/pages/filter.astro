@@ -5,14 +5,14 @@ import { cases } from "@tasos/cases";
 import Filter from "@tasos/astro/Filter.astro";
 import "@tasos/cases/frame.css";
 
-const { lines } = cases.filter[0]!.props as any;
+const { lines, count } = cases.filter.find((c) => c.name === "counted")!.props as any;
 ---
 <html lang="en">
   <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>A filter</title></head>
   <body>
     <div style="position: fixed; inset: 0 0 auto; z-index: 9; height: 44px; background: var(--color-paper)"></div>
     <div style="padding: 120px 16px 0; --filter-top: 44px; --filter-reach-start: 16px; --filter-reach-end: 16px">
-      <Filter lines={lines}><span data-heard></span></Filter>
+      <Filter lines={lines} count={count}><span data-heard></span></Filter>
       <div data-list style="margin-top: 22px; height: 3000px; background: var(--color-ink-5)"></div>
     </div>
     <script>

@@ -44,6 +44,39 @@ for (const [framework, url] of Object.entries(pages)) {
       expect(await heard(page)).toBe("product,figma,,product,");
     });
 
+    test("the word chosen says how many it leaves, and the first word how many there are in all", async ({ page }) => {
+      await open(page, url);
+      const counted = () =>
+        page.locator("[data-part='filter-word']").evaluateAll((all) =>
+          all.flatMap((e) => {
+            const { content } = getComputedStyle(e, "::after");
+            return content === "none" || content === "normal" ? [] : [`${e.textContent} ${content.match(/\d+/)?.[0]}`];
+          }),
+        );
+      const told = () => page.locator("[data-part='filter-chosen']").evaluate((e) => `${e.textContent} ${(e as HTMLElement).dataset.count}`);
+      expect(await counted()).toEqual(["all 12"]);
+      expect(await told()).toBe("all 12");
+      await word(page, "product").click();
+      await expect.poll(counted).toEqual(["all 12", "product 5"]);
+      expect(await told()).toBe("product 5");
+      await word(page, "Figma").click();
+      await expect.poll(counted).toEqual(["all 12", "Figma 3"]);
+      await word(page, "Figma").click();
+      await expect.poll(counted).toEqual(["all 12"]);
+      expect(await told()).toBe("all 12");
+    });
+
+    test("a word doesn't move as it is pressed: its number comes after it", async ({ page }) => {
+      await open(page, url);
+      const left = (name: string) => word(page, name).evaluate((e) => e.getBoundingClientRect().left);
+      for (const name of ["product", "Figma"]) {
+        const before = await left(name);
+        await word(page, name).click();
+        await expect(word(page, name)).toHaveAttribute("aria-pressed", "true");
+        expect(await left(name)).toBe(before);
+      }
+    });
+
     test("only the word chosen wears its colour", async ({ page }) => {
       await open(page, url);
       const colour = (name: string) => word(page, name).evaluate((e) => getComputedStyle(e).color);

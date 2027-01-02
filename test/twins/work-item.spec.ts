@@ -136,6 +136,30 @@ test.describe("with forced colours on", () => {
   });
 });
 
+// The name is the link, and its whole piece opens it: as a row too, where only the name's own words did once.
+for (const [framework, at] of [["React", reactPage], ["Astro", astroPage], ...compiledPages] as const) {
+  test(`the whole piece opens it, as a row and as a card: ${framework}`, async ({ page }) => {
+    for (const id of ["work-item/row", "work-item/row-long", "work-item/card"]) {
+      await page.goto(at(id));
+      const item = page.locator("[data-part='work-item']");
+      await item.waitFor();
+      const opens = await item.evaluate((item) => {
+        const box = item.getBoundingClientRect();
+        const points = [0.02, 0.25, 0.5, 0.75, 0.98].flatMap((x) => [0.1, 0.5, 0.9].map((y) => [box.left + box.width * x, box.top + box.height * y] as const));
+        return points.map(([x, y]) => document.elementFromPoint(x, y)?.closest("a")?.getAttribute("href") ?? null);
+      });
+      expect(opens, id).toEqual(opens.map(() => "#notes"));
+      // Anywhere on it, the pointer shows what it opens: the name, in the action colour and underlined.
+      const name = item.locator("[data-part='work-item-name']");
+      const rest = await name.evaluate((e) => getComputedStyle(e).color);
+      const box = (await item.boundingBox())!;
+      await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.8);
+      await expect.poll(() => name.evaluate((e) => getComputedStyle(e).color), id).not.toBe(rest);
+      await page.mouse.move(0, 0);
+    }
+  });
+}
+
 // What was done comes two characters after the types. Where it doesn't fit beside them it starts a line, and that line
 // starts at the same edge as the others: the gap stays behind, at the end of the line above.
 for (const [framework, at] of [["React", reactPage], ["Astro", astroPage], ...compiledPages] as const) {
