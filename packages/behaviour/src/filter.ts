@@ -93,11 +93,13 @@ export function attachFold(filter: HTMLElement): () => void {
     filter.style.position = "";
     (box ?? window).scrollBy({ top: Math.ceil(top - stuckAt()) + 1, behavior: "instant" });
   };
+  /** The button and the words it brings down. What stands at the other end of the line, as a view switch does, is outside them. */
+  const within = (at: EventTarget | null) => button.contains(at as Node) || words.contains(at as Node);
   const outside = (event: Event) => {
-    if (isOpen() && !filter.contains(event.target as Node)) open(false);
+    if (isOpen() && !within(event.target)) open(false);
   };
   const left = (event: FocusEvent) => {
-    if (isOpen() && event.relatedTarget && !filter.contains(event.relatedTarget as Node)) open(false);
+    if (isOpen() && event.relatedTarget && !within(event.relatedTarget)) open(false);
   };
   const escape = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || !isOpen()) return;

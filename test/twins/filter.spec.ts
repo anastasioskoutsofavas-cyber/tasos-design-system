@@ -267,6 +267,32 @@ for (const [framework, url] of Object.entries(pages)) {
       await expect(word(page, "all")).toBeFocused();
     });
 
+    for (const width of [1200, 375])
+      test(`what stands at the other end of its line is outside its words: a press there, or the focus, takes them up, ${width} wide`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 700 });
+        await open(page, url);
+        // As a switch between list and cards stands there.
+        await page.locator("[data-part='filter-end']").evaluate((end) => {
+          const cards = end.appendChild(document.createElement("button"));
+          cards.textContent = "cards";
+          cards.onclick = () => (cards.dataset.pressed = "");
+        });
+        const cards = page.getByRole("button", { name: "cards" });
+        await to(page, 900);
+        await expect.poll(() => folded(page)).toBe("true");
+        await menu(page).click();
+        await expect(word(page, "product")).toBeVisible();
+        await cards.click();
+        await expect(cards).toHaveAttribute("data-pressed", "");
+        await expect(word(page, "product")).toBeHidden();
+        await expect(menu(page)).toHaveAttribute("aria-expanded", "false");
+        await menu(page).focus();
+        await page.keyboard.press("Enter");
+        await expect(word(page, "product")).toBeVisible();
+        await cards.focus();
+        await expect(word(page, "product")).toBeHidden();
+      });
+
     test("brought down on a narrow screen, the words aren't still down after the screen has room for them", async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 700 });
       await open(page, url);
