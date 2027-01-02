@@ -17,10 +17,10 @@ const edge = (box: HTMLElement) => box.getBoundingClientRect().top + box.clientT
 /**
  * Folds a filter's words away once they are scrolled past: one thin line stays under whatever is fixed above it
  * (`--filter-top`), and the page under it doesn't move, as the filter keeps its room. Its button brings the words back
- * down over the page; they go up again at a choice, at Escape, at a press outside and when the focus goes elsewhere. A word
- * chosen in the folded line brings the page to the first of what it leaves. In a box that scrolls it does the same at the
- * top of the box. Returns the detach function; a filter already folding keeps its one set
- * of handlers, and gets the same detach back.
+ * down over the page; they go up again at a choice, at Escape, at a press outside, when the focus goes elsewhere and
+ * when there is room for the lines again. A word chosen in the folded line brings the page to the first of what it
+ * leaves. In a box that scrolls it does the same at the top of the box. Returns the detach function; a filter already
+ * folding keeps its one set of handlers, and gets the same detach back.
  */
 export function attachFold(filter: HTMLElement): () => void {
   const marked = filter as Marked;
@@ -41,7 +41,9 @@ export function attachFold(filter: HTMLElement): () => void {
     if (filter.dataset.folded === String(yes)) return;
     const held = document.activeElement;
     filter.dataset.folded = String(yes);
-    if (!yes) open(false);
+    // Where the button goes, the words are the lines again. Where it stays, they stay down: the page can move by itself, as
+    // when a word leaves only a few.
+    if (!yes && !drawn()) open(false);
     // The focus is never left on what goes away: from the words it goes to the button, and from the button to the word chosen.
     if (yes && !isOpen() && words.contains(held)) button.focus({ preventScroll: true });
     else if (held === button && !drawn()) words.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });

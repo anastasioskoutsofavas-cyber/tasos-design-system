@@ -179,6 +179,40 @@ for (const [framework, url] of Object.entries(pages)) {
         await expect(word(page, "product")).toBeHidden();
         await expect(page.locator("[data-part='filter-chosen']")).toHaveText("product");
       });
+
+      // A word that leaves only a few makes the page shorter, and the line moves with it: a menu brought down just then went up again by itself.
+      test("its words stay down while the page moves under them, until one is chosen", async ({ page }) => {
+        await open(page, url);
+        await to(page, 900);
+        await expect.poll(() => folded(page)).toBe("true");
+        await menu(page).click();
+        await to(page, 0);
+        await expect.poll(() => folded(page)).toBe("false");
+        await expect(menu(page)).toHaveAttribute("aria-expanded", "true");
+        await expect(word(page, "product")).toBeVisible();
+        await to(page, 900);
+        await expect.poll(() => folded(page)).toBe("true");
+        await expect(menu(page)).toHaveAttribute("aria-expanded", "true");
+        await to(page, 0);
+        await word(page, "product").click();
+        await expect(page.locator("[data-part='filter-chosen']")).toHaveText("product");
+        await expect(word(page, "product")).toBeHidden();
+        await expect(menu(page)).toHaveAttribute("aria-expanded", "false");
+      });
+    });
+
+    test("with room for its lines, words brought down go up as the lines come back", async ({ page }) => {
+      await open(page, url);
+      await to(page, 900);
+      await expect.poll(() => folded(page)).toBe("true");
+      await menu(page).click();
+      await expect(word(page, "product")).toBeVisible();
+      await to(page, 0);
+      await expect.poll(() => folded(page)).toBe("false");
+      await to(page, 900);
+      await expect.poll(() => folded(page)).toBe("true");
+      await expect(menu(page)).toHaveAttribute("aria-expanded", "false");
+      await expect(word(page, "product")).toBeHidden();
     });
 
     test("in a box of its own that scrolls, it folds at the top of the box", async ({ page }) => {
