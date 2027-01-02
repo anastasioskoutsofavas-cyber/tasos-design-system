@@ -101,6 +101,10 @@ export function attachFold(filter: HTMLElement): () => void {
   const left = (event: FocusEvent) => {
     if (isOpen() && event.relatedTarget && !within(event.relatedTarget)) open(false);
   };
+  /** Words going up can still take the focus for a moment, and would take it away with them: it goes to the button. */
+  const entered = (event: FocusEvent) => {
+    if (!isOpen() && drawn() && words.contains(event.target as Node)) button.focus({ preventScroll: true });
+  };
   const escape = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || !isOpen()) return;
     if (filter.contains(document.activeElement)) button.focus({ preventScroll: true });
@@ -113,6 +117,7 @@ export function attachFold(filter: HTMLElement): () => void {
   resized.observe(filter);
   filter.addEventListener("click", press);
   filter.addEventListener("focusout", left);
+  filter.addEventListener("focusin", entered);
   // Any box that scrolls it, not the window alone.
   document.addEventListener("scroll", read, { passive: true, capture: true });
   window.addEventListener("resize", read);
@@ -122,6 +127,7 @@ export function attachFold(filter: HTMLElement): () => void {
     resized.disconnect();
     filter.removeEventListener("click", press);
     filter.removeEventListener("focusout", left);
+    filter.removeEventListener("focusin", entered);
     document.removeEventListener("scroll", read, { capture: true });
     window.removeEventListener("resize", read);
     document.removeEventListener("pointerdown", outside);

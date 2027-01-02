@@ -293,6 +293,49 @@ for (const [framework, url] of Object.entries(pages)) {
         await expect(word(page, "product")).toBeHidden();
       });
 
+    for (const width of [1200, 375])
+      test(`a press on the empty part of its folded line doesn't reach the page under it, ${width} wide`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 700 });
+        await open(page, url);
+        const list = page.locator("[data-list]");
+        await list.evaluate((list: HTMLElement) => list.addEventListener("click", () => (list.dataset.pressed = "")));
+        await to(page, 900);
+        await expect.poll(() => folded(page)).toBe("true");
+        const line = (await menu(page).boundingBox())!;
+        const empty = () => page.mouse.click(line.x + line.width + 60, line.y + line.height / 2);
+        await empty();
+        await expect(list).not.toHaveAttribute("data-pressed");
+        // With its words down it is outside them, as the rest of the page is.
+        await menu(page).click();
+        await expect(word(page, "product")).toBeVisible();
+        await empty();
+        await expect(word(page, "product")).toBeHidden();
+        await expect(list).not.toHaveAttribute("data-pressed");
+        // Right under the line the page is pressed as ever.
+        await page.mouse.click(line.x + 60, line.y + line.height + 12);
+        await expect(list).toHaveAttribute("data-pressed", "");
+      });
+
+    test("the focus isn't left on words that are going up: back on them at once, it goes to the button", async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 700 });
+      // With less motion they are gone at once, and can't take it.
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await open(page, url);
+      await to(page, 900);
+      await expect.poll(() => folded(page)).toBe("true");
+      await menu(page).click();
+      await expect(word(page, "product")).toBeVisible();
+      // In one go, as a fast Tab and Shift+Tab: out of the last word to what stands beside the words, and back.
+      await page.evaluate(() => {
+        const last = [...document.querySelectorAll<HTMLElement>("[data-part='filter-word']")].at(-1)!;
+        const beside = document.querySelector("[data-part='filter-end']")!.appendChild(document.createElement("button"));
+        for (const each of [last, beside, last]) each.focus({ preventScroll: true });
+      });
+      await expect(menu(page)).toBeFocused();
+      await expect(word(page, "product")).toBeHidden();
+      await expect(menu(page)).toBeFocused();
+    });
+
     test("brought down on a narrow screen, the words aren't still down after the screen has room for them", async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 700 });
       await open(page, url);

@@ -144,7 +144,8 @@
   pointer-events: auto;
 }
 
-/* The line's ground, a little taller than the line: no hair of the page shows between it and what is above it. */
+/* The line's ground, a little taller than the line: no hair of the page shows between it and what is above it. A press on
+   it stays there: what the page has under it can't be seen. */
 :where(.filter[data-folded="true"]):not(tds-layout tds-layout)::before {
   content: "";
   position: absolute;
@@ -156,7 +157,7 @@
 :where(.filter[data-folded="true"])::before {
   z-index: -1;
   background: var(--color-paper);
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 :where(.filter[data-folded="true"] .menu):not(tds-layout tds-layout) {
