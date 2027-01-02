@@ -17,10 +17,10 @@ const edge = (box: HTMLElement) => box.getBoundingClientRect().top + box.clientT
 /**
  * Folds a filter's words away once they are scrolled past: one thin line stays under whatever is fixed above it
  * (`--filter-top`), and the page under it doesn't move, as the filter keeps its room. Its button brings the words back
- * down over the page; they go up again at a choice, at Escape, at a press outside and when the focus goes elsewhere. A word
- * chosen in the folded line brings the page to the first of what it leaves. In a box that scrolls it does the same at the
- * top of the box. Returns the detach function; a filter already folding keeps its one set
- * of handlers, and gets the same detach back.
+ * down over the page; they go up again at a choice, at Escape, at a press outside, when the focus goes elsewhere and
+ * when there is room for the lines again. A word chosen in the folded line brings the page to the first of what it
+ * leaves. In a box that scrolls it does the same at the top of the box. Returns the detach function; a filter already
+ * folding keeps its one set of handlers, and gets the same detach back.
  */
 export function attachFold(filter: HTMLElement): () => void {
   const marked = filter as Marked;
@@ -41,7 +41,9 @@ export function attachFold(filter: HTMLElement): () => void {
     if (filter.dataset.folded === String(yes)) return;
     const held = document.activeElement;
     filter.dataset.folded = String(yes);
-    if (!yes) open(false);
+    // Where the button goes, the words are the lines again. Where it stays, they stay down: the page can move by itself, as
+    // when a word leaves only a few.
+    if (!yes && !drawn()) open(false);
     // The focus is never left on what goes away: from the words it goes to the button, and from the button to the word chosen.
     if (yes && !isOpen() && words.contains(held)) button.focus({ preventScroll: true });
     else if (held === button && !drawn()) words.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
@@ -91,11 +93,17 @@ export function attachFold(filter: HTMLElement): () => void {
     filter.style.position = "";
     (box ?? window).scrollBy({ top: Math.ceil(top - stuckAt()) + 1, behavior: "instant" });
   };
+  /** The button and the words it brings down. What stands at the other end of the line, as a view switch does, is outside them. */
+  const within = (at: EventTarget | null) => button.contains(at as Node) || words.contains(at as Node);
   const outside = (event: Event) => {
-    if (isOpen() && !filter.contains(event.target as Node)) open(false);
+    if (isOpen() && !within(event.target)) open(false);
   };
   const left = (event: FocusEvent) => {
-    if (isOpen() && event.relatedTarget && !filter.contains(event.relatedTarget as Node)) open(false);
+    if (isOpen() && event.relatedTarget && !within(event.relatedTarget)) open(false);
+  };
+  /** Words going up can still take the focus for a moment, and would take it away with them: it goes to the button. */
+  const entered = (event: FocusEvent) => {
+    if (!isOpen() && drawn() && words.contains(event.target as Node)) button.focus({ preventScroll: true });
   };
   const escape = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || !isOpen()) return;
@@ -109,6 +117,7 @@ export function attachFold(filter: HTMLElement): () => void {
   resized.observe(filter);
   filter.addEventListener("click", press);
   filter.addEventListener("focusout", left);
+  filter.addEventListener("focusin", entered);
   // Any box that scrolls it, not the window alone.
   document.addEventListener("scroll", read, { passive: true, capture: true });
   window.addEventListener("resize", read);
@@ -118,6 +127,7 @@ export function attachFold(filter: HTMLElement): () => void {
     resized.disconnect();
     filter.removeEventListener("click", press);
     filter.removeEventListener("focusout", left);
+    filter.removeEventListener("focusin", entered);
     document.removeEventListener("scroll", read, { capture: true });
     window.removeEventListener("resize", read);
     document.removeEventListener("pointerdown", outside);

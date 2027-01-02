@@ -1,5 +1,5 @@
 {
-  "version": "deploy 124",
+  "version": "deploy 125",
   "parts": [
     "chip",
     "cursor",
