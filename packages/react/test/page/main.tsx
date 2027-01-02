@@ -216,7 +216,7 @@ const casesOf = (part: Part, name: string) => cases[part].find((c) => c.name ===
 function Filtering() {
   const [heard, setHeard] = useState<readonly string[]>([]);
   const [value, setValue] = useState("");
-  const props = casesOf("filter", "all") as unknown as FilterProps;
+  const props = casesOf("filter", "counted") as unknown as FilterProps;
   return (
     <>
       <div style={{ position: "fixed", inset: "0 0 auto", zIndex: 9, height: 44, background: "var(--color-paper)" }} />

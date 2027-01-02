@@ -52,6 +52,8 @@ export const titles: Record<string, { title: string; note?: string }> = {
   "filter/word": { title: "A word without a type" },
   "filter/end": { title: "With something at its end" },
   "filter/narrow": { title: "In a phone's column", note: "It becomes one line by itself where there is no room for its lines." },
+  "filter/counted": { title: "With how many pieces there are", note: "All of them beside the first word, and those left beside the chosen one." },
+  "filter/counted-narrow": { title: "With how many there are, in a phone's column" },
   "work-item/row": { title: "A row" },
   "work-item/row-long": { title: "A row longer than a line" },
   "work-item/card": { title: "A card", note: 'The code is the row\'s. It is a card inside anything that has data-work-view="cards".' },

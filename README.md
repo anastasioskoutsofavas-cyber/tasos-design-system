@@ -23,14 +23,14 @@ An atomic design system (tokens, atoms, molecules and organisms): 31 parts, hand
 
    ```sh
    npm install \
-     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-tokens-1.5.1.tgz \
-     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-behaviour-1.5.1.tgz \
-     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-diagram-1.5.1.tgz \
-     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-portrait-1.5.1.tgz \
-     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-react-1.5.1.tgz
+     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-tokens-1.6.0.tgz \
+     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-behaviour-1.6.0.tgz \
+     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-diagram-1.6.0.tgz \
+     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-portrait-1.6.0.tgz \
+     https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-react-1.6.0.tgz
    ```
 
-   For Astro, the last line is `tasos-astro-1.5.1.tgz`. For Vue, Svelte and Angular, see [their own steps](#in-vue-svelte-and-angular).
+   For Astro, the last line is `tasos-astro-1.6.0.tgz`. For Vue, Svelte and Angular, see [their own steps](#in-vue-svelte-and-angular).
 
 2. Load the tokens once, at the top of your app. Every part takes its colours, type and spacing from them:
 
@@ -125,71 +125,71 @@ Each release attaches its packages as tarballs. Nothing is published to the npm 
 **`@tasos/tokens`**: the design tokens (colour, type, space, shape and motion), as typed TypeScript, CSS custom properties (`@tasos/tokens/tokens.css`) and JSON (`@tasos/tokens/tokens.json`). The atoms are drawn with these custom properties, so a page that uses them loads `tokens.css` once. Motion is the move between pages with its easing (`--motion-page`, `--motion-ease`), and five times for any page: `--motion-flash`, `--motion-kick`, `--motion-beat`, `--motion-message` and `--motion-rest`. For a visitor who asks for reduced motion the stylesheet sets `--motion-page`, `--motion-kick` and `--motion-rest` to 0ms; a fade and the time to read stay.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-tokens-1.5.1.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-tokens-1.6.0.tgz
 ```
 
 **`@tasos/behaviour`**: what the interactive parts do, framework-free: light and dark (the theme switch's state, and `THEME_SCRIPT`, which sets the theme before the first paint), Claude Code's spinner (`startSpinner`), how a question takes its keys and clicks (`letter`, `optionForKey` and `attachChoice`), how cards of different sizes are laid with no gap (`masonry`, `cardPlaces`), and the stores behind a window and a terminal (`createWindow`, `createTerminal`). It imports `@tasos/tokens`, so the line installs both.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-tokens-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-behaviour-1.5.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-tokens-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-behaviour-1.6.0.tgz
 ```
 
 **`@tasos/diagram`**: the language the `Diagram` is drawn in, as data and geometry, with no framework: the types a drawing is written in (`DiagramSpec`), where its lanes, boxes, lines and words go (`layout`, `route`, `labelBox`), its key (`keyOf`), and `checkRules`, which lists every rule of the language a drawing breaks, for a test of your own. It imports `@tasos/tokens`, so the line installs both.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-tokens-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-diagram-1.5.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-tokens-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-diagram-1.6.0.tgz
 ```
 
 **`@tasos/react`**: the atoms in React, hand-built with CSS Modules: `Glyph`, `Lights`, `Cursor`, `Key`, `Link`, `ThemeSwitch` and `TextField`; and the molecules and organisms (below). `ThemeSwitch`, `Status`, `QuestionPicker`, `StatusLine`, `PathTitle`, `ViewSwitch`, `Filter`, `WorkTable`, `Window`, `Printout`, `Terminal` and `WordPortrait` are client components; the others draw on a server. The parts import `@tasos/tokens`, `@tasos/behaviour`, `@tasos/diagram` and `@tasos/portrait`, which npm doesn't install by itself, so the line installs all five.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-tokens-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-behaviour-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-diagram-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-portrait-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-react-1.5.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-tokens-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-behaviour-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-diagram-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-portrait-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-react-1.6.0.tgz
 ```
 
 **`@tasos/astro`**: the same atoms, molecules and organisms in Astro, hand-built with props, slots and a style each, shipped as source: `import Glyph from "@tasos/astro/Glyph.astro"`. Like the React parts, they import `@tasos/tokens`, `@tasos/behaviour`, `@tasos/diagram` and `@tasos/portrait`, so the line installs all five.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-tokens-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-behaviour-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-diagram-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-portrait-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-astro-1.5.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-tokens-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-behaviour-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-diagram-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-portrait-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-astro-1.6.0.tgz
 ```
 
 **`@tasos/vue`**, **`@tasos/svelte`** and **`@tasos/angular`**: the same atoms, molecules and organisms but the window, the printout, the terminal and the word portrait, compiled by Mitosis ([how they differ](#in-vue-svelte-and-angular)). Each needs three more: `@tasos/tokens`, `@tasos/behaviour` and `@tasos/diagram`. The line below is Vue's.
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-tokens-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-behaviour-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-diagram-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-vue-1.5.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-tokens-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-behaviour-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-diagram-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-vue-1.6.0.tgz
 ```
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-tokens-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-behaviour-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-diagram-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-svelte-1.5.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-tokens-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-behaviour-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-diagram-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-svelte-1.6.0.tgz
 ```
 
 ```sh
 npm install \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-tokens-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-behaviour-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-diagram-1.5.1.tgz \
-  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-angular-1.5.1.tgz
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-tokens-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-behaviour-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-diagram-1.6.0.tgz \
+  https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-angular-1.6.0.tgz
 ```
 
 **`@tasos/portrait`**: a picture drawn in words, with a framework-free engine and a `<word-portrait>` element. `mountPortrait(canvas, options)` starts one once the page is idle, a step at a time, and returns what stops it, whose `set({ light, turn, roll, within })` changes the portrait that is there without starting it again. If it can't start, it says why in the console and draws nothing. `pose(turnModel(parseGrid(grid)), yaw, pitch)` gives a grid's strengths with its head turned, for a test of your own that it turns without a tear. The picture is a `grid`: rows of strengths, one base-36 digit a cell. The head turns toward the pointer unless `turn` is false (on the element, `turn="off"`). It turns up to 15° to each side and nods up to 8°. With `roll` (the attribute `roll` on the element), words turn over by themselves now and then, about one in three in its kind's colour: in the first five seconds, and for five each time the pointer has moved and then rested for a second. Every word has its turn before one comes back, and where fewer than eight can be seen none does.
@@ -206,7 +206,7 @@ The head turns in depth, guessed from the grid. Give a `shape` and it turns as t
 A shape that isn't its grid's, or has a number that can't be, is refused, and the console says which. It reaches the visitor: Astro writes it into the page's HTML, and React has it in the page's script. If it was measured from a person, ask them first.
 
 ```sh
-npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.5.1/tasos-portrait-1.5.1.tgz
+npm install https://github.com/anastasioskoutsofavas-cyber/tasos-design-system/releases/download/v1.6.0/tasos-portrait-1.6.0.tgz
 ```
 
 ## Molecules
@@ -222,8 +222,8 @@ The parts of Claude Code's window and of the page round it, each built from the 
 - **`TitleBar`**: a window's bar: the lights, then a title in its middle, which gives way with an ellipsis when it has no room, then what follows it. Slots: the title, and `end`, drawn as it is after the title (a menu, say). Data: `as`, the title's element: a `span`, or `h2`, `h3` or `h4` where the title names what the window holds. The title keeps clear of the bar's ends by `--title-room`, 5rem unless you set it.
 - **`PathTitle`**: a bar's title as a shell names its folder: the path, then "— zsh", or while you read a page through, the pager and how far you've read: "— less — 42%". Data: `path`, `reading`, `shell` and `pager`. A long path gives way first; what follows it shows whole. It follows the page only while it is drawn. In React it is a client component; in Astro its script follows the reading on pages Astro's client router swaps in too, and lets go of the page it leaves.
 - **`ViewSwitch`**: ways to see the same things (a list, cards) as buttons in a group: the view shown is pressed, in the ink and underlined, the others in the grey. Data: `views` (`{ value, label }`), `value`, the view shown, and `label`, what screen readers call the group. It keeps no choice of its own: React tells `onChange`, and Astro tells a click as a bubbling `tds:view` event whose detail is `{ value }`. The page decides what a view changes.
-- **`Filter`**: words that narrow a list, one at a time: a line for each kind of word, each word in its type's colour or the grey, the one chosen underlined and the others then grey. Scrolled past, the words fold into one thin line that stays at the top, and the page under it doesn't move; its button brings them down again. In less than 880px of room that line stands from the start, its words in two columns under it. Data: `lines` (lists of `{ value, label, type? }`), `value`, the word chosen (none for all), `all`, the first word's label, and `label`, what screen readers call the group. Slot: what stands at the other end, as a `ViewSwitch` does. In React it keeps no choice of its own and tells `onChange`; in Astro it keeps it, and tells a bubbling `tds:filter` event whose detail is `{ value }`. The page decides what a word leaves. Put it first in the element that holds the list: the line stays as long as that element shows. Say what is fixed above it with `--filter-top`, and how far its line may reach past its own edges with `--filter-reach-start` and `--filter-reach-end`. Give the links under it a `scroll-margin-top` that clears all of that, so the keyboard never brings one beneath the line. It isn't drawn on paper, nor in a page without scripts. React and Astro only.
-- **`WorkItem`**: one piece of work in a list, as a line of output: its number, its name, which links to it, then its types, each in its colour and written out, and what was done. Inside an element with `data-work-view="cards"`, the same item is a square card, as an element on the periodic table: its number in the corner, its two letters in its first type's colour, its name and its types, and the whole card opens it. Set that attribute before the page is drawn, and the cards are right from the first paint. A name already visited is struck through in the grey. Browsers let a visited link change colours only, so the line is always there, under the letters in the colour of the ground: on any ground but the page's paper, set `--work-item-ground` to it. With forced colours on (Windows High Contrast), which paint every line in the link's colour, the line is left out. Slots: the name, and `did`, what was done (a row shows it; a card has no room). Data: `number`, `symbol`, `href` and `types`, and `style`, by which a work table says where its card lies; in React, `link`, so a router's link can draw the name. Its root is an `<li>`: the list round it is yours.
+- **`Filter`**: words that narrow a list, one at a time: a line for each kind of word, each word in its type's colour or the grey, the one chosen underlined and the others then grey. Scrolled past, the words fold into one thin line that stays at the top, and the page under it doesn't move; its button brings them down again. In less than 900px of room that line stands from the start, its words in two columns under it. Data: `lines` (lists of `{ value, label, type? }`), `value`, the word chosen (none for all), `all`, the first word's label, and, where you want them shown, how many pieces each leaves: `count` on a word, drawn beside it while it is chosen, and `count` for all of them, always beside `all`, and `label`, what screen readers call the group. Slot: what stands at the other end, as a `ViewSwitch` does. In React it keeps no choice of its own and tells `onChange`; in Astro it keeps it, and tells a bubbling `tds:filter` event whose detail is `{ value }`. The page decides what a word leaves. Put it first in the element that holds the list: the line stays as long as that element shows. Say what is fixed above it with `--filter-top`, and how far its line may reach past its own edges with `--filter-reach-start` and `--filter-reach-end`. Give the links under it a `scroll-margin-top` that clears all of that, so the keyboard never brings one beneath the line. It isn't drawn on paper, nor in a page without scripts. React and Astro only.
+- **`WorkItem`**: one piece of work in a list, as a line of output: its number, its name, which links to it, then its types, each in its colour and written out, and what was done. Inside an element with `data-work-view="cards"`, the same item is a square card, as an element on the periodic table: its number in the corner, its two letters in its first type's colour, its name and its types, and the whole card opens it, as the whole line does in the list. Set that attribute before the page is drawn, and the cards are right from the first paint. A name already visited is struck through in the grey. Browsers let a visited link change colours only, so the line is always there, under the letters in the colour of the ground: on any ground but the page's paper, set `--work-item-ground` to it. With forced colours on (Windows High Contrast), which paint every line in the link's colour, the line is left out. Slots: the name, and `did`, what was done (a row shows it; a card has no room). Data: `number`, `symbol`, `href` and `types`, and `style`, by which a work table says where its card lies; in React, `link`, so a router's link can draw the name. Its root is an `<li>`: the list round it is yours.
 - **`Chip`**, **`Flow`**, **`Tags`** and **`Legend`**: a diagram's small parts. A chip is a name in a small box whose `fill` says who acts (`step`, `person`, `focus` or `outcome`); its `kind` ("Agent", "Check") is read with its name and not drawn. Slot: the name. A flow is chips in a row that wraps, an arrow leading each later step, dashed for a record. Data: `steps` (`{ name, kind, fill? }`) and `join`, `flow` or `logged`. Tags say where a step happens, in small capitals. Data: `items`. A key names a diagram's marks, each with its words. Data: `items` (a fill, a line, `flow`, `logged` or `both`, or a `tag` and its word) and `label`, "Key" by default. Screen readers hear the words, not the marks.
 
 What the moving parts do is framework-free, in `@tasos/behaviour`: `startSpinner` turns a status's star, `attachChoice` gives a question its keys, `watchReading` follows how far a page is read (`lessStatus` writes it as a pager does), `attachViewSwitch` presses a view, `attachFilter` chooses a word and `attachFold` folds the words away, and `attachGlide` moves the cards of a work table.
@@ -235,7 +235,7 @@ The page's own parts, each put together from the molecules and atoms, in React a
 - **`Footer`**: a page's last lines, as a Terminal's: a command after Claude Code's ❯ (drawn and not read), its comment in the grey, then the status line in the grey. Slots: `command`, `comment` and the status line; with no command (in React, none, `null`, `false` or `""`, as `command={repo && …}` gives), the footer is its status line. Its links keep their own look: give them your class for another colour. Under its last line it keeps 64px, or the room you set in `--footer-room` and 16px more, for anything resting over the page's end. Its root is a `<footer>`, and every other prop goes to it.
 - **`Nav`**: a site's top bar, drawn as a Terminal window's: the title bar and its lights, where you are as the path title, then the sections and the dark mode switch. Data: `items` (`{ key, href, label }`); `current`, the key of the section you are in; `inside`, when you are inside that section rather than on its own page (a project inside Work), so its link says `aria-current="true"`, not `"page"`; `path` and `reading`, for the path title; and `label`, what screen readers call the sections, "Main" by default. In React, `link`, so a router's link can draw each section. Where the bar sits, the room its title keeps (`--title-room`) and how it fits a phone are yours. Its root is a `<header>`, and every other prop goes to it.
 - **`WorkList`**: a list of work, each piece a `WorkItem`: as rows, or inside an element with `data-work-view="cards"`, as cards, as many to a row as `--cards-columns` gives (from `tokens.css`: two on a phone, up to eight on the widest screens). Data: `items` (`{ key, name, href, symbol, types, did? }`) and `start`, the first item's number. In React, `link`, handed to every item. It keeps no view: the page says which shows, before it is drawn. Its root is a `<ul>`, and every other prop goes to it.
-- **`WorkTable`**: work whose cards say what matters most. Inside an element with `data-work-view="cards"`, a periodic table whose cards differ in size, laid with no gap between them and, once there are two rows of them or more, a straight foot, the letters on each as large as its card allows; as rows, a list in groups, each under its name. Data: `items`, a `WorkList`'s with three more, each optional: `size`, how many columns wide (1 or 2) and how many half squares high (2, 3 or 4), `group`, the name over it in the list, and `number`, where you show only some of the work; and `heading`, the element a group's name is (`h3`, or `h2` or `h4`). In React, `link`, handed to every item. The places are worked out beforehand for every width, so nothing moves as the page loads and a resized window needs no script. Its columns follow the window, as a `WorkList`'s do: give it the page's width. To narrow it, give it fewer `items` in React; in Astro, `narrowTable(table, keep)` from `@tasos/behaviour` leaves the pieces `keep` says yes to. Each piece then glides to its new place, and nothing moves under reduced motion. React and Astro only.
+- **`WorkTable`**: work whose cards say what matters most. Inside an element with `data-work-view="cards"`, a periodic table whose cards differ in size, laid as one full table however many there are, with no gap between them, none at the end of a row and a straight foot, the letters on each as large as its card allows; as rows, a list in groups, each under its name. Data: `items`, a `WorkList`'s with three more, each optional: `size`, how many columns wide (1 or 2) and how many half squares high (2, 3 or 4), for the pieces that matter more: what the table lacks to be full goes to them first, then to the first of the others, so a card may be larger than you ask, but not larger than one that matters more; where your sizes can't close a table, one that matters less may be a little smaller, and where nothing near them can, which is rare, the table is even rows; `group`, the name over it in the list, and `number`, where you show only some of the work; and `heading`, the element a group's name is (`h3`, or `h2` or `h4`). In React, `link`, handed to every item. The places are worked out beforehand for every width, so nothing moves as the page loads and a resized window needs no script. Its columns follow the window, as a `WorkList`'s do: give it the page's width. To narrow it, give it fewer `items` in React; in Astro, `narrowTable(table, keep)` from `@tasos/behaviour` leaves the pieces `keep` says yes to. Each piece then glides to its new place, and nothing moves under reduced motion. React and Astro only.
 - **`Diagram`**: a drawing of who does what, from data: a Terminal window whose title bar names it, its steps as boxes whose fill says who acts, and the lines between them. With 960px of room it is a board, its boxes placed in lanes, and a key of the marks it uses. In less, as on a phone, the same steps stack into one column, each with its kind, its tools and where its lines go written out. Data: `spec`, the whole drawing (`DiagramSpec`, from `@tasos/diagram`: its title, steps and lines, and its lanes, frame and caption if it has them), and `heading`, the title's element, `h3` by default. Keep a drawing to the language with a test of your own: `checkRules(spec)` lists every rule it breaks, and `minBoxWidth(step)` is the least width that holds a step's name and sub lines. It draws on a server, with no script. Its root is a `<figure>`, and every other prop goes to it.
 
 ### A window, a printout, a terminal and a portrait

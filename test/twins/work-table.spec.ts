@@ -41,7 +41,7 @@ for (const [framework, url] of Object.entries(live)) {
       const column = (right - left + gap) / columns;
       for (const b of all) expect(Math.abs((b.left - left) / column - Math.round((b.left - left) / column))).toBeLessThan(0.02);
       expect(await page.locator("[data-part='work-table-cards']").evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length)).toBe(columns);
-      // Every card with the gap beside and under it, added up, is the whole grid: nothing empty, nothing twice.
+      // Every card with the gap beside and under it, added up, is the whole table: nothing empty, nothing twice, a straight foot.
       const covered = all.reduce((sum, b) => sum + (b.right - b.left + gap) * (b.bottom - b.top + gap), 0);
       const whole = (right - left + gap) * (bottom - top + gap);
       expect(Math.abs(covered - whole) / whole).toBeLessThan(0.002);

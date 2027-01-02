@@ -28,9 +28,9 @@ export type WorkItemProps<C extends ElementType = "a"> = {
 
 /**
  * One piece of work in a list, as a line of output: its number in the gutter, its name, which links to it, then its
- * types, each in its colour and written out, and what was done. Inside a page showing cards (`data-work-view="cards"`
+ * types, each in its colour and written out, and what was done; anywhere on it opens it. Inside a page showing cards (`data-work-view="cards"`
  * round it), the same item is a square card, as an element on the periodic table: its number in the corner, its
- * symbol, its name and its types, and the whole card opens it. A name already visited is drawn in the grey. The list
+ * symbol, its name and its types. A name already visited is drawn in the grey. The list
  * round the items is the caller's.
  */
 export function WorkItem<C extends ElementType = "a">({

@@ -1,14 +1,14 @@
 ---
 // Words that narrow a list, one at a time: a line for each kind of word, each word in its type's colour or the grey, the
-// one chosen underlined. Scrolled past, they fold into one thin line under whatever is fixed above, whose button brings
-// them down again; where there is no room for the lines, that one line stands from the start. It keeps its own choice and
-// tells the page with `tds:filter`, a bubbling event whose detail is `{ value }`, empty for all: the page decides what a
-// word leaves. Put it first in the element that holds the list: the folded line stays as long as that element shows. What
+// one chosen underlined, with how many it leaves where the page says so (`count`). Scrolled past, they fold into one thin
+// line under whatever is fixed above, whose button brings them down again; where there is no room for the lines, that one
+// line stands from the start. It keeps its own choice and tells the page with `tds:filter`, a bubbling event whose detail
+// is `{ value }`, empty for all: the page decides what a word leaves. Put it first in the element that holds the list: the folded line stays as long as that element shows. What
 // stands at the other end of the line, as a view switch does, goes in the default slot.
 import type { WorkType } from "@tasos/tokens";
 
-/** One word of a filter: its value, told to the page, its label, shown, and its type of work, for its colour. */
-export type FilterWord = { value: string; label: string; type?: WorkType };
+/** One word of a filter: its value, told to the page, its label, shown, its type of work, for its colour, and how many it leaves. */
+export type FilterWord = { value: string; label: string; type?: WorkType; count?: number };
 
 interface Props {
   /** The words, a line for each kind of word, in order. */
@@ -17,14 +17,16 @@ interface Props {
   value?: string;
   /** The first word, which brings everything back. */
   all?: string;
+  /** How many there are in all, shown after the first word. */
+  count?: number;
   /** The group's name, as screen readers hear it. */
   label?: string;
   class?: string;
 }
 
-const { lines, value = "", all = "all", label = "Show", class: className } = Astro.props;
+const { lines, value = "", all = "all", count, label = "Show", class: className } = Astro.props;
 const chosen = lines.flat().find((word) => word.value === value);
-const drawn: readonly (readonly FilterWord[])[] = lines.map((line, i) => (i === 0 ? [{ value: "", label: all }, ...line] : line));
+const drawn: readonly (readonly FilterWord[])[] = lines.map((line, i) => (i === 0 ? [{ value: "", label: all, count }, ...line] : line));
 const id = `filter-${crypto.randomUUID().slice(0, 8)}`;
 ---
 <div class:list={["tds-filter", className]} data-part="filter" data-narrowed={chosen ? "" : undefined}
@@ -32,6 +34,7 @@ const id = `filter-${crypto.randomUUID().slice(0, 8)}`;
     ><span class="tds-filter-sign" data-part="filter-sign" aria-hidden="true">❯</span><span class="tds-filter-hidden">{label}: </span><span
       class="tds-filter-chosen"
       data-kind={chosen?.type}
+      data-count={chosen ? chosen.count : count}
       data-part="filter-chosen">{chosen?.label ?? all}</span></button
   ><div role="group" aria-label={label} id={id} class="tds-filter-words" data-part="filter-words"
     ><div class="tds-filter-clip"><div class="tds-filter-lines">{drawn.map((line) => (
@@ -41,6 +44,7 @@ const id = `filter-${crypto.randomUUID().slice(0, 8)}`;
           aria-pressed={word.value === value ? "true" : "false"}
           data-value={word.value}
           data-kind={word.type}
+          data-count={word.count}
           class="tds-filter-word"
           data-part="filter-word">{word.label}</button>
       ))}</div>
@@ -112,6 +116,19 @@ const id = `filter-${crypto.randomUUID().slice(0, 8)}`;
 
   :where(.tds-filter-word[aria-pressed="true"]) {
     text-decoration-line: underline;
+  }
+
+  /* How many a word leaves, after the one chosen, and how many there are in all, after the first: in the grey, without the
+     underline, and for the eye alone, as the page tells a screen reader what is left. */
+  :where(:is(.tds-filter-word[aria-pressed="true"], .tds-filter-word[data-value=""], .tds-filter-chosen)[data-count]):not(tds-layout tds-layout)::after {
+    content: attr(data-count);
+    content: attr(data-count) / "";
+    display: inline-block;
+    margin-inline-start: 1ch;
+  }
+
+  :where(:is(.tds-filter-word[aria-pressed="true"], .tds-filter-word[data-value=""], .tds-filter-chosen)[data-count])::after {
+    color: var(--color-muted);
   }
 
   :where(.tds-filter-word:hover, .tds-filter-menu:hover, .tds-filter-menu:hover .tds-filter-chosen) {
@@ -264,7 +281,7 @@ const id = `filter-${crypto.randomUUID().slice(0, 8)}`;
    * Where its lines don't fit: the one line from the start, its words in two columns under it, each as tall as a thumb
    * needs. The first and the last kinds of word share a column, so neither runs much longer than the other.
    */
-  @container (max-width: 880px) {
+  @container (max-width: 900px) {
     :where(.tds-filter-menu):not(tds-layout tds-layout) {
       display: inline-flex;
     }

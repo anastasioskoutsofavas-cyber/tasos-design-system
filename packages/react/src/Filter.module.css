@@ -63,6 +63,19 @@
   text-decoration-line: underline;
 }
 
+/* How many a word leaves, after the one chosen, and how many there are in all, after the first: in the grey, without the
+   underline, and for the eye alone, as the page tells a screen reader what is left. */
+:where(:is(.word[aria-pressed="true"], .word[data-value=""], .chosen)[data-count]):not(tds-layout tds-layout)::after {
+  content: attr(data-count);
+  content: attr(data-count) / "";
+  display: inline-block;
+  margin-inline-start: 1ch;
+}
+
+:where(:is(.word[aria-pressed="true"], .word[data-value=""], .chosen)[data-count])::after {
+  color: var(--color-muted);
+}
+
 :where(.word:hover, .menu:hover, .menu:hover .chosen) {
   color: var(--color-action);
 }
@@ -213,7 +226,7 @@
  * Where its lines don't fit: the one line from the start, its words in two columns under it, each as tall as a thumb
  * needs. The first and the last kinds of word share a column, so neither runs much longer than the other.
  */
-@container (max-width: 880px) {
+@container (max-width: 900px) {
   :where(.menu):not(tds-layout tds-layout) {
     display: inline-flex;
   }

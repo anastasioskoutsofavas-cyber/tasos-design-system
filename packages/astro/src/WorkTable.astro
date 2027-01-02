@@ -23,7 +23,7 @@ type Item = {
 
 interface Props {
   /** Each piece: what a work list takes, and its number, where the table shows only some of the work; its card's size
-      (how many columns wide, 1 or 2, and how many half squares high, 2, 3 or 4: a square without one); and the group it
+      (how many columns wide, 1 or 2, and how many half squares high, 2, 3 or 4: what the table lacks to be full goes to the largest first); and the group it
       is in, by the name over it in the list. */
   items: readonly Item[];
   /** The element a group's name is, for the page's own outline. */

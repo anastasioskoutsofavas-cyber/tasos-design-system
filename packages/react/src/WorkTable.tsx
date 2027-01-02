@@ -11,7 +11,7 @@ import s from "./WorkTable.module.css";
 export type WorkTableItem = WorkListItem & {
   /** Its number, where the table shows only some of the work: else its place in `items`. */
   number?: number;
-  /** Its card's size: how many columns wide (1 or 2), and how many half squares high (2, 3 or 4). A square without one. */
+  /** Its card's size: how many columns wide (1 or 2), and how many half squares high (2, 3 or 4). How much it matters, too: what the table lacks to be full goes to the largest first. */
   size?: CardSize;
   /** The group it is in, by the name over it in the list: the pieces of a group come one after another. */
   group?: string;
