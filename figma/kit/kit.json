@@ -1,8 +1,8 @@
 {
  "format": 3,
  "project": "tasos-design-system",
- "version": "1.6.0",
- "commit": "9ce9fc1db5",
+ "version": "1.6.1",
+ "commit": "a2e578030d",
  "themes": [
   "Light",
   "Dark"
